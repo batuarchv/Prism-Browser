@@ -1,4 +1,4 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const test=require('node:test'),assert=require('node:assert/strict');
 const {indicator,whatsNew,releaseNotes,newer}=require('../src/update-flow.js');
 test('the footer indicator follows the updater state machine',()=>{
  const steps=[['idle','none'],['checking','none'],['downloading','downloading'],['ready','ready'],['current','none'],['error','none']];
@@ -17,7 +17,12 @@ test('what\'s new shows once per version and only after an update',()=>{
  assert.equal(newer('0.26.0','0.25.10'),true);assert.equal(newer('0.25.10','0.26.0'),false);
 });
 test('release notes become short items with icons',()=>{
- const notes=releaseNotes(fs.readFileSync(path.join(__dirname,'../RELEASE-0.25.2.md'),'utf8'));
+ // A RELEASE-x.md in the shape the release scripts write (the real 0.25.2 notes, shortened).
+ const markdown='# Prism 0.25.2 — extension side panels, a tidier sidebar corner, macOS-style Settings\n\n## New\n'+
+  '- **Extension side panels.** Extensions that use Chrome\'s side panel now show up under the toolbar\'s Extensions button. Choosing one docks its panel to the right of the page.\n'+
+  '- **A tidier sidebar corner.** The window controls and toolbar line up.\n'+
+  '- **macOS-style Settings.** Settings uses a sidebar of sections, like System Settings.\n\n## Install notes\nAd-hoc signed.\n';
+ const notes=releaseNotes(markdown);
  assert.equal(notes.version,'0.25.2');assert.ok(notes.items.length>=3);
  assert.equal(notes.items[0].title,'Extension side panels');assert.equal(notes.items[0].icon,'sidebar');
  for(const item of notes.items){assert.ok(item.title&&!item.title.includes('**'));assert.ok(item.detail.length<=160);}

@@ -11,6 +11,10 @@
   &nbsp;·&nbsp; <a href="CHANGELOG.md">What's new</a>
 
   <sub>macOS on Apple Silicon · Windows 10 and 11 (x64) · free and open source (GPL-3.0)</sub>
+
+  <a href="https://github.com/batuarchv/Prism-Browser/actions/workflows/test.yml"><img src="https://github.com/batuarchv/Prism-Browser/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/batuarchv/Prism-Browser/releases/latest"><img src="https://img.shields.io/github/v/release/batuarchv/Prism-Browser?label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="GPL-3.0"></a>
 </div>
 
 <p align="center">
@@ -24,23 +28,35 @@ Prism is a personal browser project built on Electron and Chromium. Tabs live in
 
 ## Features
 
-- **Spectrum** — a band at the foot of the sidebar that shows your day: time so far against your usual day, minutes per hour, a few short notes and your last seven days. It stays on your Mac and keeps no sites for past days.
+**Find your way**
+- **Beam** — ⌘T for everything: the tabs you were just in, pages you visit most (ranked by what you actually pick), actions, quick sums and conversions (currencies, units, heights like 5'10", time zones).
 - **Lens** — Shift-click a link to peek at it over the page, with its own address bar. Keep it open as a small glass window (⌥⌘N).
-- **Beam** — ⌘T for everything: the tabs you were just in, pages you visit most, actions and quick sums.
-- **Reader** (⇧⌘R), **web apps in the Dock** and **one-click imports** from Chrome, Arc, Safari, Brave and Edge.
-- **Glass interface** — native macOS glass materials, light and dark, six colour themes and a design studio for your own.
-- **Sidebar tabs** — pinned bookmarks and folders, favorites, inline rename, a right-click menu (duplicate, close others, add to folder…), one-click *Organize tabs by site*, and undo for anything you close or delete.
-- **Sleeping tabs** — idle tabs sleep after a few minutes and wake when you click them; *Memory balance* lets you keep fewer tabs awake.
-- **Split view** — two pages side by side or stacked.
-- **Spaces** — Personal, Work and Private. Private uses a temporary session that is wiped when you end it.
-- **Bypass censorship** in Private — routes Private tabs through the open-source [Zapret](https://github.com/bol-van/zapret) `tpws` helper (if installed) and looks sites up over encrypted DNS, for networks that block sites by DNS or traffic inspection. It is not a VPN.
-- **Passwords** — an encrypted vault in your macOS Keychain, suggestions in sign-in fields, import a CSV exported from Apple Passwords, Chrome or other managers, copy and reveal with Touch ID. Prism never submits a form for you.
-- **Extensions** — install from the Chrome Web Store; popups, options pages and extension windows work. Compatibility isn't identical to Chrome.
-- **Built-in ad & tracker blocking**, a downloads manager, history, site permissions and a native share menu.
-- **Page assistant** — summaries and selected-text translation with your own OpenAI key, previewed before anything is sent, and never in Private.
-- **Returns you to apps** — when an app's sign-in page finishes, Prism asks before opening the app.
+- **Spectrum** — a band at the foot of the sidebar that shows your day: time so far against your usual day, minutes per hour, short notes and your last seven days. It stays on your device and keeps no sites for past days.
+- **Reader** (⌥⌘R) with a sepia theme, and **web apps in the Dock**.
+
+**Tabs that stay out of the way**
+- **Sidebar tabs** — pinned bookmarks and folders, favorites, tab groups, inline rename, a right-click menu everywhere, one-click *Organize tabs by site*, and undo for anything you close (⌘Z).
+- **Sleeping tabs** — idle tabs sleep after a few minutes and wake when you click them; *Never sleep this tab* (⌥⌘A) keeps the ones you need awake.
+- **Split view**, **Spaces** (Personal, Work, Private and up to 40 of your own) and **bookmark icons**, including the sites' original classic logos.
+
+**Passwords and AutoFill**
+- **Passwords** — an encrypted vault protected by the macOS Keychain. Saved accounts appear under sign-in fields by themselves, a Liquid Glass panel offers to save new logins, and passkeys work with Touch ID. Prism never submits a form for you.
+- **AutoFill** for payment cards and contact details, from a right-click menu or the field itself. Security codes are never stored.
+- **One-click import** of bookmarks, passwords and history from Chrome, Arc, Safari, Brave and Edge, plus a guided import from Apple Passwords.
+
+**The web, working**
+- **Prism Shield** — built-in ad and tracker blocking with uBlock Origin and EasyList filters, including YouTube.
+- **Chrome extensions** from the Chrome Web Store, with popups, side panels and extension windows. Claude in Chrome works, including its side panel and browser control.
+- **Protected media** — Spotify, Netflix, Apple Music and Disney+ play, through castLabs' Electron build with Widevine.
+- **Camera, microphone and screen sharing** for Google Meet, Zoom, Teams and Discord, with per-site controls under the lock icon.
+- **Bypass censorship** in Private — routes Private tabs through the open-source [Zapret](https://github.com/bol-van/zapret) `tpws` helper (if installed) and looks sites up over encrypted DNS. It is not a VPN.
+
+**Made for the Mac, and Windows too**
+- **Liquid Glass** — native macOS 26 glass with a Clear↔Tinted slider, light and dark, six colour themes and a design studio for your own. Trackpad swipes, pinch to zoom and Look Up work as in Safari.
+- **AI that asks first** — page summaries, selected-text translation, download names and Beam answers with Apple Intelligence on your Mac, or your own Claude or OpenAI key. Nothing is sent without your key, and never from Private.
 - **Six languages** — English, Türkçe, Español, Português, Français, Українська.
-- **Automatic updates** — new versions come from this repository's releases, are checked against Prism's release signature, and install on the next launch.
+- **Automatic updates** from this repository's releases, checked against Prism's release signature.
+- **Windows build** with solid surfaces instead of glass (see below).
 
 ## Screenshots
 
@@ -70,36 +86,53 @@ The Windows build uses solid surfaces instead of Liquid Glass and leaves out the
 
 ## Build from source
 
-Requires macOS on Apple Silicon, [Node.js](https://nodejs.org) 22 or newer, [pnpm](https://pnpm.io) and the Xcode Command Line Tools.
+You need macOS on Apple Silicon, [Node.js](https://nodejs.org) 22 or newer and the Xcode Command Line Tools.
 
 ```sh
 git clone https://github.com/batuarchv/Prism-Browser.git
 cd Prism-Browser
-pnpm install
-pnpm run prepare:extensions
-pnpm start
+npm install                    # also downloads castLabs' Electron with Widevine
+npm run prepare:extensions     # turns off debug logging in the extensions preload
+npm start
 ```
 
 ```sh
-pnpm test          # unit tests
-pnpm run smoke     # end-to-end checks in a throwaway profile
-pnpm run package   # build Prism.app into dist/
+npm test                       # unit tests (node --test)
+npm run smoke                  # end-to-end checks in a throwaway profile
+npm run package                # build Prism.app into dist/
 ```
+
+Other scripts: `npm run build:native` rebuilds the AppKit glass bridge, `npm run build:ai` the Apple Intelligence helper (needs the macOS 26 SDK), and `npm run lint:ui` checks the interface against `ui-policy.json`. The Windows installer is built by [GitHub Actions](.github/workflows/windows.yml) with `scripts/package-windows.cjs`.
+
+### Project layout
+
+| Path | What's there |
+|---|---|
+| `src/main.cjs` | The Electron main process: windows, tabs, sessions, menus and IPC |
+| `src/*.cjs` | Main-process features: passwords, AutoFill, blocker, imports, updater, extensions, Spectrum… |
+| `src/renderer.js`, `src/index.html`, `src/style.css` | The browser window's interface |
+| `src/*-preload.cjs` | Preload scripts for web pages, extensions and panels |
+| `src/native/` | The AppKit glass bridge, the Apple Intelligence helper and the Zapret helper |
+| `src/locales.js` | Translations for all six languages |
+| `test/` | `*.test.cjs` unit tests and `*-flow.cjs` end-to-end flows (`PRISM_TEST_FLOW=name-flow.cjs npm run smoke`) |
+| `scripts/` | Packaging, signing, release and asset scripts |
+| `site/` | The [project website](https://batuarchv.github.io/Prism-Browser/), deployed by GitHub Pages |
+| `vendor-source/` | Source archives for modified third-party components |
 
 ## Privacy
 
-- Your profile, history, passwords and settings stay on your Mac. There is no Prism account or analytics.
+- Your profile, history, passwords and settings stay on your computer. There is no Prism account or analytics.
 - Passwords and payment cards are encrypted with your macOS Keychain; security codes are never stored.
 - Private uses a separate in-memory session; its cookies and site data are gone when you end it.
 - Update checks only download this repository's public release files.
-- Optional AI features send text to OpenAI only after you add your own key and confirm.
+- Optional cloud AI features send text to Anthropic or OpenAI only after you add your own key, and never from Private. Apple Intelligence runs on your Mac.
 
 ## Contributing
 
-Bug reports and small, focused pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports and small, focused pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-Prism is free software under the [GNU GPL v3](LICENSE). It is built on [Electron](https://www.electronjs.org) ([license](ELECTRON-LICENSE)) and Chromium; third-party components are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), with sources in `vendor-source/`. Prism is not affiliated with Google, Arc, Apple or OpenAI.
+Prism is free software under the [GNU GPL v3](LICENSE). It is built on [Electron](https://www.electronjs.org) ([license](ELECTRON-LICENSE)) and Chromium; third-party components are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), with sources in `vendor-source/`. Prism is not affiliated with Google, Arc, Apple, Anthropic or OpenAI.
 
 <sub>Made by [@batuarchv](https://github.com/batuarchv).</sub>
