@@ -24,5 +24,7 @@ function mergeBookmarks(current,incoming){
   const ids=new Set(current.map(x=>x.id));const urls=new Set(current.map(x=>x.url+'\0'+x.folder));let added=0;
   const result=[...current];for(const item of incoming){if(ids.has(item.id)||urls.has(item.url+'\0'+item.folder))continue;result.push(item);ids.add(item.id);urls.add(item.url+'\0'+item.folder);added++;}return {bookmarks:result,added};
 }
-function bookmark(input){const url=webURL(input.url);if(!url)throw Error('Enter a valid HTTP or HTTPS address.');return {id:typeof input.id==='string'?input.id:randomUUID(),title:String(input.title||new URL(url).hostname).trim().slice(0,200),url,folder:String(input.folder||'').trim().slice(0,200),favorite:!!input.favorite};}
-module.exports={webURL,arcBookmarks,mergeBookmarks,bookmark};
+function bookmark(input){const url=webURL(input.url);if(!url)throw Error('Enter a valid HTTP or HTTPS address.');return {id:typeof input.id==='string'?input.id:randomUUID(),title:String(input.title||new URL(url).hostname).trim().slice(0,200),url,folder:String(input.folder||'').trim().slice(0,200),favorite:!!input.favorite,...(bookmarkIcon(input.icon)?{icon:input.icon}:{})};}
+// A bookmark's own icon (0.59, src/bookmark-icons.js): kept only when it is one of the known forms.
+function bookmarkIcon(value){return !!value&&require('./bookmark-icons.js').valid(value);}
+module.exports={webURL,arcBookmarks,mergeBookmarks,bookmark,bookmarkIcon};

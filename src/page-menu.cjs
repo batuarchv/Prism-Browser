@@ -1,6 +1,6 @@
 // Built on demand; no page script, polling loop, or persistent menu per tab.
 function webURL(value){try{const u=new URL(value);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
-function pageMenu({wc,params:p,clipboard,openTab,bookmark,inspect,pip,translate,peek,passwords,extensions=[]}){
+function pageMenu({wc,params:p,clipboard,openTab,bookmark,inspect,pip,translate,peek,passwords,autofill,extensions=[]}){
  const items=[],flags=p.editFlags||{},alive=fn=>()=>{if(!wc.isDestroyed())fn();};
  const addGroup=rows=>{if(!rows.length)return;if(items.length)items.push({type:'separator'});items.push(...rows);};
  const command=(label,method,enabled=true)=>({label,enabled,click:alive(()=>{wc.focus();wc[method]();})});
@@ -14,9 +14,17 @@ function pageMenu({wc,params:p,clipboard,openTab,bookmark,inspect,pip,translate,
  if(p.isEditable){
   const suggestions=p.inputFieldType==='password'?[]:(p.dictionarySuggestions||[]).slice(0,5);
   if(p.misspelledWord&&suggestions.length)addGroup(suggestions.map(word=>({label:word,click:alive(()=>wc.replaceMisspelling(word))})));
-  // 0.50: sign-in fields get Fill Password (saved accounts for this site by name) and a strong password suggestion.
-  const field=p.inputFieldType==='password'||/^input-(text|email|password|search)?$/.test(String(p.formControlType||''))||p.formControlType==='input-email';
-  if(passwords&&field){const accounts=passwords.accounts()||[];addGroup([{label:'Fill Password',submenu:[...(accounts.length?accounts.map(a=>({label:a.username||'Saved account',click:()=>passwords.fill(a)})):[{label:'No Saved Passwords for This Site',enabled:false}]),{type:'separator'},...(p.inputFieldType==='password'?[{label:'Suggest Strong Password',click:alive(()=>{wc.focus();wc.insertText(strongPassword());})}]:[]),{label:'Passwords…',click:passwords.open}]}]);}
+  // 0.56: one AutoFill submenu, like Safari's: Passwords (0.50's Fill Password), Credit Cards and Contact. Menus only
+  // ever show names, nicknames and the last four digits; main.cjs reads the card itself after Touch ID.
+  const field=p.inputFieldType==='password'||/^(input-(text|email|password|search|telephone|number|url)?|text-area|select-one)$/.test(String(p.formControlType||''))||p.formControlType==='input-email';
+  if(field&&(passwords||autofill)){const sections=[];
+   if(passwords&&!/^(text-area|select-one)$/.test(String(p.formControlType||''))){const accounts=passwords.accounts()||[];sections.push({label:'Passwords',submenu:[...(accounts.length?accounts.map(a=>({label:a.username||'Saved account',raw:!!a.username,click:()=>passwords.fill(a)})):[{label:'No Saved Passwords for This Site',enabled:false}]),{type:'separator'},...(p.inputFieldType==='password'?[{label:'Suggest Strong Password',click:alive(()=>{wc.focus();wc.insertText(strongPassword());})}]:[]),{label:'Passwords…',click:passwords.open}]});}
+   if(autofill&&p.inputFieldType!=='password'){
+    const cards=autofill.cards()||[],contacts=autofill.contacts()||[];
+    sections.push({label:'Credit Cards',submenu:[...(cards.length?cards.map(c=>({label:c.label,raw:true,sublabel:c.sublabel,enabled:!c.expired,click:()=>autofill.fillCard(c.id)})):[{label:'No Saved Cards',enabled:false}]),{type:'separator'},{label:'Payment Cards…',click:()=>autofill.open('cards')}]});
+    sections.push({label:'Contact',submenu:[...(contacts.length?contacts.map(a=>({label:a.label,raw:true,sublabel:a.detail||undefined,click:()=>autofill.fillContact(a.id)})):[{label:'No Saved Contacts',enabled:false}]),{type:'separator'},...(autofill.myCard?[{label:'Add My Card from Contacts',click:autofill.myCard}]:[]),{label:'Contacts…',click:()=>autofill.open('contacts')}]});
+   }
+   addGroup([{label:'AutoFill',submenu:sections}]);}
   addGroup([command('Undo','undo',!!flags.canUndo),command('Redo','redo',!!flags.canRedo)]);
   addGroup([command('Cut','cut',!!flags.canCut),command('Copy','copy',!!flags.canCopy),command('Paste','paste',!!flags.canPaste),command('Paste and Match Style','pasteAndMatchStyle',!!flags.canPaste),command('Select All','selectAll',!!flags.canSelectAll)]);
  }else if(p.selectionText?.trim())addGroup([command('Copy','copy',!!flags.canCopy)]);

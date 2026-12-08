@@ -28,7 +28,7 @@ function run(info){const {app,BaseWindow,WebContentsView,Menu,dialog,shell,sessi
  function permissions(ses){
   const ask=async(origin,what)=>{const {response}=await dialog.showMessageBox({type:'question',buttons:['Allow','Don’t Allow'],defaultId:0,cancelId:1,message:`Allow ${origin} to use your ${what}?`});return response===0;};
   ses.setPermissionRequestHandler(async(wc,permission,done,details)=>{let origin='';try{origin=new URL(details.requestingUrl||wc.getURL()).host;}catch{}
-   if(['notifications','clipboard-sanitized-write','clipboard-read','fullscreen','pointerLock','keyboardLock','idle-detection','window-management'].includes(permission))return done(true);
+   if(['mediaKeySystem','notifications','clipboard-sanitized-write','clipboard-read','fullscreen','pointerLock','keyboardLock','idle-detection','window-management'].includes(permission))return done(true);
    if(permission==='media'){const kinds=details.mediaTypes||[];const what=kinds.includes('video')&&kinds.includes('audio')?'camera and microphone':kinds.includes('video')?'camera':'microphone';if(!await ask(origin,what))return done(false);
     for(const kind of kinds){if(kind==='video'||kind==='audio'){try{if(!await systemPreferences.askForMediaAccess(kind==='video'?'camera':'microphone'))return done(false);}catch{}}}return done(true);}
    if(permission==='geolocation')return done(await ask(origin,'location'));done(false);});}
@@ -69,14 +69,14 @@ function run(info){const {app,BaseWindow,WebContentsView,Menu,dialog,shell,sessi
    {label:info.name,submenu:[{role:'about'},{type:'separator'},{role:'services'},{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},
    {label:'File',submenu:[{label:'New Window',accelerator:'CmdOrCtrl+N',click:()=>newWindow()},{label:'Open in Prism',accelerator:'CmdOrCtrl+Shift+O',click:go(wc=>openInPrism(wc.getURL()))},{label:'Copy Link',accelerator:'CmdOrCtrl+Shift+C',click:go(wc=>require('electron').clipboard.writeText(wc.getURL()))},{type:'separator'},{role:'close'}]},
    {role:'editMenu'},
-   {label:'View',submenu:[{label:'Reload',accelerator:'CmdOrCtrl+R',click:go(wc=>wc.reload())},{label:'Back',accelerator:'CmdOrCtrl+[',click:go(wc=>wc.navigationHistory.canGoBack()&&wc.navigationHistory.goBack())},{label:'Forward',accelerator:'CmdOrCtrl+]',click:go(wc=>wc.navigationHistory.canGoForward()&&wc.navigationHistory.goForward())},{label:'Home',accelerator:'CmdOrCtrl+Shift+H',click:go(wc=>wc.loadURL(info.url))},{type:'separator'},
+   {label:'View',submenu:[{label:'Reload',accelerator:'CmdOrCtrl+R',click:go(wc=>wc.reload())},{label:'Reload without cache',accelerator:'CmdOrCtrl+Shift+R',click:go(wc=>wc.reloadIgnoringCache())},{label:'Back',accelerator:'CmdOrCtrl+[',click:go(wc=>wc.navigationHistory.canGoBack()&&wc.navigationHistory.goBack())},{label:'Forward',accelerator:'CmdOrCtrl+]',click:go(wc=>wc.navigationHistory.canGoForward()&&wc.navigationHistory.goForward())},{label:'Home',accelerator:'CmdOrCtrl+Shift+H',click:go(wc=>wc.loadURL(info.url))},{type:'separator'},
     {label:'Zoom In',accelerator:'CmdOrCtrl+=',click:go(wc=>wc.setZoomLevel(Math.min(5,wc.getZoomLevel()+.5)))},{label:'Zoom Out',accelerator:'CmdOrCtrl+-',click:go(wc=>wc.setZoomLevel(Math.max(-3,wc.getZoomLevel()-.5)))},{label:'Actual Size',accelerator:'CmdOrCtrl+0',click:go(wc=>wc.setZoomLevel(0))},{type:'separator'},{role:'togglefullscreen'}]},
    {role:'windowMenu'}]));}
  app.on('second-instance',()=>{const w=focused();if(w){if(w.isMinimized())w.restore();w.show();w.focus();}else newWindow();});
  app.on('activate',()=>{if(!windows.size)newWindow();});
  app.on('window-all-closed',()=>{if(status)app.quit();});
  app.on('open-url',(event,url)=>{event.preventDefault();if(sameSite(url,info.url))newWindow(url);else openInPrism(url);});
- app.whenReady().then(()=>{permissions(session.defaultSession);menu();newWindow();report({ready:true});
+ app.whenReady().then(async()=>{permissions(session.defaultSession);menu();await require('./widevine.cjs').ready(2500);newWindow();report({ready:true});
   if(status&&process.env.PRISM_WEB_APP_QUIT_AFTER)setTimeout(()=>app.quit(),+process.env.PRISM_WEB_APP_QUIT_AFTER||3000);});
  nativeTheme.on('updated',()=>{for(const w of windows)w._prism.bar.webContents.send('web-app-state',{dark:nativeTheme.shouldUseDarkColors});});}
 module.exports={fromBundle,run,sameSite,signIn};

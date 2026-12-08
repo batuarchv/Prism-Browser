@@ -2,6 +2,172 @@
 
 All notable changes to Prism, newest first. Downloads are on the [Releases page](https://github.com/batuarchv/Prism-Browser/releases).
 
+## 0.60.0 — Passwords that fill themselves
+
+### New
+- **Your accounts, offered right away.** When a sign-in page is on screen, Prism shows your saved accounts under the sign-in field by itself: the first one ready to fill, the rest under Other accounts. Close it and it stays closed on that page.
+- **Fill from the username field.** Clicking a username or email field now opens the fill menu too, not only the password field.
+- **No unlock step to fill.** Choosing a saved login fills it straight away, without Touch ID first. Showing or copying a password in Settings still asks for Touch ID, and so does filling in Private.
+- **Sign in with Google prompts.** Sites that offer Google's one-tap sign-in can now show its "Sign in with Google" prompt in Prism when you're signed in to Google here. Before, the prompt quietly failed to appear.
+- **Passwords are Prism's own.** Logins live only in Prism's encrypted vault on this Mac. Prism no longer reads Arc's files every time it starts; importing from another browser is a one-time copy you choose.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.59.1 — The original classic icons
+
+### New
+- **The real classic logos.** Bookmark icons now use the sites' own original classic logos instead of redrawn ones: the Twitter bird for x.com, the 2013 YouTube play button, the 2016 Instagram icon, the 2010 Google g, the 2013 Gmail envelope, Snoo for Reddit, the rainbow Apple logo, the Octocat for GitHub and the old Facebook, Wikipedia, Amazon, Discord, Twitch, Tumblr and Yahoo! icons.
+- The 2010 Instagram camera isn't freely available, so Prism's drawing of it stays as an extra choice for Instagram.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.59.0 — Bookmark icons
+
+### New
+- **Change any bookmark's icon.** Right-click a Favorite or pinned bookmark → Change Icon…, use the new Icon row in Edit Bookmark, or go to Settings → Appearance → Bookmark icons. Pick a classic icon, a symbol, or any image on your Mac.
+- **Classic icons for popular sites.** Prism now has its own classic icons: the Twitter bird for x.com, the retro camera for Instagram, a retro TV for YouTube, the rainbow apple for apple.com, plus classic icons for Facebook, Google, Gmail, Reddit, Wikipedia, Amazon, GitHub, Discord, Twitch, Tumblr and Yahoo.
+- **Turn them on everywhere.** Settings → Appearance → Classic icons for popular sites puts them on matching bookmarks and tabs at once. An icon you picked for a bookmark always wins.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.58.0 — Camera and microphone for Google Meet
+
+### New
+- **Google Meet can use your camera and microphone.** Meet thought they were blocked in Prism and never asked, so calls started without video or sound. Now Meet (and Zoom, Teams, Discord and other call sites) asks the first time, like in Chrome.
+- **Camera and Microphone are always in site settings.** Click the lock in the address bar to set Allow, Ask or Block for any site, even before it asks. After a change, a Reload button applies it to the open page.
+- **macOS access, explained.** Prism asks macOS for camera and microphone access when you first allow a site. If it's turned off in System Settings, Prism tells you and opens the right pane, instead of failing silently.
+
+### Fixed
+- When a site asked for the microphone and the camera one right after the other, the second request was refused. It now waits for your answer to the first.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.57.1 — Claude's side panel connects
+
+### New
+- **Claude's side panel connects after you sign in.** The panel showed "Can't reach Claude in Chrome" because the chat inside it couldn't talk to the extension. It can now, so the panel opens to a working chat.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.57.0 — Claude in Chrome works in Prism
+
+### New
+- **Claude in Chrome, fully working.** Add Claude from the Chrome Web Store and it runs in Prism like in Chrome: its side panel opens from the toolbar or with ⌘E, you sign in with your Claude account, and Claude can read pages, click, type, scroll, take screenshots and work across tabs for you.
+- **Claude's tabs stay together.** Tabs Claude works in are gathered in a "Claude" group in the sidebar with an orange dot, and leave it when Claude is done.
+- **Claude Desktop and Claude Code.** When either is installed for Chrome, Claude in Chrome finds it from Prism too, through the same native connection.
+- **More Chrome extension features.** Extensions can now use the debugger, tab groups, tab screenshots, offscreen pages, sign-in windows, request header rules, downloads and keyboard shortcuts, and web pages they trust can message them. Other extensions that need these work better too.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.56.1 — Beam says hi
+
+### New
+- **Say hi to Beam.** Type "hi" in Beam (or hello, merhaba, selam, hola, salut, bonjour) and a surprised cat looks up at you. Everything else in Beam works as usual.
+
+## 0.56.0 — AutoFill for cards and contacts
+
+### New
+- **AutoFill in the right-click menu.** Right-click any field on a page and choose AutoFill, like on the rest of your Mac: Passwords fills a saved login for the site, Credit Cards fills a saved card, and Contact fills your name, email, phone and address.
+- **Fill a whole card at once.** Prism fills the number, the name and the expiry, including forms that use separate month and year menus or a single MM/YY box, and payment boxes from the checkout's payment provider. Filling a card always asks for Touch ID first, and the security code is never stored or filled.
+- **Save cards as you pay.** After a checkout goes through with a card you typed, Prism offers to save it in a Liquid Glass panel that shows only the last four digits. A payment that is declined isn't offered, and you can choose Never for This Site.
+- **Bring your cards over.** Settings → Imports now brings payment cards and addresses from Chrome, Arc, Brave, Edge and other Chromium browsers, together with passwords. Safari keeps its cards in iCloud Keychain, which other apps can't read, so add those in Settings.
+- **Settings → AutoFill.** See your cards with their brand and expiry, show a number with Touch ID, give a card a nickname, and add or edit contacts. Add My Card from Contacts brings in your own card from the Contacts app.
+- **Card suggestions on more sites.** The suggestions under a card field now appear on checkouts that don't label their fields for browsers, in Turkish and other languages too.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.55.0 — Quick conversions in Beam
+
+### New
+- **Beam converts as you type.** Type a price like `26,59 kr.` and Beam shows it in your own currency and in dollars. When a symbol can mean several currencies, you see each one: kr is Danish, Swedish, Norwegian or Icelandic krone.
+- **Heights and everyday units.** `5'10` becomes 178 cm and `178 cm` becomes 5′ 10″. Lengths, weights, temperatures, volumes and speeds switch between metric and imperial, and `10 km in miles` or `100 eur to gbp` picks the unit for you.
+- **Time zones.** `3pm est` shows that time where you are, and `time in tokyo` shows the time there.
+- **Return copies the answer.** Exchange rates update in the background twice a day, and Beam still answers offline.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.54.0 — Spotify, Netflix and other protected media
+
+### New
+- **Spotify, Netflix, Apple Music and Disney+ play in Prism.** Prism now includes Google's Widevine, the copy protection these services need for music and video. It installs itself on first launch and stays up to date on its own.
+- **Protected media just works.** Sites no longer have to ask before they play protected songs and videos, just as in Chrome.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only. Netflix plays at up to 720p in browsers like Prism; full HD and 4K are reserved for Safari, Edge and the Netflix app.
+
+## 0.53.1 — Latest Electron 45
+
+### New
+- **Up to date with Electron 45.3.1.** Prism now runs on the newest Electron 45 release (Chromium 156.0.8078.96), which brings the latest Chromium security and stability fixes.
+
+## 0.53.0 — Says when macOS is the slow part
+
+### New
+- **Prism tells you when macOS is slowing it down.** Sometimes macOS's font service stops working properly, and every app's windows and tabs start opening slowly. When Prism's window takes too long to draw at launch, it now says so and suggests restarting your Mac, which fixes it.
+
+## 0.52.0 — A guided Apple Passwords import
+
+### New
+- **Bring your Apple Passwords across in one go.** Settings → Passwords (and the Safari row under Imports) now has **Import from Apple Passwords…**. It opens the Passwords app, waits while you choose File → Export All Passwords, then finds the file you saved for you — no hunting through Downloads. Your logins go straight into Prism's encrypted vault.
+- **Prism clears up the readable copy.** The file you export from Apple holds every password in plain text. After the import, Prism offers to move that file to the Trash so it isn't left sitting on your Mac.
+- **A clearer import summary.** The confirmation now shows how many logins are new and how many will be updated, and names the file you're importing.
+
+### Fixes
+- **Imports wording.** The Apple Passwords section explains the import in plain terms and leads with the one button that does the whole thing.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.51.1 — A smarter Beam, hard reload and a faster, new Settings
+
+### New
+- **Beam finds what you mean.** Words match in any order, accents and Turkish letters don't matter ("sisli" finds Şişli), a typing slip still finds the page, and word initials work ("gd" for Google Docs). Sites you open often and lately come first.
+- **Beam learns.** When you pick the same result for the same letters, Beam puts it first next time, and after a couple of times Return opens it straight away. It forgets with your history, and never learns in Private.
+- **Beam opens instantly.** It is ready a few seconds after launch and whenever the window comes forward.
+- **Hard reload with ⌘⇧R.** Reloads the page and everything on it from the network, without the cache. Reader view moves to ⌥⌘R.
+- **A new Settings.** Each page opens with its icon and what it's for, settings sit in clean macOS-style cards with real macOS switches, and the selected page is highlighted in your accent colour.
+- **Better Settings search.** Results are grouped by page, show each setting's description and highlight what you typed. The sidebar keeps only the pages with results. Use ↑ ↓ and Return, ⌘F, or just start typing.
+
+### Fixes
+- **Settings opens instantly.** A fresh Settings window spent about 2 seconds looking up macOS fonts before it appeared. Prism now prepares Settings in the background after launch, does that work before you open it, and keeps it ready for 10 minutes after you close it.
+- **Settings search field.** On Liquid Glass the field showed a second box inside itself; it is one clean field now. The clear button no longer squeezes it, and the sidebar no longer goes blank while you search.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.51.0 — A smarter Beam, hard reload and a new Settings
+
+### New
+- **Beam finds what you mean.** Words match in any order, accents and Turkish letters don't matter ("sisli" finds Şişli), a typing slip still finds the page, and word initials work ("gd" for Google Docs). Sites you open often and lately come first.
+- **Beam learns.** When you pick the same result for the same letters, Beam puts it first next time, and after a couple of times Return opens it straight away. It forgets with your history, and never learns in Private.
+- **Beam opens instantly.** It is ready a few seconds after launch and whenever the window comes forward.
+- **Hard reload with ⌘⇧R.** Reloads the page and everything on it from the network, without the cache. Reader view moves to ⌥⌘R.
+- **A new Settings.** Each page opens with its icon and what it's for, settings sit in clean macOS-style cards with real macOS switches, and the selected page is highlighted in your accent colour.
+- **Better Settings search.** Results are grouped by page, show each setting's description and highlight what you typed. The sidebar keeps only the pages with results. Use ↑ ↓ and Return, ⌘F, or just start typing.
+
+### Fixes
+- **Settings search field.** The clear button no longer squeezes the field, and the sidebar no longer goes blank while you search.
+- **Settings opens faster.** The page draws at once instead of waiting for its data, and it stays ready for two minutes after closing.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.50.1 — Save passwords, on every Mac
+
+### New
+- **Prism saves your passwords.** An early 0.50.0 build reached some Macs without it. After you sign in, a Liquid Glass panel offers to save the login: change the username or password first, update a changed one, or choose Never for This Site. It works with sign-in buttons, Return and two-step sign-ins.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
 ## 0.50.0 — Right-click everywhere, tab groups and Moving from Arc
 
 ### New

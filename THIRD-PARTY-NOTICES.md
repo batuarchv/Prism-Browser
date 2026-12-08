@@ -6,3 +6,31 @@ Prism patches the extension preload to disable three development IPC logging bra
 Prism 0.14 includes the unmodified @ghostery/adblocker 2.18.2 engine (Mozilla Public License 2.0). Its compiled code and license are included in node_modules/@ghostery/adblocker. Corresponding upstream source is supplied in the source package at vendor-source/ghostery-adblocker-2.18.2.tar.gz and available at https://github.com/ghostery/adblocker/tree/v2.18.2. Transitive dependency licenses are retained in node_modules.
 
 EasyList and EasyPrivacy are by The EasyList authors (https://easylist.to/), distributed here under GPL-3.0-or-later. The full GPL text is in LICENSE. Original lists, their headers, source URLs, SHA-256 hashes and compiled representation are in assets/blocker. Compile with scripts/build-blocker.cjs. Licence: https://easylist.to/pages/licence.html. No list content is modified before compilation.
+
+Since 0.33, Prism Shield also compiles uBlock Origin's filter lists and resources (scriptlets and redirect stand-ins) by Raymond Hill and contributors (https://github.com/uBlockOrigin/uAssets, GPL-3.0), Peter Lowe's ad server list (https://pgl.yoyo.org/adservers/) and EasyList Cookie, all taken from Ghostery's mirror (https://github.com/ghostery/adblocker, packages/adblocker/assets). The lists are in assets/blocker/lists with their SHA-256 hashes in assets/blocker/manifest.json; `node scripts/build-blocker.cjs --fetch` refreshes them.
+
+Prism's engine is Electron (MIT) with Chromium (BSD-3-Clause and the licences listed in its notices). Since 0.34 each build carries the notices for its exact Electron and Chromium version in Prism.app/Contents/Resources: ELECTRON-LICENSE and LICENSES.chromium.html. These permissive licences are compatible with Prism's GPL-3.0; the engine keeps its own licences.
+
+## Classic bookmark icons (src/classic-icons/)
+
+Original logos of the named sites, downloaded from Wikimedia Commons and resized to 128 px. They are shown only as
+icons for bookmarks of those same sites, at the person's choice. The logos are trademarks of their owners; Prism is not
+affiliated with or endorsed by them.
+
+| File | Source on Wikimedia Commons | License |
+|---|---|---|
+| bird.png | File:Logo of Twitter.svg | Apache License 2.0 |
+| instagram-2016.png | File:Instagram logo 2016.svg | Public domain |
+| youtube-2013.png | File:YouTube play button rounded square (2013-2017).svg | Public domain |
+| facebook-f.png | File:Facebook F icon.svg | CC0 |
+| google-2010.png | File:Google Icon (2010-2015).svg | Public domain |
+| gmail-2013.png | File:Gmail Icon (2013-2020).svg | Public domain |
+| snoo.png | File:Snoo.svg | Public domain |
+| rainbow-apple.png | File:Apple Computer Logo rainbow.svg | Public domain |
+| wikipedia-w.png | File:Wikipedia "W" Square Black.svg | Public domain |
+| amazon.png | File:Amazon icon.svg | Public domain |
+| github.png | File:Octicons-mark-github.svg (GitHub Octicons) | MIT License |
+| discord-2015.png | File:Discord color D.svg | Public domain |
+| twitch-glitch.png | File:Twitch Glitch Logo Purple.svg | Public domain |
+| tumblr.png | File:Tumblr.svg | Public domain |
+| yahoo-2009.png | File:Yahoo! icon (2009-2013).svg | Public domain |
