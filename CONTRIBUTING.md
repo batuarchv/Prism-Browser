@@ -1,26 +1,41 @@
 # Contributing to Prism
 
-Thanks for taking an interest in Prism. It is an experimental macOS browser project; focused issues, careful bug reports, and small pull requests are welcome.
+Thanks for taking an interest in Prism. It's a personal browser project that changes often; focused issues, careful bug reports and small pull requests are welcome.
+
+## Reporting a bug
+
+Open an [issue](https://github.com/batuarchv/Prism-Browser/issues/new/choose) with the Prism version (Prism → About Prism), your macOS or Windows version, what you did and what happened. Leave out passwords, signed-in screenshots and personal browsing data.
+
+Security problems go privately to the maintainer; see [SECURITY.md](SECURITY.md).
 
 ## Development setup
 
-Use macOS on Apple Silicon, Node.js 22 or newer, pnpm, and Xcode Command Line Tools.
+Use macOS on Apple Silicon, Node.js 22 or newer and the Xcode Command Line Tools.
 
 ```sh
-pnpm install
-pnpm run prepare:extensions
-pnpm start
+npm install
+npm run prepare:extensions
+npm start
 ```
 
-When changing the AppKit bridge, rebuild it with `pnpm run build:native`. The optional Swift helper can be rebuilt with `pnpm run build:ai` when the macOS 26 SDK is available.
+- `npm test` runs the unit tests. Run them before opening a pull request.
+- `npm run smoke` runs the end-to-end checks in a throwaway profile. `PRISM_TEST_FLOW=<name>-flow.cjs npm run smoke` runs one flow from `test/`.
+- `npm run build:native` rebuilds the AppKit glass bridge; `npm run build:ai` rebuilds the optional Apple Intelligence helper when the macOS 26 SDK is available.
+- `npm run lint:ui` checks interface changes against `ui-policy.json`.
+
+Smoke tests and flows never touch your real Prism profile; don't point them at it.
 
 ## Pull requests
 
-- Explain the problem and the user-visible change.
-- Keep changes focused and update the README when behavior or limitations change.
-- Do not include browser profiles, credentials, local logs, personal browsing data, or screenshots containing signed-in content.
-- Never commit API keys, signing keys, certificates, or tokens.
+- Explain the problem and the user-visible change, with a screenshot for interface changes.
+- Keep changes focused. Add or update a test in `test/` when you change behaviour.
+- New interface text goes through `src/locales.js` in all six languages (English is fine as a placeholder in the others).
+- Update the README when features or limitations change. Release notes in `CHANGELOG.md` are written when a version is released.
+- Don't include browser profiles, credentials, local logs, personal browsing data, or screenshots with signed-in content.
+- Never commit API keys, signing keys, certificates or tokens.
 
 ## Scope
 
-Prism is currently an Apple Silicon macOS prototype. Extension compatibility is best effort. Changes should preserve Private session isolation, explicit user consent for credential filling, and Chromium's web security settings.
+Changes should preserve Private session isolation, explicit consent before filling credentials, and Chromium's web security settings. Extension compatibility is best effort. The Windows build keeps solid surfaces and leaves out Mac-only features; check `src/platform.js` before adding a Mac-only call.
+
+By contributing you agree that your contribution is licensed under the [GNU GPL v3](LICENSE).

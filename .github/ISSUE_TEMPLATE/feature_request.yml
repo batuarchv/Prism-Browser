@@ -1,0 +1,20 @@
+name: Feature request
+description: An idea that would make Prism better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: The problem or moment in your browsing this is about.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Prism help?
+  - type: textarea
+    id: elsewhere
+    attributes:
+      label: Seen it elsewhere?
+      description: Another browser or app that does this well.

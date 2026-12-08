@@ -27,3 +27,9 @@ reports/
 CLAUDE.md
 .claude/
 *.pem
+
+# Editors and other systems
+.vscode/
+.idea/
+Thumbs.db
+coverage/

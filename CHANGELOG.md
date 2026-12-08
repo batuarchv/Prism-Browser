@@ -917,7 +917,7 @@ Validation: two backend integration scenarios cover account isolation, persisten
 
 ## 0.21.4 — personal profile card
 
-Redesigned the local profile card with the user's current faceted Prism logo, a compact wordmark, a quiet theme-colored surface, restrained diagonal detail, name/email hierarchy and a separate creation-date footer. Supports light/dark palettes and long names/email addresses. Uses a small static image and CSS; no animation loop, extra renderer or AI-generated identity.
+Redesigned the local profile card with the current faceted Prism logo, a compact wordmark, a quiet theme-colored surface, restrained diagonal detail, name/email hierarchy and a separate creation-date footer. Supports light/dark palettes and long names/email addresses. Uses a small static image and CSS; no animation loop, extra renderer or AI-generated identity.
 
 Creation dates are now recorded on the first save of a new local profile and retained on edits. Existing profiles that lack a date remain explicitly undated (Not recorded), rather than assigning a false account creation date. This is a local Prism profile, not a verified cloud account. The existing name, email and theme remain editable; the date cannot be overwritten through the profile-save action.
 
@@ -931,7 +931,7 @@ Prism checks the local release feed before opening a browser window when Automat
 
 This is a single-Mac local beta channel, not internet distribution. Feed: ~/Library/Application Support/Prism Local Updates. The app pins an Ed25519 public key; the private publishing key is outside the source project and excluded from source archives. Manifests identify an Apple Silicon Prism version and archive hash/size. Installation checks the archive hash again after staging, validates codesign and bundle identity/version, and only replaces Prism.app in /Applications or ~/Applications. A failed swap/launch restores the old bundle. The previous app is retained in the transaction folder until the new app reaches its ready window. If a newly launched process crashes before readiness, the retained Previous.app is available for manual recovery; crash rollback is not automatic.
 
-Local signing is ad-hoc plus the pinned release signature, not Apple Developer ID/notarization. Internet update publishing remains unconfigured. Keep the local feed accessible on this Mac. Removing a release file prevents that update from installing but does not remove browsing data.
+Local signing is ad-hoc plus the pinned release signature, not Apple Developer ID/notarization. Internet update publishing remains unconfigured. Removing a release file prevents that update from installing but does not remove browsing data.
 
 ### Build workflow
 
@@ -996,7 +996,6 @@ API reference used: https://developers.openai.com/api/docs/guides/text
 - **Inspect:** right-click → Inspect Element, View → Inspect page, or Command+Option+I. Chromium's managed in-page dock provides HTML, CSS, Console, Network and its own dock/resize controls. It opens on demand and closes when switching tabs. The custom DevTools host was rejected after validation; the supported managed dock is used.
 - **Picture-in-picture:** View menu, page tools, or right-click a video. Uses the original native video player, without a duplicate browser tab or replaying the stream. Active PiP is protected from tab sleeping. A site's player/permissions can disallow PiP; the browser reports this instead of bypassing restrictions. Embedded players can be targeted from their video context menu.
 - **Local profile:** a compact business-card design with name, email and favorite theme. Saving applies the theme. Connections open existing Gmail/ChatGPT/Gemini web sessions or the local password/API settings; they do not authenticate or link accounts themselves. No extra background pages are created. Profile data is hidden in Private. Mobile sync is deferred by explicit user choice.
-- Whole-page and selected-text translation added to AI-ROADMAP.md, with reversible page changes and explicit provider/context choices planned.
 
 ### Validation
 
@@ -1004,15 +1003,13 @@ API reference used: https://developers.openai.com/api/docs/guides/text
 
 No real email account, password vault, cloud AI service or mobile device was used in these tests. No numeric RAM reduction claim is made: PiP avoids a second page, while the original media page must stay awake. Inspector memory is allocated only on demand.
 
-Package retains the icon resource copied from the user's latest build. Ad-hoc signed for Apple Silicon. Automatic update publishing remains unconfigured; the installed application is not replaced by this package.
+Package retains the icon resource from the previous build. Ad-hoc signed for Apple Silicon. Automatic update publishing remains unconfigured; the installed application is not replaced by this package.
 
 ## 0.19
 
 - Hidden sidebar now leaves matching 6px page gutters and aligns traffic lights with the toolbar. Fullscreen remains edge to edge.
 - Closing the active tab returns to the most recently selected surviving tab in the current space, including favorites.
 - Memory pressure release prioritizes heavier eligible renderer processes, discounts shared processes, and rechecks pressure between releases. Automatic batches allow four tabs; manual cleanup allows eight. Existing active/form/media/capture protections remain.
-- Preserve the icon resource from the user's latest outputs/Prism.app. No logo redesign.
-- AI-ROADMAP.md proposes GPT, Gemini and Siri features; these are not newly enabled.
 
 Validation: seven focused unit tests passed. Focused Electron checks passed for favorite-tab return, collapsed page bounds, traffic-light position and sidebar restoration. The renderer screenshot excludes native child views, so it is not a full composited-window visual check. RAM reduction varies with workload; no measured percentage is claimed. Automatic update publishing remains unconfigured.
 
@@ -1042,7 +1039,7 @@ Performance settings also offer **Release idle memory & disposable cache**, whic
 
 ### Validation and delivery
 
-74 unit checks are covered (the changed panel lifecycle test was updated and rerun). A focused GUI pass verifies live background updates, no additional native windows, five compact downloads, surface reuse/cleanup, real on-device automatic naming, the three-row Gmail fixture and active-page preservation during memory cleanup. The download and Gmail panels were visually reviewed. Earlier full smoke scripts still assume panels live in the main renderer and need migration before using them as a release gate; this build used the targeted suite requested by the user.
+74 unit checks are covered (the changed panel lifecycle test was updated and rerun). A focused GUI pass verifies live background updates, no additional native windows, five compact downloads, surface reuse/cleanup, real on-device automatic naming, the three-row Gmail fixture and active-page preservation during memory cleanup. The download and Gmail panels were visually reviewed. Earlier full smoke scripts still assume panels live in the main renderer and need migration before using them as a release gate; this build used a targeted suite.
 
 Apple Silicon ad-hoc-signed beta ZIP. Installed copies are not overwritten. Updater publishing remains disabled pending the separately deferred signing/feed setup.
 
@@ -1078,7 +1075,7 @@ Video fullscreen is allowed for the visible web page in normal and Private space
 - Full browser smoke suite, credentials regression and navigation/context-menu regression pass.
 - Focused GUI: account selection, card filling without CVC, encrypted storage, settings opening with no page capture or extra native window, download activity and real Apple Intelligence rename pass. Five Settings openings measured 1–12 ms to return; this is a local timing measurement, not a universal frame-rate claim.
 - Real playing-video fixture passes fullscreen sizing, Escape, tab switching and navigation. Folder editing was exercised through the actual UI.
-- OpenAI requests are mocked in tests; no API key or paid request was used. Siri voice invocation requires the user's Shortcut setup and was not voice-tested.
+- OpenAI requests are mocked in tests; no API key or paid request was used. Siri voice invocation requires a Shortcut set up in the Shortcuts app and was not voice-tested.
 - Auto-update publishing remains disabled as requested; signing/notarization and hosted feed configuration are still pending. The ZIP contains an ad-hoc signed Apple Silicon beta. Installed copies are not automatically replaced.
 - On-device naming requires macOS 26+, a supported Apple Intelligence Mac and downloaded/enabled models. General web compatibility and complete localization of detailed help remain ongoing beta work.
 
@@ -1115,7 +1112,7 @@ The welcome guide now includes an optional default-browser step, with a Make Pri
 
 Favorites, pinned tabs and bookmark rearrangements use short transform/opacity transitions. Drag sources gently fade and shrink; drop targets use a fine highlight. Structural animations are only computed when tab/bookmark order or grouping changes, limited to visible items, and released when finished. Both macOS Reduce Motion and Prism Reduce Motion suppress animations; there is no continuous animation timer.
 
-Includes the 0.15.1 separate Settings/Downloads windows and favorite address-bar behavior. Fixed initial loading of dynamically added Settings panes. The focused live-Electron regression check now passes for these features, onboarding, animation cleanup and reduced motion. 55 unit tests pass. System default changes were mocked/disabled in tests; the actual macOS confirmation flow has not been exercised to avoid changing the user's choice.
+Includes the 0.15.1 separate Settings/Downloads windows and favorite address-bar behavior. Fixed initial loading of dynamically added Settings panes. The focused live-Electron regression check now passes for these features, onboarding, animation cleanup and reduced motion. 55 unit tests pass. System default changes were mocked/disabled in tests; the actual macOS confirmation flow has not been exercised to avoid changing the default browser on the test Mac.
 
 Full live-Electron smoke suite passed, including the six-step welcome guide, extensions, downloads, password filling, sleeping/waking and Private isolation.
 
@@ -1225,7 +1222,7 @@ The Apple silicon app is locally ad-hoc signed and is not notarized. Native Appl
 - History with Command-Y or Settings → History. Records up to 2,000 distinct recent HTTP(S) URLs, removes URL credentials, supports search, opening, removing and clearing. Lists show up to 200 matching entries. Private never records or displays normal history.
 - Settings → Site permissions lists saved camera, microphone, location and notification choices. Requests require the active normal tab, a secure origin (or loopback), a main frame and a still-current navigation. Choices apply to the exact origin and are shared by Personal/Work. Reset returns to asking; reload the site to terminate existing access. Unknown permissions, cross-origin frame requests and all Private requests remain blocked. macOS can independently deny access; real camera/microphone and location delivery are not yet validated.
 
-This milestone does not add password editing, Apple Passwords synchronization, cross-browser cookie migration, back/forward session restoration, an updater or distribution signing/notarization. See the remaining sequence below in NEXT-IMPLEMENTATION.md.
+This milestone does not add password editing, Apple Passwords synchronization, cross-browser cookie migration, back/forward session restoration, an updater or distribution signing/notarization.
 
 ### Validation
 
@@ -1233,28 +1230,10 @@ This milestone does not add password editing, Apple Passwords synchronization, c
 
 The broader smoke suite stopped at favorite-thumbnail capture: Electron reported “Current display surface not available for capture” on this host. Full visual regression and live device permission use remain unverified; this is a review build. The packaged app is locally ad-hoc signed, not notarized.
 
-## 0.5 — Prism Electron 0.5 review
+## 0.5 — first Electron build
 
-Implementation source: `outputs/Prism`. The older `outputs/Prism-Source` folder is a historical export, not the live development folder. The pre-change source snapshot is `work/checkpoints/prism-electron-before-0.5.tar.gz`.
-
-### Delivered
-
-Electron 44.5.1 (current stable at verification), native Liquid Glass bridge, spaces, ephemeral Private sessions, explicit Private Zapret controller, conservative tab suspension, native-preview bookmark import, encrypted import backups/Undo, password form safety checks, theme editing/import/export, and a local Figma kit.
-
-The Zapret helper is not bundled: this Mac already has version 72.13 at `/opt/zapret/tpws/tpws`. On a Mac without that helper, Start Zapret is disabled. No privileged install, global service or root networking changes are made. Rules are intentionally a small fixed set; more complex per-site strategies need separate compatibility testing.
-
-### Validation
-
-`smoke-results.json` records Chromium integration checks including extensions, downloads, password handling, Private isolation, helper startup/failure, sidebar collapse and design controls. `test/reset.test.cjs` covers serialization, import rollback/undo, theme validation, CSV strictness and helper arguments. Existing parser, password, policy and settings tests continue to run.
-
-No real passwords are used in the test suite. No accounts are signed into. The profile used by the app remains `~/Library/Application Support/Prism Prototype`; tests use unique temporary profiles.
-
-### Remaining work
-
-- Your Figma layout and symbols are still to be designed and supplied. The plugin is a starter and export bridge, not an approved final design.
-- Validate user-selected real extensions; the local MV3 fixture does not establish full Chrome compatibility.
-- Test the selected Zapret strategy against the user's actual sites/network. TCP routing is implemented; complete DNS/WebRTC protection and anonymity are not claimed.
-- Native Keychain-to-Electron migration, live Arc sessions and cookie import need a separate reviewed migration. The current scoped import screens say exactly what is copied.
-- Import recovery is backup-based, not a fully atomic transaction across multiple stores. If a crash interrupts a final checkpoint update, preserve the encrypted checkpoint for recovery.
-- Run repeated matched Arc/Prism memory and energy workloads before claiming RAM improvements. Current tests show page renderer release and restore behavior only.
-- Developer ID signing, notarization and automatic updates remain distribution work.
+- Prism moves to Electron and Chromium, with a native Liquid Glass bridge for macOS.
+- Spaces, plus a Private space whose session is wiped when you end it.
+- Optional censorship bypass in Private through an installed Zapret `tpws` helper. Nothing is installed with root rights and no system networking is changed.
+- Sleeping tabs, bookmark import with a preview, encrypted import backups with Undo, password form safety checks, and theme editing with import and export.
+- Apple Silicon only, ad-hoc signed and not notarized.
