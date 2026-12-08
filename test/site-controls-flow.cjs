@@ -1,4 +1,4 @@
-// 0.28 site controls in the running app (smoke profile, local page): a permission row appears only after the site
+// 0.28 site controls in the running app (smoke profile, local page): camera and microphone are always listed (0.58); other rows appear only after the site
 // asks; Allow/Ask/Block per site; per-site zoom survives a reload; Erase hides similar elements (⌥-click), stays hidden
 // after a reload and Restore brings them back; the popover renders under the site icon.
 const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
@@ -11,7 +11,12 @@ exports.run=async({win,action,makeTab,selectTab,settings,toolWindows})=>{
  const loaded=async t=>{await eventually(()=>!t.loading&&t.view?.webContents.getURL(),'page load');await delay(400);};
  try{
   const t=makeTab(site+'/');selectTab(t.id);await loaded(t);const wc=t.view.webContents;
-  assert.deepEqual((await action('site-info')).permissions,[],'no permission rows before the site asks');
+  assert.deepEqual((await action('site-info')).permissions,[{permission:'camera',decision:'ask'},{permission:'microphone',decision:'ask'}],'only camera and microphone before the site asks');
+  // 0.58 (Google Meet): before any decision the page must not read camera/microphone as "denied", or it never asks.
+  const state=name=>wc.executeJavaScript(`navigator.permissions.query({name:'${name}'}).then(s=>s.state)`,true);
+  assert.equal(await state('camera'),'granted','camera not reported as blocked');assert.equal(await state('microphone'),'granted');
+  await action('site-permission',{permission:'camera',decision:'block'});assert.equal(await state('camera'),'denied','blocked camera reads denied');assert.equal(await state('microphone'),'granted');
+  await action('site-permission',{permission:'camera',decision:'ask'});assert.equal(await state('camera'),'granted');
   await wc.executeJavaScript('Notification.requestPermission()',true);
   await eventually(async()=>(await action('site-info')).permissions.some(p=>p.permission==='notifications'),'row appears after the site asks');
   let info=await action('site-permission',{permission:'notifications',decision:'allow'});assert.equal(info.permissions.find(p=>p.permission==='notifications').decision,'allow');
@@ -41,6 +46,6 @@ exports.run=async({win,action,makeTab,selectTab,settings,toolWindows})=>{
   await win.webContents.executeJavaScript(`openPanel('quick-site')`);await eventually(async()=>toolWindows.visible()&&toolWindows.section()==='quick-site'&&!toolWindows.get().webContents.isLoading()&&await toolWindows.get().webContents.executeJavaScript(`document.querySelectorAll('[data-pane=site] .site-row').length>=3`),'popover rendered');
   await delay(500);const dir=path.resolve(__dirname,'../reports/'+require('../package.json').version);fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'site-controls.png'),(await toolWindows.get().webContents.capturePage()).toPNG());
   await action('site-permissions-reset');await win.webContents.executeJavaScript('closePanel()');
-  return ['permission row appears after the site asks','Picture in Picture shown after use, blockable','per-site permission decision','per-site zoom kept after reload','erase similar elements, kept after reload, restored','site controls popover'];
+  return ['camera and microphone always listed, not reported blocked before asking (Meet)','permission row appears after the site asks','Picture in Picture shown after use, blockable','per-site permission decision','per-site zoom kept after reload','erase similar elements, kept after reload, restored','site controls popover'];
  }finally{server.close();}
 };

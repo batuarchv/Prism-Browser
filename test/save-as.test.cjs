@@ -5,11 +5,19 @@ test('Save Link As marks only that address to ask where to save, once',()=>{cons
  assert.deepEqual(calls,['https://example.com/file.zip']);assert.equal(saveAs.take(['https://other.example/x']),false);
  assert.equal(saveAs.take(['https://example.com/file.zip','https://cdn.example.com/file.zip']),true);assert.equal(saveAs.take(['https://example.com/file.zip']),false);});
 test('a mark expires after a minute',()=>{saveAs.askNext('https://a.example/1',0);assert.equal(saveAs.take(['https://a.example/1'],61000),false);});
-test('sign-in fields get Fill Password with saved account names; other fields do not',()=>{const calls=[],wc={isDestroyed:()=>false,focus(){},insertText:t=>calls.push(['insert',t]),navigationHistory:{canGoBack:()=>false,canGoForward:()=>false}};
+test('AutoFill submenu: passwords on sign-in fields, cards and contacts on form fields, never card numbers',()=>{const calls=[],wc={isDestroyed:()=>false,focus(){},insertText:t=>calls.push(['insert',t]),navigationHistory:{canGoBack:()=>false,canGoForward:()=>false}};
  const passwords={accounts:()=>[{origin:'https://a.example',username:'batu'}],fill:a=>calls.push(['fill',a.username]),open:()=>calls.push('open')};
- const menu=params=>pageMenu({wc,params:{isEditable:true,editFlags:{},...params},clipboard:{writeText(){}},openTab(){},passwords});
- const fill=menu({inputFieldType:'password',formControlType:'input-password'}).find(i=>i.label==='Fill Password');assert.ok(fill);
+ const autofill={cards:()=>[{id:'c1',label:'Visa •••• 1111',sublabel:'Batu · 08/29'},{id:'c2',label:'Mastercard •••• 4444',expired:true}],contacts:()=>[{id:'a1',label:'Batu',detail:'Istanbul'}],fillCard:id=>calls.push(['card',id]),fillContact:id=>calls.push(['contact',id]),open:pane=>calls.push(['open',pane]),myCard:null};
+ const menu=(params,extra={})=>pageMenu({wc,params:{isEditable:true,editFlags:{},...params},clipboard:{writeText(){}},openTab(){},passwords,autofill,...extra});
+ const section=(items,name)=>items.find(i=>i.label==='AutoFill')?.submenu.find(i=>i.label===name);
+ const fill=section(menu({inputFieldType:'password',formControlType:'input-password'}),'Passwords');assert.ok(fill);
  fill.submenu.find(i=>i.label==='batu').click();fill.submenu.find(i=>i.label==='Suggest Strong Password').click();fill.submenu.find(i=>i.label==='Passwords…').click();
  assert.deepEqual(calls[0],['fill','batu']);assert.match(calls[1][1],/^[a-zA-Z2-9]{6}-[a-zA-Z2-9]{6}-[a-zA-Z2-9]{6}$/);assert.equal(calls[2],'open');
- assert.ok(menu({formControlType:'input-email'}).some(i=>i.label==='Fill Password'));assert.ok(!menu({formControlType:'text-area'}).some(i=>i.label==='Fill Password'));
- assert.ok(!pageMenu({wc,params:{isEditable:true,inputFieldType:'password',editFlags:{}},clipboard:{writeText(){}},openTab(){}}).some(i=>i.label==='Fill Password'));});
+ // Password fields offer passwords only; a card or contact is never offered in a password box.
+ assert.equal(section(menu({inputFieldType:'password',formControlType:'input-password'}),'Credit Cards'),undefined);
+ const cards=section(menu({formControlType:'input-text'}),'Credit Cards');assert.equal(cards.submenu[0].label,'Visa •••• 1111');assert.equal(cards.submenu[1].enabled,false);cards.submenu[0].click();assert.deepEqual(calls.at(-1),['card','c1']);
+ assert(!JSON.stringify(menu({formControlType:'input-text'}).map(i=>({label:i.label,submenu:i.submenu}))).match(/\d{12}/));
+ section(menu({formControlType:'input-email'}),'Contact').submenu[0].click();assert.deepEqual(calls.at(-1),['contact','a1']);
+ assert.ok(section(menu({formControlType:'text-area'}),'Contact'));assert.equal(section(menu({formControlType:'text-area'}),'Passwords'),undefined);
+ assert.ok(!menu({formControlType:'input-text'},{passwords:null,autofill:null}).some(i=>i.label==='AutoFill'));
+ assert.ok(!pageMenu({wc,params:{isEditable:true,inputFieldType:'password',editFlags:{}},clipboard:{writeText(){}},openTab(){}}).some(i=>i.label==='AutoFill'));});

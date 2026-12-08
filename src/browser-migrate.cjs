@@ -51,11 +51,12 @@ function chromiumProfiles(root){
  let dirs=[];try{dirs=fs.readdirSync(root,{withFileTypes:true}).filter(e=>e.isDirectory()&&/^(Default|Profile \d+)$/.test(e.name)).map(e=>e.name);}catch{}
  return dirs.sort((a,b)=>a==='Default'?-1:b==='Default'?1:Number(a.slice(8))-Number(b.slice(8))).slice(0,12).map(dir=>{
   const base=path.join(root,dir);
-  return {id:dir,name:String(names[dir]?.name||dir).slice(0,80),bookmarks:exists(path.join(base,'Bookmarks')),passwords:exists(path.join(base,'Login Data')),history:exists(path.join(base,'History'))};
- }).filter(p=>p.bookmarks||p.passwords||p.history).concat(dirs.length?[]:rootProfile(root));
+  const wallet=exists(path.join(base,'Web Data'));
+  return {id:dir,name:String(names[dir]?.name||dir).slice(0,80),bookmarks:exists(path.join(base,'Bookmarks')),passwords:exists(path.join(base,'Login Data')),history:exists(path.join(base,'History')),cards:wallet,addresses:wallet};
+ }).filter(p=>p.bookmarks||p.passwords||p.history||p.cards).concat(dirs.length?[]:rootProfile(root));
 }
 // Opera's single profile lives in the data folder itself; it is listed as profile '.'.
-function rootProfile(root){const has=file=>exists(path.join(root,file));const p={id:'.',name:'Default',bookmarks:has('Bookmarks'),passwords:has('Login Data'),history:has('History')};return p.bookmarks||p.passwords||p.history?[p]:[];}
+function rootProfile(root){const has=file=>exists(path.join(root,file));const p={id:'.',name:'Default',bookmarks:has('Bookmarks'),passwords:has('Login Data'),history:has('History'),cards:has('Web Data'),addresses:has('Web Data')};return p.bookmarks||p.passwords||p.history||p.cards?[p]:[];}
 
 // /Applications/Safari.app is a link into the system's Cryptex volume; its icon comes from the real bundle.
 const safariApp=()=>{try{return fs.realpathSync('/Applications/Safari.app');}catch{return '/Applications/Safari.app';}};
@@ -74,7 +75,7 @@ function detect({home=os.homedir(),applications=['/Applications',path.join(home,
  if(exists(safari)||app('Safari.app')||exists('/Applications/Safari.app')){
   // Without Full Disk Access macOS refuses to let any app read ~/Library/Safari.
   let access=true;try{fs.readdirSync(safari);}catch(error){access=error.code==='ENOENT'?true:false;}
-  found.push({id:'safari',name:'Safari',app:safariApp(),needsAccess:!access,profiles:[{id:'Default',name:'Safari',bookmarks:!access||exists(path.join(safari,'Bookmarks.plist')),history:!access||exists(path.join(safari,'History.db')),passwords:false}]});
+  found.push({id:'safari',name:'Safari',app:safariApp(),needsAccess:!access,profiles:[{id:'Default',name:'Safari',bookmarks:!access||exists(path.join(safari,'Bookmarks.plist')),history:!access||exists(path.join(safari,'History.db')),passwords:false,cards:false,addresses:false}]});
  }
  // Browsers Prism can import from that have no data here: listed so people see what's supported (0.47.1).
  Object.defineProperty(found,'missing',{value:missing});
@@ -131,7 +132,7 @@ function cleanHistory(rows){
 
 // Reads one profile. Logins stay encrypted here; decrypt them with decryptLogins() once the person has confirmed.
 async function collect({browser,profile='Default',kinds={bookmarks:true,passwords:true,history:true},home=os.homedir()}){
- const out={bookmarks:[],history:[],logins:[],skipped:0};
+ const out={bookmarks:[],history:[],logins:[],cards:[],addresses:[],skipped:0};
  if(browser==='safari'){
   const root=path.join(home,'Library','Safari');
   try{
@@ -149,7 +150,48 @@ async function collect({browser,profile='Default',kinds={bookmarks:true,password
  }
  if(kinds.history)try{out.history=cleanHistory(await withCopy(path.join(dir,'History'),chromiumHistory)||[]);}catch{}
  if(kinds.passwords)out.logins=await withCopy(path.join(dir,'Login Data'),db=>db.prepare('SELECT origin_url,username_value,password_value FROM logins WHERE blacklisted_by_user=0').all())||[];
+ // 0.56: payment cards (numbers stay encrypted until decryptCards) and contact cards from the profile's Web Data.
+ if(kinds.cards||kinds.addresses)try{await withCopy(path.join(dir,'Web Data'),db=>{if(kinds.cards)out.cards=webDataCards(db);if(kinds.addresses)out.addresses=webDataAddresses(db);});}catch{}
  return out;
+}
+
+// Chromium's Web Data across versions. Only local cards are read: Google Pay cards (masked_credit_cards) hold the
+// last four digits only. Columns are checked first because they changed over the years.
+const tables=db=>new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(r=>r.name));
+const columns=(db,table)=>new Set(db.prepare('PRAGMA table_info("'+table.replace(/"/g,'')+'")').all().map(r=>r.name));
+function webDataCards(db){
+ if(!tables(db).has('credit_cards'))return [];const cols=columns(db,'credit_cards');if(!cols.has('card_number_encrypted'))return [];
+ const pick=name=>cols.has(name)?name:'NULL AS '+name;
+ return db.prepare('SELECT '+['name_on_card','expiration_month','expiration_year','card_number_encrypted',pick('nickname'),pick('use_date')].join(',')+' FROM credit_cards LIMIT 200').all();
+}
+// Address field types (Chromium's FieldType ids) for the token tables of Chrome 114 and later.
+const TOKEN={3:'given',5:'family',7:'name',9:'email',14:'phone',30:'line1',31:'line2',80:'line3',33:'city',34:'state',35:'postalCode',36:'country',60:'organization',77:'street',79:'district'};
+function webDataAddresses(db){
+ const have=tables(db),out=[];
+ // Chrome 123+: addresses + address_type_tokens. 114–122: local_addresses (+ _type_tokens) and contact_info.
+ for(const [main,tokens] of [['addresses','address_type_tokens'],['local_addresses','local_addresses_type_tokens'],['contact_info','contact_info_type_tokens']]){
+  if(!have.has(main)||!have.has(tokens))continue;
+  const rows=new Map();for(const {guid} of db.prepare('SELECT guid FROM "'+main+'" LIMIT 200').all())rows.set(guid,{});
+  for(const t of db.prepare('SELECT guid,type,value FROM "'+tokens+'"').all()){const row=rows.get(t.guid),key=TOKEN[t.type];if(row&&key&&t.value&&!row[key])row[key]=String(t.value);}
+  for(const row of rows.values())out.push(tokenAddress(row));
+  if(out.length)return out;
+ }
+ // Up to Chrome 113: autofill_profiles with names, emails and phones in their own tables.
+ if(have.has('autofill_profiles')){const cols=columns(db,'autofill_profiles');const pick=name=>cols.has(name)?name:'NULL AS '+name;
+  const one=(table,col,guid)=>{if(!have.has(table))return '';try{return db.prepare('SELECT '+col+' AS v FROM "'+table+'" WHERE guid=? LIMIT 1').get(guid)?.v||'';}catch{return '';}};
+  for(const r of db.prepare('SELECT guid,'+['company_name','street_address','dependent_locality','city','state','zipcode','country_code'].map(pick).join(',')+' FROM autofill_profiles LIMIT 200').all())
+   out.push({name:one('autofill_profile_names','full_name',r.guid)||[one('autofill_profile_names','first_name',r.guid),one('autofill_profile_names','last_name',r.guid)].filter(Boolean).join(' '),email:one('autofill_profile_emails','email',r.guid),phone:one('autofill_profile_phones','number',r.guid),organization:r.company_name,street:r.street_address,district:r.dependent_locality,city:r.city,state:r.state,postalCode:r.zipcode,country:r.country_code});}
+ return out;
+}
+function tokenAddress(t){return {name:t.name||[t.given,t.family].filter(Boolean).join(' '),given:t.given,family:t.family,email:t.email,phone:t.phone,organization:t.organization,street:t.street||[t.line1,t.line2,t.line3].filter(Boolean).join('\n'),district:t.district,city:t.city,state:t.state,postalCode:t.postalCode,country:t.country};}
+// Card numbers use the same v10 encryption as passwords. A wrong key gives digits that fail the Luhn check, so the
+// card is skipped rather than saved wrong (wallet.mergeCards validates).
+function decryptCards(rows,key){
+ const cards=[];let skipped=0;
+ for(const row of rows){try{const raw=row.card_number_encrypted;const buf=Buffer.isBuffer(raw)?raw:Buffer.from(raw||[]);
+  const number=buf.subarray(0,3).toString('latin1')==='v10'?decryptV10(buf,key):buf.toString('utf8');
+  cards.push({name:row.name_on_card||'',number:(String(number).match(/(\d[\d -]{10,22}\d)$/)?.[1]||'').replace(/\D/g,''),month:Number(row.expiration_month),year:Number(row.expiration_year),nickname:row.nickname||''});}catch{skipped++;}}
+ return {cards,skipped};
 }
 
 // The browser's Keychain key ("Chrome Safe Storage" etc.). macOS asks the person before handing it over.
@@ -174,4 +216,4 @@ function mergeHistory(current,incoming,limit=HISTORY_LIMIT){
  const merged=[...map.values()].sort((a,b)=>b.visitedAt-a.visitedAt).slice(0,limit);const known=new Set(current.map(r=>r.url));
  return {history:merged,added:merged.filter(r=>!known.has(r.url)).length};
 }
-module.exports={CHROMIUM,rootOf,detect,collect,keychainKey,decryptLogins,addCredentials,mergeHistory,parseBinaryPlist,safariBookmarks,chromeTime,safariTime};
+module.exports={decryptCards,webDataCards,webDataAddresses,CHROMIUM,rootOf,detect,collect,keychainKey,decryptLogins,addCredentials,mergeHistory,parseBinaryPlist,safariBookmarks,chromeTime,safariTime};

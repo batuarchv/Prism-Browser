@@ -6,7 +6,10 @@ const p=passwords[0],scope=p?.form||(focused instanceof HTMLInputElement?focused
 const explicit=[...scope.querySelectorAll('input[autocomplete=username]')].filter(visible);
 const preferred=explicit.length?explicit:[...scope.querySelectorAll('input[type=email]')].filter(visible);
 const other=[...scope.querySelectorAll('input[type=text],input:not([type])')].filter(visible);
-const users=preferred.length?preferred:other;if(users.length>1)return null;const u=users[0];
+let users=preferred.length?preferred:other;
+// 0.60: with several text fields, the one the person clicked wins; otherwise it stays ambiguous and nothing fills.
+if(users.length>1&&focused instanceof HTMLInputElement&&users.includes(focused))users=[focused];
+if(users.length>1)return null;const u=users[0];
 if(!p&&!u)return null;if((p?.form||u?.form)&&new URL((p?.form||u?.form).action||location.href,location.href).origin!==location.origin)return null;`;
 const captureScript=`(()=>{if(location.protocol!=='https:')return null;${fields}if(!p?.value)return null;return {origin:location.origin,username:u?.value||'',password:p.value};})()`;
 function fillScript(entry){return `(()=>{if(location.origin!==${JSON.stringify(entry.origin)})return null;${fields}

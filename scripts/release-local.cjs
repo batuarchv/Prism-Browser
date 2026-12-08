@@ -7,6 +7,8 @@ run(process.execPath,['scripts/changelog.cjs']);
 run(process.execPath,['scripts/package.cjs'],{env:{...process.env,PRISM_PACKAGE_OUT:stage}});
 // With a Developer ID certificate in the keychain the app is signed, notarized and stapled (scripts/sign-mac.cjs);
 // without one it stays ad-hoc signed, and macOS warns on first open.
+// Widevine VMP signature first (0.54.0): Apple's code signature must come after it (scripts/vmp-sign.cjs).
+require('./vmp-sign.cjs').sign(path.join(stage,'Prism-darwin-arm64'));
 const bundle=path.join(stage,'Prism-darwin-arm64/Prism.app'),identity=mac.identity();run('/usr/bin/xattr',['-cr',bundle]);
 if(identity)await mac.signApp(bundle,identity);else{console.warn('No Developer ID certificate found: ad-hoc signing (not notarized).');run('/usr/bin/codesign',['--force','--deep','--sign','-',bundle]);run('/usr/bin/codesign',['--verify','--deep','--strict',bundle]);}
 const version=require('../package.json').version,archive=path.resolve(root,'../Prism-Electron-'+version+'.zip');run('/usr/bin/ditto',['-c','-k','--norsrc','--noextattr','--keepParent',bundle,archive]);run(process.execPath,['scripts/publish-local.cjs']);

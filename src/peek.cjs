@@ -52,7 +52,7 @@ function createPeek({BrowserWindow,WebContentsView,screen,parent,pageArea,webPre
   const keys=(event,input)=>{if(input.type!=='keyDown')return;const k=String(input.key||'').toLowerCase(),nav=wc.navigationHistory;let done=true;
    if(input.key==='Escape'&&!input.meta&&l.kind==='peek')close(l);else if(input.meta&&input.key==='Enter')promote(l);
    else if(input.meta&&!input.shift&&k==='l'){win.webContents.focus();surfaces.send(win.webContents,{focusAddress:true});}
-   else if(input.meta&&!input.shift&&k==='w')close(l);else if(input.meta&&!input.shift&&k==='r')wc.reload();
+   else if(input.meta&&!input.shift&&k==='w')close(l);else if(input.meta&&!input.shift&&k==='r')wc.reload();else if(input.meta&&input.shift&&k==='r')wc.reloadIgnoringCache();
    else if(input.meta&&input.key==='[')nav.canGoBack()&&nav.goBack();else if(input.meta&&input.key===']')nav.canGoForward()&&nav.goForward();
    else if(input.meta&&input.shift&&k==='c'){const url=wc.getURL();if(/^https?:/.test(url))copy(cleanLink(url)||url);}
    else done=false;if(done)event.preventDefault();};

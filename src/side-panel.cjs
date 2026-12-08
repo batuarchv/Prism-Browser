@@ -4,7 +4,7 @@ const {WebContentsView}=require('electron');
 const {createSidePanelState}=require('./side-panel-state.cjs');
 const HEADER=34,GAP=6;
 
-function createSidePanels({ses,window,settings,saveSettings,emit,layout,activeTabId,router}){
+function createSidePanels({ses,onInput,window,settings,saveSettings,emit,layout,activeTabId,router}){
  const state=createSidePanelState(settings.sidePanels||{}),views=new Map();let current=null,resizing=null;
  const persist=()=>{settings.sidePanels=state.serialize();saveSettings();};
  const manifestDefault=e=>{const p=e?.manifest?.side_panel?.default_path;state.setDefault(e.id,p);};
@@ -17,11 +17,15 @@ function createSidePanels({ses,window,settings,saveSettings,emit,layout,activeTa
  function viewFor(r){
   const e=loaded(r.extensionId);if(!e)return null;const url=new URL(r.path,e.url.endsWith('/')?e.url:e.url+'/');if(url.protocol!=='chrome-extension:'||url.hostname!==e.id)return null;
   let view=views.get(r.key);
-  if(!view){view=new WebContentsView({webPreferences:{session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,allowRunningInsecureContent:false}});view.setBorderRadius(10);view.setVisible(false);views.set(r.key,view);window().contentView.addChildView(view);
+  if(!view){// Preloads also run in the panel's subframes (still sandboxed, no Node): Claude's panel is claude.ai in an iframe,
+   // which needs Prism's externally_connectable bridge (external-messaging-preload.cjs) to reach its extension.
+   view=new WebContentsView({webPreferences:{session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInSubFrames:true,webSecurity:true,allowRunningInsecureContent:false}});view.setBorderRadius(10);view.setVisible(false);views.set(r.key,view);window().contentView.addChildView(view);
    const wc=view.webContents;
    // Links from the panel open as tabs; the panel itself never leaves its extension.
    wc.setWindowOpenHandler(({url})=>{if(/^https?:\/\//i.test(url))openTab?.(url);return {action:'deny'};});
    wc.on('will-navigate',(event,destination)=>{if(!destination.startsWith('chrome-extension://'+e.id+'/'))event.preventDefault();});
+   // Extension shortcuts work while the panel has focus too (Claude's ⌘E closes its own panel).
+   wc.on('before-input-event',(event,input)=>{if(onInput?.(input))event.preventDefault();});
    wc.on('render-process-gone',()=>{if(views.get(r.key)!==view)return;views.delete(r.key);try{window()?.contentView.removeChildView(view);}catch{}refresh();});}
   if(view._prismURL!==url.href){view._prismURL=url.href;view.webContents.loadURL(url.href).catch(()=>{});}
   return view;
@@ -60,6 +64,8 @@ function createSidePanels({ses,window,settings,saveSettings,emit,layout,activeTa
   forgetTab:tabId=>{state.forgetTab(tabId);for(const [key,view] of views)if(key.endsWith('|tab:'+tabId)){try{window()?.contentView.removeChildView(view);}catch{}if(!view.webContents.isDestroyed())view.webContents.close();views.delete(key);}},
   snapshot:()=>current?{id:current.extensionId,width:resizing??state.width(current.extensionId),top,header:HEADER}:null,
   webContents:()=>current?.view.webContents||null,
+  // Open panel pages, for chrome.runtime.getContexts (extension-apis.cjs).
+  contexts:()=>[...views.values()].map(v=>v.webContents).filter(wc=>!wc.isDestroyed()),
   destroy:()=>{dropViews(null);current=null;}};
 }
 module.exports={createSidePanels,HEADER,GAP};

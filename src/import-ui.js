@@ -3,26 +3,28 @@
 // button shows a single macOS confirmation in the main process (browser-migrate.cjs does the reading).
 (() => {
  const t=key=>window.prismLocale?.t?.(key)??key;
- const kinds=[['bookmarks','Bookmarks','star'],['passwords','Passwords','key'],['history','History','history']];
+ const kinds=[['bookmarks','Bookmarks','star'],['passwords','Passwords','key'],['cards','Cards & contacts','card'],['history','History','history']];
  const picks=new Map();let busy=false;
  const el=(tag,props={},...children)=>{const node=Object.assign(document.createElement(tag),props);node.append(...children);return node;};
  // One row per browser (0.47.2): icon, name, what to bring over as small check toggles, and Import on the right.
  function card(source,container){
-  const pick=picks.get(source.id)||{profile:source.profiles[0].id,bookmarks:true,passwords:true,history:true};picks.set(source.id,pick);
+  const pick=picks.get(source.id)||{profile:source.profiles[0].id,bookmarks:true,passwords:true,cards:true,history:true};picks.set(source.id,pick);
   // "All profiles" (0.47) merges every profile into Prism: each kind is offered if any profile has it.
-  const all={id:'*',name:t('All profiles'),bookmarks:source.profiles.some(p=>p.bookmarks),passwords:source.profiles.some(p=>p.passwords),history:source.profiles.some(p=>p.history)};
+  const all={id:'*',name:t('All profiles'),bookmarks:source.profiles.some(p=>p.bookmarks),passwords:source.profiles.some(p=>p.passwords),history:source.profiles.some(p=>p.history),cards:source.profiles.some(p=>p.cards)};
   const profile=()=>pick.profile==='*'?all:source.profiles.find(p=>p.id===pick.profile)||source.profiles[0];
   const art=source.icon?el('img',{className:'import-app',src:source.icon,alt:''}):el('span',{className:'import-app'},icon('folder'));
   const title=el('div',{className:'import-title'},el('h3',{textContent:source.name}));
   if(source.profiles.length>1){const select=el('select',{className:'import-profile'});select.setAttribute('aria-label',t('Profile')+' · '+source.name);for(const p of source.profiles)select.append(el('option',{value:p.id,textContent:p.name}));select.append(el('option',{value:'*',textContent:t('All profiles (merge)')}));select.value=pick.profile;select.onchange=()=>{pick.profile=select.value;sync();};title.append(select);}
   const group=el('div',{className:'import-kinds'});group.setAttribute('role','group');group.setAttribute('aria-label',t('What to import'));
-  const toggles=kinds.filter(([kind])=>kind!=='passwords'||source.id!=='safari').map(([kind,label])=>{const button=el('button',{type:'button',className:'import-kind'},el('span',{className:'import-check'},icon('check')),el('span',{textContent:t(label)}));button.dataset.kind=kind;button.onclick=()=>{pick[kind]=!pick[kind];sync();};group.append(button);return button;});
+  const toggles=kinds.filter(([kind])=>!['passwords','cards'].includes(kind)||source.id!=='safari').map(([kind,label])=>{const button=el('button',{type:'button',className:'import-kind'},el('span',{className:'import-check'},icon('check')),el('span',{textContent:t(label)}));button.dataset.kind=kind;button.onclick=()=>{pick[kind]=!pick[kind];sync();};group.append(button);return button;});
   const go=el('button',{type:'button',className:'import-go',textContent:t('Import')});
   const status=el('p',{className:'import-status'});status.setAttribute('role','status');
   const root=el('div',{className:'import-source'},art,el('div',{className:'import-main'},title,group),go,status);root.dataset.browser=source.id;
   if(source.needsAccess){const access=el('button',{type:'button',className:'import-link',textContent:t('Allow Full Disk Access…')});access.onclick=()=>act('import-disk-access');root.append(el('p',{className:'import-note'},el('span',{textContent:t('Prism needs Full Disk Access to read Safari’s bookmarks and history.')+' '}),access));}
-  // Safari's passwords are in iCloud Keychain, which only the Passwords app can export.
-  if(source.id==='safari'){const open=el('button',{type:'button',className:'import-link',textContent:t('Open Passwords')}),file=el('button',{type:'button',className:'import-link',textContent:t('Choose exported file…')});open.onclick=()=>act('apple-passwords');file.onclick=()=>act('import-passwords');root.append(el('p',{className:'import-note'},el('span',{textContent:t('Passwords come from the Passwords app: File → Export All Passwords.')+' '}),open,file));}
+  // Safari's passwords are in iCloud Keychain, which only the Passwords app can export. The guided button opens the
+  // Passwords app, finds the file you export, imports it, and offers to delete that readable copy afterwards.
+  if(source.id==='safari')root.append(el('p',{className:'import-note',textContent:t('Safari keeps cards in iCloud Keychain, which other apps can’t read. Add them in Settings → AutoFill.')}));
+  if(source.id==='safari'){const guided=el('button',{type:'button',className:'import-link',textContent:t('Import from Apple Passwords…')}),file=el('button',{type:'button',className:'import-link',textContent:t('Choose exported file…')});guided.onclick=()=>act('import-apple-passwords');file.onclick=()=>act('import-passwords');root.append(el('p',{className:'import-note'},el('span',{textContent:t('Passwords live in Apple’s Passwords app, not Safari.')+' '}),guided,file));}
   function sync(){
    const p=profile();let any=false;
    for(const button of toggles){const kind=button.dataset.kind,available=p[kind]&&!(kind==='history'&&source.historyOff);button.disabled=busy||!available;const on=available&&pick[kind];button.setAttribute('aria-pressed',String(on));if(on)any=true;button.title=kind==='history'&&source.historyOff?t('History is off because Prism keeps no history right now.'):!p[kind]?t('Nothing to import'):'';}
@@ -33,7 +35,7 @@
    busy=true;refreshAll();status.textContent=t('Importing…');
    try{const p=profile(),targets=p.id==='*'?source.profiles:[p],messages=[];
     for(const [i,target] of targets.entries()){if(targets.length>1)status.textContent=t('Importing {name}…').replace('{name}',target.name)+' ('+(i+1)+'/'+targets.length+')';
-     const result=await act('import-browser',{browser:source.id,profile:target.id,bookmarks:pick.bookmarks&&target.bookmarks,passwords:pick.passwords&&target.passwords,history:pick.history&&target.history});
+     const result=await act('import-browser',{browser:source.id,profile:target.id,bookmarks:pick.bookmarks&&target.bookmarks,passwords:pick.passwords&&target.passwords,history:pick.history&&target.history,cards:!!(pick.cards&&target.cards)});
      if(result?.needsAccess){source.needsAccess=true;render(container);return;}if(result?.error){messages.push((targets.length>1?target.name+': ':'')+result.error);if(targets.length===1)break;continue;}if(result?.message)messages.push((targets.length>1?target.name+': ':'')+result.message);}
     status.textContent=messages.join(' · ');}
    finally{busy=false;refreshAll();}

@@ -20,11 +20,55 @@ const {ipcRenderer}=require('electron');
  addEventListener('click',event=>{const b=event.target?.closest?.('button,input[type="submit"],input[type="button"],[role="button"]');if(!b||b.type==='reset')return;const scope=scopeOf(b);if(!scope.querySelector('input[type="password"],input[autocomplete~="username"],input[type="email"]'))return;
   // Outside a form, only a button that reads like signing in or going on counts (not "show password" and such).
   if(scope===document&&!/sign|log|continue|next|submit|giriş|devam|ileri|oturum|connex|entrar|iniciar|weiter|увійти|далі/i.test((b.textContent||b.value||b.getAttribute('aria-label')||'').trim()))return;capture(scope,event.isTrusted);},true);}
+// 0.56 save card: when a checkout form with a card number the person typed is submitted (or its pay button pressed),
+// main is told once; it waits for the page to move on before offering to save. Numbers Prism filled, numbers a script
+// set, security codes, frames and plain HTTP pages never count.
+if(process.isMainFrame){
+ // The value each field had after the person's own last keystroke or paste; a value a script swaps in later doesn't count.
+ const typed=new WeakMap();let sentKey='',sentAt=0;
+ const mark=event=>{if(event.isTrusted&&event.target instanceof HTMLInputElement)setTimeout(()=>typed.set(event.target,event.target.value),0);};
+ addEventListener('input',mark,true);addEventListener('paste',mark,true);
+ const words=el=>[el.name,el.id,el.placeholder,el.getAttribute('aria-label'),el.autocomplete,...[...(el.labels||[])].map(l=>l.textContent)].join(' ');
+ const luhn=n=>{let sum=0,odd=false;for(let i=n.length-1;i>=0;i--){let d=+n[i];if(odd){d*=2;if(d>9)d-=9;}sum+=d;odd=!odd;}return sum%10===0;};
+ const seen=el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden';
+ function capture(scope,trusted){if(!trusted||location.protocol!=='https:')return;
+  const fields=[...scope.querySelectorAll('input,select')].filter(seen);
+  const numberField=fields.find(el=>el instanceof HTMLInputElement&&typed.get(el)===el.value&&/^\d{13,19}$/.test(el.value.replace(/[\s-]/g,''))&&luhn(el.value.replace(/[\s-]/g,''))&&!/(cvv|cvc|csc|security|güvenlik|phone|tel)/i.test(words(el)));
+  if(!numberField)return;const number=numberField.value.replace(/[\s-]/g,'');
+  let month=0,year=0,name='';
+  for(const el of fields){if(el===numberField)continue;const w=words(el),hint=String(el.autocomplete||'').toLowerCase().split(/\s+/).at(-1),ac=['off','on'].includes(hint)?'':hint,v=String(el.value||'').trim();if(!v)continue;
+   if(ac==='cc-exp'||el.type==='month'||!ac&&/(expir|exp\b|son kullanma|\bskt\b|vencimiento|validade|mm ?\/ ?yy)/i.test(w)&&/\d/.test(v)&&!/(month|year|ay\b|yıl)/i.test(w)){const m=v.match(/^(\d{4})-(\d{2})$/)||null;if(m){year=+m[1];month=+m[2];}else{const p=v.replace(/\s/g,'').match(/^(\d{1,2})\/?(\d{2}|\d{4})$/);if(p){month=+p[1];year=+p[2];}}}
+   else if(ac==='cc-exp-month'||!ac&&/(exp\w*.?(month|mm)|\bmonth\b|^mm$|son kullanma.*ay|\bay\b)/i.test(w))month=+v;
+   else if(ac==='cc-exp-year'||!ac&&/(exp\w*.?(year|yy)|\byear\b|^yy(yy)?$|yıl)/i.test(w))year=+v;
+   else if(ac==='cc-name'||!ac&&/(name.?on.?card|card.?holder|cardholder|holder.?name|kart.?(sahib|üzerindeki)|titular|nom.*carte|karteninhaber)/i.test(w))name=v;}
+  if(year&&year<100)year+=2000;if(!(month>=1&&month<=12&&year>=2000))return;
+  const key=number+month+year;if(key===sentKey&&Date.now()-sentAt<10000)return;sentKey=key;sentAt=Date.now();
+  ipcRenderer.send('prism-card-submitted',{number,month,year,name:name.slice(0,150)});}
+ const scopeOf=el=>el?.closest?.('form')||document;
+ addEventListener('submit',event=>{if(event.target instanceof HTMLFormElement)capture(event.target,event.isTrusted);},true);
+ addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target instanceof HTMLInputElement)capture(scopeOf(event.target),event.isTrusted);},true);
+ addEventListener('click',event=>{const b=event.target?.closest?.('button,input[type="submit"],[role="button"]');if(!b)return;const text=(b.textContent||b.value||b.getAttribute('aria-label')||'').trim();
+  if(!(b.type==='submit'&&b.form)&&!/(pay|order|checkout|purchase|buy|place|confirm|complete|submit|save|add card|öde|satın|sipariş|onayla|tamamla|kaydet|pagar|comprar|finalizar|payer|commander|valider|bezahlen|kaufen|bestellen|сплат|оплат|замов)/i.test(text))return;capture(scopeOf(b),event.isTrusted);},true);
+}
 // Focus suggestions are requested only following a real pointer/keyboard interaction.
 // Websites receive no account metadata and have no IPC bridge.
+// 0.56: card fields without autocomplete=cc-* are recognised by their words; main checks the field again.
+const cardWords=/(card|kart|tarjeta|cart[aã]o|carte|karte|карт|expir|son kullanma|vencimiento|validade|mm ?\/ ?yy)/i;
+// 0.60: username and email fields count too (same test as src/autofill-scripts.cjs userField; keep them in step).
+const userField=e=>{if(!(e instanceof HTMLInputElement)||!['text','email','tel'].includes(e.type))return false;const ac=e.autocomplete.toLowerCase().trim().split(/[ ]+/).at(-1);if(ac==='username'||ac==='email'||e.type==='email')return true;if(/^(cc-|one-time-code|new-password|tel|street|address|postal)/.test(ac))return false;const words=[e.name,e.id,e.placeholder,e.getAttribute('aria-label'),...[...(e.labels||[])].map(l=>l.textContent)].join(' ');if(/(search|query|otp|code|verif|captcha|coupon|promo)/i.test(words)||e.getAttribute('role')==='searchbox')return false;return /(user|login|log.?in|sign.?in|e-?mail|identifier|kullan[ıi]c[ıi]|e-?posta|usuario|correo|utilisateur|identifiant|courriel|benutzer|anmelde|utente|логін|логин|пошт|почт|користувач|пользовател)/i.test(words)||!!e.form?.querySelector('input[type=password]');};
 if(process.isMainFrame){
  let gesture=0,open=false,selected=false,timer;
- const request=()=>{if(Date.now()-gesture>1000||location.protocol!=='https:')return;const e=document.activeElement;if(!(e instanceof HTMLInputElement))return;const ac=e.autocomplete.toLowerCase().trim().split(/\s+/).at(-1);if(!['username','cc-name','cc-number','cc-exp','cc-exp-month','cc-exp-year'].includes(ac)&&!['password','email'].includes(e.type))return;if(['new-password','one-time-code','cc-csc'].includes(ac)||/(cvv|cvc|security.?code|otp|verification)/i.test(e.name+' '+e.id))return;ipcRenderer.send('prism-autofill-focus');};
+ // 0.60: when a sign-in form is on screen, ask once per address for the saved-account picker. Prism decides whether to
+ // show it (saved logins for this site, tab in front); the page learns nothing either way.
+ {let asked='',watch=null,wait;const look=()=>{if(location.protocol!=='https:'||asked===location.href||document.visibilityState!=='visible')return;
+   const shown=e=>!e.disabled&&!e.readOnly&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+   const p=[...document.querySelectorAll('input[type=password]')].some(e=>shown(e)&&!/new-password|one-time-code/.test(e.autocomplete));
+   const u=!p&&[...document.querySelectorAll('input')].some(e=>shown(e)&&userField(e)&&(e.autocomplete.includes('username')||/(sign.?in|log.?in|login|signin|giri[sş]|oturum|anmelden|connexion|iniciar|entrar|accedi|вход|увійти)/i.test(location.pathname+' '+document.title)));
+   if(!p&&!u)return;asked=location.href;ipcRenderer.send('prism-autofill-login');};
+  const soon=()=>{clearTimeout(wait);wait=setTimeout(look,350);};
+  addEventListener('DOMContentLoaded',()=>{soon();watch=new MutationObserver(soon);watch.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['type','style','class','hidden']});setTimeout(()=>watch?.disconnect(),20000);});
+  addEventListener('load',soon);document.addEventListener('visibilitychange',soon);}
+ const request=()=>{if(Date.now()-gesture>1000||location.protocol!=='https:')return;const e=document.activeElement;if(!(e instanceof HTMLInputElement))return;const ac=e.autocomplete.toLowerCase().trim().split(/\s+/).at(-1);if(!['username','cc-name','cc-number','cc-exp','cc-exp-month','cc-exp-year'].includes(ac)&&!['password','email'].includes(e.type)&&!userField(e)&&!cardWords.test([e.name,e.id,e.placeholder,e.getAttribute('aria-label'),...[...(e.labels||[])].map(l=>l.textContent)].join(' ')))return;if(['new-password','one-time-code','cc-csc'].includes(ac)||/(cvv|cvc|security.?code|otp|verification)/i.test(e.name+' '+e.id))return;ipcRenderer.send('prism-autofill-focus');};
  ipcRenderer.on('prism-autofill-filled',()=>{gesture=0;clearTimeout(timer);open=false;selected=false;});
  ipcRenderer.on('prism-autofill-visibility',(_event,value)=>{open=!!value;selected=false;});
  addEventListener('pointerdown',event=>{if(!event.isTrusted)return;gesture=Date.now();clearTimeout(timer);if(open)ipcRenderer.send('prism-autofill-dismiss');timer=setTimeout(request,0);},true);

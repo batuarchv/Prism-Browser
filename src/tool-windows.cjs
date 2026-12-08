@@ -7,8 +7,9 @@ function anchoredBelow(anchor,width,height,w,h){return {x:Math.max(8,Math.min(w-
 function panelSize(w,h){return {width:Math.min(1100,Math.max(780,Math.round(w*0.72)),w-32),height:Math.min(800,Math.max(620,Math.round(h*0.8)),h-76)};}
 // The surface stays loaded for a short while after it closes, and is loaded ahead of time when the pointer reaches a
 // button that opens it, so popovers appear at once instead of waiting for a fresh renderer. Closed, it is hidden and
-// its renderer ends 20 s later (0.40; was 90 s), so nothing stays alive at idle.
-const KEEP_WARM_MS=20*1000;
+// its renderer ends 10 minutes later (0.51; 0.40 had 20 s, so going back to Settings a little later meant a fresh
+// renderer, and on macOS a fresh one takes about 2 s for its first frame). The browser also prepares it after launch.
+const KEEP_WARM_MS=10*60*1000;
 // With BrowserWindow (macOS, 0.43) the surface lives in a borderless child panel over the window, so native glass can sit
 // behind it (onHost gets each new panel); without it the surface is a view in the window itself.
 function createToolWindows({WebContentsView,BrowserWindow=null,parent,snapshot,onClosed=()=>{},keepWarmMs=KEEP_WARM_MS,decorate=()=>{},onHost=()=>{}}){

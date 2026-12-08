@@ -1,51 +1,119 @@
 // Command bar (0.32, ⌘K): one glass field that finds open tabs, favorites, bookmarks, history, archived tabs and
 // Prism's own actions. Results are ranked here in the browser; the bar's page only shows them. The bar is a child
-// window (native material and shadow); it stays loaded for 20 s after closing (0.40; was 2 minutes) so ⌘T opens it
-// again at once, then its renderer ends.
-const WIDTH=640,KEEP_WARM_MS=20*1000,MAX=9;
-function words(text){return String(text||'').toLowerCase();}
-const bare=url=>words(url).replace(/^[a-z][a-z0-9+.-]*:\/\/(www\.)?/,'');
+// window (native material and shadow). Since 0.51 it is loaded a few seconds after launch and whenever the window
+// comes forward, and stays loaded for 10 minutes after closing (0.40 had 20 s, which made most ⌘T presses wait for a
+// fresh renderer), so it appears at once; then its renderer ends.
+const WIDTH=640,KEEP_WARM_MS=10*60*1000,MAX=9;
+// Text is compared folded (0.51): lower case, accents dropped and Turkish dotless ı/İ read as i, so "istanbul",
+// "İstanbul" and "Istanbul" are the same word, as are "cafe" and "café". Folded strings are cached because the same
+// titles come back on every keystroke.
+const foldCache=new Map();
+function words(text){const s=String(text||'');let v=foldCache.get(s);if(v!==undefined)return v;
+ v=s.replace(/[İI]/g,'i').replace(/ı/g,'i').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss');
+ if(foldCache.size>12000)foldCache.clear();foldCache.set(s,v);return v;}
+const bare=url=>words(url).replace(/^[a-z][a-z0-9+.-]*:\/\/(www\d?\.)?/,'');
 // One row per page: http/https, www. and a trailing slash or #fragment do not make a different page.
 const pageKey=url=>bare(url).replace(/#.*$/,'').replace(/\/$/,'');
-// Higher is better; 0 means no match. Title matches beat address matches; word starts beat anywhere. Several words
-// match when each appears in the title or address, in any order ("pr review github").
+const SPLIT=/[\s\-–—·|/:_.,;!?()[\]{}"'“”‘’«»+&@#=~*<>]+/;
+const split=text=>text.split(SPLIT).filter(Boolean);
+// Restricted edit distance (a swapped pair of letters counts once), stopping early once it passes max.
+function distance(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let prev2=null,prev=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=1;i<=a.length;i++){const cur=[i];let low=i;for(let j=1;j<=b.length;j++){let v=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+   if(prev2&&i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,prev2[j-2]+1);cur[j]=v;if(v<low)low=v;}
+  if(low>max)return max+1;prev2=prev;prev=cur;}return prev[b.length];}
+// A loose match: every letter in order, scored by how many arrive in runs and at word starts ("gdoc" → Google Docs).
+function loose(q,t){if(q.length<2)return 0;let i=0,run=0,best=0,starts=0;for(let k=0;k<t.length&&i<q.length;k++){if(t[k]===q[i]){i++;run++;if(run>best)best=run;if(k===0||BREAK.has(t[k-1]))starts++;}else run=0;}
+ if(i<q.length)return 0;return Math.min(34,8+best*3+starts*5);}
+const BREAK=new Set(' -–—·|/:_.,;!?()[]{}"\'“”‘’«»+&@#=~*<>');
+// The initials of the title's words ("yt m" no, "ytm" → YouTube Music, "gh" → GitHub via its capitals is not known,
+// so only word initials count).
+function initials(q,parts){if(q.length<2||q.length>parts.length)return 0;let i=0;for(const w of parts){if(w[0]===q[i])i++;if(i===q.length)return 58;}return 0;}
+// How well one typed word matches a page: its title, its address (host, then path) and, for actions, keywords.
+function wordScore(q,f){
+ if(f.t.startsWith(q))return 100;
+ if(f.host.startsWith(q))return 96;
+ for(const w of f.tw)if(w.startsWith(q))return 86;
+ for(const w of f.hw)if(w.startsWith(q))return 72;
+ if(f.t.includes(q))return 58;
+ const acr=initials(q,f.tw);if(acr)return acr;
+ for(const w of f.pw)if(w.startsWith(q))return 46;
+ if(f.d.includes(q))return 34;
+ // A typing slip in a word of four letters or more: one wrong, missing, extra or swapped letter (two from eight).
+ if(q.length>=4){const max=q.length>=8?2:1;for(const w of f.tw.concat(f.hw))if(w[0]===q[0]&&w.length>=q.length-1&&Math.min(distance(q,w.slice(0,q.length),max),distance(q,w.slice(0,q.length+1),max),distance(q,w.slice(0,Math.max(1,q.length-1)),max))<=max)return 30-(max-1)*6;}
+ return Math.max(loose(q,f.t),Math.round(loose(q,f.host)*.8));}
+const fieldCache=new Map();
+function fields(title,detail){const k=title+'\n'+detail;let f=fieldCache.get(k);if(f)return f;f=makeFields(title,detail);if(fieldCache.size>8000)fieldCache.clear();fieldCache.set(k,f);return f;}
+function makeFields(title,detail){const t=words(title).trim(),d=words(detail),b=bare(d),slash=b.indexOf('/'),host=slash<0?b:b.slice(0,slash),path=slash<0?'':b.slice(slash);
+ return {t,d,host,tw:split(t),hw:host.split('.').filter(w=>w.length>1),pw:split(path).slice(0,12)};}
+// Higher is better; 0 means no match. Every typed word has to match somewhere, in any order ("pr review github");
+// title matches beat address matches, word starts beat the middle of a word, and slips and loose letters still count,
+// lower. Keywords (actions) match at word starts.
 function score(query,title,detail='',keywords=''){
- const q=words(query).trim();if(!q)return 1;const t=words(title),d=words(detail);
- if(keywords&&!t.includes(q)&&words(keywords).split(/\s+/).some(w=>w.startsWith(q)))return 50;
- const host=bare(d);if(host.startsWith(q)&&!/\s/.test(q))return 95;
- if(t===q)return 120;if(t.startsWith(q))return 100;if(t.split(/[\s\-–—·|/:_.]+/).some(w=>w.startsWith(q)))return 80;if(t.includes(q))return 60;
- if(host.split(/[./]/).some(w=>w.startsWith(q)))return 55;if(d.includes(q))return 35;
- const parts=q.split(/\s+/);if(parts.length>1&&parts.every(p=>t.includes(p)||host.includes(p)))return 45;
- let i=0;for(const ch of t)if(ch===q[i])i++;if(i===q.length&&q.length>1)return 12;
- i=0;for(const ch of host)if(ch===q[i])i++;return i===q.length&&q.length>2?10:0;
-}
-const KIND_WEIGHT={go:1000,ai:900,tab:22,favorite:16,bookmark:12,action:8,history:6,archive:4};
-// How often and how lately a page was visited (0.44): one you open every day comes before one you saw once last month.
-function frecency(e,now=Date.now()){const visits=Math.min(64,Number(e.visits)||0),age=Number.isFinite(e.visitedAt)?(now-e.visitedAt)/36e5:Infinity;
- return Math.round(Math.log2(1+visits)*6)+(age<1?20:age<24?14:age<24*7?8:age<24*30?3:0);}
+ const q=words(query).trim();if(!q)return 1;const f=fields(title,detail);
+ if(f.t===q)return 120;
+ const parts=q.split(/\s+/).filter(Boolean);
+ if(parts.length===1){const s=wordScore(q,f);if(s)return s===96&&!f.t.startsWith(q)?95:s;
+  return keywords&&split(words(keywords)).some(w=>w.startsWith(q))?50:0;}
+ // Several words: the phrase as typed reads best; otherwise the weakest word decides, lifted a little by the rest.
+ if(f.t.startsWith(q))return 110;if(f.t.includes(q))return 90;
+ let low=Infinity,sum=0;const kw=keywords?split(words(keywords)):[];
+ for(const p of parts){let s=wordScore(p,f);if(!s&&kw.some(w=>w.startsWith(p)))s=50;if(!s)return 0;low=Math.min(low,s);sum+=s;}
+ return Math.round(low*.6+sum/parts.length*.35);}
+const KIND_WEIGHT={convert:1100,calc:1100,go:1000,ai:900,tab:22,favorite:16,bookmark:12,action:8,history:6,archive:4};
+// How often and how lately a page was visited (0.44; smooth since 0.51): visits count less the more there are, and a
+// visit's weight fades with a half-life of about a week, so a site you open every day comes before one you saw once
+// last month, and a page you binged a year ago does not stay on top.
+function frecency(e,now=Date.now()){const visits=Math.min(512,Number(e.visits)||0),age=Number.isFinite(e.visitedAt)?Math.max(0,(now-e.visitedAt)/36e5):Infinity;
+ if(!visits&&age===Infinity)return 0;const recent=age===Infinity?0:22*Math.pow(.5,age/(24*7))+(age<1?6:0);
+ return Math.round(Math.log2(1+visits)*6*(age===Infinity?.6:.55+.45*Math.pow(.5,age/(24*45)))+recent);}
+// What you picked before (0.51, like Firefox's adaptive history): Beam remembers which row you chose after typing a
+// few letters, and the next time you type those letters (or the start of them) that row rises. picks:
+// {typed:{key:{n,at}}}, kept small, cleared with history and never kept in Private.
+const PICK_LIMIT=400;
+function learned(picks,q,key,now=Date.now()){if(!picks||!q||!key)return 0;let best=0;
+ for(let len=Math.min(q.length,24);len>=1;len--){const row=picks[q.slice(0,len)]?.[key];if(!row)continue;
+  // An exact earlier query counts fully; one that was longer than what is typed now counts by how much was typed.
+  const fade=Math.pow(.5,Math.max(0,(now-(row.at||0))/864e5)/30),weight=len===q.length?1:len/q.length*.7;best=Math.max(best,Math.min(70,22*Math.log2(1+row.n))*fade*weight);break;}
+ for(const typed in picks){if(typed.length>q.length&&typed.startsWith(q)){const row=picks[typed][key];if(row)best=Math.max(best,Math.min(50,16*Math.log2(1+row.n))*Math.pow(.5,Math.max(0,(now-(row.at||0))/864e5)/30)*.8);}}
+ return Math.round(best);}
+function remember(picks,query,key,now=Date.now()){const q=words(query).trim().slice(0,24);if(!q||!key)return picks;const next={...(picks||{})};
+ const row={...(next[q]||{})};row[key]={n:Math.min(99,(row[key]?.n||0)+1),at:now};
+ // Each typed text keeps its five most used rows; the whole list keeps the newest PICK_LIMIT typed texts.
+ next[q]=Object.fromEntries(Object.entries(row).sort((a,b)=>b[1].n-a[1].n||b[1].at-a[1].at).slice(0,5));
+ const keys=Object.keys(next);if(keys.length>PICK_LIMIT){keys.sort((a,b)=>Math.max(...Object.values(next[a]).map(r=>r.at))-Math.max(...Object.values(next[b]).map(r=>r.at)));for(const k of keys.slice(0,keys.length-PICK_LIMIT))delete next[k];}
+ return next;}
+const keyOf=e=>e.kind!=='action'&&e.kind!=='go'&&e.kind!=='ai'&&e.kind!=='calc'&&e.kind!=='convert'&&e.kind!=='suggest'&&e.detail?pageKey(e.detail):e.id;
 // Inline completion (0.44, like Safari and Chrome): typing the start of a site you use ("yo", "gith") puts that site
 // above the web search, so Return opens it. Only sites you visit often or lately, open tabs and favorites qualify, and
-// only for a single word, so ordinary searches still search.
-function completion(q,entries,now){if(!q||q.length<2||/\s/.test(q))return null;let best=null,bestScore=0;
+// only for a single word, so ordinary searches still search. Since 0.51 a row you picked at least twice for exactly
+// this text (and last time too) also completes, so "mail" can open Gmail if that is what you always do.
+function completion(q,entries,now,picks){if(!q||q.length<2||/\s/.test(q))return null;let best=null,bestScore=0;
  for(const e of entries){if(!['tab','favorite','bookmark','history'].includes(e.kind)||!e.detail)continue;const host=bare(e.detail);if(!host.startsWith(q))continue;
   const f=frecency(e,now),strong=e.kind==='tab'||e.kind==='favorite'||(Number(e.visits)||0)>=2||f>=8;if(!strong)continue;
   // The site itself beats a deep page on it: github.com before github.com/some/repo.
-  const s=f+(KIND_WEIGHT[e.kind]||0)-Math.min(20,pageKey(e.detail).split('/').length*4-4);if(s>bestScore){best=e;bestScore=s;}}
+  const s=f+(KIND_WEIGHT[e.kind]||0)-Math.min(20,pageKey(e.detail).split('/').length*4-4)+learned(picks,q,pageKey(e.detail),now);if(s>bestScore){best=e;bestScore=s;}}
+ if(!best&&picks?.[q]){const [key,row]=Object.entries(picks[q]).sort((a,b)=>b[1].n-a[1].n||b[1].at-a[1].at)[0]||[];
+  const latest=Object.entries(picks[q]).sort((a,b)=>b[1].at-a[1].at)[0]?.[0];
+  if(row&&row.n>=2&&latest===key)best=entries.find(e=>['tab','favorite','bookmark','history'].includes(e.kind)&&e.detail&&pageKey(e.detail)===key)||null;}
  return best;}
 // entries: [{id,kind,title,detail,keywords?,visits?,visitedAt?}] → the best MAX, one per page (a tab beats its
 // bookmark or history row). With nothing typed, entries keep the order they came in (recent tabs, then recent pages).
-function rank(query,entries,max=MAX,now=Date.now()){
+function rank(query,entries,max=MAX,now=Date.now(),picks=null){
  const seen=new Set(),out=[],q=words(query).trim();
- const add=e=>{const key=e.kind!=='action'&&e.kind!=='go'&&e.kind!=='ai'&&e.detail?pageKey(e.detail):e.id;if(seen.has(key))return;seen.add(key);out.push(e);};
+ const add=e=>{const key=keyOf(e);if(seen.has(key))return;seen.add(key);out.push(e);};
  if(!q){for(const e of entries){add(e);if(out.length>=max)break;}return out;}
- const scored=entries.map(e=>({e,s:e.kind==='go'||e.kind==='ai'?1:score(q,e.title,e.detail,e.keywords)})).filter(x=>x.s>0).map(x=>({...x,s:x.s+(KIND_WEIGHT[x.e.kind]||0)+(x.e.kind==='action'?0:frecency(x.e,now))})).sort((a,b)=>b.s-a.s);
+ const scored=[];for(const e of entries){const s=e.kind==='go'||e.kind==='ai'||e.kind==='calc'||e.kind==='convert'?1:score(q,e.title,e.detail,e.keywords);if(s<=0)continue;
+  scored.push({e,s:s+(KIND_WEIGHT[e.kind]||0)+(e.kind==='action'?0:frecency(e,now))+(picks?learned(picks,q,keyOf(e),now):0)});}
+ scored.sort((a,b)=>b.s-a.s);
  const go=entries.find(e=>e.kind==='go');
- if(!go||go.icon==='search'){const top=completion(q,entries,now);if(top){const tab=top.kind!=='tab'&&entries.find(e=>e.kind==='tab'&&e.detail&&pageKey(e.detail)===pageKey(top.detail));add({...(tab||top),hint:(tab||top).kind==='tab'?'Switch to tab':'Open',completion:true});}}
+ if(!go||go.icon==='search'){const top=completion(q,entries,now,picks);if(top){const tab=top.kind!=='tab'&&entries.find(e=>e.kind==='tab'&&e.detail&&pageKey(e.detail)===pageKey(top.detail));add({...(tab||top),hint:(tab||top).kind==='tab'?'Switch to tab':'Open',completion:true});}}
  for(const {e} of scored){add(e);if(out.length>=max)break;}
  return out;
 }
-function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decorate=()=>{},ask=null,image=null,suggest=null,glass=()=>{}}){
- let current=null,idle=null,generation=0;
+function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decorate=()=>{},ask=null,image=null,suggest=null,glass=()=>{},picks=()=>null,pick=()=>{},finish=rows=>rows}){
+ let current=null,idle=null,generation=0,shown=new Map();
+ // Rows are ranked here; only the shown rows get their site icons (finish), and the row you run is remembered (pick).
+ function results(value){const q=value.slice(0,300),rows=finish(rank(q,entries(q),MAX,Date.now(),picks()));shown=new Map(rows.map(r=>[r.id,keyOf(r)]));return rows;}
  function bounds(height){const owner=parent(),b=owner.getContentBounds(),width=Math.min(WIDTH,b.width-48);return {x:Math.round(b.x+(b.width-width)/2),y:Math.round(b.y+Math.max(40,b.height*.16)),width,height:Math.round(Math.max(60,Math.min(height,b.height-80)))};}
  function destroy(){clearTimeout(idle);const c=current;current=null;if(c&&!c.win.isDestroyed())c.win.destroy();}
  function hide(){if(!current||current.win.isDestroyed())return;current.visible=false;current.win.hide();surfaces.send(current.win.webContents,{type:'reset'});clearTimeout(idle);idle=setTimeout(destroy,KEEP_WARM_MS);idle.unref?.();}
@@ -54,10 +122,10 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
   // 0.50: Beam sits on the same native Liquid Glass as Lens and the popovers, so the Settings slider tints it too.
   const record={win,visible:false,ready:null};current=record;decorate(win.webContents);try{glass(win);}catch{}
   surfaces.register(win.webContents,{
-   ask:(name,value)=>name==='query'&&typeof value==='string'?rank(value.slice(0,300),entries(value.slice(0,300))):name==='ai'&&typeof value==='string'&&ask?ask(value.slice(0,2000)):name==='suggest'&&typeof value==='string'&&suggest?suggest(value.slice(0,300)):null,
+   ask:(name,value)=>name==='query'&&typeof value==='string'?results(value):name==='ai'&&typeof value==='string'&&ask?ask(value.slice(0,2000)):name==='suggest'&&typeof value==='string'&&suggest?suggest(value.slice(0,300)):null,
    command:(name,value)=>{if(current!==record)return;if(name==='close')hide();else if(name==='size'&&Number.isFinite(value?.height)&&record.visible){const owner=parent();if(owner&&!owner.isDestroyed())win.setBounds(bounds(value.height));}
     else if(name==='image'&&value instanceof Uint8Array&&image){hide();Promise.resolve().then(()=>image(value)).catch(()=>{});}
-    else if(name==='run'&&value&&typeof value.id==='string'){hide();Promise.resolve().then(()=>run(value.id,{query:String(value.query||'').slice(0,8192),alt:!!value.alt})).catch(()=>{});}}
+    else if(name==='run'&&value&&typeof value.id==='string'){hide();const key=shown.get(value.id),kind=value.id.split(':')[0];if(key&&String(value.query||'').trim()&&!['go','ai','calc','convert','suggest'].includes(kind))try{pick(String(value.query).slice(0,300),key);}catch{}Promise.resolve().then(()=>run(value.id,{query:String(value.query||'').slice(0,8192),alt:!!value.alt})).catch(()=>{});}}
   });
   win.on('blur',()=>setTimeout(()=>{if(current===record&&record.visible&&!win.isDestroyed()&&!win.isFocused())hide();},0));
   record.ready=win.loadFile(surfaces.page('command-bar.html')).catch(()=>{});
@@ -69,7 +137,11 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
   const record=current&&!current.win.isDestroyed()?current:create();await record.ready;if(gen!==generation||current!==record)return;
   record.visible=true;record.win.setBounds(bounds(64));surfaces.send(record.win.webContents,{type:'open',query:initial,...look()});record.win.show();record.win.focus();record.win.webContents.focus();
  }
- return {open,hide,destroy,visible:()=>!!current?.visible};
+ // Load ahead of time (launch, window focus) so the next ⌘T shows Beam at once.
+ function prewarm(){const owner=parent();if(current||!owner||owner.isDestroyed())return;create();clearTimeout(idle);idle=setTimeout(destroy,KEEP_WARM_MS);idle.unref?.();}
+ // Fresh exchange rates arrived (0.55): the page asks again for what is typed, so a currency row updates in place.
+ function refresh(){if(current?.visible&&!current.win.isDestroyed())surfaces.send(current.win.webContents,{type:'refresh'});}
+ return {open,hide,destroy,prewarm,refresh,visible:()=>!!current?.visible};
 }
 // Sums in Beam (0.46): "12*(3+4)", "2^10", "15% of 80", "1 200 / 3". A small parser, never eval; anything else is not a sum.
 function calc(input){let q=String(input||'').trim().replace(/[×x]/g,'*').replace(/÷/g,'/').replace(/,(?=\d{3}\b)/g,'').replace(/(\d)\s+(?=\d{3}\b)/g,'$1').replace(/^=\s*/,'');
@@ -82,4 +154,4 @@ function calc(input){let q=String(input||'').trim().replace(/[×x]/g,'*').replac
  const mul=()=>{let v=pow();for(;;){const c=peek();if(c==='*'){i++;v*=pow();}else if(c==='/'){i++;v/=pow();}else if(c==='%'){i++;v%=pow();}else return v;}};
  const add=()=>{let v=mul();for(;;){const c=peek();if(c==='+'){i++;v+=mul();}else if(c==='-'){i++;v-=mul();}else return v;}};
  try{const v=add();if(peek()!==undefined||!Number.isFinite(v))return null;return String(Math.abs(v)<1e15?+v.toPrecision(12):v);}catch{return null;}}
-module.exports={createCommandBar,rank,score,frecency,completion,calc};
+module.exports={createCommandBar,rank,score,frecency,completion,calc,remember,learned,keyOf,words};

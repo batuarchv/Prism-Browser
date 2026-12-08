@@ -1,0 +1,15 @@
+// Settings cold-open timing (0.51): after the app settles, Settings is opened from cold several times and each phase
+// is timed (until the page is usable, first paint, scripts). Prints SPEED lines.
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+exports.run=async({app,win,action,toolWindows})=>{try{
+ try{await win.webContents.executeJavaScript('typeof finishSetup==="function"&&finishSetup()');}catch{}
+ await wait(Number(process.env.SETTLE||10000));
+ for(let i=0;i<3;i++){toolWindows.destroy();await wait(1500);const t0=Date.now();const p=action('open-tool',{section:'appearance'});await wait(0);const created=Date.now()-t0;await p;const opened=Date.now()-t0;
+  const wc=toolWindows.get().webContents;const painted=JSON.parse(await wc.executeJavaScript('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(JSON.stringify(Math.round(performance.timeOrigin+performance.now()))))))'))-t0;const r=JSON.parse(await wc.executeJavaScript(`JSON.stringify({nav:performance.getEntriesByType('navigation').map(n=>({resp:Math.round(n.responseEnd),dcl:Math.round(n.domContentLoadedEventEnd),load:Math.round(n.loadEventEnd)}))[0],paint:performance.getEntriesByType('paint').map(p=>Math.round(p.startTime)),origin:Math.round(performance.timeOrigin)})`));
+  console.log('LOAF',await wc.executeJavaScript(`new Promise(r=>{const out=[];const o=new PerformanceObserver(l=>{for(const e of l.getEntries())out.push({start:Math.round(e.startTime),dur:Math.round(e.duration),render:Math.round(e.renderStart-e.startTime),style:Math.round(e.styleAndLayoutStart-e.startTime),block:Math.round(e.blockingDuration||0),scripts:(e.scripts||[]).filter(x=>x.duration>20).map(x=>({src:(x.sourceURL||'').split('/').pop(),fn:x.sourceFunctionName,inv:x.invoker,dur:Math.round(x.duration),styleLayout:Math.round(x.forcedStyleAndLayoutDuration||0)}))});});o.observe({type:'long-animation-frame',buffered:true});setTimeout(()=>{o.disconnect();r(JSON.stringify(out.filter(e=>e.dur>50)))},300);})`));
+  console.log('SPEED',JSON.stringify({i,created,opened,painted,navStartAfterClick:r.origin-t0,...r}));await action('close-tools');await wait(800);}
+ {const t0=Date.now();await action('open-tool',{section:'appearance'});console.log('SPEED warm',Date.now()-t0);await action('close-tools');await wait(500);}
+ // Prepared ahead, as the browser does after launch: load hidden, fonts warmed, then opened.
+ for(let i=0;i<2;i++){toolWindows.destroy();await wait(1000);toolWindows.prewarm();const wc0=toolWindows.get().webContents;for(let k=0;k<100&&(wc0.isLoading()||!wc0.getURL());k++)await wait(100);await wait(1500);const warmMs=await wc0.executeJavaScript('window.prismFontWarmMs??-1');
+  const t0=Date.now();await action('open-tool',{section:'appearance'});const wc=toolWindows.get().webContents;await wc.executeJavaScript('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');console.log('SPEED prepared',JSON.stringify({i,fontWarmMs:warmMs,painted:Date.now()-t0}));await action('close-tools');await wait(800);}
+ app.exit(0);}catch(e){console.error(e);app.exit(1);}};

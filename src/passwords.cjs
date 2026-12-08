@@ -1,6 +1,6 @@
-const fs=require('node:fs');const {dialog}=require('electron');const {credential,importRows,mergeCredentials}=require('./password-data.cjs');
+const fs=require('node:fs');const path=require('node:path');const {dialog,shell}=require('electron');const {credential,importRows,mergeCredentials}=require('./password-data.cjs');
 const {captureScript,fillScript}=require('./login-scripts.cjs');
-function createPasswords({app,window,settings,readVault,writeVault,importVault=writeVault,activeTab,emit,dialogs=dialog,customPicker=false,confirm=null,ask=null,never=()=>{}}){
+function createPasswords({app,window,settings,readVault,writeVault,importVault=writeVault,activeTab,emit,dialogs=dialog,customPicker=false,confirm=null,ask=null,never=()=>{},openApple=null,trash=null}){
  let count=null,busy=false,importBusy=false,progress={stage:'idle',message:'Choose an exported password CSV to begin.'};
  async function updateProgress(stage,message,extra={}){progress={stage,message,...extra};emit();await new Promise(resolve=>setImmediate(resolve));}const prompted=new Set();
  const manager=require('./credential-manager.cjs').createCredentialManager({read,write,emit,canMutate:()=>!busy&&!importBusy&&activeTab()?.space!=='private',confirmDelete:async entry=>(await dialogs.showMessageBox(window(),{message:'Delete this saved login?',detail:entry.origin+'\n'+entry.username,buttons:['Cancel','Delete'],defaultId:0,cancelId:0})).response===1});
@@ -24,22 +24,54 @@ function createPasswords({app,window,settings,readVault,writeVault,importVault=w
   const origin=[...new Set(frames.map(originOf))].find(o=>rows.some(e=>e.origin===o));const matches=origin?rows.filter(e=>e.origin===origin):[];
   if(!matches.length){window().webContents.send('open-panel','passwords');return {message:'No saved login matches this website. Import from Apple Passwords, or enter a login and save it.'};}
  let entry=matches[0];const picked=pick&&matches.find(e=>e.origin===pick.origin&&e.username===pick.username);if(picked)entry=picked;else if(matches.length>1&&customPicker){entry=await manager.choose(origin,matches);}else if(matches.length>1){const answer=await dialogs.showMessageBox(window(),{type:'question',message:'Choose a saved login',detail:origin,buttons:['Cancel',...matches.slice(0,12).map(e=>e.username||'Saved account')],defaultId:0,cancelId:0});entry=matches.slice(0,12)[answer.response-1];}if(!entry)return;
-  if(confirm&&!await confirm(`sign in to ${new URL(entry.origin).hostname}`))return;
+  // 0.60: no Touch ID before filling a saved password (the unlock step); Private still asks, as Settings says.
+  if(confirm&&tab.space==='private'&&!await confirm(`sign in to ${new URL(entry.origin).hostname}`))return;
   if(wc.isDestroyed()||wc.getURL()!==originalURL||tab.navigationVersion!==version||tab!==activeTab())return {error:'The page changed. Try again.'};
   const frame=frames.find(f=>!f.isDestroyed?.()&&originOf(f)===entry.origin);if(!frame)return {error:'The sign-in form closed. Try again.'};
   const filled=frame===main?await wc.executeJavaScriptInIsolatedWorld(999,[{code:fillScript(entry)}]):await frame.executeJavaScript(fillScript(entry));
   return {message:filled==='username'?'Username filled. Continue to the password step, then press the key button again.':filled?'Login filled. Review the form and sign in.':'No unambiguous sign-in fields found.'};}
- async function importCSV(){
+ // Folders a Passwords export is likely saved to, newest-looking first.
+ function exportDirs(){const dirs=[];for(const key of ['downloads','desktop','home'])try{const p=app?.getPath?.(key);if(p&&!dirs.includes(p))dirs.push(p);}catch{}return dirs;}
+ // The newest CSV in those folders that was saved after `since` and parses as a password export. Reads no file
+ // older than the export and stops at the first match, so an unrelated CSV in Downloads is never touched.
+ async function findExport(since){
+  const found=[];
+  for(const dir of exportDirs()){let names=[];try{names=await fs.promises.readdir(dir);}catch{continue;}
+   for(const name of names){if(!/\.csv$/i.test(name))continue;const file=path.join(dir,name);let st;try{st=await fs.promises.stat(file);}catch{continue;}if(st.isFile()&&st.mtimeMs>=since&&st.size<=20*1024*1024)found.push({file,name,mtime:st.mtimeMs});}}
+  found.sort((a,b)=>b.mtime-a.mtime);
+  for(const c of found){try{const {entries}=importRows(await fs.promises.readFile(c.file,'utf8'));if(entries.length)return {file:c.file,name:c.name};}catch{}}
+  return null;
+ }
+ // The plaintext export holds every password in the clear. After importing, offer to move it to the Trash.
+ async function offerCleanup(file,name){if(!trash||!file)return;const answer=await dialogs.showMessageBox(window(),{type:'warning',message:`Move “${name}” to the Trash?`,detail:'The file you exported holds your passwords in readable text. Prism copied them into its encrypted vault, so the file is no longer needed.',buttons:['Keep file','Move to Trash'],defaultId:1,cancelId:0});if(answer.response!==1)return;try{await trash(file);}catch{}}
+ // Shared import: `preset.file` skips the picker (used by the guided Apple Passwords flow); otherwise ask for a file.
+ async function importCSV(preset){
  if(importBusy)return {error:'A password import is already in progress.'};importBusy=true;
- try{await updateProgress('choosing','Choose your password export…');const chosen=await dialogs.showOpenDialog(window(),{title:'Import password CSV from Apple Passwords, Arc or Chrome',properties:['openFile'],filters:[{name:'Password CSV',extensions:['csv']}]});if(chosen.canceled){await updateProgress('canceled','Import canceled. Nothing changed.');return;}
- const file=chosen.filePaths[0];await updateProgress('validating','Reading and validating the export…');if((await fs.promises.stat(file)).size>20*1024*1024)throw Error('Password CSV must be smaller than 20 MB.');const {entries,skipped}=importRows(await fs.promises.readFile(file,'utf8'));if(!entries.length)throw Error('No valid HTTPS logins found.');
- await updateProgress('review',`${entries.length} logins ready · ${skipped} unsupported rows`,{total:entries.length,skipped});const answer=await dialogs.showMessageBox(window(),{type:'question',message:`Import ${entries.length} logins into Prism?`,detail:`${skipped} unsupported rows will be skipped. Matching website and username entries will be updated. An encrypted backup supports Undo. The CSV stays where it is.`,buttons:['Cancel','Import passwords'],defaultId:0,cancelId:0});if(answer.response!==1){await updateProgress('canceled','Import canceled. Nothing changed.');return;}
- await updateProgress('saving','Encrypting and saving your logins…',{total:entries.length,skipped});const next=mergeCredentials(read(),entries);await importVault(next);count=next.length;await updateProgress('complete',`Imported ${entries.length} logins · ${skipped} skipped`,{total:entries.length,skipped});return {message:progress.message};
+ let file=preset?.file||null,name=preset?.name||null;
+ try{if(!file){await updateProgress('choosing','Choose your password export…');const chosen=await dialogs.showOpenDialog(window(),{title:'Import password CSV from Apple Passwords, Arc or Chrome',properties:['openFile'],filters:[{name:'Password CSV',extensions:['csv']}]});if(chosen.canceled){await updateProgress('canceled','Import canceled. Nothing changed.');return;}file=chosen.filePaths[0];name=path.basename(file);}
+ await updateProgress('validating','Reading and validating the export…');if((await fs.promises.stat(file)).size>20*1024*1024)throw Error('Password CSV must be smaller than 20 MB.');const {entries,skipped}=importRows(await fs.promises.readFile(file,'utf8'));if(!entries.length)throw Error('No valid HTTPS logins found.');
+ const existing=read(),keys=new Set(existing.map(e=>e.origin+'\0'+e.username)),added=entries.filter(e=>!keys.has(e.origin+'\0'+e.username)).length,updated=entries.length-added;
+ await updateProgress('review',`${entries.length} logins ready · ${skipped} unsupported rows`,{total:entries.length,skipped});const answer=await dialogs.showMessageBox(window(),{type:'question',message:`Import ${entries.length} logins${name?` from “${name}”`:''}?`,detail:`${added} new, ${updated} updated. ${skipped} unsupported rows will be skipped. An encrypted backup supports Undo.`,buttons:['Cancel','Import passwords'],defaultId:0,cancelId:0});if(answer.response!==1){await updateProgress('canceled','Import canceled. Nothing changed.');return;}
+ await updateProgress('saving','Encrypting and saving your logins…',{total:entries.length,skipped});const next=mergeCredentials(existing,entries);await importVault(next);count=next.length;await updateProgress('complete',`Imported ${entries.length} logins · ${skipped} skipped`,{total:entries.length,skipped});
+ importBusy=false;emit();await offerCleanup(file,name);return {message:progress.message};
  }catch(error){await updateProgress('error',error.message);throw error;}finally{importBusy=false;emit();}
+ }
+ // Guided Apple Passwords import: open the Passwords app, wait while the person exports, find the file for them, then
+ // import it and offer to delete the plaintext export. Falls back to the file picker if nothing is found.
+ async function importApplePasswords(){
+ if(importBusy)return {error:'A password import is already in progress.'};
+ const since=Date.now();
+ try{if(openApple)await openApple();}catch{}
+ const guide=await dialogs.showMessageBox(window(),{type:'info',message:'Export from Apple Passwords',detail:'In the Passwords app, choose File → Export All Passwords and save the file (Downloads is fine). Click Continue when you have saved it, and Prism will find it for you.',buttons:['Cancel','Choose file myself','Continue'],defaultId:2,cancelId:0});
+ if(guide.response===0)return;
+ if(guide.response===1)return importCSV();
+ const hit=await findExport(since-60000);
+ if(!hit){const retry=await dialogs.showMessageBox(window(),{type:'warning',message:'No exported passwords file found',detail:'Prism looked in Downloads, Desktop and your home folder but didn’t find a passwords export from the last minute. Make sure you chose File → Export All Passwords, or pick the file yourself.',buttons:['Cancel','Choose file myself'],defaultId:1,cancelId:0});if(retry.response!==1)return;return importCSV();}
+ return importCSV({file:hit.file,name:hit.name});
  }
 
  // 0.50: the right-click menu lists the page's saved accounts by name (never the password) for "Fill Password".
  function accountsFor(tab){if(tab?.space==='private'&&!settings.privatePasswords)return [];const wc=tab?.view?.webContents;if(!wc||wc.isDestroyed())return [];const origins=new Set();for(const f of [wc.mainFrame,...(wc.mainFrame?.framesInSubtree||[])]){try{const u=new URL(f.url);if(u.protocol==='https:')origins.add(u.origin);}catch{}}return read().filter(e=>origins.has(e.origin)).slice(0,8).map(e=>({origin:e.origin,username:e.username||''}));}
- return {...manager,status,saveCurrent,offer,fill,importCSV,accountsFor};
+ return {...manager,status,saveCurrent,offer,fill,importCSV,importApplePasswords,findExport,accountsFor};
 }
 module.exports={createPasswords,captureScript,fillScript};

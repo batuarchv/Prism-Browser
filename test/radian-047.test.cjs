@@ -16,6 +16,6 @@ test('switching from Atlas, Dia and Helium',()=>{for(const id of ['atlas','dia',
 test('Opera keeps its profile in the data folder; browsers with no data are listed as supported',()=>{const fs=require('node:fs'),os=require('node:os'),path=require('node:path');const {detect}=require('../src/browser-migrate.cjs');
  const home=fs.mkdtempSync(path.join(os.tmpdir(),'prism-opera-'));const apps=path.join(home,'Apps');fs.mkdirSync(path.join(apps,'Dia.app'),{recursive:true});
  const gx=path.join(home,'Library/Application Support/com.operasoftware.OperaGX');fs.mkdirSync(gx,{recursive:true});fs.writeFileSync(path.join(gx,'Bookmarks'),'{}');fs.writeFileSync(path.join(gx,'History'),'');
- try{const found=detect({home,applications:[apps]});const opera=found.find(b=>b.id==='opera-gx');assert.deepEqual(opera.profiles,[{id:'.',name:'Default',bookmarks:true,passwords:false,history:true}]);
+ try{const found=detect({home,applications:[apps]});const opera=found.find(b=>b.id==='opera-gx');assert.deepEqual(opera.profiles,[{id:'.',name:'Default',bookmarks:true,passwords:false,history:true,cards:false,addresses:false}]);
   assert.deepEqual(found.missing.find(b=>b.id==='dia'),{id:'dia',name:'Dia',installed:true});assert.equal(found.missing.find(b=>b.id==='helium').installed,false);assert.ok(!found.missing.some(b=>b.id==='opera-gx'));}
  finally{fs.rmSync(home,{recursive:true,force:true});}});

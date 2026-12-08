@@ -30,7 +30,7 @@ function createSavePrompt({BrowserWindow,ipcMain,parent,area,glass=()=>'none',ti
   const answer=new Promise(resolve=>{current={id,resolve};});
   await ready;if(!current||current.id!==id||!host||host.isDestroyed())return answer;
   let site=details.origin;try{site=new URL(details.origin).hostname.replace(/^www\./,'');}catch{}
-  host.webContents.send('prism-save-show',{id,site,username:details.username||'',password:details.password||'',update:!!details.update,dark:!!details.dark,reduceMotion:!!details.reduceMotion});
+  host.webContents.send('prism-save-show',{id,site,kind:details.kind==='card'?'card':'login',cardSummary:String(details.cardSummary||'').slice(0,80),labels:details.labels||{},username:details.username||'',password:details.kind==='card'?'':details.password||'',update:!!details.update,dark:!!details.dark,reduceMotion:!!details.reduceMotion});
   place();host.showInactive();
   clearTimeout(hide.timer);hide.timer=setTimeout(()=>{if(current?.id===id)close('timeout');},timeoutMs);hide.timer.unref?.();
   return answer;}

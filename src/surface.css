@@ -78,6 +78,15 @@ body.enter .command-field,body.enter #command-list{animation:commandIn .18s cubi
 #pip-fill{height:100%;width:0;background:#fff;border-radius:2px}
 .pip.live .pip-bottom{display:none}
 
+/* Beam says hi (0.56.1): a surprised cat above the results when you type "hi". */
+#command-egg{display:flex;justify-content:center;padding:12px 0;pointer-events:none}
+#command-egg[hidden]{display:none}
+#command-egg img{width:132px;height:132px;border-radius:14px;box-shadow:0 0 0 .5px var(--line),0 6px 18px rgb(0 0 0/.18)}
+#command-egg.pop img{animation:eggIn .28s cubic-bezier(.2,.8,.2,1.25)}
+@keyframes eggIn{0%{opacity:0;transform:scale(.86) rotate(-4deg)}60%{opacity:1;transform:scale(1.02) rotate(1.5deg)}100%{opacity:1;transform:none}}
+@keyframes eggFade{from{opacity:0}}
+:root[data-motion=reduced] #command-egg.pop img{animation:eggFade .12s linear}
+@media (prefers-reduced-motion:reduce){#command-egg.pop img{animation:eggFade .12s linear}}
 /* Beam's answer from Claude (0.37). */
 #command-answer{margin:0 12px 10px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.45;white-space:pre-wrap;user-select:text;background:color-mix(in srgb,currentColor 6%,transparent);max-height:260px;overflow:auto}
 #command-answer.thinking{color:color-mix(in srgb,currentColor 55%,transparent)}

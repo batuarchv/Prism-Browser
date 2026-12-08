@@ -12,6 +12,9 @@ require('./prepare-extensions.cjs');
   appId:'local.prism.browser',productName:'Prism',copyright:'Prism contributors · GPL-3.0',
   directories:{output:'dist/windows',buildResources:'scripts/windows'},
   asar:false,npmRebuild:false,
+  // Prism uses castLabs' Electron (Widevine, 0.54): its version (45.2.1+wvcus) is published on castLabs' releases,
+  // not Electron's, so the Windows zip is fetched from there.
+  ...(/\+wvcus/.test(require(path.join(path.dirname(require.resolve('electron/package.json',{paths:[root]})),'package.json')).version)?{electronDownload:{mirror:'https://github.com/castlabs/electron-releases/releases/download/'}}:{}),
   files:['package.json','src/**/*','!src/native/**','assets/**/*','!assets/Prism.iconset/**','!assets/Prism.icon/**','!assets/*.icns','!assets/blocker/lists/**','!assets/blocker/*.txt','LICENSE','THIRD-PARTY-NOTICES.md','CHANGELOG.md','!**/*.map','!**/*.d.ts'],
   // Electron's and Chromium's licence notices, when the electron package has its binary unpacked locally.
   extraResources:[['LICENSE','ELECTRON-LICENSE'],['LICENSES.chromium.html','LICENSES.chromium.html']].filter(([from])=>fs.existsSync(path.join(electronDist,from))).map(([from,to])=>({from:path.join(electronDist,from),to})),
