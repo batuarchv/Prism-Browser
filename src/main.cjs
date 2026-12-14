@@ -1510,7 +1510,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   {const mm=require('./memory-manager.cjs');memoryManager=mm.createMemoryManager({app,session:ses,settings,tabs:()=>tabs,activeId:()=>activeId,sleepTab,systemPressure:process.platform==='darwin'?()=>mm.readSystemPressure():undefined});}
   inspector=require('./inspector.cjs').createInspector({WebContentsView,parent:()=>win,changed:()=>{layout();emit();}});
   surfaces=require('./surfaces.cjs').createSurfaces(ipcMain);
-  reader=require('./reader.cjs').createReader({WebContentsView,parent:()=>win,surfaces,look:()=>({dark:nativeTheme.shouldUseDarkColors,language:settings.language,reduceMotion:!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion}),
+  reader=require('./reader.cjs').createReader({WebContentsView,lens:()=>peek,tidy:input=>ai.readerTidy(input),surfaces,look:()=>({dark:nativeTheme.shouldUseDarkColors,language:settings.language,reduceMotion:!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion}),
    openURL:(url,newTab,tabId)=>{const t=tabs.find(x=>x.id===tabId);if(!t||newTab){if(t)openInBackground(url,t);else makeTab(url,true,space);return;}t.view?.webContents.loadURL(url).catch(()=>{});},
    changed:()=>{layout();emit();},prefs:()=>settings.reader,savePrefs:value=>{settings.reader=value;saveSettings();}});
   webApps=require('./web-apps.cjs').createWebApps({dir:process.env.PRISM_WEB_APPS_DIR||undefined,data:process.env.PRISM_WEB_APPS_DATA||null,version:app.getVersion(),appPath:app.isPackaged?null:app.getAppPath()});
