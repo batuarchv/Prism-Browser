@@ -86,7 +86,7 @@ const tpwsHelper=!isMac?'':app.isPackaged?path.join(process.resourcesPath,'tpws'
 const siteBypass=require('./site-bypass.cjs').siteBypass({settings,network:()=>normalNetwork});
 // Private sites that stay signed in (0.63, private-keep.cjs): their Private tabs use keptSession(), which lasts.
 const privateKeep=require('./private-keep.cjs').privateKeep({settings,saveSettings:()=>saveSettings(),changed:(site,on,domains)=>keptChanged(site,on,domains).catch(()=>{})});
-let keptPrivate=null,keptProxy='',keptProxying=Promise.resolve();
+let keptPrivate=null,keptProxy='',keptProxying=Promise.resolve();const keptOrigins=new Set();
 // Encrypted DNS is app-wide: on while Private's bypass, the normal-space bypass or privacy everywhere needs it.
 const dnsWants={private:false,normal:false};
 function syncDns(){try{app.configureHostResolver(dnsWants.private||dnsWants.normal||settings.privacyEverywhere?{secureDnsMode:'secure',secureDnsServers:['https://cloudflare-dns.com/dns-query','https://dns.google/dns-query']}:{secureDnsMode:'automatic',secureDnsServers:[]});}catch{}}
@@ -538,7 +538,7 @@ function songs(){return songDownloader||=require('./song-download.cjs').createSo
  folder:()=>settings.downloadDirectory||app.getPath('downloads'),track:o=>(o.privateMode?privateServices:services).external(o),notify:message=>feedback('note',{message})});}
 function songTab(t){return !!t?.view&&!t.view.webContents.isDestroyed()&&require('./song-download.cjs').supports(t.view.webContents.getURL());}
 function saveSong(t=tabs.find(x=>x.id===activeId)){if(!songTab(t)){feedback('note',{message:'There is no song on this page.'});return;}const wc=t.view.webContents,privateMode=t.space==='private'&&!!privateServices;
- songs().start({url:wc.getURL(),title:wc.getTitle(),session:wc.session,playing:()=>wc.executeJavaScript(require('./song-download.cjs').PLAYING,true)},{privateMode}).catch(()=>{});}
+ songs().start({url:wc.getURL(),title:wc.getTitle(),session:wc.session,playing:()=>wc.executeJavaScript(require('./song-download.cjs').PLAYING,true)},{privateMode}).catch(error=>{console.error('save song',error);feedback('note',{message:'Couldn’t save the song: '+String(error?.message||error).slice(0,160)});});}
 app.once('will-quit',()=>songDownloader?.cancelAll());
 // Command bar (0.32, command-bar.cjs, ⌘K): what it can find and do. Private shows only its own tabs and actions.
 function commandActions(){
@@ -828,6 +828,8 @@ async function action(name,value) {
    {label:'Add to folder',enabled:!!target.url&&space!=='private',submenu:[{label:'Pinned',click:()=>action('tab-to-folder',{id:target.id,folder:''})},...(library.folders.length?[{type:'separator'}]:[]),...library.folders.map(folder=>({label:folder,click:()=>action('tab-to-folder',{id:target.id,folder})}))]},
    {label:'Split with current tab',enabled:target.id!==activeId&&!!target.url,click:()=>action('split-start',{id:target.id,mode:'vertical'})},
    {label:'Never sleep this tab',type:'checkbox',checked:!!target.keepAwake,enabled:!!target.url,...(target.id===activeId?{accelerator:'CmdOrCtrl+Alt+A',registerAccelerator:false}:{}),click:()=>action('protect',target.id)},
+   // Private (0.63.1): the same Stay signed in switch as the site popover (private-keep.cjs).
+   ...(target.space==='private'&&/^https?:/i.test(target.url||'')?[{label:'Stay signed in',type:'checkbox',checked:privateKeep.keeps(target.url),click:()=>privateKeep.set(target.url,!privateKeep.keeps(target.url))}]:[]),
    {type:'separator'},
    ...(target.pinned?[...(!target.parked?[{label:'Close tab',click:()=>action('tab-park',target.id)}]:[]),{label:'Remove pinned tab',click:()=>action('close',target.id)}]:[{label:'Close tab',click:()=>action('close',target.id)}]),
    {label:'Close other tabs',enabled:others.length>0,click:()=>action('tabs-close',{id:target.id,mode:'others'})},
@@ -1229,7 +1231,7 @@ function keptSession(){
  const ses=keptPrivate=session.fromPartition(require('./private-keep.cjs').PARTITION);registerGestures(ses);blocker?.bind(ses,true);
  ses.setPermissionRequestHandler((wc,p,cb,d)=>{if(openWithoutPrompt.has(p)){cb(true);return;}if(p==='openExternal'){cb(false);if(d?.externalURL)openExternalLink(wc,d.externalURL,true);return;}cb(p==='fullscreen'&&allowFullscreen(wc));});ses.setPermissionCheckHandler((wc,p)=>openWithoutPrompt.has(p)||p==='fullscreen'&&allowFullscreen(wc));shareScreen(ses);
  ses.on('will-download',(...args)=>privateServices?.onDownload?.(...args));
- ses.webRequest.onBeforeRequest((details,callback)=>{const verdict=blocker.decide(details,true);if(verdict===true||verdict?.cancel||verdict?.redirectURL){if(verdict?.delay){setTimeout(()=>callback({cancel:true}),verdict.delay).unref?.();return;}callback(verdict===true?{cancel:true}:verdict);return;}keptReady().then(()=>callback({}),()=>callback({cancel:true}));});
+ ses.webRequest.onBeforeRequest((details,callback)=>{const verdict=blocker.decide(details,true);if(verdict===true||verdict?.cancel||verdict?.redirectURL){if(verdict?.delay){setTimeout(()=>callback({cancel:true}),verdict.delay).unref?.();return;}callback(verdict===true?{cancel:true}:verdict);return;}try{if(keptOrigins.size<2000)keptOrigins.add(new URL(details.url).origin);}catch{}keptReady().then(()=>callback({}),()=>callback({cancel:true}));});
  return ses;
 }
 function syncKeptProxy(){const network=privateNetwork,st=network?.state;if(!keptPrivate||!st)return keptProxying;const config=st.mode==='direct'?{mode:'direct'}:network.port?network.proxy(network.port):null;if(!config)return keptProxying;const key=JSON.stringify(config);if(key===keptProxy)return keptProxying;keptProxy=key;
@@ -1239,12 +1241,16 @@ const crossesKept=(t,url,kept)=>t.space==='private'&&/^https?:/i.test(url||'')&&
 // A Private tab that moves onto or off a chosen site reopens in the other session.
 function moveKept(t,url,view=t.view){setImmediate(()=>{if(!view||t.view!==view||!tabs.includes(t))return;t.url=url;t.error='';dispose(t);attach(t);emit();persist();});}
 async function keptChanged(site,on,domains){
- for(const t of tabs)if(t.space==='private'&&t.view&&!t.view.webContents.isDestroyed()){const url=t.view.webContents.getURL()||t.url;if(crossesKept(t,url,t.kept))moveKept(t,url);}
- emit();if(on||!keptPrivate)return;await new Promise(resolve=>setTimeout(resolve,50));
+ const closing=[];
+ for(const t of tabs)if(t.space==='private'&&t.view&&!t.view.webContents.isDestroyed()){const wc=t.view.webContents,url=wc.getURL()||t.url;if(crossesKept(t,url,t.kept)){if(t.kept)closing.push(new Promise(resolve=>{wc.once('destroyed',resolve);setTimeout(resolve,3000);}));moveKept(t,url);}}
+ emit();if(on||!keptPrivate)return;
+ // The pages it kept must be gone first, or they write their storage back after it is erased.
+ await Promise.all(closing);await new Promise(resolve=>setTimeout(resolve,300));
  // Forgetting a site erases what it kept: its cookies (any subdomain) and its storage.
  const {within}=require('./site-bypass.cjs');
  for(const c of await keptPrivate.cookies.get({}).catch(()=>[]))if(within(String(c.domain||'').replace(/^\./,''),domains))await keptPrivate.cookies.remove((c.secure?'https://':'http://')+String(c.domain).replace(/^\./,'')+(c.path||'/'),c.name).catch(()=>{});
- for(const d of domains)for(const origin of ['https://'+d,'https://www.'+d])await keptPrivate.clearStorageData({origin}).catch(()=>{});
+ const {hostOf}=require('./private-keep.cjs'),origins=new Set(domains.flatMap(d=>['https://'+d,'https://www.'+d]));for(const o of keptOrigins)if(within(hostOf(o),domains))origins.add(o);
+ for(const origin of origins)await keptPrivate.clearStorageData({origin}).catch(()=>{});
  if(!privateKeep.sites().length){await keptPrivate.clearStorageData().catch(()=>{});await keptPrivate.clearCache().catch(()=>{});}
 }
 async function endPrivate(){

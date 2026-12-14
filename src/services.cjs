@@ -166,6 +166,6 @@ const popupWindows=new Set();let lastEmit=0;
  thumbnailTimes.delete(url);thumbnailTimes.set(url,Date.now());while(thumbnailTimes.size>200)thumbnailTimes.delete(thumbnailTimes.keys().next().value);changedImages();emit();}catch{}finally{pendingThumbnails.delete(url);}})();pendingThumbnails.set(url,job);return job;}
 
  function clearImages(){imageGeneration++;images={};thumbnailTimes.clear();changedImages();emit();}
- return {onDownload,persistDownloads,reviewExtension,extensionRows,extensionPage,restoreExtensions,installExtension,extensionAction,downloadAction,chooseDownloadDirectory,downloads:()=>downloads,images:()=>images,imageRevision:()=>imageRevision,importArcIcons,favicon,pageIcon,thumbnail,warmIcons,clearImages,close:()=>{flushImages();if(privateMode){for(const item of live.values())item.cancel();downloads=[];live.clear();}persistDownloads();for(const w of popupWindows)w.close();},hasActiveDownloads:()=>live.size>0};
+ return {external,setSongRetry:fn=>{songRetry=fn;},onDownload,persistDownloads,reviewExtension,extensionRows,extensionPage,restoreExtensions,installExtension,extensionAction,downloadAction,chooseDownloadDirectory,downloads:()=>downloads,images:()=>images,imageRevision:()=>imageRevision,importArcIcons,favicon,pageIcon,thumbnail,warmIcons,clearImages,close:()=>{flushImages();if(privateMode){for(const item of live.values())item.cancel();downloads=[];live.clear();}persistDownloads();for(const w of popupWindows)w.close();},hasActiveDownloads:()=>live.size>0};
 }
 module.exports={createServices,uniqueFile};
