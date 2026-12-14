@@ -1,7 +1,7 @@
 {
   "name": "prism-browser",
   "productName": "Prism",
-  "version": "0.60.0",
+  "version": "0.63.0",
   "description": "A liquid-glass Chromium browser with sleeping tabs, for macOS and Windows",
   "main": "src/main.cjs",
   "scripts": {
@@ -15,6 +15,7 @@
     "lint:ui": "node scripts/lint-ui.mjs",
     "release:check": "node scripts/release-check.cjs",
     "build:ai": "xcrun swiftc -parse-as-library -O -target arm64-apple-macos26.0 src/native/prism-ai.swift -o src/native/prism-ai",
+    "build:cable": "xcrun swiftc -O -target arm64-apple-macos13.0 src/native/prism-cable.swift -o src/native/prism-cable",
     "release:local": "node scripts/release-local.cjs"
   },
   "dependencies": {

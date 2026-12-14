@@ -78,9 +78,10 @@ if(process.isMainFrame){
  addEventListener('pagehide',()=>{clearTimeout(timer);open=false;});
 }
 // Web Share: navigator.share hands a title, text and URL (never files) to the macOS share menu, only during a user gesture.
+// Chromium 156 has its own navigator.share, but Electron never answers it (the promise hangs), so Prism's always wins (0.63).
 // The page-facing shim lives in the main world; this isolated world re-checks the gesture before asking the browser.
 if(process.isMainFrame){
- require('electron').webFrame.executeJavaScript(`(()=>{if(navigator.share)return;let next=0;const pending=new Map();
+ require('electron').webFrame.executeJavaScript(`(()=>{let next=0;const pending=new Map();
   addEventListener('prism-share-result',event=>{const [id,ok]=String(event.detail).split(':'),entry=pending.get(id);if(!entry)return;pending.delete(id);ok==='1'?entry[0]():entry[1](new DOMException('Share canceled','AbortError'));});
   const clean=data=>({title:typeof data?.title==='string'?data.title.slice(0,500):'',text:typeof data?.text==='string'?data.text.slice(0,5000):'',url:data?.url==null?'':new URL(String(data.url),location.href).href});
   const valid=data=>{const d=clean(data);if(!/^(https?|mailto):/.test(d.url||'https:'))throw new TypeError('Only web and mail links can be shared.');return d;};
@@ -94,31 +95,56 @@ if(process.isMainFrame){
   const reply=ok=>dispatchEvent(new CustomEvent('prism-share-result',{detail:id+':'+(ok?1:0)}));
   if(!navigator.userActivation?.isActive)return reply(false);ipcRenderer.invoke('prism-share',data).then(reply,()=>reply(false));});
 }
-// Passkeys (src/passkeys.cjs): before a page's navigator.credentials.create/get for a passkey runs, Prism asks for
-// Touch ID and attaches its authenticator for that site. The main-world shim only asks; this isolated world checks a
-// recent user gesture (or, for autofill-style requests, focus on a "webauthn" field) before asking the browser.
-if(process.isMainFrame){
- require('electron').webFrame.executeJavaScript(`(()=>{const c=navigator.credentials;if(!c||!window.PublicKeyCredential)return;let next=0;const pending=new Map();
-  addEventListener('prism-passkey-result',event=>{const [id,answer]=String(event.detail).split(':'),entry=pending.get(id);if(!entry)return;pending.delete(id);entry(answer);});
-  const ask=(kind,rpId,mediation)=>new Promise(resolve=>{const id=String(++next);pending.set(id,resolve);dispatchEvent(new CustomEvent('prism-passkey',{detail:id+'\\n'+JSON.stringify({kind,rpId,mediation})}));});
-  const denied=()=>new DOMException('The operation either timed out or was not allowed.','NotAllowedError');
+// Passkeys (src/passkeys.cjs, 0.61): navigator.credentials.create/get for a passkey never reach Chromium's own WebAuthn
+// (which can't finish in Electron on the Mac). The main-world shim hands the request to this isolated world, which
+// checks a recent user gesture (or, for autofill-style requests, focus on a "webauthn" field) and asks the browser;
+// Prism then asks for Touch ID and answers with real WebAuthn data, rebuilt here as PublicKeyCredential objects.
+{ // every frame (0.61.1): Meta and others ask from a sign-in frame
+
+ require('electron').webFrame.executeJavaScript(`(()=>{const c=navigator.credentials,P=window.PublicKeyCredential;if(!c||!P)return;let next=0;const pending=new Map();
+  // Electron says "no passkeys here", so sites never offered one. Prism is the authenticator, so it says yes.
+  const own=(target,name,value)=>{try{Object.defineProperty(target,name,{configurable:true,writable:true,value});}catch{}};
+  own(P,'isUserVerifyingPlatformAuthenticatorAvailable',function isUserVerifyingPlatformAuthenticatorAvailable(){return Promise.resolve(true);});
+  own(P,'isConditionalMediationAvailable',function isConditionalMediationAvailable(){return Promise.resolve(true);});
+  {const caps=P.getClientCapabilities?P.getClientCapabilities.bind(P):null;own(P,'getClientCapabilities',async function getClientCapabilities(){let base={};try{base=caps?await caps():{};}catch{}
+   return {...base,conditionalGet:true,conditionalCreate:false,hybridTransport:false,passkeyPlatformAuthenticator:true,userVerifyingPlatformAuthenticator:true,relatedOrigins:false,'extension:credProps':true};});}
+  const enc=v=>{if(v instanceof ArrayBuffer)v=new Uint8Array(v);else if(ArrayBuffer.isView(v))v=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);else if(Array.isArray(v))return v.map(enc);else if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v))if(k!=='signal')o[k]=enc(v[k]);return o;}else return v;
+   let s='';for(let i=0;i<v.length;i++)s+=String.fromCharCode(v[i]);return btoa(s).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');};
+  const buf=s=>{const b=atob(String(s).replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((String(s).length+3)%4));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer;};
+  const fixed=(o,props)=>{for(const [k,v] of Object.entries(props))Object.defineProperty(o,k,{value:v,enumerable:true,configurable:true});return o;};
+  function credential(r){const create=r.kind==='create',R=create?window.AuthenticatorAttestationResponse:window.AuthenticatorAssertionResponse;
+   const response=Object.create(R?R.prototype:Object.prototype);
+   const json={clientDataJSON:r.clientDataJSON,authenticatorData:r.authenticatorData};
+   if(create){fixed(response,{clientDataJSON:buf(r.clientDataJSON),attestationObject:buf(r.attestationObject)});Object.assign(json,{attestationObject:r.attestationObject,publicKey:r.publicKey,publicKeyAlgorithm:r.publicKeyAlgorithm,transports:r.transports});
+    for(const [k,f] of Object.entries({getTransports:()=>r.transports.slice(),getAuthenticatorData:()=>buf(r.authenticatorData),getPublicKey:()=>buf(r.publicKey),getPublicKeyAlgorithm:()=>r.publicKeyAlgorithm}))own(response,k,f);}
+   else{fixed(response,{clientDataJSON:buf(r.clientDataJSON),authenticatorData:buf(r.authenticatorData),signature:buf(r.signature),userHandle:r.userHandle?buf(r.userHandle):null});Object.assign(json,{signature:r.signature,userHandle:r.userHandle||undefined});}
+   const ext=r.credProps?{credProps:r.credProps}:{};
+   const cred=fixed(Object.create(P.prototype),{id:r.id,rawId:buf(r.id),type:'public-key',response,authenticatorAttachment:r.attachment==='cross-platform'?'cross-platform':'platform'});
+   own(cred,'getClientExtensionResults',function getClientExtensionResults(){return JSON.parse(JSON.stringify(ext));});
+   own(cred,'toJSON',function toJSON(){return {id:r.id,rawId:r.id,type:'public-key',authenticatorAttachment:r.attachment==='cross-platform'?'cross-platform':'platform',clientExtensionResults:JSON.parse(JSON.stringify(ext)),response:{...json}};});
+   return cred;}
+  addEventListener('prism-passkey-result',event=>{const raw=String(event.detail),cut=raw.indexOf('\\n'),entry=pending.get(raw.slice(0,cut));if(!entry)return;pending.delete(raw.slice(0,cut));entry(raw.slice(cut+1));});
+  const ask=data=>new Promise(resolve=>{const id=String(++next);pending.set(id,resolve);dispatchEvent(new CustomEvent('prism-passkey',{detail:id+'\\n'+JSON.stringify(data)}));});
+  const fail=name=>name==='TypeError'?new TypeError('Invalid passkey options.'):new DOMException(name==='InvalidStateError'?'The authenticator already holds a passkey for this account.':name==='NotSupportedError'?'No supported algorithm.':name==='AbortError'?'The operation was aborted.':'The operation either timed out or was not allowed.',name);
   for(const kind of ['create','get']){const original=c[kind].bind(c);
-   Object.defineProperty(c,kind,{configurable:true,writable:true,value:async function(options){
+   own(c,kind,async function(options){
     if(!options||!options.publicKey)return original(options);
-    const pk=options.publicKey,rpId=String((kind==='create'?pk.rp&&pk.rp.id:pk.rpId)||location.hostname),mediation=String(options.mediation||'');
-    const answer=await ask(kind,rpId,mediation);
-    if(answer==='ok'){const o={...options};if(mediation==='conditional')delete o.mediation;return original(o);}
-    throw denied();}});}})()`).catch(()=>{});
- let lastGesture=0,conditional=null;const reply=(id,answer)=>dispatchEvent(new CustomEvent('prism-passkey-result',{detail:id+':'+answer}));
+    const pk=options.publicKey,signal=options.signal,rpId=String((kind==='create'?pk.rp&&pk.rp.id:pk.rpId)||location.hostname),mediation=String(options.mediation||'');
+    if(signal&&signal.aborted)throw fail('AbortError');
+    const answer=ask({kind,rpId,mediation,publicKey:enc(pk)});
+    const aborted=signal?new Promise(resolve=>signal.addEventListener('abort',()=>resolve('{"error":"AbortError"}'),{once:true})):new Promise(()=>{});
+    let out;try{out=JSON.parse(await Promise.race([answer,aborted]));}catch{out={error:'NotAllowedError'};}
+    if(out&&out.result)return credential(out.result);throw fail(out&&out.error||'NotAllowedError');});}})()`).catch(()=>{});
+ let lastGesture=0,conditional=null;const reply=(id,answer)=>dispatchEvent(new CustomEvent('prism-passkey-result',{detail:id+'\n'+JSON.stringify(answer&&typeof answer==='object'?answer:{error:'NotAllowedError'})}));
  for(const type of ['pointerdown','keydown'])addEventListener(type,event=>{if(event.isTrusted)lastGesture=Date.now();},true);
  addEventListener('prism-passkey',event=>{const raw=String(event.detail||''),cut=raw.indexOf('\n'),id=raw.slice(0,cut);let data;try{data=JSON.parse(raw.slice(cut+1));}catch{return;}
-  const ask=extra=>ipcRenderer.invoke('prism-passkey',{...data,...extra}).catch(()=>'denied');
-  if(data.kind==='get'&&data.mediation==='conditional'){ask({}).then(answer=>{if(answer==='conditional')conditional={id,data};else reply(id,'denied');});return;}
-  if(Date.now()-lastGesture>5000&&!navigator.userActivation?.isActive)return reply(id,'denied');
+  const ask=extra=>ipcRenderer.invoke('prism-passkey',{...data,...extra}).catch(()=>null);
+  if(data.kind==='get'&&data.mediation==='conditional'){ask({}).then(answer=>{if(answer==='conditional')conditional={id,data};else reply(id,answer);});return;}
+  if(Date.now()-lastGesture>30000&&!navigator.userActivation?.isActive)return reply(id,null);
   ask({}).then(answer=>reply(id,answer));});
  // Autofill-style sign-in: focusing a field marked "webauthn" offers the saved passkey (with Touch ID).
  addEventListener('focusin',event=>{const el=event.target;if(!conditional||!(el instanceof HTMLInputElement)||!/\bwebauthn\b/i.test(el.autocomplete)||Date.now()-lastGesture>2000)return;
-  const {id,data}=conditional;conditional=null;ipcRenderer.invoke('prism-passkey',{...data,activate:true}).catch(()=>'denied').then(answer=>{if(answer==='ok')reply(id,'ok');else conditional={id,data};});},true);
+  const {id,data}=conditional;conditional=null;ipcRenderer.invoke('prism-passkey',{...data,activate:true}).catch(()=>null).then(answer=>{if(answer&&answer.result)reply(id,answer);else conditional={id,data};});},true);
 }
 // Picture in Picture: a page entering it asks the browser first, so the site controls can show and block it.
 {require('electron').webFrame.executeJavaScript(`(()=>{const proto=window.HTMLVideoElement&&HTMLVideoElement.prototype,original=proto&&proto.requestPictureInPicture;if(!original)return;let next=0;const pending=new Map();
@@ -140,3 +166,23 @@ if(process.isMainFrame){let last=0,timer=null;
  const report=()=>{timer=null;last=Date.now();ipcRenderer.send('prism-scrolled',{url:location.href,x:scrollX,y:scrollY});};
  addEventListener('scrollend',event=>{if(event.target!==document||timer)return;timer=setTimeout(report,Math.max(0,1000-(Date.now()-last)));},{passive:true});
  addEventListener('pagehide',()=>{clearTimeout(timer);timer=null;});}
+
+// Permission state (0.63). Electron can only report a permission as granted or denied, never "ask", so a site that has
+// not asked yet read Notification.permission as "denied" and Discord, Slack, WhatsApp and calendars never offered to
+// turn notifications on. The main frame learns which permissions this site has blocked, and only those stay denied;
+// the rest read as "default" / "prompt" until the site asks, exactly as in Chrome and Safari.
+if(process.isMainFrame&&/^https?:$/.test(location.protocol)){
+ let states=null;try{states=ipcRenderer.sendSync('prism-permission-state');}catch{}
+ if(states&&typeof states==='object')require('electron').webFrame.executeJavaScript(`((states)=>{
+  const names={notifications:'notifications',geolocation:'geolocation','clipboard-read':'clipboard',midi:'midi'};
+  const N=window.Notification,own=N&&Object.getOwnPropertyDescriptor(N,'permission');
+  if(own&&own.get){const get=own.get;Object.defineProperty(N,'permission',{configurable:true,enumerable:true,get:{permission(){const v=get.call(this);return v==='denied'&&states.notifications!=='block'?'default':v;}}.permission});
+   const ask=N.requestPermission;N.requestPermission={requestPermission(callback){return ask.call(N).then(v=>{if(v==='granted')states.notifications='allow';const shown=v==='denied'&&states.notifications!=='block'?'default':v;if(typeof callback==='function')try{callback(shown);}catch{}return shown;});}}.requestPermission;}
+  const P=navigator.permissions;if(P&&P.query){const query=P.query;P.query={query(descriptor){return query.call(this,descriptor).then(status=>{const key=names[descriptor&&descriptor.name];
+   if(key&&status.state==='denied'&&states[key]!=='block')try{Object.defineProperty(status,'state',{configurable:true,get(){return 'prompt';}});}catch{}return status;});}}.query;}
+ })(${JSON.stringify(states)})`).catch(()=>{});
+}
+// Speech recognition (0.63): Chromium lists webkitSpeechRecognition, but Electron has no speech service behind it, so
+// a site's microphone button started listening and then failed with a "network" error. Without it, sites hide the
+// button or offer typing instead, as they do in Firefox. Dictation (Fn Fn) still works in any field.
+if(process.isMainFrame)require('electron').webFrame.executeJavaScript(`(()=>{for(const name of ['SpeechRecognition','webkitSpeechRecognition','SpeechRecognitionEvent','webkitSpeechRecognitionEvent'])try{delete window[name];}catch{}})()`).catch(()=>{});

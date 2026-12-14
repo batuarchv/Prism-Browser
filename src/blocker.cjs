@@ -32,14 +32,14 @@ class Blocker {
  count(id){this.stats.blocked++;if(id>=0){if(this.counts.size>=512&&!this.counts.has(id))this.counts.delete(this.counts.keys().next().value);this.counts.set(id,Math.min(999999,(this.counts.get(id)||0)+1));}this.notify();}
  // What to do with one request: {} lets it through, {cancel} blocks it, {redirectURL} swaps in a stand-in or a clean link.
  decide(details,privateMode=false){
-  if(details.resourceType==='mainFrame'){this.counts.delete(details.webContentsId);if(!this.active(details.url,privateMode))return {};const clean=cleanLink(details.url);if(clean){this.stats.cleaned++;this.notify();return {redirectURL:clean};}return {};}
+  if(details.resourceType==='mainFrame'){this.counts.delete(details.webContentsId);if(!this.active(details.url,privateMode))return {};const clean=cleanLink(details.url);if(clean){this.stats.cleaned++;this.notify();return {redirectURL:clean};}if(!privateMode)try{this.report?.visit(details.url);}catch{}return {};}
   const wc=details.webContents;const top=wc&&!wc.isDestroyed()?wc.getURL():details.referrer;
   if(!this.active(top,privateMode)||!/^https?:|^wss?:/.test(details.url))return {};
   if(details.resourceType==='subFrame'){const clean=cleanLink(details.url);if(clean)return {redirectURL:clean};}
   const sourceUrl=details.frame?.url||details.referrer||top||'';
-  const result=this.engine.match(Request.fromRawDetails({url:details.url,sourceUrl,type:TYPES[details.resourceType]||details.resourceType||'other'}));
-  if(result.redirect){this.count(details.webContentsId);return {redirectURL:result.redirect.dataUrl};}
-  if(result.match){const delay=this.repeat(details);if(!delay)this.count(details.webContentsId);return delay?{cancel:true,delay}:{cancel:true};}return {};
+  const request=Request.fromRawDetails({url:details.url,sourceUrl,type:TYPES[details.resourceType]||details.resourceType||'other'}),result=this.engine.match(request);
+  if(result.redirect){this.count(details.webContentsId);this.track(top,request,privateMode);return {redirectURL:result.redirect.dataUrl};}
+  if(result.match){const delay=this.repeat(details);if(!delay){this.count(details.webContentsId);this.track(top,request,privateMode);}return delay?{cancel:true,delay}:{cancel:true};}return {};
  }
  // Some pages ask again the moment a request is blocked (CNN's video ad config: about 8,000 times a second), which kept
  // a renderer and Prism's main process busy without end (0.33.1). After eight blocks of the same address from the same
@@ -47,6 +47,8 @@ class Blocker {
  repeat(details){const now=Date.now(),key=details.webContentsId+' '+details.url;let r=this.repeats.get(key);
   if(!r||now-r.since>6000){if(this.repeats.size>=1000)for(const [k,v] of this.repeats)if(now-v.since>6000||this.repeats.size>=1000)this.repeats.delete(k);r={since:now,n:0};this.repeats.set(key,r);}
   r.n++;if(r.n<=8)return 0;r.since=now;return Math.min(4000,50*2**Math.min(7,r.n-8));}
+ // Privacy Report (0.64): the tracker's site, for the page's site; never from Private.
+ track(top,request,privateMode){if(privateMode||!this.report)return;try{this.report.blocked(top,request.domain||request.hostname);}catch{}}
  check(details,privateMode=false){const d=this.decide(details,privateMode);return details.resourceType!=='mainFrame'&&!!(d.cancel||d.redirectURL);}
  // Cosmetic rules and scriptlets for a frame, asked for synchronously by shield-preload.cjs as the frame starts.
  // 0.33.1: uBlock's scriptlets are written to share one scope per scriptlet; run one after another at the top level,

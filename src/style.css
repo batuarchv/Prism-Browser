@@ -1133,7 +1133,9 @@ input,textarea,[contenteditable]:not([contenteditable=false]),#pa-result,.select
 .import-list{border:1px solid var(--line);border-radius:12px;background:var(--raised);overflow:hidden}
 .import-source{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:4px;padding:12px 14px}
 .import-source+.import-source{border-top:1px solid var(--line)}
-.import-app{width:28px;height:28px;display:grid;place-items:center;border-radius:7px}.import-app .icon{width:20px;height:20px;color:var(--muted)}
+.import-app{width:36px;height:36px;display:grid;place-items:center;border-radius:8px;object-fit:contain;flex:none}.import-app .icon{width:22px;height:22px;color:var(--muted)}.import-app.generic{background:color-mix(in srgb,var(--muted) 10%,transparent)}
+.import-chips{display:flex;flex-wrap:wrap;gap:6px 14px;margin:2px 4px 4px}.import-chip{display:inline-flex;align-items:center;gap:6px;font-size:calc(11rem / 13);color:var(--ink)}.import-chip.absent{color:var(--muted)}.import-chip.absent .import-chip-icon{opacity:.55}
+.import-chip-icon{width:20px;height:20px;border-radius:5px;object-fit:contain;display:grid;place-items:center;flex:none}.import-chip-icon .icon{width:14px;height:14px;color:var(--muted)}
 .import-main{min-width:0;display:grid;gap:5px}
 .import-title{display:flex;align-items:center;gap:8px;min-width:0}
 .import-source h3{margin:0;font-size:calc(12rem / 13);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1425,3 +1427,122 @@ html:not([data-platform=mac]) .mac-only{display:none!important}
 html[data-platform=win],html[data-platform=linux]{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 html[data-platform=win] body>header,html[data-platform=linux] body>header,html[data-platform=win] header,html[data-platform=linux] header{padding-right:150px}
 html[data-platform=win][data-collapsed=true] header,html[data-platform=linux][data-collapsed=true] header{padding-left:12px}
+/* 0.63 Simpler, more Safari-like chrome. The toolbar keeps only what people reach for every day; keep-awake and Fill
+   password stay in the tab menu (⌥⌘A), Beam, the right-click AutoFill menu and the account picker on sign-in fields. */
+header>#fill-password,header>#protect,#address-form>kbd{display:none}
+:is(header,:where(.toolbar-dock)) #workspace-tools>span{display:none}:is(header,:where(.toolbar-dock)) #workspace-tools{padding:0;width:30px;justify-content:center}
+/* An empty Pinned section shows only while a tab is being dragged, so it can still be dropped there. */
+:root[data-pinned-empty]:not(.tab-dragging) #bookmarks,:root[data-pinned-empty]:not(.tab-dragging) .section-label:has(#add-bookmark){display:none}
+.section-label #section-new-tab{opacity:0}.section-label:hover #section-new-tab,.section-label:focus-within #section-new-tab{opacity:1}
+/* The Extensions popover is short; its empty state used to scroll and cut its second line. */
+#preferences #extension-list.extension-panels .empty-state{padding:6px 8px 4px}#extension-list.extension-panels .empty-state>.icon{margin-bottom:6px}
+/* Start page (0.63): favorites and frequently visited sites as big rounded icons with a name under each, like Safari. */
+#welcome .home-favorites:not(.cards),.start-sites{display:grid;grid-template-columns:repeat(auto-fill,92px);justify-content:center;gap:14px 10px;width:min(100%,600px);margin:26px auto 0}
+#welcome .home-favorites:not(.cards):empty,.start-sites:empty{display:none}
+.start-heading{margin:28px 0 -14px;font-size:calc(11rem / 13);font-weight:600;color:var(--muted);text-align:center}
+#welcome .home-favorites:not(.cards) .home-favorite,.start-site{display:flex;flex-direction:column;align-items:center;gap:7px;width:92px;padding:6px 2px;border:0;border-radius:12px;background:transparent;color:var(--ink);cursor:default}
+#welcome .home-favorites:not(.cards) .home-favorite:hover,.start-site:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+#welcome .home-favorites:not(.cards) .bookmark-icon,.start-site-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:14px;background:color-mix(in srgb,var(--ink) 7%,var(--surface));box-shadow:0 1px 2px #0000001a,inset 0 0 0 .5px color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}
+#welcome .home-favorites:not(.cards) .bookmark-icon :is(img,.site-icon),.start-site-icon :is(img,.site-icon){width:32px;height:32px;border-radius:7px}
+.start-site-icon .monogram{font-size:22px;font-weight:600;color:var(--muted)}.start-site-icon .icon{width:24px;height:24px;color:var(--muted)}
+#welcome .home-favorites:not(.cards) .bookmark-title,.start-site-title{max-width:88px;font-size:calc(11rem / 13);line-height:1.25;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Settings is a place to read (0.63): its glass is nearly opaque, like System Settings, so the page behind never shows
+   through the text. Popovers keep the lighter glass. */
+:root[data-tool][data-glass] #preferences[data-mode=settings]{background:color-mix(in srgb,var(--surface) 88%,transparent)}
+:root[data-tool][data-glass][data-theme=dark] #preferences[data-mode=settings]{background:color-mix(in srgb,var(--surface) 90%,transparent)}
+:root[data-tool][data-glass] #preferences[data-mode=settings] #prefs-nav{background:color-mix(in srgb,var(--surface) 60%,transparent)}
+/* A sleeping tab keeps its site's icon, a little faded (0.63); the moon replaced it and made tabs hard to tell apart. */
+.tab-icon.asleep{opacity:.5;filter:saturate(.4)}
+/* 0.63 round 3: Settings reads like Safari's settings. Explanations sit behind an (i) by each name (settings-info.js);
+   Settings is frosted (the panel uses the sidebar material, main.cjs panelSection), so the surface over it can be
+   lighter than before and still keep text calm; controls look like macOS pop-up and push buttons. */
+:root #preferences[data-mode=settings] .info-text{display:none!important}
+:root #preferences #prefs-content .info-button,.info-button{display:inline-grid;place-items:center;width:15px;height:15px;min-width:15px;min-height:15px;margin:0 0 0 6px;padding:0;border:1px solid color-mix(in srgb,var(--muted) 70%,transparent);border-radius:50%;background:transparent;color:var(--muted);font:italic 600 10px/1 Georgia,'New York',serif;vertical-align:1px;cursor:default;box-shadow:none}
+:root #preferences #prefs-content .info-button:is(:hover,[aria-expanded=true]){border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.info-button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.info-bubble{position:fixed;z-index:10000;padding:8px 11px;border-radius:10px;background:color-mix(in srgb,var(--raised) 97%,transparent);color:var(--ink);font-size:12px;line-height:1.4;box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 16%,transparent),0 8px 24px #0000002e;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);animation:info-in .12s ease-out}
+.info-bubble::before{content:'';position:absolute;left:calc(var(--arrow) - 6px);width:12px;height:12px;background:inherit;transform:rotate(45deg);box-shadow:inherit;clip-path:polygon(0 0,100% 0,0 100%)}
+.info-bubble[data-side=below]::before{top:-6px}.info-bubble[data-side=above]::before{bottom:-6px;transform:rotate(225deg)}
+@keyframes info-in{from{opacity:0;transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){.info-bubble{animation:none}}
+:root[data-tool][data-glass] #preferences[data-mode=settings]{background:color-mix(in srgb,var(--surface) 62%,transparent)}
+:root[data-tool][data-glass][data-theme=dark] #preferences[data-mode=settings]{background:color-mix(in srgb,var(--surface) 66%,transparent)}
+:root[data-tool][data-glass] #preferences[data-mode=settings] #prefs-nav{background:color-mix(in srgb,var(--surface) 24%,transparent)}
+:root[data-tool][data-glass] #preferences[data-mode=settings] #prefs-content .settings-group{background:color-mix(in srgb,var(--raised) 78%,transparent)}
+/* The pane header is just the pane's icon and name, as in Safari's settings; its sentence is behind the (i). */
+:root #preferences[data-mode=settings] .pane-hero{gap:10px;margin:0 0 14px;padding:2px 2px 0;background:transparent;box-shadow:none}
+:root #preferences[data-mode=settings] .pane-hero .pane-hero-tile{width:30px;height:30px;border-radius:8px}
+:root #preferences[data-mode=settings] .pane-hero .pane-hero-tile svg{width:18px;height:18px}
+:root #preferences[data-mode=settings] .pane-hero>div{display:flex;align-items:center}
+:root #preferences[data-mode=settings] #prefs-content section[data-pane] h2.pane-hero-title{font-size:17px;font-weight:700}
+:root #preferences[data-mode=settings] #prefs-content :is(h2.pane-subtitle,h3){display:flex;align-items:center;margin:18px 2px 7px;font-size:13px;font-weight:600}
+/* Pop-up buttons and push buttons as in macOS. */
+:root #preferences[data-mode=settings] #prefs-content select{appearance:none;height:22px;min-height:22px;padding:0 24px 0 9px;border:0;border-radius:6px;background-color:var(--raised);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' viewBox='0 0 8 12' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 4.5 4 2l2.5 2.5M1.5 7.5 4 10l2.5-2.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;background-size:8px 12px;color:var(--ink);font-size:13px;box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 16%,transparent),0 .5px 1.5px #0000001f}
+:root #preferences[data-mode=settings] #prefs-content :is(.manager-actions button,button.secondary,.section-toolbar button):not(.primary):not(.info-button):not([class*=icon]){min-height:22px;height:auto;padding:3px 11px;border:0;border-radius:6px;background:var(--raised);color:var(--ink);font-size:13px;font-weight:400;box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 16%,transparent),0 .5px 1.5px #0000001f}
+:root #preferences[data-mode=settings] #prefs-content :is(.manager-actions button,button.secondary,.section-toolbar button):not(.primary):not(.info-button):not([class*=icon]):active{background:color-mix(in srgb,var(--ink) 8%,var(--raised))}
+:root #preferences[data-mode=settings] #prefs-content :is(.manager-actions button,.section-toolbar button):disabled{opacity:.45}
+:root[data-theme=dark] #preferences[data-mode=settings] #prefs-content :is(select,:is(.manager-actions button,button.secondary,.section-toolbar button):not(.primary):not(.info-button):not([class*=icon])){background-color:color-mix(in srgb,var(--ink) 16%,transparent)}
+:root #preferences[data-mode=settings] #prefs-content .manager-actions{gap:8px;margin:10px 2px}
+/* Design studio and Tabs & layout use the same cards as every other pane: the theme and split pickers are white
+   cards with the accent ring when chosen, and the colour list names colours in words. */
+:root #preferences[data-mode=settings] #prefs-content :is(.theme-preset,.layout-choice){border:0;border-radius:12px;background:var(--set-fill);box-shadow:inset 0 0 0 .5px var(--set-hair)}
+:root[data-tool][data-glass] #preferences[data-mode=settings] #prefs-content :is(.theme-preset,.layout-choice){background:color-mix(in srgb,var(--raised) 78%,transparent)}
+:root #preferences[data-mode=settings] #prefs-content :is(.theme-preset,.layout-choice):hover{background:color-mix(in srgb,var(--ink) 4%,var(--raised))}
+:root #preferences[data-mode=settings] #prefs-content :is(.theme-preset,.layout-choice)[aria-pressed=true]{box-shadow:0 0 0 2px var(--accent)}
+:root #preferences[data-mode=settings] #prefs-content .theme-presets{margin:4px 0 10px}
+:root #preferences[data-mode=settings] #prefs-content .layout-choices{margin:4px 0 14px}
+:root #preferences[data-mode=settings] #prefs-content .design-mode-group+.settings-group{margin-top:8px}
+:root #preferences[data-mode=settings] #prefs-content #design-colors input[type=color]{width:44px;height:22px;padding:2px;border:0;border-radius:6px;background:var(--raised);box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 16%,transparent)}
+/* Sidebar, Safari-like: the current tab is a plain grey rounded row instead of a raised card, and section names are
+   written as words, not small capitals. */
+:root #tabs .tab.selected{background:color-mix(in srgb,var(--ink) 9%,transparent);box-shadow:none;border-color:transparent}
+:root[data-theme=dark] #tabs .tab.selected{background:color-mix(in srgb,var(--ink) 13%,transparent)}
+:root .section-label{text-transform:none;font-size:calc(11rem / 13);font-weight:600;letter-spacing:0}
+/* Expanding address bar (address-expand.js): a short centred field above the page that grows into a large field
+   with the whole address over the page when clicked. */
+:root[data-address-style=expanding] main>header #address-form{flex:0 1 460px;margin-inline:auto}
+:root[data-address-style=expanding] main>header #address{text-align:center}
+:root[data-address-style=expanding] main>header #address:focus{text-align:left}
+:root[data-address-expanded] main>header #address{opacity:0}
+#address-expanded{position:fixed;z-index:60;box-sizing:border-box;min-height:36px;margin:0;padding:8px 14px;border:0;border-radius:12px;background:color-mix(in srgb,var(--raised) 98%,transparent);color:var(--ink);font:13px/20px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;resize:none;overflow-y:auto;overflow-wrap:anywhere;word-break:break-all;white-space:pre-wrap;outline:0;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 70%,transparent),0 14px 40px #00000033;animation:address-grow .16s cubic-bezier(.2,.8,.2,1)}
+#address-expanded[hidden]{display:none}
+@keyframes address-grow{from{transform:scaleY(.6);opacity:.4;transform-origin:top}}
+@media (prefers-reduced-motion:reduce){#address-expanded{animation:none}}
+
+/* Privacy Report (0.64, privacy-report-ui.js): a Safari-like card at the top of the Prism Shield pane. */
+.privacy-report{margin:14px 0 4px;padding:16px 16px 12px;border-radius:12px;background:var(--set-fill,color-mix(in srgb,currentColor 5%,transparent))}
+.privacy-report .pr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.privacy-report .pr-title{margin:0;font-size:15px;font-weight:650}
+.privacy-report .pr-seg{display:inline-flex;padding:2px;border-radius:8px;background:color-mix(in srgb,currentColor 8%,transparent)}
+:root #preferences #prefs-content #privacy-report button{min-height:0;height:auto;margin:0;border:0;background:transparent;box-shadow:none;font-weight:inherit}
+:root #preferences #prefs-content #privacy-report .pr-seg button,:root #preferences #prefs-content #privacy-report .pr-tabs button{all:unset;cursor:default;padding:3px 10px;border-radius:6px;font-size:12px;line-height:18px;color:color-mix(in srgb,currentColor 70%,transparent)}
+:root #preferences #prefs-content #privacy-report .pr-seg button[aria-checked=true],:root #preferences #prefs-content #privacy-report .pr-tabs button[aria-pressed=true]{background:color-mix(in srgb,Canvas 85%,transparent);color:CanvasText;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.privacy-report .pr-hero{display:flex;align-items:center;gap:12px;margin:4px 0 12px}
+.privacy-report .pr-glyph{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.privacy-report .pr-glyph svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.privacy-report .pr-lead{margin:0;font-size:13px;line-height:1.4}
+.privacy-report .pr-lead strong{font-size:15px}
+.privacy-report .pr-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.privacy-report .pr-tile{padding:10px 12px;border-radius:10px;background:color-mix(in srgb,currentColor 5%,transparent);display:flex;flex-direction:column;gap:2px}
+.privacy-report .pr-tile strong{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
+.privacy-report .pr-tile span{font-size:11.5px;line-height:1.3;color:color-mix(in srgb,currentColor 62%,transparent)}
+.privacy-report .pr-chart{display:flex;align-items:flex-end;gap:6px;height:44px;margin:2px 2px 12px}
+.privacy-report .pr-chart.dense{gap:2px}
+.privacy-report .pr-bar{flex:1;height:var(--h);min-height:3px;border-radius:3px;background:color-mix(in srgb,var(--accent) 70%,transparent)}
+.privacy-report .pr-top{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;padding:8px 0;border-top:.5px solid color-mix(in srgb,currentColor 12%,transparent);font-size:12.5px}
+.privacy-report .pr-top-label,.privacy-report .pr-top-detail{color:color-mix(in srgb,currentColor 62%,transparent)}
+.privacy-report .pr-tabs{display:inline-flex;gap:2px;margin:6px 0 4px;padding:2px;border-radius:8px;background:color-mix(in srgb,currentColor 8%,transparent)}
+.privacy-report .pr-list{list-style:none;margin:0;padding:0}
+.privacy-report .pr-list li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:.5px solid color-mix(in srgb,currentColor 10%,transparent)}
+.privacy-report .pr-list li:last-child{border-bottom:0}
+.privacy-report .pr-site-icon{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:650;background:color-mix(in srgb,currentColor 9%,transparent)}
+.privacy-report .pr-row-text{flex:1;min-width:0;display:flex;flex-direction:column}
+.privacy-report .pr-row-text strong{font-size:12.5px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.privacy-report .pr-row-text small{font-size:11px;color:color-mix(in srgb,currentColor 55%,transparent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.privacy-report .pr-count{flex:none;font-size:12px;color:color-mix(in srgb,currentColor 62%,transparent);font-variant-numeric:tabular-nums}
+:root #preferences #prefs-content #privacy-report .pr-more,:root #preferences #prefs-content #privacy-report .pr-reset{all:unset;cursor:default;font-size:12px;color:var(--accent)}
+:root #preferences #prefs-content #privacy-report .pr-more{display:block;margin:6px 0 2px}
+:root #preferences #prefs-content #privacy-report [hidden],.privacy-report [hidden]{display:none}
+.privacy-report .pr-empty{margin:4px 0 8px;font-size:12.5px;color:color-mix(in srgb,currentColor 62%,transparent)}
+.privacy-report .pr-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.privacy-report .pr-note{font-size:11px;color:color-mix(in srgb,currentColor 50%,transparent)}

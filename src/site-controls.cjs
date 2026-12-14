@@ -27,7 +27,7 @@ function eraseScript(labels){return `new Promise(done=>{if(window.__prismErase)r
  addEventListener('mousemove',move,true);addEventListener('click',click,true);addEventListener('keydown',key,true);addEventListener('keyup',key,true);for(const t of ['mousedown','mouseup','pointerdown','pointerup'])addEventListener(t,block,true);addEventListener('pagehide',finish);
 })`;}
 
-function createSiteControls({permissions,devices=null,activeTab,settings,saveSettings,readHidden,writeHidden,confirm,translate=t=>t,defaultZoom=()=>1}){
+function createSiteControls({permissions,devices=null,privateKeep=null,activeTab,settings,saveSettings,readHidden,writeHidden,confirm,translate=t=>t,defaultZoom=()=>1}){
  let hidden=readHidden()||{};const applied=new WeakMap();
  const siteOf=t=>t?.view?.webContents&&!t.view.webContents.isDestroyed()?origin(t.view.webContents.getURL()):null;
  const zoomFor=site=>{const z=settings.siteZoom?.[site];return Number.isFinite(z)?z:defaultZoom();};
@@ -36,9 +36,12 @@ function createSiteControls({permissions,devices=null,activeTab,settings,saveSet
  async function apply(wc){const site=origin(wc.getURL());if(!site)return;try{wc.setZoomFactor(zoomFor(site));}catch{}
   const css=(hidden[site]||[]).map(s=>s+'{display:none!important}').join('\n');const old=applied.get(wc);if(old){wc.removeInsertedCSS(old).catch(()=>{});applied.delete(wc);}
   if(css)applied.set(wc,await wc.insertCSS(css,{cssOrigin:'user'}).catch(()=>null));}
- async function info(){const t=activeTab(),site=siteOf(t);if(!site||t.space==='private')return {site:null,private:t?.space==='private'};const wc=t.view.webContents;
+ // In Private (0.63) the popover has one choice: stay signed in to this site (private-keep.cjs).
+ function privateInfo(site){if(!site||!privateKeep||!/^https?:/.test(site))return {site:null,private:true};const host=new URL(site).host;return {site,host,private:true,secure:site.startsWith('https:'),keep:privateKeep.keeps(site),keepSite:require('./private-keep.cjs').base(host)};}
+ async function info(){const t=activeTab(),site=siteOf(t);if(t?.space==='private')return privateInfo(site);if(!site)return {site:null};const wc=t.view.webContents;
   return {site,host:new URL(site).host,secure:site.startsWith('https:'),permissions:permissions.forSite(site),cookies:(await cookies(wc,site)).length,zoom:Math.round(wc.getZoomFactor()*100),hidden:(hidden[site]||[]).length,devices:devices?.forSite(site)||[]};}
- async function handle(name,value){const t=activeTab(),site=siteOf(t);if(!site||t.space==='private')return {error:'Site settings are unavailable here.'};const wc=t.view.webContents;
+ async function handle(name,value){const t=activeTab(),site=siteOf(t);if(t?.space==='private'&&name==='site-private-keep'&&site&&privateKeep){privateKeep.set(site,!!value?.on);return privateInfo(site);}
+  if(!site||t.space==='private')return {error:'Site settings are unavailable here.'};const wc=t.view.webContents;
   if(name==='site-permission'){permissions.set(site,value?.permission,value?.decision);return info();}
   if(name==='site-permissions-reset'){permissions.resetSite(site);return info();}
   if(name==='site-data-clear'){if(!await confirm(translate('Clear cookies and data for {site}?').replace('{site}',new URL(site).host)))return info();

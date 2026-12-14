@@ -5,7 +5,7 @@
  if(!tool){
   // The site icon: a lock on HTTPS pages, the search glyph elsewhere; it opens the popover for web pages only.
   const button=$('protocol');if(!button)return;let key='';
-  window.prism.onState(s=>{const active=s.tabs.find(x=>x.id===s.activeId),url=active?.url||'',web=/^https?:/.test(url)&&s.space!=='private',next=[web,url.startsWith('https:'),s.settings.language].join('|');if(next===key)return;key=next;
+  window.prism.onState(s=>{const active=s.tabs.find(x=>x.id===s.activeId),url=active?.url||'',web=/^https?:/.test(url),next=[web,url.startsWith('https:'),s.settings.language].join('|');if(next===key)return;key=next;
    button.disabled=!web;button.replaceChildren(web&&url.startsWith('https:')?icon('lock'):icon('search'));button.title=web?t('Site settings'):'';button.setAttribute('aria-label',t('Site settings'));});
   button.onclick=()=>{if(!button.disabled)openPanel('quick-site');};
   return;}
@@ -13,7 +13,7 @@
  // 0.43: macOS-style rows: a coloured symbol tile, the name, and a compact pop-up or button on the right.
  const NAMES={camera:'Camera',microphone:'Microphone',geolocation:'Location',pip:'Picture in Picture',notifications:'Notifications',clipboard:'Clipboard',midi:'MIDI devices'};
  const TILES={camera:['camera','#34c759'],microphone:['mic','#ff9500'],geolocation:['location','#007aff'],pip:['pip','#5856d6'],notifications:['bell','#ff3b30'],clipboard:['clipboard','#8e8e93'],midi:['music','#af52de'],
-  hid:['keyboard','#30b0c7'],usb:['usb','#30b0c7'],serial:['chip','#30b0c7'],bluetooth:['bluetooth','#0a84ff'],zoom:['zoom','#636366'],cookies:['cookie','#a2845e'],cache:['archive','#8e8e93'],erase:['eraser','#ff2d55'],reload:['reload','#007aff']};
+  hid:['keyboard','#30b0c7'],usb:['usb','#30b0c7'],serial:['chip','#30b0c7'],bluetooth:['bluetooth','#0a84ff'],zoom:['zoom','#636366'],cookies:['cookie','#a2845e'],cache:['archive','#8e8e93'],erase:['eraser','#ff2d55'],keep:['key','#9275b5'],reload:['reload','#007aff']};
  const DEVICE_KIND={hid:'Input device',usb:'USB device',serial:'Serial port',bluetooth:'Bluetooth device'};
  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
  function tile(kind){const [name,color]=TILES[kind]||['star','#8e8e93'],box=el('span','site-tile');box.style.setProperty('--tile',color);box.append(icon(name));return box;}
@@ -26,6 +26,10 @@
  function render(info){
   const h1=document.querySelector('.prefs-heading h1');if(h1)h1.textContent=info.host||'';
   if(!info.site){pane.replaceChildren(el('p','site-empty',t('Site settings are unavailable here.')));fit();return;}
+  // Private (0.63): only "Stay signed in", so a site such as Discord stops asking for the password every time.
+  if(info.private){const sw=el('input');sw.type='checkbox';sw.setAttribute('role','switch');sw.checked=!!info.keep;sw.setAttribute('aria-label',t('Stay signed in'));sw.onchange=()=>run('site-private-keep',{on:sw.checked});
+   const keep=row('keep',t('Stay signed in'),t('Keep your sign-in to {site} after Private ends. Other Private sites are still erased.').replace('{site}',info.keepSite||info.host),sw),detail=keep.querySelector('.site-detail');if(detail)detail.style.whiteSpace='normal';
+   pane.replaceChildren(group(t('Private'),[keep]));fit();return;}
   const parts=[];
   const identity=el('p','site-identity');identity.append(icon(info.secure?'lock':'shield'),el('span',null,t(info.secure?'Connection is secure':'Local page')));parts.push(identity);
   if(info.permissions.length)parts.push(group(t('Permissions'),info.permissions.map(p=>{const select=el('select','site-popup');select.setAttribute('aria-label',t(NAMES[p.permission]||p.permission));

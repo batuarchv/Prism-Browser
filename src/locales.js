@@ -1,5 +1,25 @@
 (function(root){
 const catalog={
+ "More info": {"tr": "Daha fazla bilgi", "es": "Más información", "pt": "Mais informações", "fr": "Plus d’infos", "uk": "Докладніше"},
+ "Expanding, like Safari": {"tr": "Genişleyen, Safari gibi", "es": "Expandible, como Safari", "pt": "Expansível, como no Safari", "fr": "Extensible, comme Safari", "uk": "Розгортається, як у Safari"},
+ "Page background": {"tr": "Sayfa arka planı", "es": "Fondo de página", "pt": "Fundo da página", "fr": "Fond de page", "uk": "Тло сторінки"},
+ "Panels": {"tr": "Paneller", "es": "Paneles", "pt": "Painéis", "fr": "Panneaux", "uk": "Панелі"},
+ "Secondary text": {"tr": "İkincil metin", "es": "Texto secundario", "pt": "Texto secundário", "fr": "Texte secondaire", "uk": "Другорядний текст"},
+ "Lines": {"tr": "Çizgiler", "es": "Líneas", "pt": "Linhas", "fr": "Lignes", "uk": "Лінії"},
+ "Accent": {"tr": "Vurgu", "es": "Acento", "pt": "Destaque", "fr": "Accent", "uk": "Акцент"},
+ "Show two tabs side by side or one above the other.": {"tr": "İki sekmeyi yan yana ya da üst üste gösterin.", "es": "Muestra dos pestañas una al lado de la otra o una encima de la otra.", "pt": "Mostre dois separadores lado a lado ou um por cima do outro.", "fr": "Affichez deux onglets côte à côte ou l’un au-dessus de l’autre.", "uk": "Показуйте дві вкладки поруч або одну над одною."},
+ "Open tabs": {"tr": "Açık sekmeler", "es": "Pestañas abiertas", "pt": "Separadores abertos", "fr": "Onglets ouverts", "uk": "Відкриті вкладки"},
+ "Sidebar": {"tr": "Kenar çubuğu", "es": "Barra lateral", "pt": "Barra lateral", "fr": "Barre latérale", "uk": "Бічна панель"},
+ "Text": {"tr": "Metin", "es": "Texto", "pt": "Texto", "fr": "Texte", "uk": "Текст"},
+ "Beam answers from my tabs": {"tr": "Beam sekmelerimden yanıtlasın", "es": "Beam responde con mis pestañas", "pt": "Beam responde com minhas abas", "fr": "Beam répond à partir de mes onglets", "uk": "Beam відповідає з моїх вкладок"},
+ "Ask Beam a question and it answers from your open tabs and history, and shows where. Page text goes only to the AI above, when you ask.": {"tr": "Beam’e bir soru sor; açık sekmelerinden ve geçmişinden yanıtlar, nereden bulduğunu da gösterir. Sayfa metni yalnızca sorduğunda yukarıdaki yapay zekâya gider.", "es": "Haz una pregunta a Beam y responde con tus pestañas abiertas y tu historial, y muestra de dónde. El texto de la página solo va a la IA de arriba cuando preguntas.", "pt": "Faça uma pergunta ao Beam e ele responde com suas abas abertas e seu histórico, mostrando de onde. O texto da página só vai para a IA acima quando você pergunta.", "fr": "Posez une question à Beam : il répond à partir de vos onglets ouverts et de votre historique, et indique où. Le texte des pages ne va à l’IA ci-dessus que lorsque vous demandez.", "uk": "Поставте Beam запитання, і він відповість з відкритих вкладок та історії й покаже, звідки. Текст сторінки йде лише до ШІ вище, коли ви питаєте."},
+ "Privacy Report": {"tr": "Gizlilik Raporu", "es": "Informe de privacidad", "pt": "Relatório de privacidade", "fr": "Rapport de confidentialité", "uk": "Звіт про конфіденційність"},
+ "Privacy Report reset.": {"tr": "Gizlilik Raporu sıfırlandı.", "es": "Informe de privacidad restablecido.", "pt": "Relatório de privacidade redefinido.", "fr": "Rapport de confidentialité réinitialisé.", "uk": "Звіт про конфіденційність скинуто."},
+ "Sleeping": {"tr": "Uyuyor", "es": "En reposo", "pt": "Em repouso", "fr": "En veille", "uk": "Сплить"},
+ "Frequently Visited": {"tr": "Sık Ziyaret Edilenler", "es": "Visitados con frecuencia", "pt": "Visitados com frequência", "fr": "Sites fréquemment visités", "uk": "Часто відвідувані"},
+ "Also works with": {"tr": "Şunlarla da çalışır", "es": "También funciona con", "pt": "Também funciona com", "fr": "Fonctionne aussi avec", "uk": "Також працює з"},
+ "Prism can import from": {"tr": "Prism şunlardan aktarabilir", "es": "Prism puede importar de", "pt": "O Prism pode importar de", "fr": "Prism peut importer depuis", "uk": "Prism може імпортувати з"},
+ "Nothing to import yet": {"tr": "Henüz aktarılacak bir şey yok", "es": "Aún no hay nada que importar", "pt": "Ainda não há nada para importar", "fr": "Rien à importer pour l’instant", "uk": "Поки нічого імпортувати"},
  "Prism can’t use your camera": {
   "tr": "Prism kameranızı kullanamıyor",
   "es": "Prism no puede usar tu cámara",
@@ -7855,7 +7875,29 @@ const catalog={
  "Purple Y!": {"tr": "Mor Y!", "es": "Y! morada", "pt": "Y! roxo", "fr": "Y! violet", "uk": "Фіолетовий Y!"},
  "Sign in with a saved account": {"tr": "Kayıtlı bir hesapla giriş yap", "es": "Inicia sesión con una cuenta guardada", "pt": "Inicie sessão com uma conta salva", "fr": "Se connecter avec un compte enregistré", "uk": "Увійти зі збереженим обліковим записом"},
  "Fill this account": {"tr": "Bu hesabı doldur", "es": "Rellenar esta cuenta", "pt": "Preencher esta conta", "fr": "Remplir ce compte", "uk": "Заповнити цей обліковий запис"},
- "Other accounts": {"tr": "Diğer hesaplar", "es": "Otras cuentas", "pt": "Outras contas", "fr": "Autres comptes", "uk": "Інші облікові записи"}
+ "Other accounts": {"tr": "Diğer hesaplar", "es": "Otras cuentas", "pt": "Outras contas", "fr": "Autres comptes", "uk": "Інші облікові записи"},
+ "Keep your sign-in to {site} after Private ends. Other Private sites are still erased.": {
+  "tr": "Gizli mod bitince de {site} oturumun açık kalsın. Diğer gizli siteler yine silinir.",
+  "es": "Conserva tu sesión en {site} cuando termine Privado. Los demás sitios privados se borran igual.",
+  "pt": "Mantém sua sessão em {site} quando o Privado terminar. Os outros sites privados continuam sendo apagados.",
+  "fr": "Garde votre connexion à {site} après la fin de Privé. Les autres sites privés sont toujours effacés.",
+  "uk": "Зберігає вхід на {site} після завершення Приватного режиму. Інші приватні сайти все одно стираються."
+ },
+ "Stay signed in": {"tr": "Oturumu açık tut", "es": "Mantener la sesión", "pt": "Manter sessão iniciada", "fr": "Rester connecté", "uk": "Залишатися в системі"},
+ "Sites that stay signed in": {
+  "tr": "Oturumu açık kalan siteler",
+  "es": "Sitios que mantienen la sesión",
+  "pt": "Sites que mantêm a sessão",
+  "fr": "Sites qui restent connectés",
+  "uk": "Сайти, що зберігають вхід"
+ },
+ "In a Private tab, click the lock next to the address and turn on Stay signed in. Those sites keep their sign-in on this Mac; everything else in Private is still erased.": {
+  "tr": "Gizli bir sekmede adresin yanındaki kilide tıklayıp Oturumu açık tut'u aç. Bu siteler oturumlarını bu Mac'te saklar; Gizli'deki diğer her şey yine silinir.",
+  "es": "En una pestaña privada, haz clic en el candado junto a la dirección y activa Mantener la sesión. Esos sitios guardan tu sesión en este Mac; todo lo demás en Privado se borra igual.",
+  "pt": "Em uma aba privada, clique no cadeado ao lado do endereço e ative Manter sessão iniciada. Esses sites guardam a sessão neste Mac; todo o resto no Privado continua sendo apagado.",
+  "fr": "Dans un onglet privé, cliquez sur le cadenas à côté de l’adresse et activez Rester connecté. Ces sites gardent votre connexion sur ce Mac ; tout le reste en Privé est toujours effacé.",
+  "uk": "У приватній вкладці натисніть замок біля адреси й увімкніть «Залишатися в системі». Ці сайти зберігають вхід на цьому Mac; усе інше в Приватному режимі стирається."
+ }
 };
 const languages=["en","tr","es","pt","fr","uk"];
 function translate(language,text){return catalog[text]?.[language]||text;}

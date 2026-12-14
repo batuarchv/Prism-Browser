@@ -1,0 +1,42 @@
+// 0.64 first run (PRISM_TEST_FLOW=first-run-flow.cjs): Hello → Bring your things (Arc card on a synthetic home) →
+// Make it yours → Pick your favorites → You're all set. Screenshots of every step in light and dark go to reports/.
+// Never reads the real browsers or Keychain.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');const {dialog}=require('electron');
+const migrate=require('../src/browser-migrate.cjs');const {fixture}=require('./import-fixture.cjs');const delay=ms=>new Promise(r=>setTimeout(r,ms));
+exports.run=async({app,win,snapshot,settings,action,library,tabs,makeTab,selectTab})=>{const js=code=>win.webContents.executeJavaScript(code);
+ const reports=path.resolve(__dirname,'../reports/first-run');fs.mkdirSync(reports,{recursive:true});const shot=async name=>{await delay(700);fs.writeFileSync(path.join(reports,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const {home,key}=fixture();process.env.PRISM_IMPORT_HOME=home;const original={box:dialog.showMessageBox,key:migrate.keychainKey};
+ dialog.showMessageBox=async()=>({response:1});migrate.keychainKey=async()=>Buffer.from(key);
+ const step=()=>js("document.getElementById('onboarding').dataset.step");const next=async()=>{await js("document.getElementById('setup-next').click()");await delay(500);};
+ try{settings.tourDone=false;const t=makeTab('data:text/html,<title>Home</title><body style="background:%23f6f4ef">');selectTab(t.id);await delay(600);
+  for(const theme of (process.env.FIRST_RUN_THEMES||'light,dark').split(',')){
+   library().bookmarks=library().bookmarks.filter(b=>!b.favorite);await action('set-setting',{key:'theme',value:theme});await delay(300);
+   await js('showSetup()');await delay(300);assert.equal(await step(),'hello');assert.equal(await js("document.getElementById('setup-back').hidden"),true);await shot(theme+'-1-hello');
+   await next();assert.equal(await step(),'import');await delay(1200);
+   assert.equal(await js("!document.querySelector('#onboarding .fr-arc').hidden"),true,'Arc card shows when Arc is installed');
+   assert.equal(await js("getComputedStyle(document.querySelector('#onboarding .import-source[data-browser=arc]')).display"),'none','Arc is not listed twice');await shot(theme+'-2-import');
+   await next();assert.equal(await step(),'look');assert.equal(await js("document.querySelectorAll('#onboarding .fr-color').length"),6);
+   assert.equal(await js("document.querySelector('#onboarding .fr-mode[aria-checked=true]').dataset.mode"),theme);await shot(theme+'-3-look');
+   await next();assert.equal(await step(),'favorites',library().bookmarks.some(b=>b.favorite)?'favorites already exist':'');
+   await js("document.querySelectorAll('#onboarding .fr-site')[0].click();document.querySelectorAll('#onboarding .fr-site')[4].click()");assert.match(await js("document.getElementById('setup-next').textContent"),/Add 2 Favorites/);await shot(theme+'-4-favorites');
+   if(theme==='light'){await next();const favs=library().bookmarks.filter(b=>b.favorite).map(b=>b.url);assert.deepEqual(favs.sort(),['https://www.wikipedia.org/','https://www.youtube.com/']);
+    await js("document.getElementById('setup-back').click()");await delay(500);assert.equal(await step(),'favorites');await next();
+    assert.equal(library().bookmarks.filter(b=>b.favorite).length,2,'going back and forward adds nothing twice');}
+   else await next();
+   assert.equal(await step(),'done');assert.equal(await js("document.getElementById('setup-skip').hidden"),true);assert.equal(await js("document.getElementById('setup-tour').hidden"),false);await shot(theme+'-5-done');
+   if(theme==='light'){await js("document.getElementById('setup-next').click()");await delay(500);assert.equal(snapshot().settings.onboardingComplete,true);assert.equal(await js('onboardingOpen'),false);assert.equal(await js('window.prismTour.isOpen()'),false,'tour is opt-in');}
+   else{await js("document.getElementById('setup-tour').click()");await delay(500);assert.equal(await js('window.prismTour.isOpen()'),true,'Show Me Around starts the tour');await js("document.getElementById('tour').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");}
+  }
+  // With favorites already there (an import brought some), the favorites step is left out.
+  await js('showSetup()');await delay(300);const ids=await js('setupSteps.map(s=>s.id).join()');assert.equal(ids,'hello,import,look,done');
+  // Turkish: the greeting starts with merhaba and the screens are translated.
+  await action('set-setting',{key:'language',value:'tr'});await delay(400);await js('showSetup()');await delay(400);assert.equal(await js("document.querySelector('.fr-hello-words span.on').textContent"),'merhaba');
+  await next();assert.equal(await js("document.getElementById('setup-title').textContent"),'Eşyalarını getir');await shot('tr-2-import');
+  // Arc: one button brings every profile over, then the Moving from Arc page opens after setup.
+  await js("document.querySelector('#onboarding .fr-arc .primary').click()");for(let i=0;i<40&&!(await js('arcMoved'));i++)await delay(150);assert.equal(await js('arcMoved'),true,'Arc import finished: '+await js("document.querySelector('#onboarding .fr-arc-status').textContent"));
+  await shot('tr-2-import-arc-done');await js("document.getElementById('setup-skip').click()");await delay(600);assert.ok(tabs.some(x=>/arc/.test(x.url||'')),'Moving from Arc opens');
+  await action('set-setting',{key:'language',value:'en'});
+  console.log('FIRST RUN FLOW OK');
+ }catch(error){console.error(error);process.exitCode=1;}
+ finally{dialog.showMessageBox=original.box;migrate.keychainKey=original.key;app.exit(process.exitCode||0);}
+};

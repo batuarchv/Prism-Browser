@@ -5,6 +5,8 @@
  const t=key=>window.prismLocale?.t?.(key)??key;
  const kinds=[['bookmarks','Bookmarks','star'],['passwords','Passwords','key'],['cards','Cards & contacts','card'],['history','History','history']];
  const picks=new Map();let busy=false;
+ // A browser's own app icon from this Mac, or a plain globe when it isn't installed (0.63).
+ const appIcon=(source,className)=>source.icon?el('img',{className,src:source.icon,alt:'',draggable:false}):el('span',{className:className+' generic'},icon('globe'));
  const el=(tag,props={},...children)=>{const node=Object.assign(document.createElement(tag),props);node.append(...children);return node;};
  // One row per browser (0.47.2): icon, name, what to bring over as small check toggles, and Import on the right.
  function card(source,container){
@@ -12,7 +14,7 @@
   // "All profiles" (0.47) merges every profile into Prism: each kind is offered if any profile has it.
   const all={id:'*',name:t('All profiles'),bookmarks:source.profiles.some(p=>p.bookmarks),passwords:source.profiles.some(p=>p.passwords),history:source.profiles.some(p=>p.history),cards:source.profiles.some(p=>p.cards)};
   const profile=()=>pick.profile==='*'?all:source.profiles.find(p=>p.id===pick.profile)||source.profiles[0];
-  const art=source.icon?el('img',{className:'import-app',src:source.icon,alt:''}):el('span',{className:'import-app'},icon('folder'));
+  const art=appIcon(source,'import-app');
   const title=el('div',{className:'import-title'},el('h3',{textContent:source.name}));
   if(source.profiles.length>1){const select=el('select',{className:'import-profile'});select.setAttribute('aria-label',t('Profile')+' · '+source.name);for(const p of source.profiles)select.append(el('option',{value:p.id,textContent:p.name}));select.append(el('option',{value:'*',textContent:t('All profiles (merge)')}));select.value=pick.profile;select.onchange=()=>{pick.profile=select.value;sync();};title.append(select);}
   const group=el('div',{className:'import-kinds'});group.setAttribute('role','group');group.setAttribute('aria-label',t('What to import'));
@@ -51,8 +53,10 @@
   const cards=(Array.isArray(sources)?sources:[]).map(source=>card(source,container));
   // The other browsers Prism reads (0.47.1): installed ones with nothing to bring over yet, and the rest by name.
   const names=list=>list.map(b=>b.name).join(', ');const installed=(missing||[]).filter(b=>b.installed),absent=(missing||[]).filter(b=>!b.installed);
-  const more=[installed.length&&t('{names}: nothing to import yet.').replace('{names}',names(installed)),absent.length&&t('Also works with {names}.').replace('{names}',names(absent))].filter(Boolean);
-  container.replaceChildren(cards.length?el('div',{className:'import-list'},...cards):el('p',{className:'import-supported',textContent:t('No other browsers were found on this Mac.')}),...more.map(text=>el('p',{className:'import-supported',textContent:text})));
+    // The rest are shown as small app icons with their names (0.63), installed ones first.
+  const chip=b=>el('span',{className:'import-chip'+(b.installed?'':' absent'),title:b.installed?t('Nothing to import yet'):''},appIcon(b,'import-chip-icon'),el('span',{textContent:b.name}));
+  const others=[...installed,...absent];
+  container.replaceChildren(cards.length?el('div',{className:'import-list'},...cards):el('p',{className:'import-supported',textContent:t('No other browsers were found on this Mac.')}),...(others.length?[el('p',{className:'import-supported',textContent:cards.length?t('Also works with'):t('Prism can import from')}),el('div',{className:'import-chips'},...others.map(chip))]:[]));
   container.dataset.ready='true';
  }
  const renderAll=()=>{for(const container of document.querySelectorAll('[data-import-sources]'))if(container.getClientRects().length)render(container);};
