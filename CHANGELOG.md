@@ -2,6 +2,18 @@
 
 All notable changes to Prism, newest first. Downloads are on the [Releases page](https://github.com/batuarchv/Prism-Browser/releases).
 
+## 0.63.1 — Reader as a book, and fixes for MP3, Settings and Stay signed in
+
+### New
+- **Reader opens in Lens, like a book in Apple Books.** Press ⌥⌘R or click the Reader button: the article opens in Lens in pages, two side by side when there is room, with page numbers. Turn pages with the arrow keys, Space, a swipe or a click in the margin. Aa has Books’ themes (Original, Paper, Calm, Focus, Bold, Quiet, Night), its fonts, and a Scrolling view. Apple Intelligence on your Mac tidies the article (sign-up boxes and “read more” lists go) and writes a short summary; nothing leaves your Mac, and “Show original” brings everything back. **Open as tab** opens the page as a normal tab.
+- **Save song as MP3 works now.** In 0.63.0 it did nothing on YouTube and SoundCloud. On a song page, type “mp3” in Beam, right-click the page or press ⇧⌘M, and the song goes to Downloads with its title, artist and cover. The first save takes a little longer while Prism sets up its download tools. If a save fails, Prism now says why.
+- **Settings (i) buttons** are centred and only show while you point at that setting.
+- **Stay signed in from the tab menu.** In Private, right-click a tab to keep that site signed in. It is the same switch as in the site popover.
+- **Turning off Stay signed in fully signs you out.** Prism now waits for the site's pages to close, then also clears the other addresses that site used, so nothing is written back afterwards.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
 ## 0.63.0 — Simpler, smarter, friendlier
 
 ### New

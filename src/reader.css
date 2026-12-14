@@ -1,55 +1,121 @@
-/* Reader view (0.45): a quiet page in Apple's reading faces. Themes follow Safari Reader: white, sepia, gray, night. */
-:root{--paper:#fff;--ink:#1d1d1f;--muted:#6e6e73;--rule:#0000001a;--link:#0a64d6;--bar:#ffffffd9;--hover:#0000000f;--size:19px;--measure:38em;--face:"New York",ui-serif,"Iowan Old Style",Georgia,serif;color-scheme:light}
-:root[data-reader=sepia]{--paper:#f8f1e3;--ink:#4f3a24;--muted:#8a7357;--rule:#4f3a2422;--link:#8e5a17;--bar:#f8f1e3e0;--hover:#4f3a2412}
-:root[data-reader=gray]{--paper:#4a4a4d;--ink:#e8e8ea;--muted:#b4b4b8;--rule:#ffffff22;--link:#9fcbff;--bar:#4a4a4de0;--hover:#ffffff17;color-scheme:dark}
-:root[data-reader=dark]{--paper:#121214;--ink:#d9d9de;--muted:#8e8e93;--rule:#ffffff1c;--link:#6fb1ff;--bar:#121214e0;--hover:#ffffff14;color-scheme:dark}
+/* Reader (0.45; a book since 0.63.1): the article laid out like a book in Apple Books. Pages side by side when the Lens
+   is wide enough, Books' themes (Original, Paper, Calm, Focus, Bold, Quiet, Night) and its reading faces. */
+:root{--paper:#fff;--ink:#1d1d1f;--muted:#86868b;--rule:#0000001a;--link:#0a64d6;--bar:#ffffffd9;--hover:#0000000d;--card:#f5f5f7;--spine:#00000012;--weight:400;--size:19px;--col:540px;--face:"New York",ui-serif,"Iowan Old Style",Georgia,serif;--accent:#0a84ff;color-scheme:light}
+:root[data-reader=paper]{--paper:#f1efea;--ink:#2a2826;--muted:#8b8780;--rule:#2a28261c;--bar:#f1efeae0;--card:#e8e5de;--spine:#2a282614}
+:root[data-reader=sepia]{--paper:#efe3cb;--ink:#3f3122;--muted:#8a7559;--rule:#3f312222;--link:#8e5a17;--bar:#efe3cbe0;--hover:#3f312212;--card:#e6d7ba;--spine:#3f31221a}
+:root[data-reader=focus]{--paper:#fbf7ec;--ink:#17150f;--muted:#8d8677;--rule:#17150f1a;--link:#7a4a12;--bar:#fbf7ece0;--card:#f2ecdc;--spine:#17150f12}
+:root[data-reader=bold]{--paper:#fff;--ink:#000;--muted:#6e6e73;--weight:560;--card:#f2f2f4}
+:root[data-reader=gray]{--paper:#48484b;--ink:#dcdcdf;--muted:#a3a3a8;--rule:#ffffff22;--link:#9fcbff;--bar:#48484be0;--hover:#ffffff14;--card:#535357;--spine:#00000030;color-scheme:dark}
+:root[data-reader=dark]{--paper:#141416;--ink:#d6d6db;--muted:#86868b;--rule:#ffffff1c;--link:#6fb1ff;--bar:#141416e0;--hover:#ffffff12;--card:#1f1f22;--spine:#00000060;color-scheme:dark}
 :root[data-font=system]{--face:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+:root[data-font=athelas]{--face:Athelas,"Iowan Old Style",Georgia,serif}
 :root[data-font=charter]{--face:Charter,"Bitstream Charter",Georgia,serif}
-:root[data-font=iowan]{--face:"Iowan Old Style","Palatino",Georgia,serif}
-:root[data-width=narrow]{--measure:32em}:root[data-width=wide]{--measure:46em}
+:root[data-font=georgia]{--face:Georgia,serif}
+:root[data-font=iowan]{--face:"Iowan Old Style",Palatino,Georgia,serif}
+:root[data-font=palatino]{--face:Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif}
+:root[data-font=seravek]{--face:Seravek,"Gill Sans","Gill Sans MT",-apple-system,sans-serif}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);transition:background .2s,color .2s}
-:root[data-motion=reduced] *{transition:none!important;animation:none!important}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);transition:background .25s,color .25s}
+:root[data-motion=reduced] *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 body{font:13px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
-#reader-scroll{position:absolute;inset:0;overflow-y:auto;scroll-behavior:smooth}
-#reader-article{max-width:var(--measure);margin:0 auto;padding:76px 28px 120px;font:var(--size)/1.62 var(--face);text-rendering:optimizeLegibility;font-kerning:normal;hyphens:auto;-webkit-hyphens:auto;animation:reader-in .32s cubic-bezier(.2,.8,.2,1)}
-@keyframes reader-in{from{opacity:0;transform:translateY(10px)}}
-#reader-site{margin:0 0 10px;font:600 12px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-#reader-title{margin:0 0 12px;font-size:1.72em;line-height:1.16;letter-spacing:-.012em;font-weight:700}
-#reader-meta{margin:0 0 30px;padding-bottom:22px;border-bottom:1px solid var(--rule);font:13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;color:var(--muted)}
+
+/* The book. In pages mode the article is cut into columns as tall as the page; the scroller moves one view (one page,
+   or two side by side) at a time. reader.js sets --margin, --gap (twice the margin, so a view is exactly the width)
+   and the number of columns. */
+#reader-scroll{position:absolute;top:44px;bottom:40px;left:0;right:0;overflow:hidden;outline:0}
+#reader-article{height:100%;padding:0 var(--margin,56px);column-count:var(--cols,1);column-gap:var(--gap,112px);column-fill:auto;font:var(--weight) var(--size)/1.58 var(--face);text-rendering:optimizeLegibility;font-kerning:normal;font-feature-settings:"kern","liga","onum";hyphens:auto;-webkit-hyphens:auto;text-align:justify;orphans:2;widows:2;opacity:0;transition:opacity .28s}
+body.ready #reader-article{opacity:1}
+:root[data-layout=scroll] #reader-scroll{overflow-y:auto;scroll-behavior:smooth}
+:root[data-layout=scroll] #reader-article{height:auto;column-count:auto;max-width:calc(var(--col) + 2 * var(--margin,56px));margin:0 auto;padding-top:24px;padding-bottom:110px}
+:root[data-layout=scroll] .turn,:root[data-layout=scroll] #reader-spine,:root[data-layout=scroll] #reader-page-a,:root[data-layout=scroll] #reader-page-b{display:none}
+
+/* The opener: like the first page of a chapter. */
+#reader-head{break-inside:avoid;text-align:center;padding:9vh 0 0;margin:0 0 2.2em}
+#reader-site{margin:0 0 1.4em;font:600 11px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+#reader-title{margin:0 auto .7em;max-width:16em;font-size:1.9em;line-height:1.14;letter-spacing:-.012em;font-weight:600;text-align:center;hyphens:manual;text-wrap:balance}
+#reader-meta{margin:0;font:13px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;color:var(--muted);text-align:center}
 #reader-meta:empty{display:none}
-#reader-body p{margin:0 0 1em}
-#reader-body h2,#reader-body h3,#reader-body h4,#reader-body h5,#reader-body h6{margin:1.6em 0 .5em;line-height:1.25;letter-spacing:-.005em}
-#reader-body h1{font-size:1.4em;margin:1.4em 0 .5em}#reader-body h2{font-size:1.28em}#reader-body h3{font-size:1.12em}#reader-body h4,#reader-body h5,#reader-body h6{font-size:1em}
-#reader-body a{color:var(--link);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--link) 35%,transparent)}
+#reader-head::after{content:"";display:block;width:36px;height:1px;margin:2em auto 0;background:var(--rule)}
+#reader-summary{margin:1.8em 0 0;padding:14px 16px 15px;border-radius:12px;background:var(--card);text-align:left;font:14.5px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;animation:summary-in .4s cubic-bezier(.2,.8,.2,1)}
+#reader-summary[hidden]{display:none}
+@keyframes summary-in{from{opacity:0;transform:translateY(6px)}}
+.rs-label{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-weight:600;font-size:12px;letter-spacing:.02em;color:var(--muted)}
+#reader-summary-text{margin:0;hyphens:manual;text-align:left}
+
+/* Text. */
+#reader-body>p.first::first-letter{initial-letter:2;-webkit-initial-letter:2;font-weight:600;margin-right:.08em;color:var(--ink)}
+#reader-body p{margin:0 0 .85em}
+#reader-body h1,#reader-body h2,#reader-body h3,#reader-body h4,#reader-body h5,#reader-body h6{margin:1.5em 0 .45em;line-height:1.25;letter-spacing:-.005em;text-align:left;hyphens:manual;break-after:avoid;font-weight:600}
+#reader-body h1{font-size:1.36em}#reader-body h2{font-size:1.24em}#reader-body h3{font-size:1.1em}#reader-body h4,#reader-body h5,#reader-body h6{font-size:1em}
+#reader-body a{color:var(--link);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--link) 30%,transparent)}
 #reader-body a:hover{border-bottom-color:var(--link)}
-#reader-body img{display:block;max-width:100%;height:auto;margin:1.4em auto;border-radius:6px}
-#reader-body figure{margin:1.6em 0}#reader-body figure img{margin:0 auto .5em}
-#reader-body figcaption,#reader-body caption{font:13px/1.45 -apple-system,BlinkMacSystemFont,sans-serif;color:var(--muted);text-align:center}
-#reader-body blockquote{margin:1.2em 0;padding:.1em 0 .1em 1em;border-left:3px solid var(--rule);color:color-mix(in srgb,var(--ink) 82%,var(--paper));font-style:italic}
-#reader-body pre{margin:1.2em 0;padding:14px 16px;border-radius:8px;background:var(--hover);overflow-x:auto;font:.78em/1.5 ui-monospace,"SF Mono",Menlo,monospace;hyphens:none}
-#reader-body code,#reader-body kbd,#reader-body samp{font:.86em ui-monospace,"SF Mono",Menlo,monospace;background:var(--hover);padding:.08em .3em;border-radius:4px}
+#reader-body img{display:block;max-width:100%;max-height:calc(100vh - 160px);width:auto;height:auto;margin:1.2em auto;border-radius:4px;object-fit:contain;break-inside:avoid}
+#reader-body figure{margin:1.4em 0;break-inside:avoid}#reader-body figure img{margin:0 auto .5em}
+#reader-body figcaption,#reader-body caption{font:12.5px/1.45 -apple-system,BlinkMacSystemFont,sans-serif;color:var(--muted);text-align:center}
+#reader-body blockquote{margin:1.2em 0;padding:0 1.2em;color:color-mix(in srgb,var(--ink) 80%,var(--paper));font-style:italic;text-align:left}
+#reader-body pre{margin:1.2em 0;padding:12px 14px;border-radius:8px;background:var(--hover);white-space:pre-wrap;word-break:break-word;font:.76em/1.5 ui-monospace,"SF Mono",Menlo,monospace;hyphens:none;text-align:left;break-inside:avoid}
+#reader-body code,#reader-body kbd,#reader-body samp{font:.86em ui-monospace,"SF Mono",Menlo,monospace;background:var(--hover);padding:.06em .3em;border-radius:4px}
 #reader-body pre code{background:none;padding:0;font-size:1em}
-#reader-body ul,#reader-body ol{margin:0 0 1em;padding-left:1.4em}#reader-body li{margin:.25em 0}
-#reader-body hr{border:0;border-top:1px solid var(--rule);margin:2em 0}
-#reader-body table{border-collapse:collapse;margin:1.2em 0;font-size:.82em;display:block;overflow-x:auto}
-#reader-body td,#reader-body th{border:1px solid var(--rule);padding:6px 10px;text-align:left;vertical-align:top}
-::selection{background:color-mix(in srgb,var(--link) 28%,transparent)}
-#reader-bar{position:fixed;z-index:2;top:10px;left:12px;right:12px;display:flex;align-items:center;gap:2px;opacity:.0;transition:opacity .2s;pointer-events:none}
-body:hover #reader-bar,#reader-bar:focus-within,body.bar #reader-bar{opacity:1;pointer-events:auto}
-.rb{height:28px;min-width:30px;padding:0 10px;border:0;border-radius:8px;background:var(--bar);color:var(--ink);font:500 13px -apple-system,BlinkMacSystemFont,sans-serif;-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:inset 0 0 0 .5px var(--rule),0 2px 10px #0000000f;transition:background .14s,transform .1s}
-.rb:hover{background:color-mix(in srgb,var(--bar) 70%,var(--ink) 8%)}.rb:active{transform:scale(.96)}
-#reader-smaller{font-size:11px;border-radius:8px 0 0 8px}#reader-larger{font-size:16px;border-radius:0 8px 8px 0;margin-right:6px}
+#reader-body ul,#reader-body ol{margin:0 0 .9em;padding-left:1.4em;text-align:left}#reader-body li{margin:.2em 0}
+#reader-body hr{border:0;margin:1.6em 0;text-align:center;height:1em}#reader-body hr::after{content:"⁂";color:var(--muted);font-size:.9em}
+#reader-body table{border-collapse:collapse;margin:1.2em 0;font-size:.8em;display:block;max-width:100%;overflow-x:auto;text-align:left}
+#reader-body td,#reader-body th{border:1px solid var(--rule);padding:5px 9px;vertical-align:top}
+#reader-body .gone{display:none}
+#reader-end{margin:1.6em 0 0;text-align:center;color:var(--muted);font-size:1.1em}
+::selection{background:color-mix(in srgb,var(--link) 26%,transparent)}
+
+/* Two pages side by side: a soft fold in the middle, as in Books. */
+#reader-spine{position:fixed;top:0;bottom:0;left:50%;width:60px;margin-left:-30px;pointer-events:none;display:none;background:linear-gradient(90deg,transparent,var(--spine) 48%,var(--spine) 52%,transparent)}
+:root[data-cols="2"] #reader-spine{display:block}
+:root[data-layout=scroll] #reader-spine{display:none}
+/* Click the outer margins to turn the page. */
+.turn{position:fixed;top:44px;bottom:40px;width:max(28px,calc(var(--margin,56px) - 10px));cursor:default;z-index:1}
+#reader-turn-left{left:0}#reader-turn-right{right:0}
+
+/* Page numbers at the foot of each page, and what's left of the article. */
+#reader-foot{position:fixed;left:0;right:0;bottom:0;height:40px;font:12px/40px -apple-system,BlinkMacSystemFont,sans-serif;color:var(--muted);font-variant-numeric:tabular-nums;pointer-events:none}
+#reader-page-a,#reader-page-b{position:absolute;text-align:center;width:120px;margin-left:-60px}
+#reader-page-a{left:50%}#reader-page-b{display:none}
+:root[data-cols="2"] #reader-page-a{left:25%}:root[data-cols="2"] #reader-page-b{display:block;left:75%}
+#reader-left{position:absolute;right:18px;opacity:0;transition:opacity .2s}
+body:hover #reader-left{opacity:1}
+:root[data-cols="2"] #reader-left{display:none}
+
+/* The bar: the Apple Intelligence state on the left, Aa on the right; it fades while reading. */
+#reader-bar{position:fixed;z-index:2;top:8px;left:12px;right:12px;display:flex;align-items:center;gap:6px;transition:opacity .25s}
+body.reading #reader-bar{opacity:0}body.reading #reader-bar:hover,body.reading #reader-bar:focus-within{opacity:1}
+.rb{height:28px;min-width:34px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--ink);font:500 13px -apple-system,BlinkMacSystemFont,sans-serif;transition:background .14s,transform .1s,opacity .2s}
+.rb:hover,.rb[aria-expanded=true]{background:var(--hover)}.rb:active{transform:scale(.96)}
 .rb-gap{flex:1}
-#reader-menu{position:fixed;z-index:3;top:44px;right:12px;width:232px;padding:10px;border-radius:14px;background:var(--bar);-webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7);box-shadow:inset 0 0 0 .5px var(--rule),0 12px 34px #00000026;animation:menu-in .16s ease-out;transform-origin:top right}
+#reader-style{font:600 14px "New York",ui-serif,Georgia,serif}
+.chip{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;padding:0 11px 0 9px}
+.chip[hidden]{display:none}
+.chip.working #reader-ai-label{background:linear-gradient(90deg,var(--muted) 30%,var(--ink) 50%,var(--muted) 70%) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 1.6s linear infinite}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+/* Apple Intelligence's colours, as on its glyph. */
+.spark{width:13px;height:13px;flex:none;border-radius:50%;background:conic-gradient(from 200deg,#ff9b2f,#f6497a,#a35cff,#2e8bff,#35d0c2,#ff9b2f);-webkit-mask:radial-gradient(circle at 50% 50%,#000 0 34%,transparent 36% 52%,#000 54%);mask:radial-gradient(circle at 50% 50%,#000 0 34%,transparent 36% 52%,#000 54%)}
+.chip.working .spark{animation:spin 2.4s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+
+/* Aa: Books' themes as tiles, the faces each in its own face, layout and width. */
+#reader-menu{position:fixed;z-index:3;top:42px;right:12px;width:272px;max-height:calc(100vh - 54px);overflow-y:auto;padding:10px;border-radius:16px;background:var(--bar);-webkit-backdrop-filter:blur(26px) saturate(1.7);backdrop-filter:blur(26px) saturate(1.7);box-shadow:inset 0 0 0 .5px var(--rule),0 14px 38px #0000002e;animation:menu-in .16s ease-out;transform-origin:top right}
 @keyframes menu-in{from{opacity:0;transform:scale(.96)}}
-.rm-row{display:flex;gap:8px;justify-content:space-between;margin:2px 2px 10px}
-.rm-row:last-child{margin-bottom:2px;margin-top:10px}
-.swatch{width:36px;height:36px;border-radius:50%;border:0;box-shadow:inset 0 0 0 1px #00000022;font:600 12px -apple-system,sans-serif;color:inherit}
-.swatch[aria-pressed=true]{box-shadow:inset 0 0 0 1px #00000022,0 0 0 2px var(--paper),0 0 0 4px #0a84ff}
-.swatch.auto{background:linear-gradient(135deg,#fff 50%,#1c1c1e 50%)}.swatch.light{background:#fff}.swatch.sepia{background:#f8f1e3}.swatch.gray{background:#4a4a4d}.swatch.dark{background:#121214}
-.rm-list{display:flex;flex-direction:column;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:6px 0}
-.font{display:flex;justify-content:space-between;align-items:center;height:32px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--ink);font-size:16px;text-align:left}
-.font:hover{background:var(--hover)}.font[aria-pressed=true]::after{content:"✓";font:600 13px -apple-system,sans-serif;color:#0a84ff}
-.width{flex:1;height:28px;border:0;border-radius:7px;background:var(--hover);color:var(--ink);font:500 12px -apple-system,sans-serif}
-.width[aria-pressed=true]{background:#0a84ff;color:#fff}
+.rm-sizes{display:flex;height:34px;border-radius:9px;background:var(--hover);overflow:hidden;margin-bottom:10px}
+.rm-size{flex:1;border:0;background:transparent;color:var(--ink);font:500 13px "New York",ui-serif,Georgia,serif}.rm-size.big{font-size:20px;border-left:1px solid var(--rule)}
+.rm-size:hover{background:var(--hover)}
+.rm-themes{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:10px}
+.theme{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:54px;border:0;border-radius:10px;box-shadow:inset 0 0 0 .5px #00000026;font:600 17px "New York",ui-serif,Georgia,serif;cursor:default}
+.theme small{font:500 9.5px -apple-system,BlinkMacSystemFont,sans-serif;opacity:.75}
+.theme[aria-pressed=true]{box-shadow:inset 0 0 0 .5px #00000026,0 0 0 2px var(--accent)}
+.theme.auto{background:linear-gradient(135deg,#fff 50%,#1c1c1e 50%);color:#86868b}.theme.light{background:#fff;color:#1d1d1f}.theme.paper{background:#f1efea;color:#2a2826}.theme.sepia{background:#efe3cb;color:#3f3122}.theme.focus{background:#fbf7ec;color:#17150f}.theme.bold{background:#fff;color:#000;font-weight:800}.theme.gray{background:#48484b;color:#dcdcdf}.theme.dark{background:#141416;color:#d6d6db}
+.rm-list{display:flex;flex-direction:column;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:5px 0;max-height:208px;overflow-y:auto}
+.font{display:flex;justify-content:space-between;align-items:center;min-height:30px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--ink);font-size:15.5px;text-align:left}
+.font:hover{background:var(--hover)}.font[aria-pressed=true]::after{content:"✓";font:600 13px -apple-system,sans-serif;color:var(--accent)}
+.rm-row{display:flex;gap:6px;margin:10px 0 0}
+.seg{flex:1;height:28px;border:0;border-radius:7px;background:var(--hover);color:var(--ink);font:500 12px -apple-system,BlinkMacSystemFont,sans-serif}
+.seg[aria-pressed=true]{background:var(--accent);color:#fff}
+.rm-switch{display:flex;align-items:center;gap:8px;margin:12px 2px 2px;font:500 12.5px -apple-system,BlinkMacSystemFont,sans-serif}
+.rm-switch span:nth-child(2){flex:1}
+.rm-switch input{appearance:none;width:32px;height:19px;margin:0;border-radius:999px;background:var(--rule);position:relative;transition:background .18s}
+.rm-switch input::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0004;transition:transform .18s}
+.rm-switch input:checked{background:#34c759}.rm-switch input:checked::after{transform:translateX(13px)}

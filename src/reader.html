@@ -3,16 +3,21 @@
 <meta name="referrer" content="no-referrer"><title>Reader</title><link rel="stylesheet" href="reader.css"></head>
 <body>
 <div id="reader-bar" role="toolbar" aria-label="Reader">
- <button id="reader-done" class="rb" data-i18n="Done">Done</button>
+ <button id="reader-ai" class="rb chip" hidden aria-live="polite"><span class="spark" aria-hidden="true"></span><span id="reader-ai-label"></span></button>
  <span class="rb-gap"></span>
- <button id="reader-smaller" class="rb" title="Smaller text" aria-label="Smaller text">A</button><button id="reader-larger" class="rb big" title="Larger text" aria-label="Larger text">A</button>
  <button id="reader-style" class="rb" title="Reader appearance" aria-label="Reader appearance" aria-haspopup="true" aria-expanded="false">Aa</button>
 </div>
 <div id="reader-menu" role="menu" hidden>
- <div class="rm-row" id="reader-themes" role="group" aria-label="Theme"></div>
+ <div class="rm-sizes"><button id="reader-smaller" class="rm-size" title="Smaller text" aria-label="Smaller text">A</button><button id="reader-larger" class="rm-size big" title="Larger text" aria-label="Larger text">A</button></div>
+ <div class="rm-themes" id="reader-themes" role="group" aria-label="Theme"></div>
  <div class="rm-list" id="reader-fonts" role="group" aria-label="Font"></div>
+ <div class="rm-row" id="reader-layouts" role="group" aria-label="Layout"></div>
  <div class="rm-row" id="reader-widths" role="group" aria-label="Line width"></div>
+ <label class="rm-switch"><span class="spark" aria-hidden="true"></span><span id="reader-ai-switch-label" data-i18n="Tidy with Apple Intelligence">Tidy with Apple Intelligence</span><input id="reader-ai-switch" type="checkbox" role="switch"></label>
 </div>
-<main id="reader-scroll"><article id="reader-article"><header id="reader-head"><p id="reader-site"></p><h1 id="reader-title"></h1><p id="reader-meta"></p></header><div id="reader-body"></div></article></main>
-<script src="platform.js"></script><script src="locales.js"></script><script src="surface-ui.js"></script><script src="reader.js"></script>
+<main id="reader-scroll" tabindex="-1"><article id="reader-article"><header id="reader-head"><p id="reader-site"></p><h1 id="reader-title"></h1><p id="reader-meta"></p><aside id="reader-summary" hidden><p class="rs-label"><span class="spark" aria-hidden="true"></span><span data-i18n="Summary">Summary</span></p><p id="reader-summary-text"></p></aside></header><div id="reader-body"></div><p id="reader-end" aria-hidden="true">❦</p></article></main>
+<div id="reader-turn-left" class="turn" aria-hidden="true"></div><div id="reader-turn-right" class="turn" aria-hidden="true"></div>
+<div id="reader-spine" aria-hidden="true"></div>
+<footer id="reader-foot" aria-live="off"><span id="reader-page-a"></span><span id="reader-page-b"></span><span id="reader-left"></span></footer>
+<script src="platform.js"></script><script src="locales.js"></script><script src="reader-locales.js"></script><script src="surface-ui.js"></script><script src="reader.js"></script>
 </body></html>

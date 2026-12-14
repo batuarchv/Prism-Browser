@@ -52,7 +52,11 @@ function createAI({app,safeStorage,settings,emit,downloads,saveDownloads,isPriva
    const context=input.sources.map(x=>'- '+x.title+(x.visited?' (visited '+x.visited+')':'')+': '+(x.text?x.text.slice(0,500):x.url)).join('\n').slice(0,4000);
    return clean(await runLocal({request:input.request+'\n\nFrom my open tabs and history:\n'+context,items:input.items},false,['--beam']));}
   throw Error('Choose Claude or Apple Intelligence in Settings → AI & assistants to ask Beam.');}
+ // Reader (0.63.1): Apple Intelligence on this Mac reads the article's numbered blocks and names the ones that are not
+ // part of the story, plus a short summary. Always on this Mac, whichever assistant is chosen: the article stays here.
+ async function readerTidy(input){available();if(availability&&availability.available===false)throw Error(availability.error||'Apple Intelligence is unavailable on this Mac.');
+  const result=await runLocal(input,false,['--reader']);return {remove:Array.isArray(result?.remove)?result.remove:[],summary:String(result?.summary||'')};}
  function beamName(){return settings.aiProvider==='claude'&&fs.existsSync(keyFileFor('claude'))?'Claude':settings.aiProvider==='local'&&availability?.available!==false?'Apple Intelligence':null;}
- return {describeDay,beam,beamGrounded,beamName,provider:()=>settings.aiProvider,async pageKey(){available();return key();},enqueue,snapshot,status,saveKey,suggest,apply,clearKey(){fs.rmSync(keyFileFor(settings.aiProvider),{force:true});pending.clear();emit();}};
+ return {describeDay,beam,beamGrounded,readerTidy,beamName,provider:()=>settings.aiProvider,async pageKey(){available();return key();},enqueue,snapshot,status,saveKey,suggest,apply,clearKey(){fs.rmSync(keyFileFor(settings.aiProvider),{force:true});pending.clear();emit();}};
 }
 module.exports={createAI};

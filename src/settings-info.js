@@ -14,7 +14,7 @@
   const b=bubble.getBoundingClientRect(),left=Math.max(12,Math.min(innerWidth-b.width-12,r.left+r.width/2-b.width/2)),below=r.bottom+8+b.height<innerHeight-8;
   bubble.style.left=left+'px';bubble.style.top=(below?r.bottom+8:r.top-8-b.height)+'px';bubble.dataset.side=below?'below':'above';
   bubble.style.setProperty('--arrow',(r.left+r.width/2-left)+'px');}
- function button(source){const b=document.createElement('button');b.type='button';b.className='info-button';b.setAttribute('aria-label',t('More info'));b.setAttribute('aria-expanded','false');b.textContent='i';
+ function button(source){const b=document.createElement('button');b.type='button';b.className='info-button';b.setAttribute('aria-label',t('More info'));b.setAttribute('aria-expanded','false');
   // Read when clicked: some explanations change with the setting.
   b.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();open(b,source.textContent.replace(/\s+/g,' ').trim());});
   b.addEventListener('keydown',event=>{if(event.key==='Escape'&&owner===b){event.stopPropagation();close();}});return b;}

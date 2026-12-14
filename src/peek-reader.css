@@ -1,0 +1,7 @@
+/* Lens showing Reader (0.63.1): the bar becomes a quiet title bar, like a book's window in Apple Books. Back, forward and
+   reload belong to web pages, so they go; the title can't be edited; Copy link, Keep open and Open as tab stay. */
+body.reader .peek-nav{display:none}
+body.reader .peek-field{background:transparent;box-shadow:none;-webkit-app-region:drag;justify-content:center}
+body.reader .peek-field:hover{background:transparent}
+body.reader #peek-address{pointer-events:none;font-weight:600;color:var(--ink);letter-spacing:-.005em}
+body.reader #peek-lock{display:none}
