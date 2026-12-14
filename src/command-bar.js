@@ -29,7 +29,9 @@
  const answer=$('command-answer');let asking=0;
  async function ask(){const gen=++asking,q=input.value;answer.hidden=false;answer.classList.add('thinking');answer.textContent=t('Thinking…');fit();
   const result=await surface.ask('ai',q).catch(()=>null);if(gen!==asking)return;answer.classList.remove('thinking');
-  if(result?.ran){answer.hidden=true;surface.send('close');return;}answer.textContent=result?.answer||t('No answer came back.');fit();}
+  if(result?.ran){answer.hidden=true;surface.send('close');return;}answer.textContent=result?.answer||t('No answer came back.');sources(result?.sources);fit();}
+ // Smarter Beam (0.64): the tabs and pages the answer came from; clicking one opens it.
+ function sources(list){if(!Array.isArray(list)||!list.length)return;const box=document.createElement('div');box.className='command-sources';for(const s of list.slice(0,4)){const b=document.createElement('button');b.type='button';b.className='command-source';b.title=s.url||'';b.append(icon(s.kind==='tab'?'sidebar':'history'));const label=document.createElement('span');label.textContent=s.title||s.url;b.append(label);b.onclick=()=>surface.send('run',{id:s.id,query:'',alt:false});box.append(b);}answer.append(box);}
  function run(i,alt){const item=items[i];if(!item)return;if(item.kind==='ai'){ask();return;}surface.send('run',{id:item.id,query:input.value,alt});}
  // Paste an image into Beam to search with it (Google Lens).
  input.addEventListener('paste',async e=>{const item=[...(e.clipboardData?.items||[])].find(x=>x.kind==='file'&&x.type.startsWith('image/'));if(!item)return;e.preventDefault();const file=item.getAsFile();if(file)surface.send('image',new Uint8Array(await file.arrayBuffer()));});

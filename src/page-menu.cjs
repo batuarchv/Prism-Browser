@@ -1,6 +1,6 @@
 // Built on demand; no page script, polling loop, or persistent menu per tab.
 function webURL(value){try{const u=new URL(value);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
-function pageMenu({wc,params:p,clipboard,openTab,bookmark,inspect,pip,translate,peek,passwords,autofill,extensions=[]}){
+function pageMenu({wc,params:p,song,clipboard,openTab,bookmark,inspect,pip,translate,peek,passwords,autofill,extensions=[]}){
  const items=[],flags=p.editFlags||{},alive=fn=>()=>{if(!wc.isDestroyed())fn();};
  const addGroup=rows=>{if(!rows.length)return;if(items.length)items.push({type:'separator'});items.push(...rows);};
  const command=(label,method,enabled=true)=>({label,enabled,click:alive(()=>{wc.focus();wc[method]();})});
@@ -32,6 +32,8 @@ function pageMenu({wc,params:p,clipboard,openTab,bookmark,inspect,pip,translate,
  if(selected&&p.inputFieldType!=='password')addGroup([...(process.platform==='darwin'&&selected.length<=60?[{label:'Look Up “'+selected.slice(0,45)+(selected.length>45?'…':'')+'”',click:alive(()=>wc.showDefinitionForSelection())}]:[]),{label:'Search Google for “'+selected.slice(0,45)+(selected.length>45?'…':'')+'”',click:()=>openTab('https://www.google.com/search?q='+encodeURIComponent(selected))}]);
  if(selected&&!p.isEditable&&p.inputFieldType!=='password'&&translate)addGroup([{label:'Translate Selected Text…',click:translate}]);
  if(!p.isEditable)addGroup([{label:'Back',enabled:wc.navigationHistory.canGoBack(),click:alive(()=>wc.navigationHistory.goBack())},{label:'Forward',enabled:wc.navigationHistory.canGoForward(),click:alive(()=>wc.navigationHistory.goForward())},command('Reload','reload'),...(bookmark?[{label:'Bookmark This Page',click:bookmark}]:[])]);
+ // 0.64: on a YouTube or SoundCloud page, the song goes to Downloads as an MP3 (song-download.cjs).
+ if(song&&!p.isEditable)addGroup([{label:'Save Song as MP3',click:song}]);
  if(p.mediaType==='video'&&pip)addGroup([{label:'Picture in Picture',click:pip}]);
  if(inspect)addGroup([{label:'Inspect Element',click:inspect}]);
  addGroup(extensions);return items;

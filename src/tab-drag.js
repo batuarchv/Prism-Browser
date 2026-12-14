@@ -53,9 +53,9 @@
   order.forEach((el,i)=>{if(el===drag.row)return;el.style.transform=`translateY(${drag.rects[i].top-drag.rects[drag.items.indexOf(el)].top}px)`;});drag.target=target;drag.order=order;}
  function resetOthers(){for(const el of drag.items)if(el!==drag.row)el.style.transform='';drag.target=drag.start;drag.order=drag.items;}
  function start(){drag.items=rows();drag.start=drag.items.indexOf(drag.row);drag.rects=drag.items.map(el=>el.getBoundingClientRect());drag.target=drag.start;drag.order=drag.items;drag.started=true;
-  window.tabsDragging=true;favorites?.classList.add('tab-drop-ready');list.setPointerCapture(drag.pointer);list.classList.add('reordering');drag.row.classList.add('lifted');window.addEventListener('keydown',onKey,true);}
+  window.tabsDragging=true;document.documentElement.classList.add('tab-dragging');favorites?.classList.add('tab-drop-ready');list.setPointerCapture(drag.pointer);list.classList.add('reordering');drag.row.classList.add('lifted');window.addEventListener('keydown',onKey,true);}
  function clear(d){window.removeEventListener('keydown',onKey,true);favorites?.classList.remove('tab-drop-ready','tab-drop-over');list.classList.remove('reordering');for(const el of d.items){el.style.transform='';el.classList.remove('lifted','settling','to-split');el.style.removeProperty('--lift');}
-  window.tabsDragging=false;tabKey='';renderTabs();}
+  window.tabsDragging=false;document.documentElement.classList.remove('tab-dragging');tabKey='';renderTabs();}
  async function finish(commit){const d=drag;drag=null;if(!d)return;
   if(d.splitting){const opened=commit&&await drop();if(!opened)cancel();clear(d);return;}
   if(d.favorite){if(commit)await act('tab-to-favorite',{id:Number(d.row.dataset.tabId),index:d.favoriteIndex});clear(d);return;}

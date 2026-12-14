@@ -2,6 +2,77 @@
 
 All notable changes to Prism, newest first. Downloads are on the [Releases page](https://github.com/batuarchv/Prism-Browser/releases).
 
+## 0.63.0 — Simpler, smarter, friendlier
+
+### New
+- **Stay signed in to chosen sites in Private.** Private forgets everything when it ends, so sites like Discord asked for your password every time. In a Private tab, click the lock next to the address and turn on **Stay signed in**: that site (with its own domains, so discord.gg too) keeps its sign-in on this Mac in a separate store that Personal, Work and other Private sites never see. Everything else in Private is still erased. Turn it off there, or remove the site in Settings → Private network, and what it kept is erased.
+- **The address bar lives in the sidebar** by default, like Arc and Safari's compact tabs. You can put it back above the page in Settings → Appearance.
+- **Every tab shows its site's icon.** Before, only bookmarked sites had one; Apple, Wikipedia, YouTube and Hacker News showed a letter. Sleeping tabs keep their icon, a little faded, instead of a moon.
+- **A start page like Safari's.** New tabs show the sites you visit most as big icons, easy for anyone to tap.
+- **Settings is frosted and calm.** It blurs the page behind it like macOS's own sidebars, so text stays readable over any page. Each setting shows just its name; what it does is behind the small (i) next to it. Menus and buttons look like the Mac's own.
+- **Beam's first result is visible in light mode** (it was white text on white), and a new tab opened with ⌘K starts with an empty address field.
+- **The Downloads popover** is only as tall as its list.
+- **Sites can ask for notifications again.** Prism used to tell every site that notifications were blocked before it had even asked, so Discord, Slack, WhatsApp and calendars never offered to turn them on. Now sites see "not decided yet", as in Safari, and only the ones you blocked stay blocked.
+- **Notifications from background tabs.** A Discord or Slack tab you aren't looking at can now show its notifications; before, only the tab in front could.
+- **Share buttons work again.** Share on websites opens the macOS share menu; with the newer Chromium it did nothing.
+- **Browser icons in Imports.** Chrome, Arc, Safari, Brave, Edge and the others show their own icons: the app's icon when it's installed, otherwise the icon from the browser's website.
+- **A quieter toolbar.** Keep awake and Fill password left the toolbar: they're in the tab menu (⌥⌘A), Beam and the right-click AutoFill menu, and saved accounts still appear when you click a sign-in field. Split view is just an icon, and the ⌘L hint is gone.
+- **A tidier sidebar.** The empty Pinned section stays hidden until you drag a tab there, the extra + next to Open tabs shows on hover, and sites without an icon get a globe instead of a number.
+- **No more broken microphone buttons.** Sites that use Chrome's speech service (which Prism doesn't have) now hide their microphone button instead of failing with a network error. macOS Dictation still works in any field.
+- **The Extensions popover** no longer cuts off its text.
+- **An expanding address bar, like Safari 27.3.** Choose Settings → Appearance → Address bar → Expanding: a short centred field shows the site's name, and clicking it opens the whole address in a larger field that wraps, so long links are easy to read and edit.
+- **Design studio and Tabs & layout match the rest of Settings.** Same cards and buttons everywhere, colours named in words (Page background, Panels, Secondary text…), and "Room for two" is now simply Split view.
+- **A Safari-like sidebar.** The current tab is a plain grey row, and section names read Pinned and Open tabs instead of capitals.
+- **Save song as MP3.** On a YouTube or SoundCloud page, type “mp3” in Beam, right-click the page or press ⇧⌘M: the song goes straight to Downloads as an MP3 with its title, artist and cover. The first time, Prism sets up its download tools (yt-dlp and ffmpeg) by itself.
+- **Ask Beam about your tabs.** Ask a question in Beam (⌘K or ⌘T) and it answers from your open tabs and your history, with the tabs and pages it used shown underneath; click one to go there. End with "?" and Ask comes first. Works with Apple Intelligence on your Mac or with Claude. Settings → AI & assistants → "Beam answers from my tabs" turns it off.
+- **Privacy Report.** Prism Shield now shows what it stopped over the last 7 or 30 days: how many trackers it kept from profiling you, how many of the sites you visited tried, the tracker seen on the most sites, and every site with its trackers. Open it from the shield button, Settings → Shield, or type "privacy report" in Beam.
+- **A friendlier first run.** Prism now greets you with "hello" in your language, then four short screens: bring your things from another browser, pick a look, choose a few favorites, and you're set. One idea per screen, Continue always in the same place, and everything can wait for later.
+- **Moving from Arc.** Arc stops working on December 22. If Arc is on your Mac, the first screen after hello offers one button that brings your bookmarks, passwords and history over from every Arc profile, then shows where each Arc feature lives in Prism.
+- **Pick your favorites.** New users can choose everyday sites like YouTube, Wikipedia or WhatsApp in one tap; they appear at the top of the sidebar.
+- The tour no longer starts on its own. Choose Show Me Around on the last screen, or Help → Show Me Around anytime.
+
+### Details
+- Beam reads the text of the tab on screen (in memory only, never saved), never from Private and never from banking or payment sites. Page text goes to the AI only when you ask.
+- The Privacy Report keeps only site names and tracker names on this Mac for 30 days, nothing from Private, and nothing while "Private protections everywhere" is on. Reset it any time.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.62.0 — Passkeys from your iPhone
+
+### New
+- **Sign in with the passkeys on your iPhone.** When a site asks for a passkey that isn't saved in Prism, Prism shows a QR code. Point your iPhone's camera at it, tap "Sign in with a passkey" and confirm with Face ID. Your passkeys stay in iCloud Keychain. This works with Android phones too.
+- **Choose a phone instead.** When you have several Prism passkeys for a site, the picker also offers "Use a Phone…".
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only. The first time, macOS asks to let Prism use Bluetooth: the phone and the Mac find each other over Bluetooth, then talk through an encrypted tunnel.
+
+## 0.61.2 — Passkeys across Meta's sites
+
+### New
+- **One passkey for Instagram, Facebook and Messenger.** Meta keeps its passkeys under accounts.meta.com and lets its other sites use them. Prism now checks the site's published list of related sites, as Chrome and Safari do, so a passkey made in Prism works across them.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.61.1 — Passkeys in sign-in frames
+
+### New
+- **Passkeys work inside sign-in frames.** Sites like Meta ask for a passkey from a frame inside the page. Prism now answers there too, still with Touch ID.
+- **More time to approve.** A passkey request that starts a little after your click (while the site loads its options) is no longer turned away.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.61.0 — Passkeys everywhere, Google sign-in
+
+### New
+- **Sites offer passkeys now.** Google, GitHub, Apple, Amazon and other sites check whether the browser can keep passkeys before they offer one. Prism now answers yes, so "Create a passkey" and "Sign in with a passkey" show up. Each passkey is approved with Touch ID and kept encrypted on this Mac (Settings → Passwords).
+- **Google sign-in works in Prism.** Google's sign-in pages now see Prism as the Chromium-based app it is instead of a Chrome it can't fully match, which is what made Google answer "This browser or app may not be secure". Every other site still sees the usual Chrome identity.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
 ## 0.60.0 — Passwords that fill themselves
 
 ### New

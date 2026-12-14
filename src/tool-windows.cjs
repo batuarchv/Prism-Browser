@@ -12,12 +12,12 @@ function panelSize(w,h){return {width:Math.min(1100,Math.max(780,Math.round(w*0.
 const KEEP_WARM_MS=10*60*1000;
 // With BrowserWindow (macOS, 0.43) the surface lives in a borderless child panel over the window, so native glass can sit
 // behind it (onHost gets each new panel); without it the surface is a view in the window itself.
-function createToolWindows({WebContentsView,BrowserWindow=null,parent,snapshot,onClosed=()=>{},keepWarmMs=KEEP_WARM_MS,decorate=()=>{},onHost=()=>{}}){
+function createToolWindows({WebContentsView,BrowserWindow=null,parent,snapshot,onClosed=()=>{},keepWarmMs=KEEP_WARM_MS,decorate=()=>{},onHost=()=>{},onSection=()=>{}}){
  let record=null,idle,sequence=0,lastHide=null;
  function publish(){if(record?.ready&&!record.view.webContents.isDestroyed())record.view.webContents.send('state',record.transport.prepare({...snapshot(),images:{},imageRevision:'panel',bookmarks:[],folders:[]}));}
  // Bounds are in the window's content coordinates; a child panel is placed at the same spot on screen.
  function put(bounds){if(!record.host){record.view.setBounds(bounds);return;}const c=parent().getContentBounds();record.view.setBounds({x:0,y:0,width:bounds.width,height:bounds.height});record.host.setBounds({x:c.x+bounds.x,y:c.y+bounds.y,width:bounds.width,height:bounds.height});}
- function layout(){if(!record?.visible)return;const [w,h]=parent().getContentSize(),compact=record.section.startsWith('quick-');const gmail=record.section==='quick-gmail',{width:settingsWidth,height:settingsHeight}=panelSize(w,h),width=compact?Math.min(344,w-32):settingsWidth,height=gmail?Math.min(310,h-76):record.section==='quick-extensions'?Math.min(220,h-76):compact?Math.min(430,h-76):settingsHeight;// Site controls open under the site icon at the left of the address bar, the spaces popover under the space switcher.
+ function layout(){if(!record?.visible)return;const [w,h]=parent().getContentSize(),compact=record.section.startsWith('quick-');const gmail=record.section==='quick-gmail',{width:settingsWidth,height:settingsHeight}=panelSize(w,h),width=compact?Math.min(344,w-32):settingsWidth,height=gmail?Math.min(310,h-76):record.section==='quick-extensions'?Math.min(264,h-76):record.section==='quick-downloads'&&record.fitFor==='quick-downloads'?Math.min(Math.max(180,record.height),430,h-76):compact?Math.min(430,h-76):settingsHeight;// Site controls open under the site icon at the left of the address bar, the spaces popover under the space switcher.
   if(['quick-site','quick-spaces'].includes(record.section)&&Number.isFinite(record.anchor?.left)){const sw=Math.min(record.section==='quick-spaces'?340:320,w-16),sh=Math.min(record.height||420,h-60);put({x:Math.max(8,Math.min(w-sw-8,Math.round(record.anchor.left-10))),y:Math.round(record.anchor.y+8),width:sw,height:sh});return;}
   const under=record.section==='quick-extensions'&&Number.isFinite(record.anchor?.x)?anchoredBelow({...record.anchor,x:Number.isFinite(record.anchor.fromRight)?w-record.anchor.fromRight:record.anchor.x},width,height,w,h):null;
   if(under){put({...under,width,height});return;}
@@ -45,10 +45,10 @@ function createToolWindows({WebContentsView,BrowserWindow=null,parent,snapshot,o
   // The surface is placed and shown before its page has finished loading (0.34): under Electron 45 a hidden surface's
   // page can wait to finish until it is shown, so waiting first could leave Settings unopened. It is transparent until
   // the page draws, and the section is sent once the page is usable.
-  const current=record;current.visible=true;current.section=section;current.anchor=anchor&&Number.isFinite(anchor.x)?{...anchor,fromRight:parent().getContentSize()[0]-anchor.x}:anchor;layout();if(current.host){if(parent().isMinimized())parent().restore();current.host.show();}else parent().contentView.addChildView(current.view);current.view.setVisible(true);
+  const current=record;current.visible=true;current.section=section;if(current.host)onSection(current.host,section);current.anchor=anchor&&Number.isFinite(anchor.x)?{...anchor,fromRight:parent().getContentSize()[0]-anchor.x}:anchor;layout();if(current.host){if(parent().isMinimized())parent().restore();current.host.show();}else parent().contentView.addChildView(current.view);current.view.setVisible(true);
   await current.loaded;if(record!==current||gen!==sequence)return;current.ready=true;publish();layout();current.view.webContents.send('open-panel',section);if(section!=='quick-gmail')current.view.webContents.focus();
  }
  function trusted(event){return record&&event.sender===record.view.webContents&&event.senderFrame===record.view.webContents.mainFrame&&event.senderFrame.url===record.url?record:null;}
- return {open,prewarm,release(){if(!record?.visible)destroy();},publish,trusted,closeAll,destroy,layout,visible:()=>!!record?.visible,section:()=>record?.section,size(section){if(record){record.section=section;layout();}},fit(height){if(record&&Number.isFinite(height)){record.height=Math.max(160,Math.min(640,Math.round(height)));layout();}},get:()=>record?.view};
+ return {open,prewarm,release(){if(!record?.visible)destroy();},publish,trusted,closeAll,destroy,layout,visible:()=>!!record?.visible,section:()=>record?.section,size(section){if(record){record.section=section;layout();}},fit(height){if(record&&Number.isFinite(height)){record.height=Math.max(160,Math.min(640,Math.round(height)));record.fitFor=record.section;layout();}},get:()=>record?.view};
 }
 module.exports={createToolWindows,panelSize,anchoredBelow};

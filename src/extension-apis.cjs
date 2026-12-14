@@ -75,7 +75,7 @@ function commandFor(extensionList,input,mac=process.platform==='darwin'){for(con
  for(const [name,cmd] of Object.entries(cmds)){const s=cmd?.suggested_key;const text=typeof s==='string'?s:(mac?s?.mac:s?.windows||s?.linux)||s?.default;if(shortcutMatches(parseShortcut(text,mac),input))return {extensionId:ext.id,name};}}return null;}
 
 // --- the APIs ------------------------------------------------------------------------------------------------------------
-function createExtensionApis({ses,router,store,tabsApi,groups,sidePanelContexts=()=>[],downloadsDir,openWindow,log=()=>{}}){
+function createExtensionApis({ses,router,store,tabsApi,groups,sidePanelContexts=()=>[],downloadsDir,openWindow,headerHook=null,log=()=>{}}){
  const handle=router.apiHandler(),extensions=ses.extensions||ses;
  const send=(id,name,...args)=>{try{router.sendEvent(id,name,...args);}catch(error){log(error);}};
  const tabById=tabId=>{const wc=store.getTabById(Number(tabId));return wc&&!wc.isDestroyed()?wc:null;};
@@ -186,7 +186,10 @@ function createExtensionApis({ses,router,store,tabsApi,groups,sidePanelContexts=
  extensions.on('extension-unloaded',(_e,ext)=>{for(const [wcId,a] of [...attached])if(a.extensionId===ext.id)detach(wcId);const w=offscreen.get(ext.id);offscreen.delete(ext.id);if(w&&!w.isDestroyed())w.destroy();sessionRules.delete(ext.id);});
  const initiator=d=>{try{return new URL(d.referrer||d.frame?.url||'').hostname;}catch{return '';}};
  const matching=(details,action)=>{const hits=[];for(const [id,rules] of sessionRules){const ext=extensions.getExtension(id);if(!ext||!hostAccess(ext,details.url))continue;for(const r of rules)if(r.action.type===action&&ruleMatches(r,details,initiator(details)))hits.push(r);}return hits;};
- ses.webRequest.onBeforeSendHeaders((details,callback)=>{if(!sessionRules.size){callback({});return;}const rules=matching(details,'modifyHeaders');callback(rules.length?{requestHeaders:applyHeaderRules(rules,details.requestHeaders)}:{});});
+ // One listener per session in Electron, so Prism's own header changes (headerHook: the Google sign-in identity, 0.61)
+ // run here first, then the extensions' rules on top.
+ ses.webRequest.onBeforeSendHeaders((details,callback)=>{let own=null;try{own=headerHook?.(details)||null;}catch{}if(own)details={...details,requestHeaders:own};
+  if(!sessionRules.size){callback(own?{requestHeaders:own}:{});return;}const rules=matching(details,'modifyHeaders');callback(rules.length?{requestHeaders:applyHeaderRules(rules,details.requestHeaders)}:own?{requestHeaders:own}:{});});
 
  // downloads.download/search. data: and blob:-free URLs only; a data: URL is written straight to the Downloads folder.
  const downloads=new Map();let nextDownload=1;

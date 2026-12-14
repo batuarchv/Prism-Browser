@@ -5,6 +5,11 @@ function writeJSON(file,value){fs.mkdirSync(path.dirname(file),{recursive:true})
 function readJSON(file,fallback){try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}}
 function uniqueFile(directory,filename){const base=path.basename(filename).replace(/[\x00-\x1f]/g,'')||'Download';const ext=path.extname(base);const stem=base.slice(0,base.length-ext.length);let file=path.join(directory,base),i=1;while(fs.existsSync(file))file=path.join(directory,`${stem} (${i++})${ext}`);return file;}
 function createServices({app,ses,window,settings,saveSettings,emit,smoke,privateMode=false,onDownloadComplete=()=>{}}){
+ // Icons macOS can't read (many .ico files, SVG) are drawn by the browser window's own Chromium (0.63): Apple,
+ // Wikipedia, YouTube and Hacker News used to fall back to a letter.
+ async function decodeIcon(buffer){try{const w=window();if(!w||w.isDestroyed()||buffer.length>256000)return null;const head=buffer.subarray(0,200).toString('latin1');const type=/<svg|<\?xml/i.test(head)?'image/svg+xml':buffer.readUInt16LE(0)===0&&buffer.readUInt16LE(2)===1?'image/x-icon':'image/png';
+  const url=await w.webContents.executeJavaScript(`new Promise(r=>{const i=new Image();const done=v=>{clearTimeout(t);r(v);};const t=setTimeout(()=>done(''),3000);i.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=48;const x=c.getContext('2d');const k=Math.min(48/(i.naturalWidth||48),48/(i.naturalHeight||48));const dw=(i.naturalWidth||48)*k,dh=(i.naturalHeight||48)*k;x.drawImage(i,(48-dw)/2,(48-dh)/2,dw,dh);done(c.toDataURL('image/png'));}catch{done('');}};i.onerror=()=>done('');i.src='data:${type};base64,${buffer.toString('base64')}';})`);
+  return /^data:image\/png;base64,/.test(url)&&url.length>200?url:null;}catch{return null;}}
  const downloadsFile=path.join(app.getPath('userData'),'downloads.json');const imagesFile=path.join(app.getPath('userData'),'site-images.json');
  const live=new Map();let downloads=(privateMode?[]:readJSON(downloadsFile,[])).map(d=>({...d,active:false,naming:false,state:['progressing','paused'].includes(d.state)?'interrupted':d.state}));
  let images=privateMode?{}:trimImages(readJSON(imagesFile,{}),settings.leanMemory?2*1024*1024:4*1024*1024),imageRevision=0;
@@ -77,7 +82,8 @@ const popupWindows=new Set();let lastEmit=0;
     popup.on('blur',()=>{setTimeout(()=>{if(!popup.isDestroyed()&&!popup.isFocused()&&!popup.webContents.isDevToolsOpened())popup.close();},120);});}popupWindows.add(popup);popup.on('closed',()=>popupWindows.delete(popup));popup.webContents.setWindowOpenHandler(()=>({action:'deny'}));popup.webContents.on('will-navigate',(event,destination)=>{if(!destination.startsWith('chrome-extension://'+id+'/'))event.preventDefault();});await popup.loadURL(url.href);popup.show();
   }
  }
- ses.on('will-download',(_event,item,source)=>{
+ // Also handles downloads from Private sites that stay signed in (private-keep.cjs), which have their own session.
+ const onDownload=(_event,item,source)=>{
   const record={id:randomUUID(),name:item.getFilename(),pageTitle:privateMode?'':String(source?.getTitle()||'').slice(0,250),mime:item.getMimeType(),url:item.getURL(),path:'',received:0,total:item.getTotalBytes(),state:'progressing',active:true,startedAt:Date.now()};downloads.unshift(record);downloads=downloads.slice(0,150);live.set(record.id,item);
   const directory=settings.downloadDirectory||app.getPath('downloads');fs.mkdirSync(directory,{recursive:true});
   const proposed=uniqueFile(directory,item.getFilename());
@@ -89,10 +95,18 @@ const popupWindows=new Set();let lastEmit=0;
   item.on('updated',()=>{update();const now=Date.now();if(now-lastEmit>150){lastEmit=now;emit();}});
   item.once('done',(_e,state)=>{update();record.state=state;record.active=false;record.finishedAt=Date.now();live.delete(record.id);persistDownloads();emit();if(state==='completed'&&!privateMode)onDownloadComplete(record.id);if(!window()?.isDestroyed())window()?.setProgressBar(-1);});
   emit();persistDownloads();
- });
+ };ses.on('will-download',onDownload);
+ // Downloads Prism makes itself (0.64, song-download.cjs: Save song as MP3) go in the same list. They can be canceled,
+ // not paused; status says which step they are on, and Retry starts the save again through setSongRetry's handler.
+ let songRetry=null;
+ function external({name,url,pageTitle='',mime='',cancel}){const record={id:randomUUID(),name,pageTitle:privateMode?'':pageTitle,mime,url,path:'',received:0,total:0,state:'progressing',active:true,startedAt:Date.now(),song:true,noPause:true};
+  downloads.unshift(record);downloads=downloads.slice(0,150);live.set(record.id,{pause(){},resume(){},canResume:()=>false,cancel:()=>cancel?.()});emit();persistDownloads();
+  return {update(patch){Object.assign(record,patch);const now=Date.now();if(now-lastEmit>150){lastEmit=now;emit();}},
+   done(state,patch={}){Object.assign(record,patch,{state,active:false,finishedAt:Date.now()});delete record.status;live.delete(record.id);persistDownloads();emit();}};}
  async function downloadAction(command,id){
   if(command==='clear'){downloads=downloads.filter(d=>live.has(d.id));persistDownloads();emit();return;}
   const d=downloads.find(d=>d.id===id);if(!d)return;const item=live.get(id);
+  if(command==='retry'&&!item&&d.song){downloads=downloads.filter(x=>x!==d);emit();persistDownloads();return songRetry?.(d);}
   if(command==='pause'&&item){item.pause();d.state='paused';}
   if(command==='resume'&&item&&item.canResume()){item.resume();d.state='progressing';}
   if(command==='cancel'&&item)item.cancel();
@@ -105,14 +119,16 @@ const popupWindows=new Set();let lastEmit=0;
  async function chooseDownloadDirectory(){const result=await dialog.showOpenDialog(window(),{properties:['openDirectory','createDirectory'],defaultPath:settings.downloadDirectory||app.getPath('downloads')});if(!result.canceled){settings.downloadDirectory=result.filePaths[0];saveSettings();emit();}}
  // A favicon.ico often wraps PNG images; the largest one is used when macOS cannot read the .ico itself.
  function icoPng(buffer){try{if(buffer.readUInt16LE(0)!==0||buffer.readUInt16LE(2)!==1)return null;let best=null;for(let i=0,n=buffer.readUInt16LE(4);i<n&&i<32;i++){const o=6+i*16,size=buffer.readUInt32LE(o+8),at=buffer.readUInt32LE(o+12),w=buffer[o]||256;if(at+size>buffer.length)continue;const data=buffer.subarray(at,at+size);if(data.readUInt32BE(0)===0x89504e47&&(!best||w>best.w))best={w,data};}return best?.data||null;}catch{return null;}}
- function storeIcon(url,buffer){try{let icon=nativeImage.createFromBuffer(buffer);if(icon.isEmpty()){const png=icoPng(buffer);if(png)icon=nativeImage.createFromBuffer(png);}if(icon.isEmpty())return;url=new URL(url).origin;images[url]={...images[url],icon:icon.resize({width:48,height:48}).toDataURL()};}catch{}}
+ function storeIcon(url,buffer){try{let icon=nativeImage.createFromBuffer(buffer);if(icon.isEmpty()){const png=icoPng(buffer);if(png)icon=nativeImage.createFromBuffer(png);}if(icon.isEmpty())return;url=new URL(url).origin;images[url]={...images[url],icon:icon.resize({width:48,height:48}).toDataURL()};
+  // Tabs bring icons for every site visited since 0.63; the oldest are dropped past 800 (bookmarks fetch theirs again).
+  const keys=Object.keys(images);for(const key of keys.slice(0,Math.max(0,keys.length-800)))if(key!==url)delete images[key];}catch{}}
  function importArcIcons(bookmarks){
   try{const file=path.join(app.getPath('appData'),'Arc/User Data/Default/Favicons');if(!fs.existsSync(file))return;const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(file,{readOnly:true});try{const query=db.prepare('SELECT b.image_data FROM icon_mapping m JOIN favicon_bitmaps b ON b.icon_id=m.icon_id WHERE m.page_url=? ORDER BY b.width DESC LIMIT 1');for(const b of bookmarks){if(images[new URL(b.url).origin]?.icon)continue;const row=query.get(b.url);if(row?.image_data?.length<256000)storeIcon(b.url,Buffer.from(row.image_data));}}finally{db.close();}changedImages();}catch{}
  }
  const pendingIcons=new Set();
  async function favicon(url,iconURL){
   if(!/^https?:\/\//.test(iconURL)||pendingIcons.has(url)||images[new URL(url).origin]?.icon)return;pendingIcons.add(url);
-  try{const response=await ses.fetch(iconURL,{credentials:'omit',signal:AbortSignal.timeout(5000)});if(!response.ok)return;const reader=response.body.getReader();const parts=[];let size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>256000){await reader.cancel();return;}parts.push(Buffer.from(value));}storeIcon(url,Buffer.concat(parts));changedImages();emit();}catch{}finally{pendingIcons.delete(url);}
+  try{const response=await ses.fetch(iconURL,{credentials:'omit',signal:AbortSignal.timeout(5000)});if(!response.ok)return;const reader=response.body.getReader();const parts=[];let size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>256000){await reader.cancel();return;}parts.push(Buffer.from(value));}const buffer=Buffer.concat(parts);storeIcon(url,buffer);if(!images[new URL(url).origin]?.icon){const icon=await decodeIcon(buffer);if(icon)images[new URL(url).origin]={...images[new URL(url).origin],icon};}changedImages();emit();}catch{}finally{pendingIcons.delete(url);}
  }
  // Favorites and pinned bookmarks get their icon without waiting for a visit (0.35): the site's own favicon is asked
  // for in the background, two at a time, without cookies. Since 0.39.4 a site whose icon is not at a fixed address
@@ -128,9 +144,19 @@ const popupWindows=new Set();let lastEmit=0;
  async function warmIcons(urls){if(privateMode)return;const now=Date.now();const origins=[...new Set(urls.map(u=>{try{const x=new URL(u);return /^https?:$/.test(x.protocol)?x.origin:null;}catch{return null;}}).filter(o=>o&&!images[o]?.icon&&now-(iconTried.get(o)||0)>20*60000))].slice(0,60);for(const o of origins)iconTried.set(o,now);
   const store=(origin,buffer)=>{const before=images[origin]?.icon;storeIcon(origin,buffer);if(images[origin]?.icon&&images[origin].icon!==before){changedImages();emit();}};
   const next=async()=>{while(origins.length){const origin=origins.shift();
-   for(const file of ['/apple-touch-icon.png','/favicon.ico']){if(images[origin]?.icon)break;try{const buffer=await readIcon(origin+file);if(buffer)store(origin,buffer);}catch{}}
+   for(const file of ['/apple-touch-icon.png','/favicon.ico']){if(images[origin]?.icon)break;try{const buffer=await readIcon(origin+file);if(buffer){store(origin,buffer);if(!images[origin]?.icon){const icon=await decodeIcon(buffer);if(icon){images[origin]={...images[origin],icon};changedImages();emit();}}}}catch{}}
    if(!images[origin]?.icon)try{for(const url of await declaredIcons(origin)){if(images[origin]?.icon)break;try{const buffer=url.startsWith('data:')?nativeImage.createFromDataURL(url).toPNG():await readIcon(url);if(buffer?.length)store(origin,buffer);}catch{}}}catch{}}};
   await Promise.all([next(),next()]);}
+ // Imports (0.63): a browser that isn't installed shows the icon its own page declares (largest first; SVG drawn by
+ // decodeIcon). The page's own icon is used rather than the origin's, since google.com/chrome and google.com differ.
+ async function pageIcon(pageUrl){try{if(privateMode)return null;const response=await ses.fetch(pageUrl,{credentials:'omit',signal:AbortSignal.timeout(6000)});if(!response.ok)return null;
+  const html=(await response.text()).slice(0,600000),found=[];
+  for(const tag of html.match(/<link\b[^>]*>/gi)||[]){const rel=/\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1]?.toLowerCase()||'',href=/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag);if(!/(^|\s)(icon|apple-touch-icon(-precomposed)?)(\s|$)/.test(rel)||!href)continue;
+   try{const url=new URL((href[1]??href[2]??href[3]).replace(/&amp;/g,'&'),response.url||pageUrl);if(!/^https?:$/.test(url.protocol))continue;const svg=/\.svg(\?|$)/i.test(url.pathname)||/svg/i.test(tag),size=Math.max(0,...(/\bsizes\s*=\s*["']?(\d+)/i.exec(tag)?.slice(1).map(Number)||[0]));found.push({url:url.href,score:svg?400:size||(rel.includes('apple')?180:16)});}catch{}}
+  found.sort((a,b)=>b.score-a.score);
+  for(const {url} of found.slice(0,4)){try{const buffer=await readIcon(url);if(!buffer)continue;let image=nativeImage.createFromBuffer(buffer);if(image.isEmpty()){const png=icoPng(buffer);if(png)image=nativeImage.createFromBuffer(png);}
+   if(!image.isEmpty()&&image.getSize().width>=32)return image.resize({width:96,height:96,quality:'best'}).toDataURL();const drawn=await decodeIcon(buffer);if(drawn)return drawn;}catch{}}
+  return null;}catch{return null;}}
  const thumbnailTimes=new Map(),pendingThumbnails=new Map();let imageGeneration=0;
  async function thumbnail(tab){if(settings.favoriteStyle!=='cards'||!tab.view||tab.loading||tab.space==='private')return;const url=tab.url,wc=tab.view.webContents,generation=imageGeneration;
  if(pendingThumbnails.has(url))return pendingThumbnails.get(url);if(Date.now()-(thumbnailTimes.get(url)||0)<60000)return;
@@ -140,6 +166,6 @@ const popupWindows=new Set();let lastEmit=0;
  thumbnailTimes.delete(url);thumbnailTimes.set(url,Date.now());while(thumbnailTimes.size>200)thumbnailTimes.delete(thumbnailTimes.keys().next().value);changedImages();emit();}catch{}finally{pendingThumbnails.delete(url);}})();pendingThumbnails.set(url,job);return job;}
 
  function clearImages(){imageGeneration++;images={};thumbnailTimes.clear();changedImages();emit();}
- return {persistDownloads,reviewExtension,extensionRows,extensionPage,restoreExtensions,installExtension,extensionAction,downloadAction,chooseDownloadDirectory,downloads:()=>downloads,images:()=>images,imageRevision:()=>imageRevision,importArcIcons,favicon,thumbnail,warmIcons,clearImages,close:()=>{flushImages();if(privateMode){for(const item of live.values())item.cancel();downloads=[];live.clear();}persistDownloads();for(const w of popupWindows)w.close();},hasActiveDownloads:()=>live.size>0};
+ return {onDownload,persistDownloads,reviewExtension,extensionRows,extensionPage,restoreExtensions,installExtension,extensionAction,downloadAction,chooseDownloadDirectory,downloads:()=>downloads,images:()=>images,imageRevision:()=>imageRevision,importArcIcons,favicon,pageIcon,thumbnail,warmIcons,clearImages,close:()=>{flushImages();if(privateMode){for(const item of live.values())item.cancel();downloads=[];live.clear();}persistDownloads();for(const w of popupWindows)w.close();},hasActiveDownloads:()=>live.size>0};
 }
 module.exports={createServices,uniqueFile};

@@ -103,7 +103,7 @@ function rank(query,entries,max=MAX,now=Date.now(),picks=null){
  const add=e=>{const key=keyOf(e);if(seen.has(key))return;seen.add(key);out.push(e);};
  if(!q){for(const e of entries){add(e);if(out.length>=max)break;}return out;}
  const scored=[];for(const e of entries){const s=e.kind==='go'||e.kind==='ai'||e.kind==='calc'||e.kind==='convert'?1:score(q,e.title,e.detail,e.keywords);if(s<=0)continue;
-  scored.push({e,s:s+(KIND_WEIGHT[e.kind]||0)+(e.kind==='action'?0:frecency(e,now))+(picks?learned(picks,q,keyOf(e),now):0)});}
+  scored.push({e,s:s+(KIND_WEIGHT[e.kind]||0)+(Number(e.boost)||0)+(e.kind==='action'?0:frecency(e,now))+(picks?learned(picks,q,keyOf(e),now):0)});}
  scored.sort((a,b)=>b.s-a.s);
  const go=entries.find(e=>e.kind==='go');
  if(!go||go.icon==='search'){const top=completion(q,entries,now,picks);if(top){const tab=top.kind!=='tab'&&entries.find(e=>e.kind==='tab'&&e.detail&&pageKey(e.detail)===pageKey(top.detail));add({...(tab||top),hint:(tab||top).kind==='tab'?'Switch to tab':'Open',completion:true});}}

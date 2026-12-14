@@ -9,7 +9,7 @@ exports.run=async({app,win,action,toolWindows})=>{
   const shot=async(wc,name)=>fs.writeFileSync(path.join(dir,name+'.png'),(await wc.capturePage()).toPNG());
   for(const theme of ['light','dark']){
    await action('set-setting',{key:'theme',value:theme});await wait(400);
-   await win.webContents.executeJavaScript(`document.getElementById('reopen-setup').click();document.getElementById('setup-next').click();document.getElementById('setup-next').click();`);await wait(1800);
+   await win.webContents.executeJavaScript(`document.getElementById('reopen-setup').click();document.getElementById('setup-next').click();`);await wait(1800);
    await shot(win.webContents,'welcome-'+theme);if(process.env.PROBE)console.log('PROBE',await win.webContents.executeJavaScript(`(()=>{const b=document.querySelector('#onboarding .import-kind'),g=document.querySelector('#onboarding .import-kinds');const cs=getComputedStyle(b),gs=getComputedStyle(g);return JSON.stringify({d:cs.display,fd:cs.flexDirection,w:cs.width,gd:gs.display,gw:gs.width,gfd:gs.flexDirection,gt:gs.gridTemplateColumns})})()`));
    await win.webContents.executeJavaScript(`document.getElementById('setup-skip').click()`);await wait(500);
    await action('open-tool',{section:'imports'});await wait(1800);const wc=toolWindows.get().webContents;await shot(wc,'settings-'+theme);

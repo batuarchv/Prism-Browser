@@ -1,0 +1,28 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {createPrivacyReport,siteOf}=require('../src/privacy-report.cjs');
+const {FiltersEngine}=require('@ghostery/adblocker');const {Blocker}=require('../src/blocker.cjs');
+const DAY=86400000,base=new Date(2026,11,14,12).getTime();
+test('sites and trackers are counted per day, by site, and summed for 7 or 30 days',()=>{let now=base;const r=createPrivacyReport({now:()=>now});
+ assert.equal(siteOf('news.bbc.co.uk'),'bbc.co.uk');
+ r.visit('https://www.nytimes.com/a');r.blocked('https://www.nytimes.com/a','doubleclick.net');r.blocked('https://www.nytimes.com/a','doubleclick.net');r.blocked('https://www.nytimes.com/a','google-analytics.com');
+ r.visit('https://example.org/');r.visit('https://www.wikipedia.org/');
+ now=base-3*DAY;r.visit('https://cnn.com/');r.blocked('https://edition.cnn.com/x','doubleclick.net');
+ now=base-20*DAY;r.visit('https://old.example/');r.blocked('https://old.example/','criteo.com');
+ now=base;const w=r.snapshot(7);
+ assert.equal(w.days.length,7);assert.equal(w.blocked,4);assert.equal(w.trackers,2);assert.equal(w.sites,4);assert.equal(w.sitesWithTrackers,2);assert.equal(w.percent,50);
+ assert.deepEqual(w.topTrackers[0],{domain:'doubleclick.net',sites:2,blocked:3});assert.equal(w.bySite[0].site,'nytimes.com');assert.deepEqual(w.bySite[0].trackers,['doubleclick.net','google-analytics.com']);
+ const m=r.snapshot(30);assert.equal(m.days.length,30);assert.equal(m.trackers,3);assert.equal(m.blocked,5);});
+test('first-party requests, bad names and disallowed times are ignored; the file round-trips and old days fall off',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'prism-report-'));try{
+ const file=path.join(dir,'r.json');let now=base,ok=true;const r=createPrivacyReport({file,now:()=>now,allowed:()=>ok});
+ r.blocked('https://shop.example.com/','cdn.example.com');r.blocked('https://a.test/','bad name!');ok=false;r.visit('https://hidden.test/');r.blocked('https://hidden.test/','tracker.test');ok=true;
+ r.blocked('https://a.test/','tracker.test');r.flush();
+ const again=createPrivacyReport({file,now:()=>now}).snapshot(7);assert.equal(again.blocked,1);assert.equal(again.bySite.length,1);assert.equal(again.bySite[0].site,'a.test');
+ assert.equal(fs.statSync(file).mode&0o777,0o600);
+ now=base+40*DAY;const later=createPrivacyReport({file,now:()=>now});later.visit('https://b.test/');later.flush();assert.ok(!JSON.parse(fs.readFileSync(file)).days['2026-12-14'],'days past 30 are dropped');
+ later.clear();assert.equal(createPrivacyReport({file,now:()=>now}).snapshot(30).sites,0);
+ fs.writeFileSync(file,'{"days":{"x":1,"2026-12-14":{"<script>":{"v":1},"ok.test":"bad"}}}');assert.equal(createPrivacyReport({file,now:()=>base}).snapshot(7).sites,0);
+}finally{fs.rmSync(dir,{recursive:true,force:true});}});
+test('Shield reports visits and stopped trackers, never from Private',()=>{const b=new Blocker({engine:FiltersEngine.parse('||tracker.test^')});const seen=[];b.report={visit:u=>seen.push(['visit',u]),blocked:(top,d)=>seen.push(['blocked',top,d])};
+ const d=(url,top='https://example.test/page')=>({url,resourceType:'script',webContentsId:1,referrer:top,webContents:{isDestroyed:()=>false,getURL:()=>top}});
+ b.decide({...d('https://example.test/page'),resourceType:'mainFrame'});b.decide(d('https://cdn.tracker.test/a.js'));b.decide(d('https://cdn.tracker.test/b.js'),true);b.decide({...d('https://example.test/p2'),resourceType:'mainFrame'},true);b.decide(d('https://ok.test/a.js'));
+ assert.deepEqual(seen,[['visit','https://example.test/page'],['blocked','https://example.test/page','tracker.test']]);});

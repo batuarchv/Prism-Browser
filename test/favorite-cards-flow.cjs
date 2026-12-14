@@ -26,9 +26,9 @@ exports.run=async({app,win,makeTab,selectTab,action,snapshot,library})=>{
   await shot(process.env.PRISM_SHOT_PREFIX?process.env.PRISM_SHOT_PREFIX+'-favorite-cards.png':'favorite-cards.png');
   if(thumb!==true)throw thumb;
   assert.deepEqual(home,{cards:true,shown:true,image:true},'new tab shows the favorite as a preview card');
-  // Site icons keep the quiet new tab: only the logo and the bar.
+  // Site icons (0.63): the new tab shows favorites as big icons, like Safari's start page, not as preview cards.
   await action('set-setting',{key:'favoriteStyle',value:'icons'});await delay(500);
-  assert.equal(await js(`getComputedStyle(document.getElementById('home-favorites')).display`),'none','icons style keeps the new tab quiet');
+  assert.deepEqual(await js(`(()=>{const g=document.getElementById('home-favorites');return {cards:g.classList.contains('cards'),display:getComputedStyle(g).display}})()`),{cards:false,display:'grid'},'icons style shows favorites as icons');
   if(solo){console.log(JSON.stringify({ok:true}));}
   return ['favorite preview cards: a new favorite gets its preview and the new tab shows it'];
  }catch(error){if(solo){console.error(error);app.exit(1);}throw error;}

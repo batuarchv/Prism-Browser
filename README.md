@@ -29,7 +29,7 @@ Prism is a personal browser project built on Electron and Chromium. Tabs live in
 ## Features
 
 **Find your way**
-- **Beam** — ⌘T for everything: the tabs you were just in, pages you visit most (ranked by what you actually pick), actions, quick sums and conversions (currencies, units, heights like 5'10", time zones).
+- **Beam** — ⌘T for everything: the tabs you were just in, pages you visit most (ranked by what you actually pick), actions, quick sums and conversions (currencies, units, heights like 5'10", time zones). Ask it a question and it answers from your open tabs and history, showing the pages it used.
 - **Lens** — Shift-click a link to peek at it over the page, with its own address bar. Keep it open as a small glass window (⌥⌘N).
 - **Spectrum** — a band at the foot of the sidebar that shows your day: time so far against your usual day, minutes per hour, short notes and your last seven days. It stays on your device and keeps no sites for past days.
 - **Reader** (⌥⌘R) with a sepia theme, and **web apps in the Dock**.
@@ -40,15 +40,18 @@ Prism is a personal browser project built on Electron and Chromium. Tabs live in
 - **Split view**, **Spaces** (Personal, Work, Private and up to 40 of your own) and **bookmark icons**, including the sites' original classic logos.
 
 **Passwords and AutoFill**
-- **Passwords** — an encrypted vault protected by the macOS Keychain. Saved accounts appear under sign-in fields by themselves, a Liquid Glass panel offers to save new logins, and passkeys work with Touch ID. Prism never submits a form for you.
+- **Passwords** — an encrypted vault protected by the macOS Keychain. Saved accounts appear under sign-in fields by themselves, a Liquid Glass panel offers to save new logins, and Prism never submits a form for you.
+- **Passkeys** — sites offer passkeys in Prism, approved with Touch ID and kept on your Mac, and you can sign in with the passkeys on your iPhone or Android phone by scanning a QR code. Google sign-in works too.
 - **AutoFill** for payment cards and contact details, from a right-click menu or the field itself. Security codes are never stored.
-- **One-click import** of bookmarks, passwords and history from Chrome, Arc, Safari, Brave and Edge, plus a guided import from Apple Passwords.
+- **One-click import** of bookmarks, passwords and history from Chrome, Arc, Safari, Brave and Edge, plus a guided import from Apple Passwords. A short first run offers it, and moving from Arc brings every Arc profile over at once.
 
 **The web, working**
-- **Prism Shield** — built-in ad and tracker blocking with uBlock Origin and EasyList filters, including YouTube.
+- **Prism Shield** — built-in ad and tracker blocking with uBlock Origin and EasyList filters, including YouTube, and a Privacy Report of what it stopped over the last 7 or 30 days.
 - **Chrome extensions** from the Chrome Web Store, with popups, side panels and extension windows. Claude in Chrome works, including its side panel and browser control.
 - **Protected media** — Spotify, Netflix, Apple Music and Disney+ play, through castLabs' Electron build with Widevine.
 - **Camera, microphone and screen sharing** for Google Meet, Zoom, Teams and Discord, with per-site controls under the lock icon.
+- **Private that remembers only what you choose** — turn on *Stay signed in* for a site like Discord and only that site keeps its sign-in, in its own store.
+- **Save song as MP3** from YouTube or SoundCloud (⇧⌘M), using yt-dlp and ffmpeg. Only download what you have the right to.
 - **Bypass censorship** in Private — routes Private tabs through the open-source [Zapret](https://github.com/bol-van/zapret) `tpws` helper (if installed) and looks sites up over encrypted DNS. It is not a VPN.
 
 **Made for the Mac, and Windows too**
@@ -112,7 +115,7 @@ Other scripts: `npm run build:native` rebuilds the AppKit glass bridge, `npm run
 | `src/*.cjs` | Main-process features: passwords, AutoFill, blocker, imports, updater, extensions, Spectrum… |
 | `src/renderer.js`, `src/index.html`, `src/style.css` | The browser window's interface |
 | `src/*-preload.cjs` | Preload scripts for web pages, extensions and panels |
-| `src/native/` | The AppKit glass bridge, the Apple Intelligence helper and the Zapret helper |
+| `src/native/` | The AppKit glass bridge, the Apple Intelligence helper, the Bluetooth helper for phone passkeys and the Zapret helper |
 | `src/locales.js` | Translations for all six languages |
 | `test/` | `*.test.cjs` unit tests and `*-flow.cjs` end-to-end flows (`PRISM_TEST_FLOW=name-flow.cjs npm run smoke`) |
 | `scripts/` | Packaging, signing, release and asset scripts |

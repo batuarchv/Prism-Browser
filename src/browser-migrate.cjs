@@ -69,7 +69,7 @@ function detect({home=os.homedir(),applications=['/Applications',path.join(home,
   // Arc keeps its sidebar (pinned tabs, favorites, folders) outside its Chromium profile.
   if(id==='arc'&&profiles[0]&&exists(path.join(support(home),'Arc','StorableSidebar.json')))profiles[0].bookmarks=true;
   if(profiles.length)found.push({id,name,app:app(bundle),profiles});
-  else missing.push({id,name,installed:!!app(bundle)});
+  else missing.push({id,name,app:app(bundle),installed:!!app(bundle)});
  }
  const safari=path.join(home,'Library','Safari');
  if(exists(safari)||app('Safari.app')||exists('/Applications/Safari.app')){
