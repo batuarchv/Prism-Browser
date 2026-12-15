@@ -72,6 +72,11 @@ const settings=normalizeSettings(rawSettings);// Lean memory used to cap the HTT
 // Google" One Tap chose FedCM and silently failed. With the broken API turned off, sites fall back to Google's own One
 // Tap prompt, the same card Chrome shows, when the person is signed in to Google in Prism.
 app.commandLine.appendSwitch('disable-blink-features','FedCm');
+// 0.64: tabs on the same site share one renderer process, and so do Prism's own pages (sidebar, Settings, Beam, Lens),
+// which are all one file:// site. Sites stay isolated from each other; only same-site pages are grouped, as Chrome does
+// once it reaches its process limit. Four tabs on one site went from four processes (~375 MB) to one (~105 MB), and
+// the sidebar, Settings and Beam from ~360 MB to ~160 MB. PRISM_NO_PROCESS_SHARING=1 turns it off for comparisons.
+if(process.env.PRISM_NO_PROCESS_SHARING!=='1')app.commandLine.appendSwitch('process-per-site');
 if(settings.leanMemory)app.commandLine.appendSwitch('disk-cache-size',String(1024*1024*1024));if(smoke)settings.onboardingComplete=true;const launchHardwareAcceleration=settings.hardwareAcceleration,launchLeanMemory=settings.leanMemory;
 const themeFile=path.join(app.getPath('userData'),'design-theme.json');let designTheme=structuredClone(defaultTheme);try{designTheme=validateTheme(JSON.parse(fs.readFileSync(themeFile,'utf8')));}catch{}
 const customThemeFile=path.join(app.getPath('userData'),'custom-design-theme.json');let customTheme=structuredClone(designTheme);try{customTheme=validateTheme(JSON.parse(fs.readFileSync(customThemeFile,'utf8')));}catch{}
@@ -1533,6 +1538,9 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   // after it, as before, a state sent while the page was still loading was lost and favorites showed letters.
   win.webContents.on('did-start-navigation',(details,url,inPlace,mainFrame)=>{if((details?.isMainFrame??mainFrame)&&!(details?.isSameDocument??inPlace))stateTransport.hold();});
   win.webContents.on('did-finish-load',()=>{bootMark('shell-loaded');passwords?.closeManager();stateTransport.open();emit();});
+  // The sidebar shares its process with Prism's other pages (0.64), so if that process dies, the window loads itself
+  // again (the state is sent once the page has loaded) instead of staying blank; the popovers are made fresh on next use.
+  win.webContents.on('render-process-gone',(_e,details)=>{if(details?.reason==='clean-exit'||win.isDestroyed())return;console.warn('[Prism] browser window renderer gone: '+details?.reason);setTimeout(()=>{if(!win.isDestroyed()&&!win.webContents.isDestroyed())win.webContents.reload();},250);});
   setupMenu(); await win.loadFile(path.join(__dirname,'index.html'));
   applyAppearance();
   nativeTheme.on('updated',()=>{applyAppearance();emit();reader?.restyle();peek?.restyle();});
