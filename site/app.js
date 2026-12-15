@@ -1,4 +1,4 @@
-/* Prism site interactions: the lander, liquid glass lenses, the slides and their dots, the feature spectrum. */
+/* Prism site interactions: the lander, liquid glass lenses, the slides and their dots, the features that follow the scroll. */
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -59,12 +59,29 @@
     }, { passive: true });
   }
 
-  // Slide dots: the one for the slide in view fills in.
-  const dots = $$('#dots a');
-  const slideIO = new IntersectionObserver(entries => {
-    for (const e of entries) if (e.isIntersecting) dots.forEach(d => d.classList.toggle('on', d.hash === '#' + e.target.id));
-  }, { rootMargin: '-50% 0px -50% 0px' });
-  $$('.slide').forEach(s => slideIO.observe(s));
+  // Slide dots: a rail on the right. The bead rests on the dot of the slide in view and slides down to the next one
+  // as that slide scrolls in, so it follows the scroll the whole way down.
+  const dots = $$('#dots a'), rail = $('#dots'), slides = dots.map(d => $(d.hash));
+  const bead = document.createElement('span'); bead.className = 'dots-bead'; bead.setAttribute('aria-hidden', 'true'); rail.append(bead);
+  let lastY = 0, beadFrame = 0, settle = 0;
+  const placeBead = () => {
+    beadFrame = 0;
+    const mid = scrollY + innerHeight / 2, tops = slides.map(s => s.getBoundingClientRect().top + scrollY);
+    let i = 0; while (i < tops.length - 1 && tops[i + 1] <= mid) i++;
+    const last = i === tops.length - 1;
+    const start = tops[i], end = last ? start + slides[i].offsetHeight : tops[i + 1];
+    // A tall slide (the features) holds the bead for most of its length; it moves in the last stretch before the next.
+    const raw = Math.min(1, Math.max(0, (mid - start) / Math.max(1, end - start)));
+    const hold = (end - start) > innerHeight * 1.5 ? .88 : .5, k = last ? 0 : Math.max(0, (raw - hold) / (1 - hold));
+    const a = dots[i].parentElement.offsetTop, b = (dots[i + 1] || dots[i]).parentElement.offsetTop, y = a + (b - a) * k;
+    bead.style.setProperty('--y', y.toFixed(1) + 'px');
+    if (!reduced) bead.style.setProperty('--stretch', Math.min(12, Math.abs(y - lastY) * 2).toFixed(1) + 'px');
+    lastY = y;
+    dots.forEach((d, n) => d.classList.toggle('on', n === (k > .5 ? i + 1 : i)));
+    clearTimeout(settle); settle = setTimeout(() => bead.style.setProperty('--stretch', '0px'), 140);
+  };
+  addEventListener('scroll', () => { if (!beadFrame) beadFrame = requestAnimationFrame(placeBead); }, { passive: true });
+  addEventListener('resize', placeBead); addEventListener('load', placeBead); placeBead();
 
   // The window leans a little toward the pointer.
   const device = $('#device');
@@ -86,34 +103,35 @@
   // In dark mode the window starts in its dark appearance too.
   if (window.prismTheme?.() === 'dark') $('button[data-look="dark"]', sw).click();
 
-  // Features: seven colours, one at a time. They advance on their own while in view; a click picks one and holds it.
-  const list = $$('.feature'), shots = $$('.fshot');
-  const title = $('#feature-title'), tag = $('#feature-tag'), dot = $('.spec-dot', title);
-  let index = 0, timer = 0, held = false, visible = false;
-  const DWELL = 4800;
-  const countDown = el => {
-    if (reduced) return;
-    const t0 = performance.now();
-    const step = now => { const k = Math.min(1, (now - t0) / 1400), e = 1 - Math.pow(1 - k, 3); el.textContent = (2 - 1.2 * e).toFixed(1); if (k < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  };
+  // Features: the stage stays put and the scroll picks the feature, one screen each. A click scrolls to that feature.
+  const section = $('#features'), list = $$('.feature'), shots = $$('.fshot');
+  const title = $('#feature-title'), tag = $('#feature-tag'), count = $('#feature-count'), meter = $('#feature-meter');
+  const dot = $('.spec-dot', title), frame = $('#feature-frame');
+  $$('.feature-step').forEach(m => m.style.setProperty('--s', m.dataset.step));
+  let current = -1, featFrame = 0;
   const show = i => {
-    index = (i + list.length) % list.length;
-    const li = list[index], key = li.dataset.shot;
-    list.forEach((x, k) => { x.classList.toggle('is-on', k === index); $('button', x).setAttribute('aria-pressed', k === index); });
-    shots.forEach(s => s.classList.toggle('is-on', s.dataset.shot === key));
+    if (i === current) return; current = i;
+    const li = list[i], c = getComputedStyle(li).getPropertyValue('--c');
+    list.forEach((x, k) => { x.classList.toggle('is-on', k === i); $('button', x).setAttribute('aria-pressed', k === i); });
+    shots.forEach((s, k) => { s.classList.toggle('is-on', k === i); s.classList.toggle('is-past', k < i); });
     title.firstChild.textContent = $('button', li).textContent;
     tag.textContent = li.dataset.tag;
-    const c = getComputedStyle(li).getPropertyValue('--c');
-    dot.style.background = c; $('#feature-frame').style.setProperty('--glow', c);
-    if (key === 'memory') countDown($('.memory-card .count'));
-    schedule();
+    count.textContent = (i + 1) + ' / ' + list.length;
+    dot.style.background = c; frame.style.setProperty('--glow', c); meter.style.setProperty('--meter', c);
+    // Load the next screenshot ahead of time so it is ready when the scroll gets there.
+    $$('img', shots[i + 1] || shots[i]).forEach(img => { img.loading = 'eager'; });
   };
-  const section = $('#features');
-  const schedule = () => { section.classList.toggle('autoplay', !held && !reduced); clearTimeout(timer); if (!held && visible && !reduced) timer = setTimeout(() => show(index + 1), DWELL); };
-  list.forEach((li, k) => $('button', li).addEventListener('click', () => { held = true; show(k); }));
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; schedule(); }, { threshold: .4 }).observe(section);
-  show(0);
+  const follow = () => {
+    featFrame = 0;
+    const span = section.offsetHeight - innerHeight, y = Math.min(span, Math.max(0, scrollY - section.offsetTop));
+    const f = span > 0 ? y / innerHeight : 0, i = Math.min(list.length - 1, Math.floor(f + .5));
+    show(i);
+    meter.style.setProperty('--p', Math.min(1, Math.max(0, y / Math.max(1, span))).toFixed(4));
+  };
+  addEventListener('scroll', () => { if (!featFrame) featFrame = requestAnimationFrame(follow); }, { passive: true });
+  addEventListener('resize', follow);
+  list.forEach((li, k) => $('button', li).addEventListener('click', () => scrollTo({ top: section.offsetTop + k * innerHeight, behavior: reduced ? 'auto' : 'smooth' })));
+  follow();
 
   // Liquid glass lenses (Chromium only: it is the one engine that runs SVG filters in backdrop-filter). Each glass
   // surface gets a displacement map shaped like its own rounded rectangle: the backdrop bends near the rim like a thick
