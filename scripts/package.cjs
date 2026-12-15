@@ -1,13 +1,20 @@
 const fs=require('node:fs');const path=require('node:path');const os=require('node:os');const {createRequire}=require('node:module');const {execFileSync}=require('node:child_process');
 require('./prepare-extensions.cjs');
 (async()=>{
-  const root=path.resolve(__dirname,'..');const stage=fs.mkdtempSync(path.join(os.tmpdir(),'prism-package-'));const manifest=require('../package.json');const resolve=createRequire(path.join(root,'package.json'));const copied=new Set();
+  const root=path.resolve(__dirname,'..');const stage=fs.mkdtempSync(path.join(os.tmpdir(),'prism-package-'));
+  // 0.64: build files that are not part of the app (Electron's zip, the licence notices handed to the packager as extra
+  // resources) live beside the stage, not in it. Inside it they were packed into app.asar: 115 MB of Electron zip and a
+  // second 5 MB copy of the notices in every download.
+  const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'prism-package-scratch-'));const manifest=require('../package.json');const resolve=createRequire(path.join(root,'package.json'));const copied=new Set();
   try{
+  // Files a dependency ships for developers only (0.64): TypeScript sources and type declarations (.ts/.mts/.cts,
+  // e.g. @anthropic-ai/sdk's src/ copy), source maps, and its own readme and changelog. Node never loads them; licences stay.
+  const devOnly=p=>/\.(map|[mc]?ts)$/.test(p)||/^(readme|changelog|history)\.(md|markdown)$/i.test(path.basename(p));
   function copyDependency(name,from=resolve){
     if(copied.has(name))return;copied.add(name);
     let resolved;try{resolved=from.resolve(name);}catch{resolved=from.resolve(name+'/package.json');}let dir=path.dirname(resolved);
     while(!fs.existsSync(path.join(dir,'package.json'))||JSON.parse(fs.readFileSync(path.join(dir,'package.json'))).name!==name){const parent=path.dirname(dir);if(parent===dir)throw Error('Cannot locate '+name);dir=parent;}
-    fs.cpSync(dir,path.join(stage,'node_modules',name),{recursive:true,filter:p=>!path.relative(dir,p).split(path.sep).includes('node_modules')&&!/\.(map|d\.ts)$/.test(p)});
+    fs.cpSync(dir,path.join(stage,'node_modules',name),{recursive:true,filter:p=>!path.relative(dir,p).split(path.sep).includes('node_modules')&&!devOnly(p)});
     const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json')));const local=createRequire(path.join(dir,'package.json'));
     for(const dep of Object.keys(pkg.dependencies||{}))copyDependency(dep,local);
   }
@@ -22,15 +29,15 @@ require('./prepare-extensions.cjs');
   if(!electronZipDir&&process.platform==='darwin'){
     const electronApp=path.join(path.dirname(resolve.resolve('electron/package.json')),'dist','Electron.app');
     if(fs.existsSync(path.join(electronApp,'Contents','Info.plist'))){
-      electronZipDir=path.join(stage,'electron-cache');fs.mkdirSync(electronZipDir,{recursive:true});
+      electronZipDir=path.join(scratch,'electron-cache');fs.mkdirSync(electronZipDir,{recursive:true});
       const archive=path.join(electronZipDir,`electron-v${electronVersion}-darwin-arm64.zip`);
       execFileSync('/usr/bin/ditto',['-c','-k','--sequesterRsrc','--keepParent',electronApp,archive],{stdio:'inherit'});
     }
   }
   // Electron's and Chromium's own licence notices for the exact version inside (0.34), in Prism.app/Contents/Resources.
-  const electronDist=path.join(path.dirname(resolve.resolve('electron/package.json')),'dist'),notices=path.join(stage,'engine-notices');fs.mkdirSync(notices,{recursive:true});
+  const electronDist=path.join(path.dirname(resolve.resolve('electron/package.json')),'dist'),notices=path.join(scratch,'engine-notices');fs.mkdirSync(notices,{recursive:true});
   fs.copyFileSync(path.join(electronDist,'LICENSE'),path.join(notices,'ELECTRON-LICENSE'));fs.copyFileSync(path.join(electronDist,'LICENSES.chromium.html'),path.join(notices,'LICENSES.chromium.html'));
   const result=await packager({dir:stage,name:'Prism',platform:'darwin',arch:'arm64',electronVersion,out:process.env.PRISM_PACKAGE_OUT||path.join(root,'dist'),overwrite:true,prune:false,extraResource:[path.join(root,'src/native/prism-ai'),path.join(root,'src/native/prism-cable'),path.join(root,'src/native/tpws'),path.join(notices,'ELECTRON-LICENSE'),path.join(notices,'LICENSES.chromium.html'),path.join(root,'src/native/ZAPRET-LICENSE')],icon:path.join(root,'assets','Prism-current.icns'),appBundleId:'local.prism.browser',protocols:[{name:'Web links',schemes:['http','https']},{name:'Prism assistant actions',schemes:['prism']}],extendInfo:{NSBluetoothAlwaysUsageDescription:'Prism uses Bluetooth to sign in with passkeys from your phone, and for Bluetooth devices you let sites use.',NSCameraUsageDescription:'Sites you allow can use your camera.',NSMicrophoneUsageDescription:'Sites you allow can use your microphone.',NSLocationWhenInUseUsageDescription:'Sites you allow can request your location.',NSAppleEventsUsageDescription:'Prism reads your own card from Contacts when you choose Add My Card from Contacts.',NSContactsUsageDescription:'Prism reads your own card from Contacts when you choose Add My Card from Contacts.'},...(electronZipDir?{electronZipDir}:{})});
   console.log(result.join('\n'));
-  }finally{fs.rmSync(stage,{recursive:true,force:true});}
+  }finally{fs.rmSync(stage,{recursive:true,force:true});fs.rmSync(scratch,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exit(1);});

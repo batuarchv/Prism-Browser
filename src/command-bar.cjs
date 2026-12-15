@@ -128,6 +128,8 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
     else if(name==='run'&&value&&typeof value.id==='string'){hide();const key=shown.get(value.id),kind=value.id.split(':')[0];if(key&&String(value.query||'').trim()&&!['go','ai','calc','convert','suggest'].includes(kind))try{pick(String(value.query).slice(0,300),key);}catch{}Promise.resolve().then(()=>run(value.id,{query:String(value.query||'').slice(0,8192),alt:!!value.alt})).catch(()=>{});}}
   });
   win.on('blur',()=>setTimeout(()=>{if(current===record&&record.visible&&!win.isDestroyed()&&!win.isFocused())hide();},0));
+  // Beam shares a process with Prism's other pages (0.64); if it dies, the window goes and the next ⌘T makes a new one.
+  win.webContents.on('render-process-gone',()=>{if(current===record)current=null;if(!win.isDestroyed())win.destroy();});
   record.ready=win.loadFile(surfaces.page('command-bar.html')).catch(()=>{});
   return record;
  }

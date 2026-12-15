@@ -2,6 +2,25 @@
 
 All notable changes to Prism, newest first. Downloads are on the [Releases page](https://github.com/batuarchv/Prism-Browser/releases).
 
+## 0.64.0 — Lighter
+
+### New
+- **Prism is much smaller.** Every download carried a second, unused copy of the browser engine inside it. It's gone, so the app takes about 120 MB less on your Mac and the download is about half the size. Nothing you use was removed.
+- **Prism uses less memory.** Tabs on the same site now share one process, as Chrome does, so five YouTube or Google Docs tabs cost about as much as one or two. Prism's own sidebar, Settings, Beam and Lens share one too. In our tests that cut memory by about a third with several tabs open. Different sites are still kept apart from each other.
+- **Prism recovers by itself** if its sidebar or a panel ever stops responding, instead of leaving a blank window.
+- **Restart to update works even when Prism was opened from somewhere other than Applications.**
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.63.2 — Netflix and Spotify play
+
+### New
+- **Netflix, Spotify and other protected music and video play again.** Prism already had Widevine, but releases were missing the signature that streaming services check before they play, so they refused. Prism is now signed for streaming, and a release can no longer go out without it.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only. Netflix plays at up to 720p in browsers like Prism.
+
 ## 0.63.1 — Reader as a book, and fixes for MP3, Settings and Stay signed in
 
 ### New

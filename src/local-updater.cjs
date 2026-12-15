@@ -38,7 +38,10 @@ function createLocalUpdater({app,config,onChange=()=>{},fetch,platform=process.p
   }catch{latest=null;change('error');}finally{busy=false;}return snapshot();}
  async function install(){if(!enabled||busy||!latest)return false;busy=true;change('downloading');let root;
  try{
-  const bundle=path.resolve(app.getPath('exe'),'../../..'),parent=path.dirname(bundle);
+  // A copy run from elsewhere (a test build, the DMG) updates the Prism in Applications instead of failing silently (0.63.3).
+  let bundle=path.resolve(app.getPath('exe'),'../../..');const homeApp=path.join(app.getPath('home'),'Applications','Prism.app');
+  if(!['/Applications',path.dirname(homeApp)].includes(path.dirname(bundle)))bundle=fs.existsSync('/Applications/Prism.app')?'/Applications/Prism.app':fs.existsSync(homeApp)?homeApp:bundle;
+  const parent=path.dirname(bundle);
   if(path.basename(bundle)!=='Prism.app'||!['/Applications',path.join(app.getPath('home'),'Applications')].includes(parent)||fs.lstatSync(bundle).isSymbolicLink())throw Error('Install Prism in Applications first.');
   await fs.promises.access(parent,fs.constants.W_OK);const archive=latest.archive,stat=await fs.promises.stat(archive);
   if(stat.size!==latest.size||await digest(archive)!==latest.sha256)throw Error('Update archive did not match its signature.');
