@@ -103,6 +103,44 @@
   // In dark mode the window starts in its dark appearance too.
   if (window.prismTheme?.() === 'dark') $('button[data-look="dark"]', sw).click();
 
+  // Every day, every idea: the switch trades one set of floating words for the other.
+  const room = $('#chips-room'), ms = $('.mode-switch');
+  if (room && ms) {
+    const mthumb = $('.look-thumb', ms);
+    let auto = !reduced, seen = false;
+    const placeM = () => { const b = $('button[aria-selected="true"]', ms); mthumb.style.width = b.offsetWidth + 'px'; mthumb.style.transform = `translateX(${b.offsetLeft}px)`; };
+    const pick = mode => { $$('button', ms).forEach(x => x.setAttribute('aria-selected', x.dataset.mode === mode)); room.dataset.mode = mode; placeM(); };
+    ms.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pick(b.dataset.mode); auto = false; } });
+    addEventListener('resize', placeM); document.fonts?.ready.then(placeM); placeM();
+    // Until the visitor picks one, the room switches on its own every few seconds while it is in view.
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; }, { threshold: .4 }).observe(room);
+    setInterval(() => { if (auto && seen && !document.hidden) pick(room.dataset.mode === 'everyday' ? 'creative' : 'everyday'); }, 5200);
+  }
+
+  // Build it with us: the last word cycles through the people Prism could be made for.
+  const who = $('#who-word');
+  if (who && !reduced) {
+    const words = ['designers', 'students', 'musicians', 'doctors', 'teachers', 'writers', 'architects', 'developers', 'photographers', 'lawyers', 'you'];
+    let w = 0, whoSeen = false;
+    new IntersectionObserver(([e]) => { whoSeen = e.isIntersecting; }, { threshold: .3 }).observe(who);
+    setInterval(() => {
+      if (!whoSeen || document.hidden) return;
+      who.classList.add('out');
+      setTimeout(() => { w = (w + 1) % words.length; who.textContent = words[w]; who.classList.remove('out'); }, 360);
+    }, 1900);
+  }
+
+  // The film: hidden until config.js names a video.
+  const filmSrc = window.PrismSite?.film, film = $('#film'), filmVideo = $('#film-video');
+  if (filmSrc && film?.showModal) {
+    filmVideo.src = filmSrc; if (window.PrismSite.filmPoster) filmVideo.poster = window.PrismSite.filmPoster;
+    const close = () => { filmVideo.pause(); film.close(); };
+    $$('[data-film]').forEach(b => { b.hidden = false; b.addEventListener('click', () => { film.showModal(); filmVideo.play().catch(() => {}); }); });
+    $('.film-close', film).addEventListener('click', close);
+    film.addEventListener('click', e => { if (e.target === film) close(); });
+    film.addEventListener('close', () => filmVideo.pause());
+  }
+
   // Features: the stage stays put and the scroll picks the feature, one screen each. A click scrolls to that feature.
   const section = $('#features'), list = $$('.feature'), shots = $$('.fshot');
   const title = $('#feature-title'), tag = $('#feature-tag'), count = $('#feature-count'), meter = $('#feature-meter');

@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#e8e8e7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Prism is a quiet, fast browser for Mac. Beam answers from your own tabs, Reader turns articles into books, Shield shows who it stopped and passkeys sign in with your iPhone. No agents, no chatbots, just a browser.">
+  <meta name="description" content="Prism is a quiet, open-source browser for Mac that stays light on memory. Beam answers from your own tabs, Reader turns articles into books, Spectrum shows your day. For everyday browsing and creative work. No agents, no chatbots, just a browser.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Prism Browser">
   <meta property="og:url" content="https://batuarchv.github.io/Prism-Browser/">
   <meta property="og:title" content="Prism — see the web in a new light">
-  <meta property="og:description" content="A quiet, fast browser for Mac. No agent, no chatbot, no clutter.">
+  <meta property="og:description" content="A quiet, open-source browser for Mac. Light on memory, no agent, no chatbot, no clutter.">
   <meta property="og:image" content="https://batuarchv.github.io/Prism-Browser/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -42,7 +42,7 @@
   <header class="nav" id="nav">
     <a class="brand" href="#top" aria-label="Prism home"><b>Prism</b><span>Browser</span></a>
     <nav aria-label="Sections">
-      <a href="#window">Window</a><a href="#features">Features</a><a href="releases.html">Releases</a><a data-link="repo" href="https://github.com/batuarchv/Prism-Browser">GitHub</a>
+      <a href="#window">Window</a><a href="#features">Features</a><a href="#together">Build with us</a><a href="releases.html">Releases</a><a data-link="repo" href="https://github.com/batuarchv/Prism-Browser">GitHub</a>
     </nav>
     <a class="nav-cta glass" data-lens data-link="download" href="https://github.com/batuarchv/Prism-Browser/releases/latest">Download <span aria-hidden="true">↓</span></a>
   </header>
@@ -51,8 +51,10 @@
     <li><a href="#top" aria-label="Prism">01</a></li>
     <li><a href="#window" aria-label="The window">02</a></li>
     <li><a href="#features" aria-label="Features">03</a></li>
-    <li><a href="#browser" aria-label="Just a browser">04</a></li>
-    <li><a href="#download" aria-label="Download">05</a></li>
+    <li><a href="#everyone" aria-label="Every day, every idea">04</a></li>
+    <li><a href="#browser" aria-label="Just a browser">05</a></li>
+    <li><a href="#together" aria-label="Build it with us">06</a></li>
+    <li><a href="#download" aria-label="Download">07</a></li>
   </ol>
 
   <main>
@@ -68,8 +70,9 @@
         <h1 class="title"><span class="intro-later">See the web in a new</span> <em class="intro-word">light<i class="spec-dot"></i></em></h1>
       </div>
       <div class="slide-side intro-later">
-        <p class="tags tiny"><mark data-version="Prism {v}">Prism</mark><br><mark>Mac · Windows</mark></p>
+        <p class="tags tiny"><mark data-version="Prism {v}">Prism</mark><br><mark>Mac · Open source</mark></p>
         <a class="btn btn-solid" data-link="download" href="https://github.com/batuarchv/Prism-Browser/releases/latest">Download for Mac<span class="btn-sub" data-version="v{v} · Apple Silicon · free">Apple Silicon · free</span></a>
+        <button class="film-btn glass tiny" data-lens type="button" data-film hidden><span class="film-play" aria-hidden="true"></span>Watch the film</button>
       </div>
     </section>
 
@@ -159,13 +162,48 @@
       </div>
     </section>
 
-    <!-- 04 · Just a browser -->
+    <!-- 04 · Every day, every idea: the same browser seen two ways. The switch swaps the words floating in the room. -->
+    <section class="slide" id="everyone" aria-label="Every day, every idea">
+      <div class="slide-object chips-room" id="chips-room" data-mode="everyday">
+        <ul class="chips" data-set="everyday" aria-label="For every day">
+          <li class="chip glass" style="--x:6%;--y:14%;--c:var(--red);--d:0">Passwords fill themselves</li>
+          <li class="chip glass" style="--x:58%;--y:6%;--c:var(--orange);--d:1">Passkeys from your iPhone</li>
+          <li class="chip glass" style="--x:30%;--y:34%;--c:var(--yellow);--d:2">Move from Arc in one click</li>
+          <li class="chip glass" style="--x:66%;--y:46%;--c:var(--green);--d:3">Shield stops trackers</li>
+          <li class="chip glass" style="--x:2%;--y:60%;--c:var(--blue);--d:4">Netflix, Spotify, Meet</li>
+          <li class="chip glass" style="--x:38%;--y:78%;--c:var(--indigo);--d:5">Tabs that sleep</li>
+          <li class="chip glass" style="--x:70%;--y:84%;--c:var(--violet);--d:6">Private, signed in where you choose</li>
+        </ul>
+        <ul class="chips" data-set="creative" aria-label="For creative work">
+          <li class="chip glass" style="--x:4%;--y:8%;--c:var(--red);--d:0">Liquid Glass you can tune</li>
+          <li class="chip glass" style="--x:56%;--y:16%;--c:var(--orange);--d:1">Save a song as MP3</li>
+          <li class="chip glass" style="--x:24%;--y:40%;--c:var(--yellow);--d:2">Any article, as a book</li>
+          <li class="chip glass" style="--x:64%;--y:52%;--c:var(--green);--d:3">Your own colour theme</li>
+          <li class="chip glass" style="--x:6%;--y:70%;--c:var(--blue);--d:4">Web apps in the Dock</li>
+          <li class="chip glass" style="--x:44%;--y:84%;--c:var(--indigo);--d:5">Grab every image on a page</li>
+          <li class="chip glass" style="--x:76%;--y:76%;--c:var(--violet);--d:6">Apple Intelligence, on your Mac</li>
+        </ul>
+      </div>
+      <div class="slide-title reveal">
+        <p class="slide-no tiny">04</p>
+        <h2 class="title">For every day.<br>And every idea<i class="spec-dot"></i></h2>
+      </div>
+      <div class="slide-side reveal">
+        <div class="look-switch mode-switch glass" data-lens role="tablist" aria-label="Who it is for">
+          <span class="look-thumb" aria-hidden="true"></span>
+          <button role="tab" aria-selected="true" data-mode="everyday">Everyday</button>
+          <button role="tab" aria-selected="false" data-mode="creative">Creative</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 · Just a browser -->
     <section class="slide" id="browser" aria-label="Just a browser">
       <div class="slide-object newtab-wrap">
         <div class="newtab glass" data-lens><img src="assets/shots/newtab-close.jpg" alt="Prism's new tab: only the logo and the search field" loading="lazy" width="1280" height="800"></div>
       </div>
       <div class="slide-title reveal">
-        <p class="slide-no tiny">04</p>
+        <p class="slide-no tiny">05</p>
         <h2 class="title">No agents. No chatbots.<br>Just a browser<i class="spec-dot"></i></h2>
       </div>
       <ul class="slide-side facts tiny reveal" aria-label="At a glance">
@@ -173,12 +211,31 @@
         <li>Chrome extensions</li>
         <li>Netflix, Spotify &amp; Apple Music</li>
         <li>Bypass censorship</li>
-        <li>Mac &amp; Windows</li>
-        <li>No account</li>
+        <li>Light on memory</li>
+        <li>Open source</li>
       </ul>
     </section>
 
-    <!-- 05 · Download -->
+    <!-- 06 · Build it with us: Prism is a demo made in the open. The word in the middle cycles through the people it could be for. -->
+    <section class="slide" id="together" aria-label="Build it with us">
+      <div class="slide-object who" aria-hidden="true">
+        <p class="who-line"><span class="who-for">Prism for</span> <span class="who-word" id="who-word">designers</span></p>
+      </div>
+      <div class="slide-title reveal">
+        <p class="slide-no tiny">06</p>
+        <h2 class="title">A demo,<br>built in the open<i class="spec-dot"></i></h2>
+        <p class="feature-tag">Want to shape it for your work? Prism is open source on GitHub.</p>
+      </div>
+      <div class="slide-side reveal">
+        <a class="btn btn-solid" data-link="repo" href="https://github.com/batuarchv/Prism-Browser">Open on GitHub<span class="btn-sub">GPL-3.0 · open source</span></a>
+        <ul class="facts tiny">
+          <li><a data-link="ideas" href="https://github.com/batuarchv/Prism-Browser/issues/new/choose">Suggest a feature ↗</a></li>
+          <li><a data-link="contribute" href="https://github.com/batuarchv/Prism-Browser#build-it-with-us">How to contribute ↗</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 07 · Download -->
     <section class="slide closing" id="download" aria-label="Download">
       <div class="slide-object">
         <a class="orb glass" data-lens data-link="download" href="https://github.com/batuarchv/Prism-Browser/releases/latest">
@@ -188,20 +245,25 @@
         </a>
       </div>
       <div class="slide-title reveal">
-        <p class="slide-no tiny">05</p>
+        <p class="slide-no tiny">07</p>
         <h2 class="title">Follow<br>the light<i class="spec-dot"></i></h2>
       </div>
       <div class="slide-side reveal">
         <ul class="facts tiny">
           <li><a href="releases.html">Release notes →</a></li>
           <li><a data-link="repo" href="https://github.com/batuarchv/Prism-Browser">GitHub ↗</a></li>
-          <li><a href="https://github.com/batuarchv/Prism-Browser/releases/latest">Windows installer ↗</a></li>
           <li><a data-link="install" href="https://github.com/batuarchv/Prism-Browser#install">How to install</a></li>
         </ul>
         <p class="fine">Beta, not notarized yet: Control-click Prism and choose Open. GPL-3.0.</p>
       </div>
     </section>
   </main>
+
+  <!-- The film: shown only when config.js names one (PrismSite.film). -->
+  <dialog class="film" id="film" aria-label="Prism, the film">
+    <button class="film-close glass tiny" type="button" data-lens aria-label="Close">Close</button>
+    <video id="film-video" controls playsinline preload="none"></video>
+  </dialog>
 
   <script src="config.js"></script>
   <script src="js/links.js"></script>
