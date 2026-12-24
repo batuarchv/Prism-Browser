@@ -197,12 +197,51 @@ body::before { content: ""; position: absolute; top: 0; left: 0; right: 0; heigh
 .feature-meter { position: absolute; left: calc(var(--inset) + var(--gutter)); right: calc(var(--inset) + var(--gutter)); bottom: calc(var(--inset) + 40px); height: 1.5px; background: var(--line); border-radius: 1px; overflow: hidden; }
 .feature-meter i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--p, 0)); background: var(--meter, var(--ink)); }
 
-/* ---------- 04 · Just a browser ---------- */
+/* ---------- 05 · Just a browser ---------- */
 .newtab-wrap { width: min(100%, 720px, (100svh - 300px) * 1.6); }
 .newtab { padding: 7px; border-radius: 20px; }
 .newtab img { border-radius: 14px; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
 
-/* ---------- 05 · Download: the object is a lens you can press ---------- */
+/* ---------- 04 · Every day, every idea: glass words floating in the room, two sets that trade places ---------- */
+.chips-room { width: min(100%, 980px); height: min(52svh, 520px); }
+.chips { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; }
+.chip {
+  position: absolute; left: var(--x); top: var(--y); display: inline-flex; align-items: center; gap: 10px;
+  padding: 12px 18px 12px 14px; border-radius: 999px; white-space: nowrap;
+  font: 600 clamp(13px, 1.15vw, 16px)/1 var(--sans); letter-spacing: -.01em;
+  opacity: 0; transform: translateY(22px) scale(.94); filter: blur(6px);
+  transition: opacity .6s var(--ease) calc(var(--d) * 55ms), transform .9s var(--spring) calc(var(--d) * 55ms), filter .6s var(--ease) calc(var(--d) * 55ms);
+}
+.chip::marker { content: none; }
+.chip { background-image: radial-gradient(circle at 21px 50%, var(--c) 0 4px, transparent 4.5px), linear-gradient(180deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .2) 45%, rgba(255, 255, 255, .34)); padding-left: 34px; }
+:root[data-theme="dark"] .chip { background-image: radial-gradient(circle at 21px 50%, var(--c) 0 4px, transparent 4.5px), linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .035) 42%, rgba(255, 255, 255, .06)); }
+.chips-room[data-mode="everyday"] [data-set="everyday"] .chip,
+.chips-room[data-mode="creative"] [data-set="creative"] .chip { opacity: 1; transform: none; filter: none; animation: drift 9s ease-in-out calc(var(--d) * -1.3s) infinite alternate; }
+.chips-room:not([data-mode="everyday"]) [data-set="everyday"] .chip { transform: translateY(-22px) scale(.94); transition-delay: calc(var(--d) * 30ms); }
+.chips-room:not([data-mode="creative"]) [data-set="creative"] .chip { transition-delay: calc(var(--d) * 30ms); }
+@keyframes drift { from { translate: 0 -5px; } to { translate: 0 5px; } }
+.mode-switch { align-self: flex-end; }
+
+/* ---------- 06 · Build it with us: one line, the last word cycling through the people Prism could be for ---------- */
+.who { width: 100%; text-align: center; }
+.who-line { margin: 0; font: 800 clamp(40px, 7.6vw, 128px)/.95 var(--display); font-stretch: 72%; text-transform: uppercase; letter-spacing: .005em; }
+.who-for { color: var(--ink-3); }
+.who-word { display: inline-block; background: var(--spectrum); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: hue 12s linear infinite; transition: opacity .35s var(--ease), transform .5s var(--spring), filter .35s var(--ease); }
+.who-word.out { opacity: 0; transform: translateY(.18em); filter: blur(8px); }
+@keyframes hue { to { background-position: 300% 0; } }
+
+/* ---------- The film: a play button by Download, and a dark room for the video ---------- */
+.film-btn { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px 0 12px; border: 0; border-radius: 999px; cursor: pointer; color: var(--ink); transition: transform .5s var(--spring); }
+.film-btn[hidden] { display: none; }
+.film-btn:hover { transform: translateY(-1px); }
+.film-play { position: relative; z-index: 3; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); }
+.film-play::after { content: ""; position: absolute; left: 7px; top: 5px; border-style: solid; border-width: 4px 0 4px 6px; border-color: transparent transparent transparent var(--bg-hi); }
+.film { width: min(92vw, 1280px); max-height: 92svh; padding: 0; border: 0; border-radius: 20px; background: #000; overflow: visible; }
+.film::backdrop { background: rgba(0, 0, 0, .78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.film video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 20px; background: #000; }
+.film-close { position: absolute; right: 0; top: -48px; height: 36px; padding: 0 16px; border: 0; border-radius: 999px; cursor: pointer; color: #fff; }
+
+/* ---------- 07 · Download: the object is a lens you can press ---------- */
 .orb {
   width: clamp(200px, 26vw, 300px); aspect-ratio: 1; border-radius: 50%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
@@ -331,6 +370,13 @@ html.prism .logo-stage::after { animation: wake 1.4s var(--ease) forwards; }
   .feature-tag { margin-top: 10px; }
   .feature-meter { bottom: calc(var(--inset) + 30px); }
   .hero .slide-side { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; }
+  .chips-room { height: auto; }
+  .chips { position: static; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
+  .chips-room:not([data-mode="everyday"]) [data-set="everyday"], .chips-room:not([data-mode="creative"]) [data-set="creative"] { display: none; }
+  .chip { position: static; font-size: 13px; padding: 10px 14px 10px 30px; background-position: -4px 0, 0 0; }
+  .mode-switch { align-self: flex-start; }
+  .who-line { font-size: clamp(34px, 11vw, 60px); }
+  .who-for { display: block; }
   .dots { right: calc(var(--inset) + 8px); gap: 12px; }
   .sky-video { opacity: .28; }
   .notes { grid-template-columns: 1fr; gap: 18px; }
