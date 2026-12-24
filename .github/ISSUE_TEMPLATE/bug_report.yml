@@ -10,23 +10,14 @@ body:
     attributes:
       label: Prism version
       description: Prism → About Prism
-      placeholder: "0.60.0"
-    validations:
-      required: true
-  - type: dropdown
-    id: platform
-    attributes:
-      label: Platform
-      options:
-        - macOS (Apple Silicon)
-        - Windows (x64)
+      placeholder: "0.64.0"
     validations:
       required: true
   - type: input
     id: os
     attributes:
       label: OS version
-      placeholder: "macOS 26.1 / Windows 11 24H2"
+      placeholder: "macOS 26.2"
   - type: textarea
     id: steps
     attributes:

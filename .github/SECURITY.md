@@ -4,11 +4,11 @@ Prism handles passwords, payment cards and browsing data, so security reports ar
 
 ## Reporting a problem
 
-Please report security problems privately through [GitHub's private vulnerability reporting](https://github.com/batuarchv/Prism-Browser/security/advisories/new), not in a public issue. Include the Prism version, your platform and steps to reproduce. You'll get a reply as soon as possible, and a fix goes out in the next release.
+Please report security problems privately through [GitHub's private vulnerability reporting](https://github.com/batuarchv/Prism-Browser/security/advisories/new), not in a public issue. Include the Prism version, your macOS version and steps to reproduce. You'll get a reply as soon as possible, and a fix goes out in the next release.
 
 ## Supported versions
 
-Only the [latest release](https://github.com/batuarchv/Prism-Browser/releases/latest) gets fixes. Prism updates itself on macOS; on Windows, install the newest release.
+Only the [latest release](https://github.com/batuarchv/Prism-Browser/releases/latest) gets fixes. Prism updates itself, so make sure you are on it (Settings → Updates).
 
 ## Scope
 
