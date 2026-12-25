@@ -24,7 +24,7 @@ Prism has no account, no analytics and no telemetry. Nobody, including the peopl
 | Exchange rates for Beam conversions | `open.er-api.com`, or `api.frankfurter.dev` if it fails. Only the list of rates is requested, never what you typed | About twice a day | Not used offline. The rates are cached |
 | Encrypted DNS | Cloudflare (`cloudflare-dns.com`) or Google (`dns.google`) | Only when "Bypass censorship" or "Private protections everywhere" is on | Turn those off |
 | Site icons | The site itself (`/favicon.ico`, `/apple-touch-icon.png`) | When a site is added to Favorites or pinned | — |
-| Save as MP3 / video tools | GitHub (yt-dlp, ffmpeg) | Only the first time you use it, then every few days to keep yt-dlp current | Don't use the feature |
+| Save as MP3 / video tools | GitHub (yt-dlp, ffmpeg); npm registry (Deno, for YouTube, unless Deno or Node is already installed) | Only the first time you use it, then every few days to keep yt-dlp current | Don't use the feature |
 | Password Checkup leak check | Have I Been Pwned (`api.pwnedpasswords.com`). Only the first 5 characters of each password's SHA-1 hash, never the password, the full hash or the website | Only when you press Check for leaks in Settings → Passwords | Don't press it. Weak and reused passwords are found on your Mac without it |
 | Change password | The site itself (`/.well-known/change-password`) | Only when you press Change password in Password Checkup | — |
 | Extensions | Chrome Web Store | Only when you install or update an extension | — |

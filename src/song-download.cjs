@@ -5,7 +5,9 @@
 // anything else is encoded at LAME V0) with ID3 tags and a square cover. Neither ships with Prism: the first save puts
 // the official yt-dlp release (checked against its SHA-256 list) and a static ffmpeg (unless one is already installed,
 // e.g. by Homebrew) in Prism's own folder. yt-dlp is checked for a new release every few days, because YouTube changes
-// often. YouTube's player code needs a JavaScript runtime; Prism's own Node (Electron run as Node) is that runtime.
+// often. YouTube's player code needs a JavaScript runtime: Deno or Node when one is installed, else one pinned Deno
+// (src/deno-pin.json, scripts/pin-deno.cjs) set up on the first YouTube save. 0.1 Beta: Prism itself is no longer that
+// runtime, because running Electron as plain Node (ELECTRON_RUN_AS_NODE) is switched off in release builds.
 // The site's cookies are only used, from Prism's session for that site, when a first try asks for a sign-in.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),zlib=require('node:zlib');
 const {spawn}=require('node:child_process');
@@ -80,6 +82,8 @@ function createTools({dir,fetch,platform=process.platform,arch=process.arch,env=
  const ffAsset=`ffmpeg-${platform}-${arch}`;
  let ytPromise=null,ffPromise=null;
  const ffmpegPin=()=>{try{return JSON.parse(fs.readFileSync(env.PRISM_FFMPEG_PIN||path.join(__dirname,'ffmpeg-pin.json'),'utf8'));}catch{return null;}};
+ const denoPin=()=>{try{return JSON.parse(fs.readFileSync(env.PRISM_DENO_PIN||path.join(__dirname,'deno-pin.json'),'utf8'));}catch{return null;}};
+ const denoTarget=platform==='linux'?`linux-${arch}-glibc`:`${platform}-${arch}`;
  async function json(url){const res=await fetch(url,{headers:{accept:'application/vnd.github+json','user-agent':'Prism'}});if(!res.ok)throw Error(`GitHub answered ${res.status}`);return res.json();}
  async function download(url,file,progress){const res=await fetch(url,{headers:{'user-agent':'Prism'}});if(!res.ok||!res.body)throw Error(`Download failed (${res.status})`);
   const total=Number(res.headers.get('content-length'))||0;let received=0;const part=file+'.part',out=fs.createWriteStream(part);
@@ -108,9 +112,32 @@ function createTools({dir,fetch,platform=process.platform,arch=process.arch,env=
   const got=crypto.createHash('sha256').update(fs.readFileSync(part)).digest('hex');if(got!==want){fs.unlinkSync(part);throw Error('ffmpeg download did not match its checksum');}
   fs.writeFileSync(part+'.bin',zlib.gunzipSync(fs.readFileSync(part)));fs.unlinkSync(part);fs.renameSync(part+'.bin',part);
   fs.chmodSync(part,0o755);fs.renameSync(part,file);return file;}
+ // yt-dlp's JavaScript runtime for YouTube, as {name, path}: PRISM_JS_RUNTIME ("deno:/path" or "node:/path"), an
+ // installed Deno or Node, else Prism's own pinned Deno.
+ function systemRuntime(){const forced=/^(deno|node):(.+)$/.exec(String(env.PRISM_JS_RUNTIME||''));if(forced)return {name:forced[1],path:forced[2]};
+  const home=env.HOME||os.homedir();const dirs=[...(platform==='darwin'?['/opt/homebrew/bin','/usr/local/bin']:[]),...(home?[path.join(home,'.deno','bin')]:[]),...String(env.PATH||'').split(path.delimiter)].filter(Boolean);
+  for(const name of ['deno','node'])for(const d of dirs){const f=path.join(d,name+exe);try{fs.accessSync(f,fs.constants.X_OK);if(fs.statSync(f).isFile())return {name,path:f};}catch{}}return null;}
+ async function setupRuntime(progress){const system=systemRuntime();if(system)return system;fs.mkdirSync(dir,{recursive:true});const file=path.join(dir,'deno'+exe),metaFile=path.join(dir,'deno.json');
+  const pin=denoPin(),want=pin?.sha256?.[denoTarget];
+  if(fs.existsSync(file)&&(!want||readMeta(metaFile).version===pin.version))return {name:'deno',path:file};
+  if(!want)throw Error('YouTube needs Deno or Node on this computer. Install one (for example “brew install deno”) and try again.');
+  const part=await download(`https://registry.npmjs.org/@deno/${denoTarget}/-/${denoTarget}-${encodeURIComponent(pin.version)}.tgz`,file,progress);
+  try{const tgz=fs.readFileSync(part);if(crypto.createHash('sha256').update(tgz).digest('hex')!==want)throw Error('Deno download did not match its checksum');
+   const binary=untarFile(await new Promise((r,j)=>zlib.gunzip(tgz,(e,b)=>e?j(e):r(b))),'package/deno'+exe);if(!binary)throw Error('The Deno download has no program in it');
+   fs.writeFileSync(part,binary,{mode:0o755});fs.chmodSync(part,0o755);fs.renameSync(part,file);fs.writeFileSync(metaFile,JSON.stringify({version:pin.version}));return {name:'deno',path:file};}
+  catch(e){try{fs.unlinkSync(part);}catch{}throw e;}}
  // One setup at a time, shared by every save that waits for it; a failed setup is tried again next time.
  const once=(get,set,fn)=>progress=>{let p=get();if(!p){p=fn(progress).finally(()=>set(null));set(p);}return p;};
- return {ytdlp:once(()=>ytPromise,v=>ytPromise=v,setupYtdlp),ffmpeg:once(()=>ffPromise,v=>ffPromise=v,setupFfmpeg),systemFfmpeg};}
+ let jsPromise=null;
+ return {ytdlp:once(()=>ytPromise,v=>ytPromise=v,setupYtdlp),ffmpeg:once(()=>ffPromise,v=>ffPromise=v,setupFfmpeg),jsRuntime:once(()=>jsPromise,v=>jsPromise=v,setupRuntime),systemFfmpeg,systemRuntime};}
+
+// One regular file out of a tar archive (ustar, as npm packs it), or null.
+function untarFile(tar,name){for(let p=0;p+512<=tar.length;){const head=tar.subarray(p,p+512);if(head.every(b=>b===0))return null;
+  const field=(a,b)=>head.subarray(a,b).toString('utf8').replace(/\0.*$/s,'');const size=parseInt(field(124,136).trim()||'0',8);if(!Number.isFinite(size)||size<0)return null;
+  const prefix=field(345,500),entry=(prefix?prefix+'/':'')+field(0,100),type=field(156,157);
+  if(entry===name&&(type==='0'||type===''))return p+512+size<=tar.length?Buffer.from(tar.subarray(p+512,p+512+size)):null;
+  p+=512+Math.ceil(size/512)*512;}
+ return null;}
 
 const SIGN_IN=/sign in|log ?in|confirm (?:you|your age)|age[- ]restrict|inappropriate|members[- ]only|private video|cookies/i;
 
@@ -135,16 +162,18 @@ const AUDIO_PROBE=`(()=>{const list=[...document.querySelectorAll('audio')].filt
 const VIDEO_ARGS=['-f','bv*+ba/b','-S','res,fps,vcodec:avc1,acodec:m4a','--merge-output-format','mp4','--embed-metadata'];
 // One save, from a song link to an MP3 in the folder (kind 'video': the video as an MP4). status(text,received,total)
 // reports progress.
-async function saveSong({url,site,folder,tools,signal,status=()=>{},cookies=async()=>[],fetch,nodePath=process.execPath,env=process.env,tmpRoot=os.tmpdir(),kind='audio',direct=null}){
+async function saveSong({url,site,folder,tools,signal,status=()=>{},cookies=async()=>[],fetch,env=process.env,tmpRoot=os.tmpdir(),kind='audio',direct=null}){
  const tmp=fs.mkdtempSync(path.join(tmpRoot,'prism-song-'));
  try{
   status('Getting ready…',0,0);
   const setup=(what,size)=>(r,t)=>status('Getting ready…',r,t||size);
   const [ytdlp,ffmpeg]=await Promise.all([direct?null:tools.ytdlp(setup('yt-dlp',0)),tools.ffmpeg(setup('ffmpeg',0))]);if(signal?.aborted)throw Object.assign(Error('Canceled'),{canceled:true});
-  const childEnv={...env,ELECTRON_RUN_AS_NODE:'1',PYTHONIOENCODING:'utf-8'};
+  // YouTube's player code needs a JavaScript runtime (see the top of this file); other sites don't.
+  const runtime=!direct&&site==='youtube'&&tools.jsRuntime?await tools.jsRuntime(setup('JavaScript runtime',0)):null;if(signal?.aborted)throw Object.assign(Error('Canceled'),{canceled:true});
+  const childEnv={...env,PYTHONIOENCODING:'utf-8'};delete childEnv.ELECTRON_RUN_AS_NODE;
   const video=kind==='video',stem=video?'video':'audio';
   const args=withCookies=>['--ignore-config','--no-playlist','--playlist-items','1',...(video?VIDEO_ARGS:['-f','bestaudio/best']),'--no-part','--no-mtime','--newline','--no-colors','--write-info-json','--no-write-playlist-metafiles','--ffmpeg-location',ffmpeg,
-   '--js-runtimes','node:'+nodePath,'--progress-template','download:PRISM %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s',
+   ...(runtime?['--js-runtimes',runtime.name+':'+runtime.path]:[]),'--progress-template','download:PRISM %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s',
    ...(withCookies?['--cookies',path.join(tmp,'cookies.txt')]:[]),'-o',path.join(tmp,stem+'.%(ext)s'),'--',url];
   const onLine=line=>{const m=line.match(/^PRISM (\S+) (\S+) (\S+)/);if(!m)return;const n=v=>Number.isFinite(Number(v))?Number(v):0;status('Downloading',n(m[1]),n(m[2])||n(m[3]));};
   if(direct)await fetchDirect({direct,tmp,fetch,signal,status});
@@ -198,4 +227,4 @@ function createSongDownloader({dir,fetch,folder,track,notify=()=>{}}){
   finally{jobs.delete(key);}}
  return {start,cancelAll:()=>{for(const c of jobs.values())c.abort();},busy:()=>jobs.size>0};}
 
-module.exports={songURL,supports,tags,clean,fileName,cookieFile,ffmpegArgs,createTools,saveSong,createSongDownloader,PLAYING,VIDEO_PROBE,AUDIO_PROBE,VIDEO_ARGS,directVideo};
+module.exports={songURL,supports,tags,clean,fileName,cookieFile,ffmpegArgs,createTools,untarFile,saveSong,createSongDownloader,PLAYING,VIDEO_PROBE,AUDIO_PROBE,VIDEO_ARGS,directVideo};

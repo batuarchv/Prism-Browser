@@ -32,6 +32,9 @@ Prism leaves alpha. This is the first public beta, with everything from the last
 - Passkeys say plainly that they are kept on this Mac only.
 - A privacy page lists every connection Prism makes by itself: https://github.com/batuarchv/Prism-Browser/blob/main/PRIVACY.md
 - Restart to update works even when Prism was opened from somewhere other than Applications.
+- Extensions that ask to work on the page you click them on now ask before Prism lets them reach every site (Prism can't limit them to one page yet). Ones that were given every site without asking ask once.
+- Other programs on your Mac can no longer start Prism as plain Node to borrow its camera, microphone or Full Disk Access.
+- Saving from YouTube uses Deno (or the Deno or Node you already have) to read YouTube's player. The first YouTube save downloads one fixed, checksum-verified Deno, about 40 MB.
 
 ## Install notes
 Apple Silicon (arm64) only.
