@@ -8,6 +8,7 @@ const COMMANDS=[
  ['new-tab','New tab','File','CmdOrCtrl+K'],
  ['beam','Beam','View','CmdOrCtrl+T'],
  ['lens-window','New Lens Window','File','CmdOrCtrl+Alt+N'],
+ ['board','Open Board','File','CmdOrCtrl+Alt+B'],
  ['close-tab','Close tab','File','CmdOrCtrl+W'],
  ['reopen-tab','Reopen closed tab','File','CmdOrCtrl+Shift+T'],
  ['tidy','Tidy Tabs','File','CmdOrCtrl+Alt+K'],

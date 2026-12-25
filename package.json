@@ -16,6 +16,7 @@
     "release:check": "node scripts/release-check.cjs",
     "build:ai": "xcrun swiftc -parse-as-library -O -target arm64-apple-macos26.0 src/native/prism-ai.swift -o src/native/prism-ai",
     "build:cable": "xcrun swiftc -O -target arm64-apple-macos13.0 src/native/prism-cable.swift -o src/native/prism-cable",
+    "build:vision": "xcrun swiftc -O -target arm64-apple-macos14.0 src/native/prism-vision.swift -o src/native/prism-vision",
     "release:local": "node scripts/release-local.cjs"
   },
   "dependencies": {

@@ -1,17 +1,20 @@
 // Built on demand; no page script, polling loop, or persistent menu per tab.
 function webURL(value){try{const u=new URL(value);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
-function pageMenu({wc,params:p,song,tempo,pageTools,clipboard,openTab,bookmark,readLater,inspect,pip,translate,translatePage,peek,passwords,autofill,extensions=[],design=null}){
+// board (0.70, moodboard.cjs): {image(), keep(), link(url,title), note(text)}: Add to Board / Save to References. Not in Private.
+function pageMenu({wc,params:p,song,tempo,pageTools,clipboard,openTab,bookmark,readLater,inspect,pip,translate,translatePage,peek,passwords,autofill,
+board,extensions=[],design=null}){
  const items=[],flags=p.editFlags||{},alive=fn=>()=>{if(!wc.isDestroyed())fn();};
  const addGroup=rows=>{if(!rows.length)return;if(items.length)items.push({type:'separator'});items.push(...rows);};
  const command=(label,method,enabled=true)=>({label,enabled,click:alive(()=>{wc.focus();wc[method]();})});
  const link=webURL(p.linkURL),image=webURL(p.srcURL),saveAs=url=>alive(()=>{require('./save-as.cjs').askNext(url);wc.downloadURL(url);});
- if(p.linkURL)addGroup([...(link?[{label:'Open Link in Background Tab',click:()=>openTab(link,false)},{label:'Open Link in New Tab',click:()=>openTab(link)},...(peek?[{label:'Open Link in Lens',click:()=>peek(link)}]:[]),{label:'Save Link As…',click:saveAs(link)},...(readLater?[{label:'Add Link to Reading List',click:()=>readLater({url:link,title:String(p.linkText||'').trim().slice(0,300)})}]:[])]:[]),{label:'Copy Link Address',click:()=>{const link=String(p.linkURL);let clean=link;try{clean=require('./blocker.cjs').cleanLink(link)||link;}catch{}clipboard.writeText(clean);}}]);
+ if(p.linkURL)addGroup([...(link?[{label:'Open Link in Background Tab',click:()=>openTab(link,false)},{label:'Open Link in New Tab',click:()=>openTab(link)},...(peek?[{label:'Open Link in Lens',click:()=>peek(link)}]:[]),{label:'Save Link As…',click:saveAs(link)},...(readLater?[{label:'Add Link to Reading List',click:()=>readLater({url:link,title:String(p.linkText||'').trim().slice(0,300)})}]:[]),...(board&&p.mediaType!=='image'?[{label:'Add Link to Board',click:()=>board.link(link,String(p.linkText||'').trim())}]:[])]:[]),{label:'Copy Link Address',click:()=>{const link=String(p.linkURL);let clean=link;try{clean=require('./blocker.cjs').cleanLink(link)||link;}catch{}clipboard.writeText(clean);}}]);
  if(p.mediaType==='image')addGroup([
   ...(p.hasImageContents?[{label:'Copy Image',click:alive(()=>wc.copyImageAt(p.x,p.y))}]:[]),
   ...(image?[{label:'Open Image in New Tab',click:()=>openTab(image)},{label:'Save Image As…',click:saveAs(image)},{label:'Copy Image Address',click:()=>clipboard.writeText(image)},{label:'Search Image with Google',click:()=>openTab('https://lens.google.com/uploadbyurl?url='+encodeURIComponent(image))}]:[]),
   // 0.70 (design-tools.cjs): Send Image To ▸ (only apps this Mac has) and Colors from Image.
   ...(design?.image||[])
  ]);
+ if(p.mediaType==='image'&&board&&(image||/^data:image\//.test(p.srcURL||'')))addGroup([{label:'Add Image to Board',click:()=>board.image()},{label:'Save to References',click:()=>board.keep()}]);
  if(['video','audio'].includes(p.mediaType)&&image)addGroup([{label:'Open Media in New Tab',click:()=>openTab(image)},{label:'Save Media As…',click:saveAs(image)},{label:'Copy Media Address',click:()=>clipboard.writeText(image)}]);
  if(p.isEditable){
   const suggestions=p.inputFieldType==='password'?[]:(p.dictionarySuggestions||[]).slice(0,5);
@@ -32,7 +35,7 @@ function pageMenu({wc,params:p,song,tempo,pageTools,clipboard,openTab,bookmark,r
  }else if(p.selectionText?.trim())addGroup([command('Copy','copy',!!flags.canCopy)]);
  const selected=String(p.selectionText||'').trim().slice(0,2000);
  if(selected&&p.inputFieldType!=='password')addGroup([...(process.platform==='darwin'&&selected.length<=60?[{label:'Look Up “'+selected.slice(0,45)+(selected.length>45?'…':'')+'”',click:alive(()=>wc.showDefinitionForSelection())}]:[]),{label:'Search Google for “'+selected.slice(0,45)+(selected.length>45?'…':'')+'”',click:()=>openTab('https://www.google.com/search?q='+encodeURIComponent(selected))}]);
- if(selected&&!p.isEditable&&p.inputFieldType!=='password'&&translate)addGroup([{label:'Translate Selected Text…',click:translate}]);
+ if(selected&&!p.isEditable&&p.inputFieldType!=='password')addGroup([...(translate?[{label:'Translate Selected Text…',click:translate}]:[]),...(board?[{label:'Add Text to Board',click:()=>board.note(selected)}]:[])]);
  if(!p.isEditable)addGroup([{label:'Back',enabled:wc.navigationHistory.canGoBack(),click:alive(()=>wc.navigationHistory.goBack())},{label:'Forward',enabled:wc.navigationHistory.canGoForward(),click:alive(()=>wc.navigationHistory.goForward())},command('Reload','reload'),...(bookmark?[{label:'Bookmark This Page',click:bookmark}]:[]),...(readLater?[{label:'Add Page to Reading List',click:()=>readLater()}]:[])]);
  // 0.70: a screenshot of the whole page or what's visible, and the page's note (page-tools.cjs).
  if(pageTools&&!p.isEditable)addGroup([{label:'Take Screenshot',submenu:[{label:'Full Page',click:()=>pageTools.screenshot(true)},{label:'Visible Area',click:()=>pageTools.screenshot(false)}]},...(pageTools.note?[{label:pageTools.hasNote?'Show Page Note':'Add Note to Page…',click:pageTools.note}]:[])]);

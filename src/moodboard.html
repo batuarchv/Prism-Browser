@@ -1,0 +1,55 @@
+<!doctype html>
+<html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'">
+<title>Board</title><link rel="stylesheet" href="surface.css"><link rel="stylesheet" href="moodboard.css"></head>
+<body class="board-page">
+<header class="mb-bar">
+ <button id="mb-switch" class="mb-switch" aria-haspopup="menu"><i id="mb-dot"></i><span id="mb-name">Board</span><span id="mb-switch-chev"></span></button>
+ <span id="mb-count" class="mb-count"></span>
+ <span class="mb-spacer"></span>
+ <button id="mb-add" class="glass-icon" title="Add" aria-haspopup="menu"></button>
+ <button id="mb-arrange" class="glass-icon" title="Arrange"></button>
+ <button id="mb-zoom" class="mb-zoom" title="Zoom to fit (⌘1)">100%</button>
+ <button id="mb-refs" class="glass-icon" title="References" aria-pressed="false"></button>
+ <button id="mb-export" class="glass-icon" title="Export and share" aria-haspopup="menu"></button>
+</header>
+<main id="mb-canvas" class="mb-canvas" tabindex="0" aria-label="Board">
+ <div id="mb-world" class="mb-world"></div>
+ <div id="mb-guides" class="mb-guides"></div>
+ <div id="mb-marquee" class="mb-marquee" hidden></div>
+ <div id="mb-empty" class="mb-empty" hidden><b data-i18n="Drop pictures, links, colours or notes here">Drop pictures, links, colours or notes here</b><span data-i18n="Or right-click a picture on any page and choose Add to Board.">Or right-click a picture on any page and choose Add to Board.</span></div>
+ <div id="mb-drop" class="mb-drop" hidden></div>
+</main>
+<aside id="mb-drawer" class="mb-drawer" aria-label="References" hidden>
+ <div id="mb-list-view" class="mb-view">
+  <div class="mb-search"><span id="mb-search-icon"></span><input id="mb-query" type="search" spellcheck="false" data-i18n-placeholder="Search references" placeholder="Search references"></div>
+  <div class="mb-chips" role="tablist"><button class="mb-chip on" data-filter="all" data-i18n="All">All</button><button class="mb-chip" data-filter="board" data-i18n="On this board">On this board</button><button class="mb-chip" data-filter="check" data-i18n="Check credit">Check credit</button></div>
+  <div id="mb-grid" class="mb-grid"></div>
+  <p id="mb-none" class="mb-none" hidden></p>
+ </div>
+ <div id="mb-detail" class="mb-view mb-detail" hidden>
+  <div class="mb-detail-bar"><button id="mb-back" class="glass-icon" title="Back"></button><span class="mb-spacer"></span><button id="mb-reveal" class="glass-icon" title="Show in Finder"></button><button id="mb-open-source" class="glass-icon" title="Open source page"></button><button id="mb-remove" class="glass-icon" title="Remove from References"></button></div>
+  <div class="mb-detail-scroll">
+   <figure class="mb-preview"><img id="mb-preview" alt="" draggable="true"></figure>
+   <div class="mb-fields">
+    <label><span data-i18n="Title">Title</span><input id="mb-f-title" spellcheck="false"></label>
+    <label><span data-i18n="Artist">Artist</span><input id="mb-f-artist" spellcheck="false"></label>
+    <label><span data-i18n="Source">Source</span><input id="mb-f-site" spellcheck="false"></label>
+    <label><span data-i18n="Licence">Licence</span><select id="mb-f-license"></select></label>
+   </div>
+   <p id="mb-usage" class="mb-usage"></p>
+   <div class="mb-credit"><p id="mb-credit-line"></p><div class="mb-credit-actions"><button id="mb-copy-credit" class="glass-pill"><span id="mb-copy-icon"></span><span data-i18n="Copy credit">Copy credit</span></button><button id="mb-copy-more" class="glass-icon" title="Copy as HTML or Markdown" aria-haspopup="menu"></button></div></div>
+   <div id="mb-labels" class="mb-labels"></div>
+   <div id="mb-colors" class="mb-colors"></div>
+   <button id="mb-add-to-board" class="mb-wide" data-i18n="Add to Board">Add to Board</button>
+   <h4 data-i18n="Similar">Similar</h4>
+   <div id="mb-similar" class="mb-grid mb-similar"></div>
+  </div>
+ </div>
+</aside>
+<div id="mb-menu" class="mb-menu" role="menu" hidden></div>
+<div id="mb-sheet" class="mb-sheet" hidden></div>
+<div id="mb-toast" class="mb-toast" role="status" hidden></div>
+<input id="mb-file" type="file" accept="image/*" multiple hidden>
+<input id="mb-color" type="color" hidden>
+<script src="platform.js"></script><script src="locales.js"></script><script src="board-locales.js"></script><script src="icons.js"></script><script src="surface-ui.js"></script><script src="moodboard.js"></script>
+</body></html>
