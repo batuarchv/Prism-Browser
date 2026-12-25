@@ -1,0 +1,59 @@
+/* Colors & Fonts (0.70): a quiet glass panel, like the Lens bar: plain at rest, highlights on hover. */
+.design{display:flex;flex-direction:column}
+.dp-bar{height:46px;display:flex;align-items:center;gap:6px;padding:0 9px 0 12px;-webkit-app-region:drag;flex-shrink:0}
+.dp-spacer{flex:1}
+.dp-seg{display:flex;padding:2px;border-radius:999px;background:var(--hover);box-shadow:inset 0 0 0 .5px var(--line);-webkit-app-region:no-drag}
+.dp-seg button{height:26px;padding:0 13px;border-radius:999px;font-weight:500;color:var(--muted);transition:background .16s,color .16s}
+.dp-seg button[aria-selected=true]{background:color-mix(in srgb,Canvas 78%,transparent);color:var(--ink);box-shadow:0 1px 3px #0000001f,inset 0 0 0 .5px var(--line)}
+.dp-page{flex:1;overflow:auto;padding:4px 14px 16px;scrollbar-width:thin}
+.dp-page[hidden]{display:none}
+.dp-tools{display:flex;gap:6px;margin:2px 0 12px}
+.dp-tools .glass-pill{flex:1;justify-content:center;padding:0 10px}
+.dp-tools kbd{font:11px -apple-system,system-ui,sans-serif;color:var(--muted);margin-left:2px}
+.dp-i{display:grid;place-items:center;width:16px;height:16px}
+section{margin-bottom:16px}section[hidden]{display:none}
+h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--muted)}
+.dp-actions{display:flex;gap:2px}
+.dp-actions button{height:22px;padding:0 8px;border-radius:6px;font-size:11.5px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--accent)}
+.dp-actions button:hover{background:var(--hover)}
+.dp-actions button[hidden]{display:none}
+#dp-swatch{position:relative;height:76px;border-radius:14px;box-shadow:inset 0 0 0 .5px #0000002a,0 1px 2px #0000001a;display:flex;align-items:flex-end;padding:10px 12px;transition:background-color .2s}
+#dp-swatch-hex{font:600 15px ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.02em}
+.dp-mini{position:absolute;right:8px;top:8px;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:#ffffff38;color:inherit}
+.dp-mini:hover{background:#ffffff5c}.dp-mini[hidden]{display:none}
+#dp-formats{margin-top:8px;border-radius:12px;background:var(--hover);box-shadow:inset 0 0 0 .5px var(--line);overflow:hidden}
+.dp-row{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 10px;text-align:left}
+.dp-row+.dp-row{box-shadow:0 -.5px 0 var(--line)}
+.dp-row:hover{background:var(--hover)}
+.dp-row span{width:46px;font-size:11px;font-weight:500;color:var(--muted)}
+.dp-row code{flex:1;font:12.5px ui-monospace,"SF Mono",Menlo,monospace;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:text;-webkit-user-select:text}
+.dp-row .icon{opacity:0;color:var(--muted);transition:opacity .12s}.dp-row:hover .icon{opacity:1}
+.dp-row.done .icon{opacity:1;color:var(--accent)}
+.dp-strip{display:flex;height:44px;border-radius:12px;overflow:hidden;box-shadow:inset 0 0 0 .5px #0000002a}
+.dp-strip button{flex:1;position:relative;transition:flex .2s}
+.dp-strip button:hover{flex:1.6}
+.dp-strip button b{position:absolute;left:0;right:0;bottom:5px;font:600 9.5px ui-monospace,"SF Mono",Menlo,monospace;opacity:0;transition:opacity .15s}
+.dp-strip button:hover b{opacity:1}
+.dp-source{margin:6px 2px 0;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dp-dots{display:grid;grid-template-columns:repeat(9,1fr);gap:7px}
+.dp-dot{position:relative;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 .5px #00000033,0 1px 2px #00000014;transition:transform .12s}
+.dp-dot:hover{transform:scale(1.12)}.dp-dot:active{transform:scale(.96)}
+.dp-dot .x{position:absolute;right:-4px;top:-4px;width:14px;height:14px;border-radius:50%;background:var(--ink);color:Canvas;font-size:9px;line-height:14px;text-align:center;opacity:0;transition:opacity .12s}
+.dp-dot:hover .x{opacity:1}
+.dp-empty{margin:4px 2px;color:var(--muted);font-size:12px;line-height:1.4}.dp-empty[hidden]{display:none}
+#dp-palettes{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.dp-pal{display:flex;align-items:center;gap:8px}
+.dp-pal .dp-strip{flex:1;height:26px;border-radius:8px}
+.dp-pal .dp-strip button:hover{flex:1}
+.dp-pal .x{width:22px;height:22px;border-radius:6px;color:var(--muted);opacity:0}.dp-pal:hover .x{opacity:1}.dp-pal .x:hover{background:var(--hover)}
+.dp-font{position:relative;display:block;width:100%;text-align:left;padding:11px 12px 10px;border-radius:12px;margin-bottom:6px;background:var(--hover);box-shadow:inset 0 0 0 .5px var(--line);transition:background .14s}
+.dp-font:hover{background:var(--press)}
+.dp-font strong{display:block;font-size:19px;line-height:1.2;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:44px}
+.dp-font small{display:block;margin-top:4px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dp-font em{display:block;margin-top:6px;font-style:normal;font-size:12px;color:var(--ink);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dp-font .tools{position:absolute;right:6px;top:6px;display:flex;gap:2px;opacity:0;transition:opacity .12s}
+.dp-font:hover .tools{opacity:1}
+.dp-font .tools span{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:var(--muted)}
+.dp-font .tools span:hover{background:var(--hover);color:var(--ink)}
+#dp-toast{position:fixed;left:50%;bottom:14px;transform:translate(-50%,8px);padding:7px 12px;border-radius:999px;background:color-mix(in srgb,var(--ink) 86%,transparent);color:Canvas;font-size:12px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .16s,transform .2s cubic-bezier(.2,.9,.3,1.2)}
+#dp-toast.show{opacity:1;transform:translate(-50%,0)}

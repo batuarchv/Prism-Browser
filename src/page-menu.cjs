@@ -1,6 +1,6 @@
 // Built on demand; no page script, polling loop, or persistent menu per tab.
 function webURL(value){try{const u=new URL(value);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
-function pageMenu({wc,params:p,song,clipboard,openTab,bookmark,inspect,pip,translate,peek,passwords,autofill,extensions=[]}){
+function pageMenu({wc,params:p,song,clipboard,openTab,bookmark,inspect,pip,translate,peek,passwords,autofill,extensions=[],design=null}){
  const items=[],flags=p.editFlags||{},alive=fn=>()=>{if(!wc.isDestroyed())fn();};
  const addGroup=rows=>{if(!rows.length)return;if(items.length)items.push({type:'separator'});items.push(...rows);};
  const command=(label,method,enabled=true)=>({label,enabled,click:alive(()=>{wc.focus();wc[method]();})});
@@ -8,7 +8,9 @@ function pageMenu({wc,params:p,song,clipboard,openTab,bookmark,inspect,pip,trans
  if(p.linkURL)addGroup([...(link?[{label:'Open Link in Background Tab',click:()=>openTab(link,false)},{label:'Open Link in New Tab',click:()=>openTab(link)},...(peek?[{label:'Open Link in Lens',click:()=>peek(link)}]:[]),{label:'Save Link As…',click:saveAs(link)}]:[]),{label:'Copy Link Address',click:()=>{const link=String(p.linkURL);let clean=link;try{clean=require('./blocker.cjs').cleanLink(link)||link;}catch{}clipboard.writeText(clean);}}]);
  if(p.mediaType==='image')addGroup([
   ...(p.hasImageContents?[{label:'Copy Image',click:alive(()=>wc.copyImageAt(p.x,p.y))}]:[]),
-  ...(image?[{label:'Open Image in New Tab',click:()=>openTab(image)},{label:'Save Image As…',click:saveAs(image)},{label:'Copy Image Address',click:()=>clipboard.writeText(image)},{label:'Search Image with Google',click:()=>openTab('https://lens.google.com/uploadbyurl?url='+encodeURIComponent(image))}]:[])
+  ...(image?[{label:'Open Image in New Tab',click:()=>openTab(image)},{label:'Save Image As…',click:saveAs(image)},{label:'Copy Image Address',click:()=>clipboard.writeText(image)},{label:'Search Image with Google',click:()=>openTab('https://lens.google.com/uploadbyurl?url='+encodeURIComponent(image))}]:[]),
+  // 0.70 (design-tools.cjs): Send Image To ▸ (only apps this Mac has) and Colors from Image.
+  ...(design?.image||[])
  ]);
  if(['video','audio'].includes(p.mediaType)&&image)addGroup([{label:'Open Media in New Tab',click:()=>openTab(image)},{label:'Save Media As…',click:saveAs(image)},{label:'Copy Media Address',click:()=>clipboard.writeText(image)}]);
  if(p.isEditable){
@@ -35,7 +37,8 @@ function pageMenu({wc,params:p,song,clipboard,openTab,bookmark,inspect,pip,trans
  // 0.64: on a YouTube or SoundCloud page, the song goes to Downloads as an MP3 (song-download.cjs).
  if(song&&!p.isEditable)addGroup([{label:'Save Song as MP3',click:song}]);
  if(p.mediaType==='video'&&pip)addGroup([{label:'Picture in Picture',click:pip}]);
- if(inspect)addGroup([{label:'Inspect Element',click:inspect}]);
+ // 0.70: one Design Tools ▸ row for the colour picker, fonts, all images, mockup overlay and device preview.
+ addGroup([...(design?.tools&&!p.isEditable?[design.tools]:[]),...(inspect?[{label:'Inspect Element',click:inspect}]:[])]);
  addGroup(extensions);return items;
 }
 // Apple-style: three groups of six letters and digits, joined by dashes, from the system's secure random source.

@@ -10,6 +10,22 @@
 
 const WORLD=1065;
 
+// Every address a picture element is known by (also used by design-scripts.cjs, the page's media grid).
+const SOURCES=`const urlOf=v=>{const m=/url\\((['"]?)(.*?)\\1\\)/.exec(v||'');return m?m[2]:'';};
+  function sources(el){const out=[],add=(url,w=0)=>{if(!url)return;try{const u=new URL(url,location.href);if(/^(https?|data|blob):$/.test(u.protocol))out.push({url:u.href,w});}catch{}};
+   const set=(text,base)=>{for(const part of String(text||'').split(/,\\s+(?=\\S)/)){const [u,d]=part.trim().split(/\\s+/);if(!u)continue;const n=parseFloat(d)||1;add(u,/w$/.test(d||'')?n:/x$/.test(d||'')?n*(base||1):0);}};
+   if(el instanceof HTMLImageElement){const nw=el.naturalWidth;set(el.getAttribute('srcset'),nw);
+    const pic=el.closest('picture');if(pic)for(const s of pic.querySelectorAll('source'))set(s.getAttribute('srcset')||s.getAttribute('data-srcset'),nw);
+    for(const a of ['data-srcset','data-lazy-srcset'])set(el.getAttribute(a),nw);
+    try{const dyn=JSON.parse(el.getAttribute('data-a-dynamic-image')||'{}');for(const [u,[w]] of Object.entries(dyn))add(u,w);}catch{}
+    for(const a of ['data-old-hires','data-zoom-image','data-zoom-src','data-full','data-full-src','data-fullsrc','data-original','data-large','data-large-src','data-hires','data-highres','data-hi-res','data-src','data-lazy-src','data-lazy'])add(el.getAttribute(a),0);
+    add(el.currentSrc,nw);add(el.src,nw);}
+   else if(el instanceof HTMLVideoElement)add(el.poster,0);
+   else if(el instanceof SVGImageElement)add(el.href?.baseVal||el.getAttribute('href'),0);
+   else add(urlOf(getComputedStyle(el).backgroundImage),0);
+   const link=el.closest?.('a[href]');if(link&&/\\.(jpe?g|png|webp|avif|gif|heic|tiff?|bmp)(?:[?#]|$)/i.test(link.href))out.unshift({url:link.href,w:1e6});
+   return out;}`;
+
 // Runs in the page. LABELS is filled in by Prism (translated). Resolves with {candidates,width,height,alt,page} or null.
 const PICKER=`(async LABELS=>{
  if(window.__prismPick){window.__prismPick.stop();return {stopped:true};}
@@ -31,7 +47,7 @@ const PICKER=`(async LABELS=>{
   try{cursorSheet=new CSSStyleSheet();cursorSheet.replaceSync(cursorCSS);document.adoptedStyleSheets=[...document.adoptedStyleSheets,cursorSheet];}catch{cursorSheet=null;cursor=document.createElement('style');cursor.textContent=cursorCSS;(document.head||document.documentElement).appendChild(cursor);}
   document.documentElement.appendChild(host);
   let x=-1,y=-1,current=null,raf=0;
-  const urlOf=v=>{const m=/url\\((['"]?)(.*?)\\1\\)/.exec(v||'');return m?m[2]:'';};
+  ${SOURCES}
   // The picture element (or element with a background picture) under a point, through overlays sites put on top.
   function pictureAt(px,py){for(const el of document.elementsFromPoint(px,py)){if(el===host)continue;
     if(el instanceof HTMLImageElement&&(el.currentSrc||el.src))return el;
@@ -52,19 +68,6 @@ const PICKER=`(async LABELS=>{
    Object.assign(frame.style,{left:l-3+'px',top:t-3+'px',width:w+6+'px',height:h+6+'px',opacity:'1'});frame.classList.toggle('low',t<36);
    const nw=el.naturalWidth||el.videoWidth||0,nh=el.naturalHeight||el.videoHeight||0;tag.textContent=nw&&nh?nw+' × '+nh:LABELS.image;}
   const later=()=>{if(!raf)raf=requestAnimationFrame(pick);};
-  function sources(el){const out=[],add=(url,w=0)=>{if(!url)return;try{const u=new URL(url,location.href);if(/^(https?|data|blob):$/.test(u.protocol))out.push({url:u.href,w});}catch{}};
-   const set=(text,base)=>{for(const part of String(text||'').split(/,\\s+(?=\\S)/)){const [u,d]=part.trim().split(/\\s+/);if(!u)continue;const n=parseFloat(d)||1;add(u,/w$/.test(d||'')?n:/x$/.test(d||'')?n*(base||1):0);}};
-   if(el instanceof HTMLImageElement){const nw=el.naturalWidth;set(el.getAttribute('srcset'),nw);
-    const pic=el.closest('picture');if(pic)for(const s of pic.querySelectorAll('source'))set(s.getAttribute('srcset')||s.getAttribute('data-srcset'),nw);
-    for(const a of ['data-srcset','data-lazy-srcset'])set(el.getAttribute(a),nw);
-    try{const dyn=JSON.parse(el.getAttribute('data-a-dynamic-image')||'{}');for(const [u,[w]] of Object.entries(dyn))add(u,w);}catch{}
-    for(const a of ['data-old-hires','data-zoom-image','data-zoom-src','data-full','data-full-src','data-fullsrc','data-original','data-large','data-large-src','data-hires','data-highres','data-hi-res','data-src','data-lazy-src','data-lazy'])add(el.getAttribute(a),0);
-    add(el.currentSrc,nw);add(el.src,nw);}
-   else if(el instanceof HTMLVideoElement)add(el.poster,0);
-   else if(el instanceof SVGImageElement)add(el.href?.baseVal||el.getAttribute('href'),0);
-   else add(urlOf(getComputedStyle(el).backgroundImage),0);
-   const link=el.closest?.('a[href]');if(link&&/\\.(jpe?g|png|webp|avif|gif|heic|tiff?|bmp)(?:[?#]|$)/i.test(link.href))out.unshift({url:link.href,w:1e6});
-   return out;}
   async function inline(list){for(const c of list)if(c.url.startsWith('blob:')){try{const b=await (await fetch(c.url)).blob();c.url=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b);});}catch{}}return list.filter(c=>!c.url.startsWith('blob:'));}
   const block=e=>{if(e.button===0||e.type==='click'){e.preventDefault();e.stopImmediatePropagation();}};
   function stop(result){removeEventListener('pointermove',move,true);removeEventListener('scroll',later,true);removeEventListener('resize',later,true);removeEventListener('keydown',key,true);
@@ -142,16 +145,16 @@ function candidates(pick){const seen=new Set(),out=[];const add=url=>{if(url&&!s
  return out;}
 
 // Fetches the candidates (with the tab's session, so sign-ins and referrer checks pass) and returns the biggest real
-// image: {url,width,height,bytes,type} or null. fetch(url) → {ok,headers,arrayBuffer()}.
-async function best(pick,{fetch,limit=6,timeout=15000}={}){const urls=candidates(pick);const data=urls.filter(u=>u.startsWith('data:image/'));
+// image: {url,width,height,bytes,type} or null (with keep, data holds the file's bytes too). fetch(url) → {ok,headers,arrayBuffer()}.
+async function best(pick,{fetch,limit=6,timeout=15000,keep=false}={}){const urls=candidates(pick);const data=urls.filter(u=>u.startsWith('data:image/'));
  const tries=urls.filter(u=>/^https?:/.test(u)).slice(0,limit);
  const results=await Promise.all(tries.map(async(url,order)=>{const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),timeout);
   try{const res=await fetch(url,{signal:ctl.signal});if(!res?.ok)return null;const type=String(res.headers?.get?.('content-type')||'');if(type&&!/^image\/|octet-stream/i.test(type))return null;
-   const buf=Buffer.from(await res.arrayBuffer());const size=imageSize(buf);if(!size)return null;return {url,order,...size,bytes:buf.length};}
+   const buf=Buffer.from(await res.arrayBuffer());const size=imageSize(buf);if(!size)return null;return {url,order,...size,bytes:buf.length,...(keep?{data:buf}:{})};}
   catch{return null;}finally{clearTimeout(timer);}}));
  const ok=results.filter(Boolean).sort((a,b)=>(b.width*b.height)-(a.width*a.height)||b.bytes-a.bytes||a.order-b.order);
  if(ok[0])return ok[0];
- if(data[0]){const buf=Buffer.from(data[0].split(',')[1]||'','base64'),size=imageSize(buf);return {url:data[0],...(size||{width:0,height:0,type:''}),bytes:buf.length};}
+ if(data[0]){const buf=Buffer.from(data[0].split(',')[1]||'','base64'),size=imageSize(buf);return {url:data[0],...(size||{width:0,height:0,type:''}),bytes:buf.length,...(keep?{data:buf}:{})};}
  return null;}
 
-module.exports={WORLD,PICKER,STOP,upgrades,imageSize,candidates,best};
+module.exports={WORLD,PICKER,STOP,SOURCES,upgrades,imageSize,candidates,best};
