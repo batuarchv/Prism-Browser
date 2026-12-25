@@ -13,7 +13,7 @@ async function openPanel(section){
  if(section==='welcome'){await closePanel();showSetup();return;}
  if(section==='find'){await closePanel();window.showPageFind?.();return;}
  // Quick Extensions opens under the toolbar icon that opened it; the browser window passes that icon's position.
- if(!toolMode){const anchorEl=section==='quick-extensions'?$('extensions'):section==='quick-site'?$('protocol'):section==='quick-spaces'?$('space-button'):null,r=anchorEl?.getBoundingClientRect();return act('open-tool',{section,...(r&&r.width?{anchor:{x:Math.round(r.right),y:Math.round(r.bottom),left:Math.round(r.left)}}:{})});}
+ if(!toolMode){const anchorEl=section==='quick-extensions'?$('extensions'):section==='quick-site'?$('protocol'):section==='quick-note'?($('page-note-button')?.getClientRects().length?$('page-note-button'):$('protocol')):section==='quick-spaces'?$('space-button'):null,r=anchorEl?.getBoundingClientRect();return act('open-tool',{section,...(r&&r.width?{anchor:{x:Math.round(r.right),y:Math.round(r.bottom),left:Math.round(r.left)}}:{})});}
  // 0.51: the pane is drawn and animates in at once; sizing, the window overlay and each pane's data follow without
  // holding it back (each round trip used to come first, so Settings appeared late, History last).
  act('panel-size',section);
@@ -21,11 +21,11 @@ async function openPanel(section){
  if(!wasOpen)panelOrigin=document.activeElement;
  if(state?.find?.open)await act('find-close',false);
  const compact=section.startsWith('quick-'),pane=compact?section.slice(6):section;
- panel=section;panelTabId=null;const prefs=$('preferences');prefs.dataset.mode=compact?pane:'settings';prefs.hidden=false;document.documentElement.dataset.panel='open';prefs.setAttribute('role','dialog');prefs.setAttribute('aria-modal','true');prefs.setAttribute('aria-label',compact?(pane==='extensions'?'Extensions':pane==='gmail'?'Gmail':pane==='site'?'Site settings':pane==='spaces'?'Spaces':'Downloads'):'Settings');
- document.querySelector('.prefs-heading h1').textContent=compact?(pane==='extensions'?'Extensions':pane==='gmail'?'Gmail':pane==='site'?'':pane==='spaces'?'Spaces':'Downloads'):'Settings';
+ panel=section;panelTabId=null;const prefs=$('preferences');prefs.dataset.mode=compact?pane:'settings';prefs.hidden=false;document.documentElement.dataset.panel='open';prefs.setAttribute('role','dialog');prefs.setAttribute('aria-modal','true');prefs.setAttribute('aria-label',compact?(pane==='note'?'Page note':pane==='extensions'?'Extensions':pane==='gmail'?'Gmail':pane==='site'?'Site settings':pane==='spaces'?'Spaces':'Downloads'):'Settings');
+ document.querySelector('.prefs-heading h1').textContent=compact?(pane==='note'?'':pane==='extensions'?'Extensions':pane==='gmail'?'Gmail':pane==='site'?'':pane==='spaces'?'Spaces':'Downloads'):'Settings';
  document.querySelectorAll('[data-pane]').forEach(el=>el.hidden=el.dataset.pane!==pane);document.querySelectorAll('[data-section]').forEach(el=>{el.classList.toggle('selected',el.dataset.section===pane);el.setAttribute('aria-current',el.dataset.section===pane?'page':'false');});requestAnimationFrame(()=>document.querySelector('#prefs-nav button.selected')?.scrollIntoView({block:'nearest',inline:'nearest'}));
- $('quick-manage').hidden=!compact||['gmail','site','spaces','downloads'].includes(pane);$('quick-manage').textContent='Manage extensions in Settings';$('quick-manage').onclick=()=>openPanel(pane);renderDownloads();if(state)renderExtensions();
- if(!wasOpen)panelMotion();$('close-settings').focus({focusVisible:false});window.refreshBrowsingPanel?.();window.refreshPasswordManager?.();window.refreshPerformance?.(true);if(pane==='site')window.refreshSiteControls?.();if(pane==='spaces')window.refreshSpaces?.();
+ $('quick-manage').hidden=!compact||['gmail','site','spaces','downloads','note'].includes(pane);$('quick-manage').textContent='Manage extensions in Settings';$('quick-manage').onclick=()=>openPanel(pane);renderDownloads();if(state)renderExtensions();
+ if(!wasOpen)panelMotion();$('close-settings').focus({focusVisible:false});window.refreshBrowsingPanel?.();window.refreshPasswordManager?.();window.refreshPerformance?.(true);if(pane==='site')window.refreshSiteControls?.();if(pane==='spaces')window.refreshSpaces?.();if(pane==='note')window.refreshPageNote?.();
  const owner=await act('overlay',true);if(generation!==panelGeneration)return;panelTabId=owner?.activeId??state?.activeId;if(translateSelection)window.previewSelectedTranslation?.();
 }
 async function closePanel(){window.clearPageAssistant?.();if(toolMode){const generation=++panelGeneration;window.stopPerformance?.();window.closePasswordManager?.();await panelMotion(true);if(generation!==panelGeneration)return;panel=null;await act('close-tool');return;}const generation=++panelGeneration;window.stopPerformance?.();window.closePasswordManager?.();if(panel)await panelMotion(true);if(generation!==panelGeneration)return;panel=null;delete document.documentElement.dataset.panel;$('preferences').hidden=true;panelPreview.hidden=true;panelPreview.removeAttribute('src');overlay();if(panelOrigin?.isConnected&&panelOrigin.matches('button'))panelOrigin.focus();else $('settings').focus();panelOrigin=null;}
@@ -190,7 +190,7 @@ window.prism.onPanelHidden?.(()=>{window.clearPageAssistant?.();panel=null;windo
 // Popover buttons load the popover surface as the pointer reaches them, so it opens at once.
 {let warmed=0;document.addEventListener('pointerover',event=>{if(toolMode||Date.now()-warmed<20000)return;if(event.target.closest?.('#space-button,#extensions,#downloads,#protocol,#settings')){warmed=Date.now();act('prewarm-tool');}},{passive:true});}
 // Popover buttons say whether their popover is open, and get focus back when it is closed from the keyboard.
-{const triggers={'quick-spaces':'space-button','quick-extensions':'extensions','quick-downloads':'downloads','quick-site':'protocol'};let seq=null;
+{const triggers={'quick-spaces':'space-button','quick-extensions':'extensions','quick-downloads':'downloads','quick-site':'protocol','quick-note':'page-note-button'};let seq=null;
  window.prism.onState(s=>{if(toolMode)return;const open=s.popover?.open;for(const [section,id] of Object.entries(triggers))document.getElementById(id)?.setAttribute('aria-expanded',String(open===section));
   const r=s.popover?.returnTo;if(seq===null){seq=r?.seq??0;return;}if(r&&r.seq!==seq){seq=r.seq;document.getElementById(triggers[r.section]||'settings')?.focus({preventScroll:true});}});}
 // Reader (0.45): the address bar's Reader button, shown on pages with an article.

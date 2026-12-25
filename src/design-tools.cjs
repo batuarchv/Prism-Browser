@@ -13,19 +13,19 @@ const fs=require('node:fs'),path=require('node:path');
 const S=require('./design-scripts.cjs'),C=require('./color-tools.cjs'),P=require('./image-pick.cjs');
 require('./design-locales.js');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-// ⌃⌘C and ⌃⌘T on the Mac (unused by macOS and Prism); Ctrl+Alt on Windows, where Ctrl is already ⌘.
-const KEYS=process.platform==='darwin'?{color:'Control+Command+C',fonts:'Control+Command+T'}:{color:'Control+Alt+C',fonts:'Control+Alt+T'};
 const web=u=>/^https?:/i.test(String(u||''));
 function cssFor(f){return [`font-family: ${f.cssFamily||(/\s/.test(f.family)?`"${f.family}"`:f.family)};`,`font-size: ${f.size}px;`,`font-weight: ${f.weight};`,...(/italic|oblique/.test(f.style||'')?['font-style: italic;']:[]),`line-height: ${f.lineHeight}px;`,...(f.letterSpacing?[`letter-spacing: ${f.letterSpacing}px;`]:[])].join('\n');}
 function cssVars(colors,prefix='color'){return ':root {\n'+colors.map((c,i)=>`  --${prefix}-${i+1}: ${(c.hex||c).toUpperCase()};`).join('\n')+'\n}';}
 function safeName(s,fallback){return String(s||'').replace(/[\/\\:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,70)||fallback;}
 
 function createDesignTools(o){
- const {BrowserWindow,screen,clipboard,dialog,shell,nativeImage,surfaces,parent,activeTab,feedback,label=s=>s,downloadsFolder,userData,dark=()=>false,language=()=>'en',reduceMotion=()=>false,glass=()=>{},board=()=>null,run,ShareMenu}=o;
+ const {BrowserWindow,screen,clipboard,dialog,shell,nativeImage,surfaces,parent,activeTab,feedback,label=s=>s,shortcut=()=>'',downloadsFolder,userData,dark=()=>false,language=()=>'en',reduceMotion=()=>false,glass=()=>{},board=()=>null,run,ShareMenu}=o;
  const kit=require('./design-kit.cjs').createDesignKit({file:path.join(userData,'design-kit.json')});
  const send=require('./send-to-apps.cjs').createSendToApps({run,shell,clipboard,nativeImage,ShareMenu});
  const L=list=>Object.fromEntries(Object.entries(list).map(([k,v])=>[k,label(v)]));
  const note=message=>feedback('note',{message});
+ // Keys come from shortcut-keys.js (people can change them in Settings → General → Keyboard).
+ const key=id=>{const a=shortcut(id);return a?{accelerator:a}:{};};
  const exec=(wc,world,code)=>wc.executeJavaScriptInIsolatedWorld(world,[{code}],true);
  const tabOk=t=>t?.view&&!t.view.webContents.isDestroyed()&&/^(https?|file):/i.test(t.view.webContents.getURL());
  const sourceOf=wc=>({url:wc.getURL(),title:wc.getTitle()});
@@ -167,18 +167,18 @@ function createDesignTools(o){
    if(apps.length)out.image.push({label:'Send Image To',submenu:apps.map(a=>({label:a.name,raw:true,click:()=>sendImage(t,params,a.id)}))});
    out.image.push({label:'Colors from Image',click:()=>imagePalette(t,params)});}
   out.tools={label:'Design Tools',submenu:[
-   {label:'Pick Color',accelerator:KEYS.color,registerAccelerator:false,click:()=>pickColor(t)},
-   {label:'Inspect Fonts',accelerator:KEYS.fonts,registerAccelerator:false,click:()=>inspectFonts(t)},
+   {label:'Pick Color',...key('pick-color'),registerAccelerator:false,click:()=>pickColor(t)},
+   {label:'Inspect Fonts',...key('inspect-fonts'),registerAccelerator:false,click:()=>inspectFonts(t)},
    {label:'Colors from This Page',click:()=>pagePalette(t)},{type:'separator'},
-   {label:'All Images on This Page…',accelerator:'Alt+Shift+CmdOrCtrl+N',registerAccelerator:false,click:()=>allImages(t)},
+   {label:'All Images on This Page…',...key('all-images'),registerAccelerator:false,click:()=>allImages(t)},
    {label:'Mockup Overlay',click:()=>mockup(t)},{label:'Device Preview',click:()=>devicePreview(t)},{type:'separator'},
    {label:'Colors & Fonts…',click:()=>openPanel()}]};
   return out;}
  // The application menu: View → Design Tools.
  function appMenu(){return {label:'Design Tools',submenu:[
-  {label:'Pick Color',accelerator:KEYS.color,click:()=>pickColor()},{label:'Inspect Fonts',accelerator:KEYS.fonts,click:()=>inspectFonts()},
-  {label:'Colors from This Page',click:()=>pagePalette()},{type:'separator'},{label:'All Images on This Page…',accelerator:'Alt+Shift+CmdOrCtrl+N',click:()=>allImages()},
-  {label:'Mockup Overlay',click:()=>mockup()},{label:'Device Preview',click:()=>devicePreview()},{type:'separator'},{label:'Colors & Fonts…',click:()=>openPanel()}]};}
+  {label:'Pick Color',...key('pick-color'),click:()=>pickColor()},{label:'Inspect Fonts',...key('inspect-fonts'),click:()=>inspectFonts()},
+  {label:'Colors from This Page',click:()=>pagePalette()},{type:'separator'},{label:'All Images on This Page…',...key('all-images'),click:()=>allImages()},
+  {label:'Mockup Overlay',...key('mockup'),click:()=>mockup()},{label:'Device Preview',...key('device-preview'),click:()=>devicePreview()},{type:'separator'},{label:'Colors & Fonts…',...key('design-kit'),click:()=>openPanel()}]};}
  // Beam rows: [id, title, icon, keywords (English + Turkish), run]. Only when a page is open, except the panel.
  function beamActions(page){return [
   ...(page?[['pick-color','Pick a color on this page','brush','color color eyedropper picker hex rgb oklch renk seçici damlalık',()=>pickColor()],

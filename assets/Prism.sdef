@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
+<!-- Prism's AppleScript dictionary (0.1 Beta). Every Prism command is carried out by PrismScriptCommand
+     (src/native/prism-script.mm), which hands it to src/apple-script.cjs. Shortcuts can use these through
+     "Run AppleScript". Private tabs are never listed or returned. -->
+<dictionary title="Prism Terminology" xmlns:xi="http://www.w3.org/2003/XInclude">
+  <xi:include href="file:///System/Library/ScriptingDefinitions/CocoaStandard.sdef" xpointer="xpointer(/dictionary/suite)"/>
+  <suite name="Prism Suite" code="Prsm" description="Tabs, spaces and search in Prism.">
+    <record-type name="tab info" code="PrTI" description="An open tab.">
+      <property name="tab id" code="PrTd" type="integer" description="Use with activate tab and close tab."><cocoa key="tabId"/></property>
+      <property name="title" code="pnam" type="text"><cocoa key="title"/></property>
+      <property name="URL" code="pURL" type="text"><cocoa key="url"/></property>
+      <property name="space" code="PrTs" type="text" description="The name of the tab's space."><cocoa key="space"/></property>
+      <property name="active" code="PrTa" type="boolean" description="Whether this is the tab in front."><cocoa key="active"/></property>
+    </record-type>
+    <command name="open tab" code="PrsmOpnT" description="Open a web page in a new tab.">
+      <cocoa class="PrismScriptCommand"/>
+      <direct-parameter type="text" description="The address (http or https)."/>
+      <result type="integer" description="The new tab's id."/>
+    </command>
+    <command name="search" code="PrsmSrch" description="Search the web in a new tab.">
+      <cocoa class="PrismScriptCommand"/>
+      <direct-parameter type="text" description="What to search for."/>
+      <result type="integer" description="The new tab's id."/>
+    </command>
+    <command name="list tabs" code="PrsmLstT" description="The tabs open in Prism, in every space but Private.">
+      <cocoa class="PrismScriptCommand"/>
+      <result description="The tabs."><type type="tab info" list="yes"/></result>
+    </command>
+    <command name="current tab" code="PrsmCurT" description="The tab in front.">
+      <cocoa class="PrismScriptCommand"/>
+      <result type="tab info"/>
+    </command>
+    <command name="activate tab" code="PrsmActT" description="Bring a tab to the front.">
+      <cocoa class="PrismScriptCommand"/>
+      <direct-parameter type="integer" description="The tab id."/>
+    </command>
+    <command name="close tab" code="PrsmClsT" description="Close a tab.">
+      <cocoa class="PrismScriptCommand"/>
+      <direct-parameter type="integer" description="The tab id."/>
+    </command>
+    <command name="switch to space" code="PrsmSpce" description="Show a space.">
+      <cocoa class="PrismScriptCommand"/>
+      <direct-parameter type="text" description="The space's name."/>
+    </command>
+    <command name="list spaces" code="PrsmLstS" description="The names of your spaces.">
+      <cocoa class="PrismScriptCommand"/>
+      <result description="Space names."><type type="text" list="yes"/></result>
+    </command>
+  </suite>
+</dictionary>

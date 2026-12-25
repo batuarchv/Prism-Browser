@@ -1,0 +1,36 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "prism",
+  "title": "Prism",
+  "description": "Search your Prism tabs, bookmarks and history, open pages and switch spaces.",
+  "icon": "command-icon.png",
+  "author": "batuarchv",
+  "categories": ["Applications", "Productivity", "Web"],
+  "license": "MIT",
+  "platforms": ["macOS"],
+  "commands": [
+    {"name": "search-tabs", "title": "Search Tabs", "subtitle": "Prism", "description": "Find an open Prism tab and bring it to the front.", "mode": "view"},
+    {"name": "search-bookmarks", "title": "Search Bookmarks", "subtitle": "Prism", "description": "Search your Prism favorites and bookmarks.", "mode": "view"},
+    {"name": "search-history", "title": "Search History", "subtitle": "Prism", "description": "Search pages you visited in Prism.", "mode": "view"},
+    {"name": "new-tab", "title": "New Tab", "subtitle": "Prism", "description": "Open a page or search in a new Prism tab.", "mode": "no-view",
+     "arguments": [{"name": "query", "placeholder": "Address or search", "type": "text", "required": false}]},
+    {"name": "switch-space", "title": "Switch Space", "subtitle": "Prism", "description": "Show one of your Prism spaces.", "mode": "view"}
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.93.0",
+    "@raycast/utils": "^1.19.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint"
+  }
+}
