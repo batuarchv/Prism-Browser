@@ -9,7 +9,7 @@ exports.run=async({app,win,makeTab})=>{const {Menu,clipboard,nativeImage,Browser
  const copied=async()=>String(await clipboard.readText()||'');
  const png=(w,h,rgb)=>{const b=Buffer.alloc(w*h*4);for(let i=0;i<b.length;i+=4){b[i]=rgb[2];b[i+1]=rgb[1];b[i+2]=rgb[0];b[i+3]=255;}return nativeImage.createFromBitmap(b,{width:w,height:h}).toPNG();};
  const files={'/red.png':png(600,400,[220,90,60]),'/green.png':png(400,300,[40,160,120])};
- const PAGE=`<!doctype html><title>Studio</title><style>body{margin:0;background:#f6f3ee;font:16px/24px Georgia,serif}h1{font:700 44px/52px Helvetica,Arial,sans-serif;letter-spacing:-1px;color:#ff375f;margin:20px}
+ const PAGE=`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Studio</title><style>body{margin:0;background:#f6f3ee;font:16px/24px Georgia,serif}h1{font:700 44px/52px Helvetica,Arial,sans-serif;letter-spacing:-1px;color:#ff375f;margin:20px}
   #navy{width:600px;height:160px;background:#1c2b4a;margin:20px}</style><h1 id=title>Studio Prism</h1><div id=navy></div>
   <img src="/red.png" width=300 style="margin:20px"><img src="/green.png" width=200><svg width=48 height=48 viewBox="0 0 10 10"><circle cx=5 cy=5 r=4 fill="#ff375f"/></svg><div style="height:1200px"></div>`;
  const server=http.createServer((q,res)=>{const f=files[q.url];if(f){res.setHeader('Content-Type','image/png');return res.end(f);}res.setHeader('Content-Type','text/html');res.end(PAGE);});
@@ -51,7 +51,9 @@ exports.run=async({app,win,makeTab})=>{const {Menu,clipboard,nativeImage,Browser
   item('Device Preview').click();let preview=null;assert(await until(()=>{preview=BrowserWindow.getAllWindows().find(w=>!w.isDestroyed()&&/device-preview\.html$/.test(w.webContents.getURL()));return !!preview;}),'preview window');
   await until(()=>preview.isVisible());const views=preview.contentView.children.filter(v=>v.webContents);assert.equal(views.length,3);
   await until(async()=>(await Promise.all(views.map(v=>v.webContents.executeJavaScript('document.readyState').catch(()=>'')))).every(s=>s==='complete'),15000);await delay(500);
+  // The fixture has a viewport meta tag; without one the phone and tablet lay out at 980 px and scale down, like real Safari.
   const widths=await Promise.all(views.map(v=>v.webContents.executeJavaScript('innerWidth')));assert.deepEqual(widths,[402,820,1440],'device widths '+widths);
+  const screens=await Promise.all(views.map(v=>v.webContents.executeJavaScript('screen.width')));assert.deepEqual(screens.slice(0,2),[402,820],'device screens '+screens);
   assert.match(await views[0].webContents.executeJavaScript('navigator.userAgent'),/iPhone/);console.log('ok - Device Preview',widths.join(' / '));
   preview.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'});assert(await until(()=>preview.isDestroyed()),'Esc closes the preview');
   console.log('DESIGN_TOOLS_OK');app.exit(0);
