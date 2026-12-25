@@ -32,7 +32,8 @@ exports.run=async({app,win,makeTab,selectTab,action,snapshot,settings,ai,tabs})=
   assert.equal(await page("document.querySelector('input').value"),'keep me');
   assert.equal(await page('document.title'),'«Light and glass»');
   assert(!sent.some(x=>/const n|BrandName|keep me/.test(x)),'skipped text never sent');
-  assert.equal(await shell("document.getElementById('translate-page').getAttribute('aria-pressed')"),'true');
+  // The toolbar button hears about the new state a moment after the page does (it can be in a separate panel window).
+  await eventually(async()=>await shell("document.getElementById('translate-page').getAttribute('aria-pressed')")==='true','button shows translated');
   await eventually(async()=>await page("document.getElementById('late').textContent")==='«Added later by the page»','later text translated',8000);await delay(300);await shot('2-translated');
   // Page scripts never see Prism's code: it lives in its own world.
   assert.equal(await page('typeof window.__prismT'),'undefined');
