@@ -10,7 +10,7 @@ exports.run=async({app,win,makeTab})=>{const {Menu,clipboard,nativeImage,Browser
  const png=(w,h,rgb)=>{const b=Buffer.alloc(w*h*4);for(let i=0;i<b.length;i+=4){b[i]=rgb[2];b[i+1]=rgb[1];b[i+2]=rgb[0];b[i+3]=255;}return nativeImage.createFromBitmap(b,{width:w,height:h}).toPNG();};
  const files={'/red.png':png(600,400,[220,90,60]),'/green.png':png(400,300,[40,160,120])};
  const PAGE=`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Studio</title><style>body{margin:0;background:#f6f3ee;font:16px/24px Georgia,serif}h1{font:700 44px/52px Helvetica,Arial,sans-serif;letter-spacing:-1px;color:#ff375f;margin:20px}
-  #navy{width:600px;height:160px;background:#1c2b4a;margin:20px}</style><h1 id=title>Studio Prism</h1><div id=navy></div>
+  #navy{width:600px;max-width:calc(100% - 40px);height:160px;background:#1c2b4a;margin:20px}</style><h1 id=title>Studio Prism</h1><div id=navy></div>
   <img src="/red.png" width=300 style="margin:20px"><img src="/green.png" width=200><svg width=48 height=48 viewBox="0 0 10 10"><circle cx=5 cy=5 r=4 fill="#ff375f"/></svg><div style="height:1200px"></div>`;
  const server=http.createServer((q,res)=>{const f=files[q.url];if(f){res.setHeader('Content-Type','image/png');return res.end(f);}res.setHeader('Content-Type','text/html');res.end(PAGE);});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
