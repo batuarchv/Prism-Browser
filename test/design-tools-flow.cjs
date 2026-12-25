@@ -5,6 +5,8 @@
 const http=require('node:http'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(check,ms=8000){const end=Date.now()+ms;while(!await check()){if(Date.now()>end)return false;await delay(50);}return true;}
 exports.run=async({app,win,makeTab})=>{const {Menu,clipboard,nativeImage,BrowserWindow,shell}=require('electron');
+ // Some Electron builds (castLabs 45 on Linux) return a Promise from clipboard.readText(); awaiting works for both.
+ const copied=async()=>String(await clipboard.readText()||'');
  const png=(w,h,rgb)=>{const b=Buffer.alloc(w*h*4);for(let i=0;i<b.length;i+=4){b[i]=rgb[2];b[i+1]=rgb[1];b[i+2]=rgb[0];b[i+3]=255;}return nativeImage.createFromBitmap(b,{width:w,height:h}).toPNG();};
  const files={'/red.png':png(600,400,[220,90,60]),'/green.png':png(400,300,[40,160,120])};
  const PAGE=`<!doctype html><title>Studio</title><style>body{margin:0;background:#f6f3ee;font:16px/24px Georgia,serif}h1{font:700 44px/52px Helvetica,Arial,sans-serif;letter-spacing:-1px;color:#ff375f;margin:20px}
@@ -27,12 +29,12 @@ exports.run=async({app,win,makeTab})=>{const {Menu,clipboard,nativeImage,Browser
   // Pick Color: the loupe follows the pointer, a click copies the colour there.
   clipboard.writeText('');pick.click();assert(await until(()=>has(wc,'prism-color-pick')),'loupe shown');
   const navy=await at(wc,'#navy');wc.sendInputEvent({type:'mouseMove',x:navy[0],y:navy[1]});await delay(250);click(wc,navy);
-  assert(await until(()=>/^#[0-9A-F]{6}$/.test(clipboard.readText())),'a colour was copied');const hex=clipboard.readText(),rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+  assert(await until(async()=>/^#[0-9A-F]{6}$/.test(await copied())),'a color was copied: '+await copied());const hex=await copied(),rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
   assert(Math.hypot(rgb[0]-28,rgb[1]-43,rgb[2]-74)<14,'the navy block, got '+hex);assert(!await has(wc,'prism-color-pick'),'one click ends picking');console.log('ok - Pick Color copied',hex);
   pick.click();assert(await until(()=>has(wc,'prism-color-pick')));pick.click();assert(await until(async()=>!await has(wc,'prism-color-pick')),'the shortcut again stops it');
   // Inspect Fonts: the card shows on hover, a click copies the CSS and keeps inspecting, Esc stops.
   fonts.click();assert(await until(()=>has(wc,'prism-font-inspect')));const title=await at(wc,'#title');wc.sendInputEvent({type:'mouseMove',x:title[0],y:title[1]});await delay(250);click(wc,title);
-  assert(await until(()=>clipboard.readText().includes('font-size: 44px')),'font CSS copied: '+clipboard.readText());assert.match(clipboard.readText(),/line-height: 52px;[\s\S]*letter-spacing: -1px;/);
+  assert(await until(async()=>(await copied()).includes('font-size: 44px')),'font CSS copied: '+await copied());assert.match(await copied(),/line-height: 52px;[\s\S]*letter-spacing: -1px;/);
   assert(await until(()=>has(wc,'prism-font-inspect')),'still inspecting after a click');wc.sendInputEvent({type:'keyDown',keyCode:'Escape'});assert(await until(async()=>!await has(wc,'prism-font-inspect')),'Esc stops');console.log('ok - Inspect Fonts');
   // Colors from This Page: the Colors & Fonts panel opens with the page's palette and the navy among the CSS colours.
   item('Colors from This Page').click();let panel=null;assert(await until(()=>{panel=BrowserWindow.getAllWindows().find(w=>!w.isDestroyed()&&/design-panel\.html$/.test(w.webContents.getURL()));return !!panel;}),'panel opened');
