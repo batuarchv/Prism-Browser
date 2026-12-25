@@ -1,7 +1,8 @@
 // Built on demand; no page script, polling loop, or persistent menu per tab.
+const engines=require('./search-engines.cjs');
 function webURL(value){try{const u=new URL(value);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
 // board (0.70, moodboard.cjs): {image(), keep(), link(url,title), note(text)}: Add to Board / Save to References. Not in Private.
-function pageMenu({wc,params:p,song,tempo,pageTools,clipboard,openTab,bookmark,readLater,inspect,pip,translate,translatePage,peek,passwords,autofill,
+function pageMenu({wc,params:p,searchEngine,song,tempo,pageTools,clipboard,openTab,bookmark,readLater,inspect,pip,translate,translatePage,peek,passwords,autofill,
 board,extensions=[],design=null}){
  const items=[],flags=p.editFlags||{},alive=fn=>()=>{if(!wc.isDestroyed())fn();};
  const addGroup=rows=>{if(!rows.length)return;if(items.length)items.push({type:'separator'});items.push(...rows);};
@@ -34,7 +35,7 @@ board,extensions=[],design=null}){
   addGroup([command('Cut','cut',!!flags.canCut),command('Copy','copy',!!flags.canCopy),command('Paste','paste',!!flags.canPaste),command('Paste and Match Style','pasteAndMatchStyle',!!flags.canPaste),command('Select All','selectAll',!!flags.canSelectAll)]);
  }else if(p.selectionText?.trim())addGroup([command('Copy','copy',!!flags.canCopy)]);
  const selected=String(p.selectionText||'').trim().slice(0,2000);
- if(selected&&p.inputFieldType!=='password')addGroup([...(process.platform==='darwin'&&selected.length<=60?[{label:'Look Up “'+selected.slice(0,45)+(selected.length>45?'…':'')+'”',click:alive(()=>wc.showDefinitionForSelection())}]:[]),{label:'Search Google for “'+selected.slice(0,45)+(selected.length>45?'…':'')+'”',click:()=>openTab('https://www.google.com/search?q='+encodeURIComponent(selected))}]);
+ if(selected&&p.inputFieldType!=='password')addGroup([...(process.platform==='darwin'&&selected.length<=60?[{label:'Look Up “'+selected.slice(0,45)+(selected.length>45?'…':'')+'”',click:alive(()=>wc.showDefinitionForSelection())}]:[]),{label:'Search '+engines.engineName(searchEngine)+' for “'+selected.slice(0,45)+(selected.length>45?'…':'')+'”',click:()=>openTab(engines.searchURL(selected,searchEngine))}]);
  if(selected&&!p.isEditable&&p.inputFieldType!=='password')addGroup([...(translate?[{label:'Translate Selected Text…',click:translate}]:[]),...(board?[{label:'Add Text to Board',click:()=>board.note(selected)}]:[])]);
  if(!p.isEditable)addGroup([{label:'Back',enabled:wc.navigationHistory.canGoBack(),click:alive(()=>wc.navigationHistory.goBack())},{label:'Forward',enabled:wc.navigationHistory.canGoForward(),click:alive(()=>wc.navigationHistory.goForward())},command('Reload','reload'),...(bookmark?[{label:'Bookmark This Page',click:bookmark}]:[]),...(readLater?[{label:'Add Page to Reading List',click:()=>readLater()}]:[])]);
  // 0.70: a screenshot of the whole page or what's visible, and the page's note (page-tools.cjs).
