@@ -10,7 +10,7 @@ body:
     attributes:
       label: Prism version
       description: Prism → About Prism
-      placeholder: "0.64.0"
+      placeholder: "0.1 Beta"
     validations:
       required: true
   - type: input

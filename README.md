@@ -7,7 +7,7 @@
   Tabs in a sidebar, a command bar that answers, and a quiet band that shows your day.</p>
 
   <p>
-    <a href="https://github.com/batuarchv/Prism-Browser/releases/latest"><b>Download for Mac</b></a>
+    <a href="https://github.com/batuarchv/Prism-Browser/releases/latest"><b>Download Prism 0.1 Beta for Mac</b></a>
     &nbsp;·&nbsp; <a href="https://batuarchv.github.io/Prism-Browser/">Website</a>
     &nbsp;·&nbsp; <a href="CHANGELOG.md">What's new</a>
     &nbsp;·&nbsp; <a href="#build-it-with-us">Build it with us</a>
@@ -23,21 +23,21 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.jpg">
-    <img src="docs/readme/hero-light.jpg" alt="Prism on a Mac: tabs and favorites in a glass sidebar, an article open beside them" width="880">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/start-dark.jpg">
+    <img src="docs/readme/start-light.jpg" alt="Prism on a Mac: the start page with its glass sidebar, the Prism logo and frequently visited sites" width="880">
   </picture>
 </p>
 
 Prism is an open-source browser built on Chromium (through Electron) and made to feel at home on macOS. Sites work as they do in Chrome, Chrome extensions install from the Web Store, and the window around them is native glass. Tabs you aren't using go to sleep, and tabs from the same site share one process, so a long day of browsing doesn't eat your memory.
 
-It started as one person's browser and is built in the open, one release at a time. Expect it to change often.
+**Prism 0.1 Beta** is the first public beta. It started as one person's browser and is built in the open, one release at a time, so expect it to change often and tell us what breaks.
 
 ## What makes it different
 
 <table>
   <tr>
-    <td width="50%" valign="top"><b>Beam</b> (⌘T)<br>One bar for everything: your recent tabs, the pages you really pick, actions, sums and conversions. Ask it a question and it answers from your open tabs and history, and shows the pages it used.</td>
-    <td width="50%" valign="top"><b>Spectrum</b><br>A thin band at the foot of the sidebar that shows your day: time so far against your usual day, what you spent it on, and the last seven days. It stays on your Mac.</td>
+    <td width="50%" valign="top"><b>Beam</b> (⌘T)<br>One bar for everything: your recent tabs, the pages you really pick, actions, sums, and conversions as you type (currencies, units, time zones). Ask it a question and it answers from your open tabs and history, and shows the pages it used.</td>
+    <td width="50%" valign="top"><b>Spectrum</b><br>A thin band at the foot of the sidebar that shows your day in colour: time so far against your usual day, what you spent it on, and the last seven days. It stays on your Mac.</td>
   </tr>
   <tr>
     <td valign="top"><b>Lens</b><br>Shift-click a link to read it over the page without leaving it. Reader opens there too, laid out in pages like a book.</td>
@@ -47,7 +47,9 @@ It started as one person's browser and is built in the open, one release at a ti
 
 ## For everyday browsing
 
-- **Sidebar tabs** with favorites, pinned folders, tab groups, Spaces (Personal, Work, Private and your own), split view, one-click *Organize tabs by site* and ⌘Z for anything you close.
+- **Sidebar tabs** with favorites, pinned folders, tab groups, split view, one-click *Organize tabs by site* and ⌘Z for anything you close.
+- **Spaces** (Personal, Work, Private and your own): swipe between them with two fingers, or pick one from a menu that shows what's open in each.
+- **Gmail at a glance**: point at a Gmail favorite to read your latest mail in place, without marking it read.
 - **Passwords that fill themselves** from an encrypted vault in your macOS Keychain, a glass panel that offers to save new logins, and **AutoFill** for cards and addresses. Security codes are never stored.
 - **Passkeys** approved with Touch ID, plus sign-in with the passkeys on your iPhone or Android phone by scanning a QR code.
 - **Bring everything over in one click** from Chrome, Arc, Safari, Brave or Edge: bookmarks, passwords and history. Moving from Arc brings every Arc profile at once.
@@ -57,10 +59,11 @@ It started as one person's browser and is built in the open, one release at a ti
 
 ## For creative work
 
-- **Liquid Glass** you can tune, from Clear to Tinted, in light and dark, with six colour themes and a design studio for your own.
-- **Save a song as MP3** from YouTube or SoundCloud (⇧⌘M) with its title, artist and cover. Only download what you have the right to.
+- **Make it yours**: twelve themes from Glacier to Midnight, any accent colour, and Liquid Glass you can tune from Clear to Tinted, or swap for a frosted or solid sidebar.
+- **Save the biggest version of any image** (⇧⌘N): click a picture and Prism finds its largest copy.
+- **Save a video or its song** (⇧⌘M): keep a video as MP4, or the song as MP3 with its title, artist and cover. Only download what you have the right to.
 - **Reader as a book**, with Apple Books' themes and fonts, and an Apple Intelligence tidy-up and summary that never leave your Mac.
-- **Web apps in the Dock**, bookmark icons (including the classic logos of sites you love), and trackpad swipes, pinch to zoom and Look Up as in Safari.
+- **Web apps in the Dock**, bookmark icons (including the classic logos of sites you love), trackpad swipes, pinch to zoom and Look Up as in Safari, and ⌥ + right-click for Prism's own menu on sites that replace it.
 - **AI that asks first**: summaries, translation and Beam answers with Apple Intelligence on your Mac, or your own Claude or OpenAI key. Nothing is sent without your key, and never from Private.
 - **Bypass censorship** in Private with the open-source [Zapret](https://github.com/bol-van/zapret) helper (if installed) and encrypted DNS. It is not a VPN.
 
@@ -68,45 +71,57 @@ Prism speaks English, Türkçe, Español, Português, Français and Україн
 
 ## A closer look
 
+Real screenshots of Prism 0.1 Beta on macOS, with made-up demo sites.
+
 <table>
   <tr>
     <td width="50%" align="center">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/beam-dark.jpg"><img src="docs/readme/beam-light.jpg" alt="Beam answering a question from an open Wikipedia tab"></picture>
-      <br><sub><b>Beam</b> answers from your tabs</sub>
+      <img src="docs/readme/beam-convert.jpg" alt="Beam converting 120 US dollars to Turkish lira as you type">
+      <br><sub><b>Beam</b> converts as you type</sub>
     </td>
     <td width="50%" align="center">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/spectrum-dark.jpg"><img src="docs/readme/spectrum-light.jpg" alt="Spectrum's day view above the sidebar"></picture>
+      <img src="docs/readme/spectrum.jpg" alt="Spectrum popover above the sidebar band, showing today by kind of activity">
       <br><sub><b>Spectrum</b> shows your day</sub>
     </td>
   </tr>
   <tr>
-    <td align="center">
-      <img src="docs/readme/lens-light.jpg" alt="Lens: a linked page floating over the current one">
-      <br><sub><b>Lens</b> peeks at a link</sub>
+    <td width="50%" align="center">
+      <img src="docs/readme/password-picker.jpg" alt="Saved-account picker under a sign-in form">
+      <br><sub><b>Passwords</b> fill themselves</sub>
     </td>
-    <td align="center">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/reader-dark.jpg"><img src="docs/readme/reader-light.jpg" alt="Reader with an article laid out in pages"></picture>
-      <br><sub><b>Reader</b> in pages</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/passkeys-dark.jpg"><img src="docs/readme/passkeys-light.jpg" alt="Signing in to GitHub with a passkey from a phone by scanning a QR code"></picture>
-      <br><sub><b>Passkeys</b> from your phone</sub>
-    </td>
-    <td align="center">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/privacy-dark.jpg"><img src="docs/readme/privacy-light.jpg" alt="Prism Shield's Privacy Report in Settings"></picture>
+    <td width="50%" align="center">
+      <img src="docs/readme/privacy-report.jpg" alt="Settings, Privacy: the Prism Shield Privacy Report">
       <br><sub><b>Prism Shield</b> and its Privacy Report</sub>
     </td>
   </tr>
   <tr>
-    <td align="center">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/autofill-dark.jpg"><img src="docs/readme/autofill-light.jpg" alt="AutoFill offering a saved card on a checkout page"></picture>
-      <br><sub><b>AutoFill</b> at checkout</sub>
+    <td width="50%" align="center">
+      <img src="docs/readme/spaces-menu.jpg" alt="Spaces menu listing Personal, Work, Studio and Private with their open sites">
+      <br><sub><b>Spaces</b> at a glance</sub>
     </td>
-    <td align="center">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/arc-dark.jpg"><img src="docs/readme/arc-light.jpg" alt="The first run offering to bring everything over from Arc"></picture>
-      <br><sub><b>Moving from Arc</b> in one click</sub>
+    <td width="50%" align="center">
+      <img src="docs/readme/settings-look.jpg" alt="Settings, Look: theme presets, accent colours and the Liquid Glass slider">
+      <br><sub><b>Look</b>: themes and glass</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/readme/image-picker.jpg" alt="Save Image picker outlining a picture on a gallery page">
+      <br><sub><b>Save the biggest image</b> (⇧⌘N)</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/readme/video-or-mp3.jpg" alt="Download this video sheet offering Video or MP3">
+      <br><sub><b>Video or MP3</b> (⇧⌘M)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/readme/site-popover.jpg" alt="Site popover with camera, microphone, zoom, cookies and cache">
+      <br><sub><b>Site settings</b> under the lock</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/readme/downloads.jpg" alt="Downloads popover with files in progress">
+      <br><sub><b>Downloads</b> light up as they go</sub>
     </td>
   </tr>
 </table>
@@ -176,6 +191,8 @@ npm run package                # build Prism.app into dist/
 - Private uses a separate in-memory session; its cookies and site data are gone when you end it.
 - Update checks only download this repository's public release files.
 - Cloud AI features send text to Anthropic or OpenAI only after you add your own key, and never from Private. Apple Intelligence runs on your Mac.
+
+Every connection Prism makes by itself is listed in [PRIVACY.md](PRIVACY.md).
 
 ## License
 
