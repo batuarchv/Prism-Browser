@@ -1,0 +1,12 @@
+/* Translate this page (0.70): the button in the address field, beside Reader. */
+#translate-page{position:relative;display:flex;align-items:center;justify-content:center;flex:none;border:0;background:transparent;color:var(--muted);padding:2px;min-width:24px;min-height:24px;border-radius:6px;cursor:default;transition:background .14s,color .14s,transform .2s cubic-bezier(.2,.9,.3,1.3)}
+#translate-page[hidden]{display:none}
+#translate-page svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#translate-page:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+#translate-page:active{transform:scale(.9)}
+#translate-page.is-on{color:var(--accent,#0a84ff);background:color-mix(in srgb,var(--accent,#0a84ff) 14%,transparent)}
+#translate-page .translate-busy{display:none;position:absolute;inset:2px;border-radius:50%;border:1.5px solid transparent;border-top-color:var(--accent,#0a84ff);animation:translate-spin .8s linear infinite}
+#translate-page.is-busy .translate-busy{display:block}
+#translate-page.is-busy svg{opacity:.55}
+@keyframes translate-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#translate-page .translate-busy{animation-duration:2.4s}#translate-page:active{transform:none}}

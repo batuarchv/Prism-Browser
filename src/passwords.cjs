@@ -1,6 +1,6 @@
 const fs=require('node:fs');const path=require('node:path');const {dialog,shell}=require('electron');const {credential,importRows,mergeCredentials}=require('./password-data.cjs');
 const {captureScript,fillScript}=require('./login-scripts.cjs');
-function createPasswords({app,window,settings,readVault,writeVault,importVault=writeVault,activeTab,emit,dialogs=dialog,customPicker=false,confirm=null,ask=null,never=()=>{},openApple=null,trash=null}){
+function createPasswords({app,window,settings,readVault,writeVault,importVault=writeVault,activeTab,emit,dialogs=dialog,customPicker=false,confirm=null,ask=null,never=()=>{},openApple=null,trash=null,fetch=null}){
  let count=null,busy=false,importBusy=false,progress={stage:'idle',message:'Choose an exported password CSV to begin.'};
  async function updateProgress(stage,message,extra={}){progress={stage,message,...extra};emit();await new Promise(resolve=>setImmediate(resolve));}const prompted=new Set();
  const manager=require('./credential-manager.cjs').createCredentialManager({read,write,emit,canMutate:()=>!busy&&!importBusy&&activeTab()?.space!=='private',confirmDelete:async entry=>(await dialogs.showMessageBox(window(),{message:'Delete this saved login?',detail:entry.origin+'\n'+entry.username,buttons:['Cancel','Delete'],defaultId:0,cancelId:0})).response===1});
@@ -80,6 +80,8 @@ function createPasswords({app,window,settings,readVault,writeVault,importVault=w
 
  // 0.50: the right-click menu lists the page's saved accounts by name (never the password) for "Fill Password".
  function accountsFor(tab){if(tab?.space==='private'&&!settings.privatePasswords)return [];const wc=tab?.view?.webContents;if(!wc||wc.isDestroyed())return [];const origins=new Set();for(const f of [wc.mainFrame,...(wc.mainFrame?.framesInSubtree||[])]){try{const u=new URL(f.url);if(u.protocol==='https:')origins.add(u.origin);}catch{}}return read().filter(e=>origins.has(e.origin)).slice(0,8).map(e=>({origin:e.origin,username:e.username||''}));}
- return {...manager,status,saveCurrent,offer,fill,exportCSV,toCSV,importCSV,importApplePasswords,findExport,accountsFor};
+ // Password Checkup (0.70, password-health.cjs): leak results live in memory for this session only.
+ const health=require('./password-health.cjs').createPasswordHealth({read,fetch:fetch||globalThis.fetch});
+ return {...manager,healthSummary:()=>health.summary(),healthCheck:()=>health.check(),status,saveCurrent,offer,fill,exportCSV,toCSV,importCSV,importApplePasswords,findExport,accountsFor};
 }
 module.exports={createPasswords,captureScript,fillScript};

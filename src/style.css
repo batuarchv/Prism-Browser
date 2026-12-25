@@ -1520,3 +1520,40 @@ header>#fill-password,header>#protect,#address-form>kbd{display:none}
 /* 0.1 Beta: Experimental label (experimental-ui.js) */
 .experimental-badge{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:600;letter-spacing:.02em;color:var(--accent,#0a84ff);background:color-mix(in srgb,var(--accent,#0a84ff) 14%,transparent);}
 #experimental-card h3{margin:0;padding:12px 14px 4px;font-size:12px;font-weight:600;color:var(--muted,inherit);}
+/* 0.70 Reading List (reading-list-ui.js): shares the Archived row's look; two-line rows with site and reading time. */
+#reading-list{margin:6px 0 0}
+#reading-list+#archive{margin-top:0}
+#reading-list .archive-count{color:var(--accent);opacity:1;font-weight:600}
+#reading-list.open .archive-chevron{transform:rotate(90deg)}
+#reading-list.pulse .reading-toggle .icon:first-child{animation:reading-pop .5s var(--ease-out,ease)}
+@keyframes reading-pop{40%{transform:scale(1.3)}}
+@media (prefers-reduced-motion:reduce){#reading-list.pulse .reading-toggle .icon:first-child{animation:none}}
+.reading-item .tab-main{align-items:center}
+.reading-text{display:flex;flex-direction:column;min-width:0;flex:1}
+.reading-text .tab-title{line-height:1.25}
+.reading-meta{color:var(--muted);font-size:calc(10rem / 13);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reading-item[data-read=true] .tab-title{color:var(--muted)}
+.reading-item .reading-mark{opacity:0}
+.reading-item:hover .reading-mark,.reading-item:focus-within .reading-mark{opacity:1}
+.reading-empty{margin:4px 10px 6px;color:var(--muted);font-size:calc(11rem / 13)}
+.reading-read-bar{display:flex;justify-content:space-between;align-items:center;margin-top:2px}
+.reading-read-bar .archive-clear{margin:2px 0 0}
+/* 0.70 · Profiles, only in the space editor (spaces-ui.js): capsules for Main and each profile, New profile, a line on
+   what a profile keeps apart, and Rename / Delete profile for the chosen one. */
+:root #preferences #prefs-content [data-pane=spaces] .space-profiles{display:flex;flex-wrap:wrap;gap:6px;padding:0 4px}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile,:root #preferences #prefs-content [data-pane=spaces] .space-profile-new{display:flex;align-items:center;gap:5px;height:30px;max-width:100%;padding:0 13px!important;border-radius:15px!important;background:color-mix(in srgb,var(--ink) 5%,transparent)!important;color:var(--ink)!important;font-size:12px;font-weight:500}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile:hover,:root #preferences #prefs-content [data-pane=spaces] .space-profile-new:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 10%,transparent)!important}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile[aria-checked=true]{background:var(--chip)!important;color:var(--on-chip,#fff)!important;font-weight:600}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile-new{padding:0 12px 0 9px!important;color:var(--muted)!important}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile-new .icon{width:13px;height:13px;color:inherit}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile-new:disabled{opacity:.45}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile-input{width:130px;height:30px;padding:0 12px;border:0;border-radius:15px;background:color-mix(in srgb,var(--surface) 80%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--chip) 60%,transparent);color:var(--ink);font:inherit;font-size:12px;outline:none}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile-note{margin:1px 8px 0;color:var(--muted);font-size:11px;line-height:1.35}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile-tools{display:flex;align-items:center;gap:2px;padding:0 4px}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile-tools:empty{display:none}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile-action{height:26px;padding:0 9px!important;border-radius:13px!important;background:transparent!important;color:var(--accent)!important;font-size:12px}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile-action:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)!important}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile-action.danger{color:#c94848!important}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile-tools.confirm{justify-content:space-between;gap:10px;padding:6px 6px 6px 10px;border-radius:16px;background:color-mix(in srgb,#c94848 7%,transparent)}
+:root #preferences #prefs-content [data-pane=spaces] .space-profile-tools.confirm .space-cancel,:root #preferences #prefs-content [data-pane=spaces] .space-profile-tools.confirm .space-confirm-delete{height:30px;border-radius:15px!important}

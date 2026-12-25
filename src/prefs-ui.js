@@ -13,7 +13,7 @@
 
  const categories=[
   {id:'look',name:'Look',about:'Theme, colors, glass and light.',icon:'brush',tabs:[['appearance','Theme'],['design','Colors']]},
-  {id:'general',name:'General',about:'Language, address bar, start page and your data.',icon:'tune',tabs:[['general','General'],['downloads','Downloads'],['history','History'],['imports','Imports']]},
+  {id:'general',name:'General',about:'Language, address bar, start page and your data.',icon:'tune',tabs:[['general','General'],['keyboard','Keyboard'],['downloads','Downloads'],['history','History'],['imports','Imports']]},
   {id:'tabs',name:'Tabs',about:'How tabs sleep, open and share the window.',icon:'split',tabs:[['workspace','Tabs']]},
   {id:'privacy',name:'Privacy',about:'What sites can see, ask for and reach.',icon:'shield',tabs:[['blocking','Shield'],['permissions','Site permissions'],['private','Private network']]},
   {id:'passwords',name:'Passwords',about:'Logins, cards and contacts, kept on this Mac.',icon:'key',tabs:[['passwords','Passwords'],['autofill','AutoFill']]},
