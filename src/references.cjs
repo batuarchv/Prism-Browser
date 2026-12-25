@@ -128,7 +128,7 @@ function creditLine(ref,{language='en',format='text'}={}){const w=WORDS[language
  const lic=r.license?.name?link(r.license.name,r.license.url):'';
  let line;
  if(language==='tr')line=[title&&link(title,r.page),artist&&link(artist,r.artistUrl)].filter(Boolean).join(', ')+(site?(title||artist?', ':'')+link(site,!title?r.page:'')+' üzerinden':'');
- else line=[title?link(title,r.page):'',artist?((title?' ':'')+(w.by?w.by+' ':'')+link(artist,r.artistUrl)):'',site?((title||artist)?', ':'')+(w.via?w.via+' ':'')+link(site,!title?r.page:''):''].join('');
+ else line=[title?link(title,r.page):'',artist?(title?' '+(w.by?w.by+' ':''):'')+link(artist,r.artistUrl):'',site?((title||artist)?', ':'')+(w.via?w.via+' ':'')+link(site,!title?r.page:''):''].join('');
  if(!line.trim())line=link(w.untitled,r.page);
  return lic?line+' ('+lic+')':line;}
 // Short words for how a picture may be used, for the badge next to the licence.
@@ -140,7 +140,7 @@ function hsl([r,g,b]){r/=255;g/=255;b/=255;const max=Math.max(r,g,b),min=Math.mi
 // The colour family of a swatch, in words people search for.
 function colorFamily(hex){const rgb=rgbOf(hex);if(!rgb)return '';const [h,s,l]=hsl(rgb);
  if(l<.13)return 'black';if(l>.92&&s<.5)return 'white';if(s<.12)return 'gray';
- if(s<.35&&l>.6&&h>=20&&h<70)return 'beige';
+ if(l>.72&&s<.7&&h>=20&&h<70)return 'beige';
  if(h<15||h>=345)return l>.72?'pink':'red';if(h<40)return l<.38?'brown':'orange';if(h<68)return l<.35?'brown':'yellow';if(h<165)return 'green';if(h<195)return 'teal';if(h<255)return l<.3?'navy':'blue';if(h<290)return 'purple';return l<.45?'purple':'pink';}
 
 // ---- Search ---------------------------------------------------------------------------------------------------------
@@ -247,7 +247,7 @@ function createReferences({dir,thumb=()=>null,analyze=()=>{},onChange=()=>{}}={}
   let thumbName='';try{const t=kind.ext==='svg'?null:thumb(b);if(t&&t.length){thumbName=id+'-t.jpg';fs.writeFileSync(path.join(dir,thumbName),t);}}catch{}
   const ref=normalizeRef({...facts,id,file,thumb:thumbName,mime:kind.mime,width:kind.width,height:kind.height,bytes:b.length,sha,at:Date.now()});
   list.unshift(ref);if(list.length>LIMIT)for(const gone of list.splice(LIMIT))removeFiles(gone);save();try{analyze(ref,filePath(ref));}catch{}return {ref,existed:false};}
- function removeFiles(r){for(const f of [r.file,r.thumb].filter(Boolean))fs.rm(path.join(dir,f),{force:true},()=>{});if(features&&features[r.id]){delete features[r.id];}}
+ function removeFiles(r){for(const f of [r.file,r.thumb].filter(Boolean))try{fs.rmSync(path.join(dir,f),{force:true});}catch{}if(features&&features[r.id]){delete features[r.id];}}
  function get(id){return load().find(r=>r.id===id)||null;}
  // What people can edit by hand, plus what the analysers fill in.
  const EDITABLE=['title','artist','artistUrl','site','page','credit','tags','license','alt'],ANALYSIS=['labels','text','colors','fp','vision','width','height'];
