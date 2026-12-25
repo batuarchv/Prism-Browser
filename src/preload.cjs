@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('prism', {
   onState: fn => ipcRenderer.on('state', (_event, state) => fn(state)),
   onPanel: fn => ipcRenderer.on('open-panel', (_event, section) => fn(section)),
   onEdit: fn => ipcRenderer.on('edit-bookmark', (_event, entry) => fn(entry)),
+  onScrollPhase: fn => ipcRenderer.on('scroll-phase',(_event,code)=>fn(Number(code)||0)),
   onFocus: fn => ipcRenderer.on('focus-address', () => fn())
 });
 

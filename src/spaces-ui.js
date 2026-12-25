@@ -42,10 +42,16 @@
  const pane=el('section');pane.dataset.pane='spaces';pane.hidden=true;content.append(pane);
  const mac=/Mac/.test(navigator.platform),keyLabel=n=>(mac?'⌃':'Ctrl+')+n;
  let view='list',draft=null,nameTimer,colorTimer,pendingColor=false,shownName='',query='',listKey='';
+ // The sites open in each space, as small icons in its row (0.69; main.cjs space-sites, nothing about Private).
+ let sites=new Map(),sitesKey='';
+ function askSites(s){const k=JSON.stringify([s.spaceTabs,s.space,s.tabs.map(x=>x.url)]);if(k===sitesKey)return;sitesKey=k;act('space-sites').then(all=>{if(!Array.isArray(all))return;sites=new Map(all.map(x=>[x.id,x.icons]));for(const row of pane.querySelectorAll('.space-row[data-id]'))row.querySelector('.space-sites')?.replaceChildren(...siteIcons(row.dataset.id));}).catch(()=>{});}
+ const siteIcons=id=>(sites.get(id)||[]).map(src=>{const img=el('img');img.alt='';img.draggable=false;img.onerror=()=>img.remove();img.src=src;return img;});
  const tabCount=(s,id)=>s?.spaceTabs?.[id]||0;
  const tabsText=n=>n===0?t('No tabs'):n===1?t('1 tab'):t('{count} tabs').replace('{count}',String(n));
+ // The editor comes in from the right, the list back from the left.
+ function slide(dir){if(document.documentElement.dataset.motion==='reduced'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;pane.animate([{opacity:0,transform:`translateX(${dir*18}px)`},{opacity:1,transform:'none'}],{duration:220,easing:window.prismMotion?.snap||'ease-out'});}
  function heading(text){const h1=document.querySelector('.prefs-heading h1');if(h1)h1.textContent=text;}
- function fit(){requestAnimationFrame(()=>{const head=document.querySelector('.prefs-heading');act('panel-fit',(head?.offsetHeight||40)+pane.scrollHeight+24);});}
+ function fit(){requestAnimationFrame(()=>{const head=document.querySelector('.prefs-heading');act('panel-fit',(head?.offsetHeight||0)+pane.scrollHeight+14);});}
  const themeAccent=()=>getComputedStyle(document.documentElement).getPropertyValue('--prism-accent').trim()||'#507fad';
  const colorOf=sp=>(sp.id==='private'?sp.color:resolve(sp.color))||themeAccent();
  function chipFor(sp){const c=el('span','space-chip');c.append(glyph(sp.icon));const color=colorOf(sp);c.style.setProperty('--chip',color);c.style.setProperty('--on-chip',ink(color));return c;}
@@ -55,7 +61,7 @@
  // List: the user's spaces in order (drag, or ⌥↑/⌥↓, to reorder), then Private, then New space. The first nine have
  // ⌃1…⌃9 (also 1…9 while this is open). With more than six spaces a search field filters them; Enter opens the first.
  let rows,search,empty,priv,add;
- function renderList(){view='list';draft=null;heading(t('Spaces'));listKey='';pane.style.removeProperty('--chip');pane.style.removeProperty('--on-chip');
+ function renderList(){view='list';draft=null;heading(t('Spaces'));listKey=sitesKey='';pane.style.removeProperty('--chip');pane.style.removeProperty('--on-chip');
   search=el('input','space-search');search.type='search';search.id='space-search';search.placeholder=t('Find a space');search.setAttribute('aria-label',t('Find a space'));search.spellcheck=false;search.value=query;
   const searchBox=el('label','space-search-box');searchBox.append(icon('search'),search);
   search.oninput=()=>{query=search.value;filter();};
@@ -66,13 +72,14 @@
   add=el('button','space-new');add.type='button';add.append(el('span','space-new-chip'),el('span','space-label',t('New space')));add.firstChild.append(icon('plus'));add.onclick=()=>renderEditor(null);
   const foot=el('div','space-foot');foot.append(add);
   pane.replaceChildren(searchBox,rows,empty,priv,foot);
-  updateList(state,true);}
+  updateList(state,true);
+  // The list opens on the current space, ready for the arrow keys.
+  requestAnimationFrame(()=>{if(view==='list'&&!pane.contains(document.activeElement))pane.querySelector('.space-row.current .space-pick')?.focus({focusVisible:false,preventScroll:true});});}
  function rowFor(sp,s,index){const isPrivate=sp.id==='private',current=sp.id===s.space,row=el('div','space-row'+(current?' current':'')+(isPrivate?' space-private':''));row.dataset.id=sp.id;row.setAttribute('role','listitem');
   row.style.setProperty('--row',colorOf(sp));
   const pick=el('button','space-pick');pick.type='button';pick.dataset.id=sp.id;if(current)pick.setAttribute('aria-current','true');
-  const text=el('span','space-text');text.append(el('span','space-label',t(sp.name)),el('span','space-meta',tabsText(tabCount(s,sp.id))));
-  pick.append(chipFor(sp),text);pick.onclick=()=>choose(sp.id);
-  if(current){const check=icon('check');check.classList.add('space-check');pick.append(check);}
+  const n=tabCount(s,sp.id),marks=el('span','space-sites'),count=el('span','space-meta',n?String(n):'');marks.append(...siteIcons(sp.id));for(const e of [marks,count])e.setAttribute('aria-hidden','true');
+  pick.setAttribute('aria-label',t(sp.name)+', '+tabsText(n));pick.append(chipFor(sp),el('span','space-label',t(sp.name)),marks,count);pick.onclick=()=>choose(sp.id);
   row.append(pick);
   if(!isPrivate){
    const tail=el('span','space-tail');if(index<9){const k=el('kbd','space-key',keyLabel(index+1));k.setAttribute('aria-hidden','true');tail.append(k);pick.setAttribute('aria-keyshortcuts',(mac?'Control+':'Control+')+(index+1));}
@@ -89,7 +96,7 @@
   priv.replaceWith(priv=rowFor(PRIVATE,s,-1));
   add.disabled=list.length>=MAX;add.title=list.length>=MAX?t('You can have up to 40 spaces.'):'';
   search.parentElement.hidden=list.length<=6;if(search.parentElement.hidden&&query){query=search.value='';}
-  filter(false);
+  filter(false);askSites(s);
   if(focused){const row=pane.querySelector(`.space-row[data-id="${CSS.escape(focused)}"]`);(focusEdit?row?.querySelector('.space-edit'):row?.querySelector('.space-pick'))?.focus({preventScroll:false});}
   fit();}
  function filter(refit=true){const q=query.trim().toLocaleLowerCase();let shown=0;
@@ -122,7 +129,8 @@
   draft=existing?{...existing}:{id:null,name:'',icon:PrismSpaceIcons.names.find(n=>!used.has(n))||'star',color:''};
   heading(existing?t('Customize space'):t('New space'));
   const save=patch=>{Object.assign(draft,patch);if(draft.id)act('space-update',{id:draft.id,...patch});};
-  const back=el('button','space-back');back.type='button';back.append(icon('back'),el('span',null,t('Spaces')));back.onclick=()=>leave();
+  const back=el('button','space-back');back.type='button';back.append(icon('back'));back.title=t('Spaces');back.setAttribute('aria-label',t('Spaces'));back.onclick=()=>leave();
+  const bar=el('div','space-bar');bar.append(back,el('h2',null,existing?t('Customize space'):t('New space')));
   const name=el('input','space-name-input');name.id='space-name';name.maxLength=32;name.spellcheck=false;name.value=shownName=existing?t(existing.name):'';name.placeholder=existing?t('Space name'):nextName(spacesOf(s));name.setAttribute('aria-label',t('Space name'));name.setAttribute('translate','no');
   const preview=el('span','space-preview');
   const hero=el('div','space-hero');hero.append(preview,name);
@@ -141,7 +149,7 @@
   icons.append(...iconButtons);
   // Colours: the theme's accent, the six theme presets, then any colour (the same picker as Design studio) or a hex code.
   const swatches=el('div','space-colors');swatches.setAttribute('role','radiogroup');swatches.setAttribute('aria-label',t('Color'));
-  const options=[{value:'',label:t('Theme')},...prismPresets.map(p=>({value:'preset:'+p.name,label:p.name}))];
+  const options=[{value:'',label:t('Theme')},...prismPresets.slice(0,6).map(p=>({value:'preset:'+p.name,label:p.name}))];
   const swatchButtons=options.map(o=>{const b=el('button','space-swatch'+(o.value?'':' theme'));b.type='button';b.setAttribute('role','radio');b.title=o.label;b.setAttribute('aria-label',o.label);b.dataset.value=o.value;
    b.style.setProperty('--swatch',o.value?resolve(o.value):themeAccent());b.onclick=()=>{clearTimeout(colorTimer);pendingColor=false;save({color:o.value});markColor();};return b;});
   const custom=el('label','space-swatch custom');custom.title=t('Custom color');const picker=el('input');picker.type='color';picker.id='space-custom-color';picker.setAttribute('aria-label',t('Custom color'));custom.append(picker);
@@ -177,10 +185,11 @@
   async function done(){if(draft.id){flushName();flushColor();act('close-tool');return;}
    if(busy)return;busy=true;try{const r=await act('space-add',{name:name.value,icon:draft.icon,color:draft.color});if(r&&!r.error){view='list';act('close-tool');}}finally{busy=false;}}
   // Back (or Esc) returns to the list, keeping what was changed; a new space is only made by Create space.
-  function leave(){flushName();flushColor();renderList();}
+  function leave(){flushName();flushColor();renderList();slide(-1);}
+  slide(1);
   pane.onkeydown=event=>{if(view!=='edit'||event.key!=='Escape')return;event.preventDefault();event.stopPropagation();if(foot.classList.contains('confirm'))foot.querySelector('.space-cancel').click();else leave();};
   const section=(title,...children)=>{const s=el('div','space-section');s.append(el('h3',null,title),...children);return s;};
-  pane.replaceChildren(back,hero,section(t('Icon'),icons),section(t('Color'),swatches,hexBox),foot);
+  pane.replaceChildren(bar,hero,section(t('Icon'),icons),section(t('Color'),swatches,hexBox),foot);
   pane.style.setProperty('--on-accent',ink(getComputedStyle(document.documentElement).getPropertyValue('--accent')));
   footer();markIcon();markColor();fit();requestAnimationFrame(()=>{name.focus();if(existing)name.select();});
   editorFlush=()=>{flushName();flushColor();};}

@@ -123,7 +123,7 @@ function createSpectrum({load=()=>null,save=()=>{},now=Date.now}={}){
  function view(options={}){const t=now();roll(t);const scope=options.space||'',segments=segmentsNow(t,scope),list=chaptersOf(segments),key=scope+'#'+chapterKey(list),saved=insights.get(scope),fresh=saved&&saved.key===key;
   // Titles from an older chapter list still fit the chapters that have not changed since.
   const titles=saved?saved.titles:[];
-  return {day:data.day,now:t,segments:segments.map(({from,to,host})=>({from,to,host})),moments:data.moments.map(m=>({at:m.at,count:m.tabs.length})),
+  return {day:data.day,now:t,segments:segments.map(({from,to,host})=>({from,to,host,kind:kindOf(host)})),moments:data.moments.map(m=>({at:m.at,count:m.tabs.length})),
    chapters:list.map((c,i)=>({from:c.from,to:c.to,active:c.active,kind:c.kind,sites:c.sites,title:titles[i]||''})),summary:fresh?saved.summary:'',space:scope,insightsKey:key,insightsFresh:!!fresh,
    active:list.reduce((n,c)=>n+c.active,0),usual:options.usual===false?[]:usual(options),...glance(segments,scope,t)};}
  // 0.49: the day at a glance, your usual day by now, a few notes and the week.

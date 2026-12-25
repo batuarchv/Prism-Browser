@@ -33,5 +33,5 @@
   for(const d of s.downloads)if(d.state==='completed'&&previous.has(d.id)&&previous.get(d.id)!=='completed'&&!document.documentElement.dataset.panel)unseen.add(d.id);
   for(const id of unseen)if(!next.has(id))unseen.delete(id);
   const finished=s.downloads.some(d=>d.state==='completed'&&previous.get(d.id)&&previous.get(d.id)!=='completed');previous=next;draw(s);
-  if(finished&&!(s.settings.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches))button.animate([{transform:'scale(1)'},{transform:'scale(1.16)'},{transform:'scale(1)'}],{duration:320,easing:'cubic-bezier(.3,1.5,.5,1)'});});
+  if(finished)window.prismRimSweep?.(button);if(finished&&!(s.settings.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches))button.animate([{transform:'scale(1)'},{transform:'scale(1.16)'},{transform:'scale(1)'}],{duration:320,easing:'cubic-bezier(.3,1.5,.5,1)'});});
 })();

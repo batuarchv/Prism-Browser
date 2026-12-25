@@ -56,6 +56,9 @@ exports.run=async({app,win,action,snapshot,toolWindows,tabs})=>{
   assert.equal(await js("document.activeElement.closest('.space-row')?.dataset.id"),'personal','focus stays on the moved space');
   const items=menuItems().filter(i=>i.accelerator);assert.deepEqual(items.map(i=>[i.label,i.accelerator]),[['Office','Control+1'],['Personal','Control+2'],['Design','Control+3']]);
   check('⌥↓ reorders, focus follows, Spaces menu gets ⌃1…⌃3');
+  // 0.69: rows fill the popover; site icons never tell anything about Private, and nothing is told while in Private.
+  assert(await js("[...document.querySelectorAll('.space-row')].every(r=>r.getBoundingClientRect().width===r.parentElement.clientWidth)"),'rows are as wide as the popover');
+  const sites=await action('space-sites');assert(sites.length===3&&sites.every(x=>x.id!=='private'&&Array.isArray(x.icons)&&x.icons.length<=3));check('rows fill the popover, no site icons for Private');
   // Arrow keys move between rows.
   await key('ArrowUp');assert.equal(await js("document.activeElement.closest('.space-row')?.dataset.id"),'work');check('arrow keys move between spaces');
   // Up to 40: search appears after 6, New space turns off at 40, the 41st is refused.

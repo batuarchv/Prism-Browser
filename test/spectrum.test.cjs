@@ -6,7 +6,9 @@ test('segments follow the page in front, merge, skip blips and stop while away',
  s.presence('https://figma.com/','personal');c.go(5000);s.presence('https://github.com/','personal');c.go(60000);
  s.focus(false,'','personal');c.go(30*60000);s.focus(true,'https://news.ycombinator.com/','personal');c.go(2*60000);
  s.presence('https://secret.test/','private');c.go(60000);
- const v=s.view();assert.deepEqual(v.segments.map(x=>x.host),['github.com','news.ycombinator.com']);assert.equal(v.segments[0].to-v.segments[0].from,16*60000+5000);});
+ const v=s.view();assert.deepEqual(v.segments.map(x=>x.host),['github.com','news.ycombinator.com']);assert.equal(v.segments[0].to-v.segments[0].from,16*60000+5000);
+ // 0.69: each segment names its kind, so the band can light it in that kind's hue.
+ assert.deepEqual(v.segments.map(x=>x.kind),['code','news']);});
 test('moments keep the open tabs once per change, never Private, and restore by time',()=>{
  const c=clock(new Date(2026,9,24,9).getTime()),s=createSpectrum({now:c.now});
  const tab=(url,space='personal')=>({url,title:url,space});

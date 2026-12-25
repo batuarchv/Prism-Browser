@@ -64,7 +64,6 @@
 // Switching profiles (spaces) slides the sidebar. From the switcher or the logo it swipes like the welcome guide: a
 // space further down comes in from the left moving right, an earlier one from the right, and the glass logo in the
 // corner turns 60° in 3D (back the other way for an earlier space). Without WebGL the flat logo flips once instead.
-// After a trackpad swipe (below) the new space carries on in the direction of the fingers instead.
 (()=>{if(new URLSearchParams(location.search).has('tool'))return;let current=null;
  window.prism.onState(s=>{if(current===null){current=s.space;return;}if(s.space===current)return;
   const order=[...($('space-picker')?.options||[])].map(o=>o.value),swiped=window.prismSpaceSwipe;window.prismSpaceSwipe=null;
@@ -72,40 +71,9 @@
   const reduced=document.documentElement.dataset.motion==='reduced'||matchMedia('(prefers-reduced-motion: reduce)').matches;
   const list=document.querySelector('#sidebar .sidebar-scroll'),logo=document.querySelector('.space-switcher .space-logo');
   for(const a of list?.getAnimations()||[])a.cancel();
-  if(swiped&&list&&!reduced)list.animate([{opacity:.4,transform:`translateX(${-dir*swiped.width}px)`},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});
-  else list?.animate(reduced?[{opacity:0},{opacity:1}]:[{opacity:0,transform:`translateX(${-dir*40}px)`},{opacity:1,transform:'none'}],{duration:reduced?160:320,easing:'cubic-bezier(.2,.9,.3,1.06)'});
-  if(window.prismSpaceLogo&&logo?.dataset.glass){window.prismSpaceLogo.turn(dir*Math.PI/3);return;}
+  // After a trackpad swipe the new space's tabs are already sliding in beside the old ones (space-swipe.js).
+  if(!swiped)list?.animate(reduced?[{opacity:0},{opacity:1}]:[{opacity:0,transform:`translateX(${-dir*40}px)`},{opacity:1,transform:'none'}],{duration:reduced?160:440,easing:reduced?'ease-out':(window.prismMotion?.lens||'ease-out')});
+  if(window.prismSpaceLogo?.turn(dir))return;
   logo?.animate(reduced?[{opacity:.4},{opacity:1}]:[{transform:'perspective(200px) rotateY(0) scale(1)'},{transform:`perspective(200px) rotateY(${dir*180}deg) scale(.86)`,offset:.5},{transform:`perspective(200px) rotateY(${dir*360}deg) scale(1)`}],{duration:reduced?160:420,easing:'cubic-bezier(.3,.7,.2,1)'});
  });
-})();
-// Two-finger swipe on the sidebar switches spaces like swiping between desktops on macOS: the tab list follows the
-// fingers 1:1 (with a rubber band past the first and last space); on release a long enough swipe or a flick slides on
-// to the neighbouring space (fingers left: the next one in the switcher, fingers right: the previous one), otherwise
-// it springs back. Vertical scrolling of the tab list is left alone; Trackpad gestures in Settings turns it off.
-// 0.39.3: a committed swipe switches at once instead of after the slide-out animation, which a busy or covered window
-// can pause or cancel (the space then never changed); the list is drawn once per frame and follows the fingers with
-// natural scrolling on or off.
-(()=>{if(new URLSearchParams(location.search).has('tool'))return;const side=document.getElementById('sidebar');if(!side)return;
- let state=null,list=null,width=260,pending=null,frame=0,offsetNow=0;window.prism.onState(s=>{state=s;if(pending&&s.space===pending.id)pending=null;});
- const here=()=>pending&&performance.now()-pending.at<1500?pending.id:state.space;
- const order=()=>[...$('space-picker').options].map(o=>o.value),neighbour=offset=>{const o=order();return o[o.indexOf(here())+(offset<0?1:-1)];};
- const reduced=()=>document.documentElement.dataset.motion==='reduced'||matchMedia('(prefers-reduced-motion: reduce)').matches;
- const place=offset=>{if(!list)return;const x=neighbour(offset)?offset:Math.sign(offset)*Math.pow(Math.abs(offset),.7)*1.6;list.style.transform=x?`translateX(${x}px)`:'';list.style.opacity=String(1-Math.min(.55,Math.abs(x)/width*.8));};
- const draw=offset=>{offsetNow=offset;if(!frame)frame=requestAnimationFrame(()=>{frame=0;place(offsetNow);});};
- const swipe=PrismSwipe.createSwipe({threshold:70,
-  accept:()=>!!state?.settings.trackpadGestures,
-  start:()=>{list=document.querySelector('#sidebar .sidebar-scroll');width=side.clientWidth||260;for(const a of list?.getAnimations()||[])a.cancel();},
-  move:offset=>{if(!reduced())draw(offset);},
-  end:(dir,offset)=>{if(frame){cancelAnimationFrame(frame);frame=0;}if(list&&!reduced())place(offset);const next=dir?neighbour(offset):null,el=list;list=null;
-   if(next){window.prismSpaceSwipe={dir:Math.sign(offset),width:width*.6}; // the new space comes in from the side the fingers left
-    pending={id:next,at:performance.now()};act('space',next);
-    if(!el||reduced()){if(el){el.style.transform='';el.style.opacity='';}return;}
-    // Slide on while the new space loads; its arrival (above) cancels this and slides the new list in.
-    const from=el.style.transform||'translateX(0)',fromOpacity=el.style.opacity||'1';el.style.transform='';el.style.opacity='';
-    const out=el.animate([{transform:from,opacity:fromOpacity},{transform:`translateX(${Math.sign(offset)*width*.6}px)`,opacity:.2}],{duration:110,easing:'ease-in',fill:'forwards'});
-    setTimeout(()=>{if(out.playState!=='idle')out.cancel();},700);return;}
-   if(!el)return;const from=el.style.transform||'translateX(0)',fromOpacity=el.style.opacity||'1';el.style.transform='';el.style.opacity='';
-   if(from!=='translateX(0)'&&!reduced())el.animate([{transform:from,opacity:fromOpacity},{transform:'none',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.9,.3,1.1)'});}});
- side.addEventListener('wheel',event=>{if(event.ctrlKey||event.target.closest('input,textarea,select,[contenteditable]'))return;
-  const natural=state?.naturalScroll!==false;if(swipe.feed({deltaX:natural?event.deltaX:-event.deltaX,deltaY:event.deltaY,timeStamp:event.timeStamp})==='track')event.preventDefault();},{passive:false});
 })();

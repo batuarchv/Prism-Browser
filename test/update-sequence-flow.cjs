@@ -1,5 +1,5 @@
 // 0.26 update sequence in the running app: the sidebar download ring, "Restart to Update", What's New after an
-// update, and the glass sidebar logo. Uses the smoke profile and an update override; no feed is contacted.
+// update, and the sidebar logo (0.67: the 3D render). Uses the smoke profile and an update override; no feed is contacted.
 const assert=require('node:assert/strict');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function eventually(check,message){const deadline=Date.now()+5000;while(!await check()){if(Date.now()>deadline)throw Error(message);await delay(100);}}
@@ -20,11 +20,8 @@ exports.run=async({win,settings,showWhatsNew,whatsNewWindow,checkWhatsNew,setUpd
  await eventually(()=>{const w=whatsNewWindow();return w&&!w.webContents.isLoading()&&w.isVisible();},'What’s New window opened');
  const view=await whatsNewWindow().webContents.executeJavaScript(`({items:document.querySelectorAll('#wn-items li').length,title:document.getElementById('wn-title').textContent,version:document.getElementById('wn-version').textContent})`);
  assert.ok(view.items>0,'release items listed');assert.ok(view.title.length>0);assert.match(view.version,/^Prism \d+\.\d+\.\d+/);
- // The rendered glass turns in on a canvas (unless the system asks for reduced motion, which keeps the still image).
- if(!require('electron').systemPreferences.getAnimationSettings().prefersReducedMotion)
-  await eventually(()=>whatsNewWindow().webContents.executeJavaScript(`!!document.querySelector('canvas.glass-logo')&&document.getElementById('wn-mark').classList.contains('glass-fallback')&&PrismGlass.active.size>0`),'glass logo frames drawn');
- // The live logo's frame rate while it turns (the window may be in the background, which can throttle it).
- await delay(2200);const fps=await whatsNewWindow().webContents.executeJavaScript(`[...PrismGlass.active][0]?.stats().fps??0`);console.log('glass logo fps',fps);
+ // 0.67: What's New shows the 3D logo render (no live WebGL copy any more); it must have loaded.
+ await eventually(()=>whatsNewWindow().webContents.executeJavaScript(`(()=>{const m=document.getElementById('wn-mark');return /prism-glass/.test(m.currentSrc||m.src)&&m.complete&&m.naturalWidth>0;})()`),'3D logo shown');
  const dir=require('node:path').resolve(__dirname,'../reports/'+require('../package.json').version);require('node:fs').mkdirSync(dir,{recursive:true});
  require('node:fs').writeFileSync(require('node:path').join(dir,'whats-new.png'),(await whatsNewWindow().webContents.capturePage()).toPNG());
  whatsNewWindow().close();await eventually(()=>!whatsNewWindow(),'What’s New closed');

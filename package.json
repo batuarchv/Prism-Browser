@@ -1,8 +1,8 @@
 {
   "name": "prism-browser",
   "productName": "Prism",
-  "version": "0.64.0",
-  "description": "A liquid-glass Chromium browser with sleeping tabs, for macOS and Windows",
+  "version": "0.69.5",
+  "description": "A liquid-glass Chromium browser with sleeping tabs",
   "main": "src/main.cjs",
   "scripts": {
     "start": "electron .",

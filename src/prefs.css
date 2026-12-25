@@ -1,0 +1,138 @@
+/* Settings, second generation (0.68, prefs-ui.js). Only the full Settings page ([data-mode=settings]); popovers that
+   share its markup keep style.css. The page is one sheet of glass: a quiet list on the left with a lens on the current
+   place, a large title, and white cards. Colour comes from the accent only. */
+:root #preferences[data-mode=settings]{--set-card:color-mix(in srgb,var(--raised) 74%,transparent);--set-line:color-mix(in srgb,var(--ink) 7%,transparent);--set-lens:color-mix(in srgb,var(--raised) 92%,transparent);--set-shadow:0 .5px 0 rgb(255 255 255/.7) inset,0 0 0 .5px color-mix(in srgb,var(--ink) 7%,transparent),0 1px 2px rgb(20 25 45/.05),0 6px 18px -10px rgb(20 25 45/.16);
+ background-image:radial-gradient(90% 60% at 100% 0,color-mix(in srgb,var(--accent) 11%,transparent),transparent 70%),radial-gradient(60% 50% at 0 100%,color-mix(in srgb,var(--accent) 7%,transparent),transparent 72%)!important}
+:root[data-theme=dark] #preferences[data-mode=settings]{--set-card:color-mix(in srgb,#fff 5.5%,transparent);--set-line:color-mix(in srgb,#fff 7.5%,transparent);--set-lens:color-mix(in srgb,#fff 13%,transparent);--set-shadow:0 .5px 0 rgb(255 255 255/.09) inset,0 0 0 .5px rgb(255 255 255/.05),0 8px 20px -12px rgb(0 0 0/.5)}
+:root[data-contrast=high] #preferences[data-mode=settings]{background-image:none!important;--set-card:var(--raised);--set-line:var(--line)}
+
+/* Frame: the title bar floats over both columns, so the list and the page run the full height. */
+:root #preferences[data-mode=settings] .prefs-heading{position:absolute;z-index:4;inset:0 0 auto;min-height:48px;height:48px;padding:0 12px 0 18px;border:0;background:none;pointer-events:none}
+:root #preferences[data-mode=settings] .prefs-heading>*{pointer-events:auto}
+:root #preferences[data-mode=settings] .prefs-heading h1{display:flex;align-items:center;gap:0;font-size:14px;font-weight:650;letter-spacing:-.01em}
+:root #preferences[data-mode=settings] .prefs-heading .settings-logo{width:24px;height:24px;margin-right:-1px}
+:root #preferences[data-mode=settings] .prefs-heading>button{width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--surface) 78%,transparent);box-shadow:0 0 0 .5px var(--set-line)}
+:root #preferences[data-mode=settings] .prefs-heading>button:hover{background:color-mix(in srgb,var(--ink) 11%,transparent)}
+:root #preferences[data-mode=settings] .prefs-layout{grid-template-columns:216px minmax(0,1fr)}
+:root #preferences[data-mode=settings] .prefs-footer{position:absolute;z-index:3;left:0;bottom:0;width:216px;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;padding:8px 20px 14px;border:0;background:none;font-size:10.5px;line-height:1.35;color:color-mix(in srgb,var(--muted) 82%,transparent)}
+
+/* List */
+:root #preferences[data-mode=settings] #prefs-nav,:root[data-tool][data-glass] #preferences[data-mode=settings] #prefs-nav{width:auto;padding:52px 12px 52px;background:color-mix(in srgb,var(--ink) 2.5%,transparent);border-right:.5px solid var(--set-line)}
+#prefs-nav[data-cats] .prefs-nav-group,#prefs-nav[data-cats]>button[data-section]{display:none!important}
+:root #preferences[data-mode=settings] #prefs-nav .prefs-search{height:32px;margin:0 0 12px;border-radius:10px;background:color-mix(in srgb,var(--ink) 5.5%,transparent);box-shadow:none}
+:root #preferences[data-mode=settings] #prefs-nav .prefs-search:focus-within{background:var(--raised);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+.prefs-cats{display:none}
+#preferences[data-mode=settings] .prefs-cats{position:relative;display:flex;flex-direction:column;gap:1px}
+:root #preferences #prefs-nav .prefs-cats button{position:relative;display:flex;align-items:center;gap:10px;width:100%;height:33px;min-height:33px;margin:0;padding:0 10px;border:0;border-radius:10px;background:none;box-shadow:none;color:var(--ink);font-size:13px;font-weight:450;text-align:left;cursor:default;transition:opacity 140ms ease-out}
+:root #preferences #prefs-nav .prefs-cats button svg{width:17px;height:17px;flex:none;color:var(--muted);transition:color 140ms ease-out}
+:root #preferences #prefs-nav .prefs-cats button:not([aria-current=page]):hover{background:color-mix(in srgb,var(--ink) 4.5%,transparent)}
+:root #preferences #prefs-nav .prefs-cats button[aria-current=page]{font-weight:600}
+:root #preferences #prefs-nav .prefs-cats button[aria-current=page] svg{color:var(--accent)}
+:root #preferences #prefs-nav .prefs-cats button:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:-2px}
+:root #preferences #prefs-nav .prefs-cats button.no-hit{opacity:.32}
+:root #preferences #prefs-nav .prefs-cats .prefs-me{height:48px;min-height:48px;margin-bottom:10px;padding:0 9px;border-radius:13px}
+.prefs-me>span:last-child{display:grid;min-width:0}.prefs-me strong{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prefs-me small{font-size:11px;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prefs-avatar{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;color:#fff;font-size:14px;font-weight:650;background:radial-gradient(120% 120% at 25% 15%,color-mix(in srgb,var(--accent) 55%,#fff),var(--accent) 62%);box-shadow:inset 0 .5px 0 rgb(255 255 255/.6),0 1px 3px color-mix(in srgb,var(--accent) 40%,transparent)}
+:root #preferences #prefs-nav .prefs-cats .prefs-avatar svg{color:#fff!important}
+:is(.prefs-lens,.segment-lens){position:absolute;left:0;top:0;pointer-events:none;border-radius:10px;background:var(--set-lens);box-shadow:var(--set-shadow)}
+.segment-lens{border-radius:8px}
+
+/* Page */
+:root #preferences[data-mode=settings] #prefs-content{padding:0 32px 44px;scrollbar-gutter:stable;scroll-padding-top:56px}
+:root #preferences[data-mode=settings] #prefs-content>*{max-width:640px;margin-inline:auto}
+:root #preferences[data-mode=settings] #prefs-content[data-searching=true]{padding-top:34px}
+#preferences:not([data-mode=settings]) :is(.prefs-top,.prefs-tabs),#prefs-content[data-searching=true]>:is(.prefs-top,.prefs-tabs){display:none!important}
+.prefs-top{padding:42px 2px 0}
+:root #preferences #prefs-content .prefs-top h2{margin:0;font-size:26px;font-weight:700;letter-spacing:-.022em;line-height:1.15;color:var(--ink)}
+:root #preferences #prefs-content .prefs-top p{margin:3px 0 16px;font-size:13px;line-height:1.4;color:var(--muted)}
+#preferences .segmented{flex:none;width:max-content;min-width:0;margin-left:auto}
+.segmented{position:relative;display:inline-flex;gap:1px;padding:2.5px;border-radius:10.5px;background:color-mix(in srgb,var(--ink) 6.5%,transparent)}
+:root #preferences[data-mode=settings] #prefs-content .segmented button{position:relative;height:25px;min-height:25px;margin:0;padding:0 12px;border:0;border-radius:8px;background:none!important;box-shadow:none;color:var(--muted);font-size:12px;font-weight:500;white-space:nowrap;transition:color 120ms ease-out}
+:root #preferences[data-mode=settings] #prefs-content .segmented button:is(:hover,[aria-checked=true],[aria-selected=true]){color:var(--ink)}
+:root #preferences[data-mode=settings] #prefs-content .segmented button:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:-1px}
+:root #preferences[data-mode=settings] #prefs-content .prefs-tabs{position:sticky;z-index:5;top:10px;display:flex;width:max-content;max-width:100%;margin:0 auto 18px;margin-left:max(0px,calc(50% - 320px));background:color-mix(in srgb,var(--ink) 6.5%,color-mix(in srgb,var(--surface) 84%,transparent));-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
+:root #preferences[data-mode=settings] #prefs-content .prefs-tabs[hidden]{display:none}
+:root #preferences[data-mode=settings] #prefs-content .prefs-tabs button{height:28px;padding:0 15px;font-size:12.5px}
+.segmented-source{display:none!important}
+
+:root #preferences[data-mode=settings] #prefs-content .pane-hero{display:none}
+:root #preferences[data-mode=settings] #prefs-content section[data-pane]>:is(h2.pane-subtitle,h3),:root #preferences[data-mode=settings] #prefs-content section[data-pane] h3{margin:24px 2px 8px 4px;font-size:13px;font-weight:650;letter-spacing:-.005em;color:var(--ink)}
+:root #preferences[data-mode=settings] #prefs-content section[data-pane]>:is(h2.pane-subtitle,h3):is(:first-child,.pane-hero:first-child+*){margin-top:0}
+:root #preferences[data-mode=settings] #prefs-content :is(.settings-group,.settings-card,details:not(.setting-row),.info-card,.privacy-report),:root[data-tool][data-glass] #preferences[data-mode=settings] #prefs-content .settings-group{border:0;border-radius:14px;background:var(--set-card);box-shadow:var(--set-shadow)}
+:root #preferences[data-mode=settings] #prefs-content .setting-row{min-height:46px;padding:8px 16px}
+:root #preferences[data-mode=settings] #prefs-content :is(.settings-group,.settings-card)>.setting-row+.setting-row::before{content:'';position:absolute;top:0;left:16px;right:16px;height:.5px;background:var(--set-line)}
+:root #preferences[data-mode=settings] #prefs-content .glass-slider{display:grid;gap:3px;width:230px;flex-shrink:0}
+:root #preferences[data-mode=settings] #prefs-content .glass-setting{padding-block:10px}
+.range-ends{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted)}
+
+/* Look: mode cards */
+.mode-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:22px}
+:root #preferences[data-mode=settings] #prefs-content .mode-card{display:block;height:auto;min-height:0;margin:0;padding:0;border:0;border-radius:16px;background:none;box-shadow:none;text-align:center;color:var(--muted)}
+.mode-card strong{display:block;margin-top:9px;font-size:12px;font-weight:500}
+.mode-card[aria-checked=true] strong{font-weight:650;color:var(--ink)}
+.mode-picture{position:relative;display:block;aspect-ratio:16/10.4;border-radius:14px;overflow:hidden;box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 14%,transparent),0 8px 20px -12px rgb(20 25 45/.35);transition:box-shadow 140ms ease-out}
+.mode-card:hover .mode-picture{box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 24%,transparent),0 10px 24px -12px rgb(20 25 45/.45)}
+.mode-card[aria-checked=true] .mode-picture{box-shadow:0 0 0 2px var(--surface),0 0 0 4.5px var(--accent)}
+.mode-card:focus-visible{outline:0!important}.mode-card:focus-visible .mode-picture{box-shadow:0 0 0 2px var(--surface),0 0 0 5px color-mix(in srgb,var(--accent) 60%,transparent)}
+.mini-window{--w-veil:color-mix(in srgb,#fbfbfe 58%,var(--w-sidebar));--w-raise:#ffffffc9;--w-dim:rgb(30 34 48/.16);--w-pl:calc(var(--page-light-level,.6)*78%);position:absolute;inset:0;display:flex;padding:5px;gap:0;box-sizing:border-box;
+ background:color-mix(in srgb,var(--w-veil) clamp(14%,calc(20% + var(--glass-opacity)*42% + var(--glass-tint)*48% - 15%),94%),transparent),radial-gradient(70% 90% at 8% 6%,#a9a0ff,transparent 65%),radial-gradient(60% 80% at 96% 96%,#ffb091,transparent 60%),radial-gradient(70% 70% at 20% 100%,#7fdcef,transparent 65%),#dfe4fa}
+.mini-window[data-tone=light]{background:linear-gradient(color-mix(in srgb,var(--w-veil) clamp(14%,calc(5% + var(--glass-opacity)*42% + var(--glass-tint)*48%),94%),transparent) 0 0),radial-gradient(70% 90% at 8% 6%,#a9a0ff,transparent 65%),radial-gradient(60% 80% at 96% 96%,#ffb091,transparent 60%),radial-gradient(70% 70% at 20% 100%,#7fdcef,transparent 65%),#dfe4fa}
+.mini-window[data-tone=dark]{--w-veil:color-mix(in srgb,#14161c 45%,var(--w-sidebar));--w-raise:#ffffff24;--w-dim:rgb(255 255 255/.17);
+ background:linear-gradient(color-mix(in srgb,var(--w-veil) clamp(14%,calc(5% + var(--glass-opacity)*42% + var(--glass-tint)*48%),94%),transparent) 0 0),radial-gradient(70% 90% at 8% 6%,#4a37b8,transparent 65%),radial-gradient(60% 80% at 96% 96%,#a8446a,transparent 60%),radial-gradient(70% 70% at 20% 100%,#126f8c,transparent 65%),#12142c}
+.mode-cards[data-solid=true] .mini-window{background:var(--w-sidebar)}
+.mini-window+.mini-window{clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%)}
+.mini-side{position:relative;display:flex;flex-direction:column;gap:4px;width:36%;padding:6px 6px 0 4px;box-sizing:border-box}
+.mini-side::before{content:'';position:absolute;inset:-5px 0 -5px -5px;background:radial-gradient(130% 62% at 0 40%,color-mix(in srgb,#ff7a45 var(--w-pl),transparent),transparent 72%);opacity:.8}
+.mini-side>*{position:relative}.mini-side img{width:14px;height:14px;margin:0 0 -1px 1px}
+.mini-side i,.mini-page i{display:block;border-radius:3px}
+.mini-ray{width:40%;height:9px;margin:-13px 0 4px 13px;border-radius:3.5px;border:1px solid;border-color:var(--w-accent) var(--w-dim) var(--w-accent) var(--w-accent);box-shadow:0 0 4px var(--w-dim)}
+.mini-field{height:9px;border-radius:4.5px!important;background:var(--w-raise);margin-bottom:2px}
+.mini-row{height:8px;position:relative;border-radius:3px}
+.mini-row::before{content:'';position:absolute;left:3px;top:2px;width:4px;height:4px;border-radius:1.5px;background:var(--w-dim)}
+.mini-row::after{content:'';position:absolute;left:10px;top:3px;width:58%;height:2px;border-radius:1px;background:var(--w-dim)}.mini-row.short::after{width:36%}
+.mini-row.on{height:10px;background:var(--w-raise);box-shadow:0 1px 2px rgb(20 25 45/.14)}.mini-row.on::before{top:3px;background:var(--w-accent)}.mini-row.on::after{top:4px;background:color-mix(in srgb,var(--w-text) 70%,transparent)}
+.mini-page{flex:1;display:flex;flex-direction:column;gap:5px;padding:9px;box-sizing:border-box;border-radius:8px;background:var(--w-canvas);box-shadow:0 0 0 .5px rgb(0 0 0/.07),0 3px 8px -3px rgb(20 25 45/.3)}
+.mini-photo{height:38%;border-radius:5px!important;background:linear-gradient(120deg,#ff8b5c,#f0508a)}
+.mini-line{height:3px;width:78%;background:color-mix(in srgb,var(--w-text) 20%,transparent)}.mini-line.wide{width:92%;height:4px;background:color-mix(in srgb,var(--w-text) 48%,transparent)}.mini-line.short{width:46%}
+
+/* Look: themes and accent */
+:root #preferences[data-mode=settings] #prefs-content .theme-presets{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 12px;margin:0 0 14px}
+:root #preferences[data-mode=settings] #prefs-content .theme-preset,:root[data-tool][data-glass] #preferences[data-mode=settings] #prefs-content .theme-preset{display:block;height:auto;min-height:0;margin:0;padding:0;border-radius:14px;background:none;box-shadow:none;text-align:center;color:var(--muted)}
+#preferences[data-mode=settings] .theme-preset strong{display:block;margin-top:7px;font-size:12px;font-weight:500}
+#preferences[data-mode=settings] .theme-preset small{display:none}
+#preferences[data-mode=settings] .theme-preset .theme-swatch{position:relative;display:block;width:100%;height:52px;margin:0;border:0;border-radius:13px;overflow:hidden;background:linear-gradient(135deg,var(--s-side),color-mix(in srgb,var(--s-side) 70%,var(--s-accent)))!important;box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 14%,transparent),0 6px 14px -9px rgb(20 25 45/.35)}
+#preferences[data-mode=settings] .theme-swatch>span:first-child{position:absolute;inset:9px -2px -2px 38%;width:auto;height:auto;margin:0;border-radius:7px 0 0 0;background:var(--s-canvas)!important;box-shadow:0 1px 5px rgb(20 25 45/.16)}
+#preferences[data-mode=settings] .theme-swatch>span:last-child{position:absolute;left:9px;top:50%;width:17px;height:17px;margin:-8.5px 0 0;border-radius:50%;background:radial-gradient(110% 110% at 28% 20%,color-mix(in srgb,var(--s-accent) 45%,#fff),var(--s-accent) 60%)!important;box-shadow:0 1px 4px color-mix(in srgb,var(--s-accent) 55%,transparent),inset 0 .5px 0 rgb(255 255 255/.7)}
+.theme-swatch{--s-canvas:var(--l-canvas);--s-side:var(--l-side);--s-accent:var(--l-accent)}:root[data-theme=dark] .theme-swatch{--s-canvas:var(--d-canvas);--s-side:var(--d-side);--s-accent:var(--d-accent)}
+#preferences[data-mode=settings] .theme-preset:hover .theme-swatch{box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 26%,transparent),0 8px 16px -9px rgb(20 25 45/.45)}
+#preferences[data-mode=settings] .theme-preset[aria-pressed=true] .theme-swatch{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
+#preferences[data-mode=settings] .theme-preset[aria-pressed=true] strong{font-weight:650;color:var(--ink)}
+.accent-dots{display:flex;align-items:center;gap:9px}
+:root #preferences[data-mode=settings] #prefs-content .accent-dots button,.accent-custom{width:20px;height:20px;min-width:20px;min-height:20px;margin:0;padding:0;border:0;border-radius:50%!important;background:radial-gradient(110% 110% at 28% 18%,color-mix(in srgb,var(--dot) 52%,#fff),var(--dot) 58%)!important;box-shadow:inset 0 .5px 0 rgb(255 255 255/.6),0 1px 2px rgb(20 25 45/.2);transition:transform 140ms ease-out}
+:root #preferences[data-mode=settings] #prefs-content .accent-dots button:hover,.accent-custom:hover{transform:scale(1.12)}
+:root #preferences[data-mode=settings] #prefs-content .accent-dots button[aria-checked=true],.accent-custom[data-on=true]{box-shadow:0 0 0 2px var(--raised),0 0 0 4px var(--dot)}
+:root[data-theme=dark] #preferences[data-mode=settings] #prefs-content .accent-dots button[aria-checked=true],:root[data-theme=dark] .accent-custom[data-on=true]{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--dot)}
+.accent-custom{position:relative;display:block;overflow:visible}.accent-custom:not([data-on=true]){background:conic-gradient(from 90deg,#f55,#fb5,#df5,#5e8,#5cf,#75f,#f5c,#f55)!important}
+:root #preferences[data-mode=settings] #prefs-content .accent-custom input{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;opacity:0}
+/* Colors */
+#design-colors .hex{margin-left:auto;font:500 11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}
+:root #preferences[data-mode=settings] #prefs-content #design-colors .setting-row{gap:12px}
+:root #preferences[data-mode=settings] #prefs-content #design-colors input[type=color]{width:30px;height:22px;min-height:0;padding:0;border:0;border-radius:7px;background:none;box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 22%,transparent);overflow:hidden}
+#design-colors input[type=color]::-webkit-color-swatch-wrapper{padding:0}#design-colors input[type=color]::-webkit-color-swatch{border:0;border-radius:0}
+.settings-search-group>h3 .pane-hero-tile.small{background:none;box-shadow:none;color:var(--accent)}
+@media(max-width:760px){:root #preferences[data-mode=settings] .prefs-layout{grid-template-columns:168px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}:root #preferences[data-mode=settings] #prefs-nav{display:block}:root #preferences[data-mode=settings] .prefs-footer{width:168px}:root #preferences[data-mode=settings] #prefs-content .theme-presets{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.prefs-tabs[hidden]+section,.prefs-tabs[hidden]~section{padding-top:8px}
+:root #preferences[data-mode=settings] #prefs-content .bookmark-icons-row{display:block;padding:0 16px;border-radius:0;background:none;box-shadow:none}
+:root #preferences[data-mode=settings] #prefs-content .bookmark-icons-row>summary{min-height:46px;padding:0;color:var(--ink);font-size:13px;font-weight:400}.bookmark-icons-row>summary::before{display:none!important}
+:root #preferences[data-mode=settings] #prefs-content .pr-head .pr-title{margin:0!important}
+:root #preferences[data-mode=settings] #prefs-content :is(.manager-actions,.settings-group) button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 16%,var(--raised));color:var(--accent);font-weight:600}
+:root #preferences[data-mode=settings] #prefs-content h2.pane-subtitle{display:none}
+:root #preferences[data-mode=settings] #prefs-content .setting-row>.manager-actions{margin:0;padding:0;flex:none;margin-left:auto}
+:root #preferences[data-mode=settings] #prefs-content .resource-card{padding-top:4px}
+#preferences[data-mode=settings] .theme-preset,#preferences[data-mode=settings] .theme-preset[aria-pressed=true]{border:0!important;box-shadow:none!important}
+:root #preferences[data-mode=settings] #prefs-content .accent-dots{flex:none}
+:root #preferences[data-mode=settings] #prefs-content .accent-dots :is(button,.accent-custom){flex:none;box-sizing:border-box;width:20px!important;height:20px!important;padding:0!important;min-width:0!important;min-height:0!important}
+#preferences[data-mode=settings] #prefs-content .settings-card>.setting-row{position:relative}
+:root #preferences[data-mode=settings] #prefs-content .empty-state{display:grid;justify-items:center;gap:6px;padding:34px 16px 38px;text-align:center}
+:root #preferences[data-mode=settings] #prefs-content .empty-state :is(h3,p,strong){margin:0;text-align:center;justify-content:center}

@@ -45,6 +45,14 @@ function createPasswords({app,window,settings,readVault,writeVault,importVault=w
  // The plaintext export holds every password in the clear. After importing, offer to move it to the Trash.
  async function offerCleanup(file,name){if(!trash||!file)return;const answer=await dialogs.showMessageBox(window(),{type:'warning',message:`Move “${name}” to the Trash?`,detail:'The file you exported holds your passwords in readable text. Prism copied them into its encrypted vault, so the file is no longer needed.',buttons:['Keep file','Move to Trash'],defaultId:1,cancelId:0});if(answer.response!==1)return;try{await trash(file);}catch{}}
  // Shared import: `preset.file` skips the picker (used by the guided Apple Passwords flow); otherwise ask for a file.
+ // 0.1 Beta: export, so logins can always leave Prism. A CSV in Chrome's columns (name,url,username,password,note), which
+ // Chrome, Safari, Apple Passwords, Firefox, 1Password and Bitwarden import. main.cjs asks for Touch ID first.
+ function csvCell(v){const s=String(v??'');return /[",\n\r]/.test(s)||/^[=+\-@\t]/.test(s)?'"'+(/^[=+\-@\t]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"':s;}
+ function toCSV(entries){return 'name,url,username,password,note\n'+entries.map(e=>{let host='';try{host=new URL(e.origin).hostname;}catch{}return [host,e.origin,e.username,e.password,e.note||''].map(csvCell).join(',');}).join('\n')+'\n';}
+ async function exportCSV(){if(importBusy)return {error:'Wait for the password import to finish.'};const entries=read();if(!entries.length)return {error:'There are no saved passwords to export.'};
+  const warn=await dialogs.showMessageBox(window(),{type:'warning',message:`Export ${entries.length} passwords?`,detail:'The file is not encrypted: anyone who opens it can read your passwords. Import it where you need it, then move it to the Trash.',buttons:['Cancel','Export…'],defaultId:1,cancelId:0});if(warn.response!==1)return {cancelled:true};
+  const r=await dialogs.showSaveDialog(window(),{defaultPath:require('node:path').join(app.getPath('downloads'),'Prism Passwords.csv'),filters:[{name:'CSV',extensions:['csv']}]});if(r.canceled||!r.filePath)return {cancelled:true};
+  require('node:fs').writeFileSync(r.filePath,toCSV(entries),{mode:0o600});return {exported:entries.length,file:r.filePath};}
  async function importCSV(preset){
  if(importBusy)return {error:'A password import is already in progress.'};importBusy=true;
  let file=preset?.file||null,name=preset?.name||null;
@@ -72,6 +80,6 @@ function createPasswords({app,window,settings,readVault,writeVault,importVault=w
 
  // 0.50: the right-click menu lists the page's saved accounts by name (never the password) for "Fill Password".
  function accountsFor(tab){if(tab?.space==='private'&&!settings.privatePasswords)return [];const wc=tab?.view?.webContents;if(!wc||wc.isDestroyed())return [];const origins=new Set();for(const f of [wc.mainFrame,...(wc.mainFrame?.framesInSubtree||[])]){try{const u=new URL(f.url);if(u.protocol==='https:')origins.add(u.origin);}catch{}}return read().filter(e=>origins.has(e.origin)).slice(0,8).map(e=>({origin:e.origin,username:e.username||''}));}
- return {...manager,status,saveCurrent,offer,fill,importCSV,importApplePasswords,findExport,accountsFor};
+ return {...manager,status,saveCurrent,offer,fill,exportCSV,toCSV,importCSV,importApplePasswords,findExport,accountsFor};
 }
 module.exports={createPasswords,captureScript,fillScript};

@@ -66,7 +66,9 @@ app.setPath('userData', path.join(smoke ? app.getPath('temp') : app.getPath('app
 const settingsFile=path.join(app.getPath('userData'),'settings.json');
 let rawSettings={};try{rawSettings=JSON.parse(fs.readFileSync(settingsFile,'utf8'));}catch{}
 if(smoke&&process.env.PRISM_TEST_HARDWARE_OFF==='1')rawSettings.hardwareAcceleration=false;
-const settings=normalizeSettings(rawSettings);// Lean memory used to cap the HTTP disk cache at 128 MB, which made every sleeping tab reload from the network; the
+const settings=normalizeSettings(rawSettings);
+// 0.1 Beta: Save video and music is Experimental and off for new installs; anyone who already used it keeps it.
+if(!('saveMedia' in rawSettings))settings.saveMedia=fs.existsSync(path.join(app.getPath('userData'),'tools','yt-dlp'));// Lean memory used to cap the HTTP disk cache at 128 MB, which made every sleeping tab reload from the network; the
 // cache is on disk, not in memory, so it now keeps up to 1 GB (0.33.2).
 // 0.60: Electron exposes FedCM (navigator.credentials.get({identity})) but can't complete it, so Google's "Sign in with
 // Google" One Tap chose FedCM and silently failed. With the broken API turned off, sites fall back to Google's own One
@@ -82,7 +84,9 @@ const themeFile=path.join(app.getPath('userData'),'design-theme.json');let desig
 const customThemeFile=path.join(app.getPath('userData'),'custom-design-theme.json');let customTheme=structuredClone(designTheme);try{customTheme=validateTheme(JSON.parse(fs.readFileSync(customThemeFile,'utf8')));}catch{}
 function saveDesign(value,preset=false){designTheme=validateTheme(value);if(!preset){customTheme=structuredClone(designTheme);}if(!smoke){fs.mkdirSync(path.dirname(customThemeFile),{recursive:true});fs.writeFileSync(customThemeFile+'.tmp',JSON.stringify(customTheme),{mode:0o600});fs.renameSync(customThemeFile+'.tmp',customThemeFile);}if(!smoke){fs.mkdirSync(path.dirname(themeFile),{recursive:true});fs.writeFileSync(themeFile+'.tmp',JSON.stringify(designTheme,null,2),{mode:0o600});fs.renameSync(themeFile+'.tmp',themeFile);}emit();}
 if(!launchHardwareAcceleration)app.disableHardwareAcceleration();
-if(!smoke&&!app.requestSingleInstanceLock())app.quit();
+const singleInstance=smoke||app.requestSingleInstanceLock();if(!singleInstance)app.quit();
+// 0.1 Beta: crash reports + Help → Report a Problem (beta-report.cjs). Local only; nothing is sent unless the person chooses to.
+const betaReport=require('./beta-report.cjs').createBetaReport({app,dir:path.join(app.getPath('userData'),'reports'),pkg:require('../package.json')});if(singleInstance&&(!smoke||process.env.PRISM_TEST_BETA_REPORT==='1'))betaReport.start();
 function saveSettings(){if(smoke)return;fs.mkdirSync(path.dirname(settingsFile),{recursive:true});fs.writeFileSync(settingsFile+'.tmp',JSON.stringify(settings),{mode:0o600});fs.renameSync(settingsFile+'.tmp',settingsFile);}
 let extensionApi,extensionApis,sidePanels,passwords,ai,autofill,wallet,pageAssistant;
 let space=fallbackSpace(settings.spaces),privateSession,privateNetwork,privateServices,normalNetwork;
@@ -132,7 +136,7 @@ function secureFile(file,fallback){if(!secureFiles.has(file))secureFiles.set(fil
 function readPasskeys(){const store=secureFile(passkeyFile);return store.loaded()?store.read():[];}let split=null;let tidyUndo=null;
 const profileFile=path.join(app.getPath('userData'),'profile.json');let profileExists=!smoke&&fs.existsSync(profileFile);let profile={name:'',email:'',theme:'Glacier',createdAt:null};if(!smoke)try{profile=normalizeProfile(JSON.parse(fs.readFileSync(profileFile,'utf8')));}catch{}
 const accounts=require('./accounts.cjs').createAccounts({file:path.join(app.getPath('userData'),'account-session.enc'),safeStorage});
-let gmailTimer,gmailGeneration=0;let memoryManager;let services,resizeWidth=null,closingApproved=false,closingWindow=false,restartRequested=false;
+let gmailTimer,gmailGeneration=0,gmailPanel=null;const gmailInbox=new WeakMap();let memoryManager;let services,resizeWidth=null,closingApproved=false,closingWindow=false,restartRequested=false;
 let library={bookmarks:[],folders:[],history:[],theme:'light',importReport:null}, overlay=false, importing=false;
 let htmlFullscreen=null;
 function exitPageFullscreen(){const wc=htmlFullscreen;htmlFullscreen=null;if(wc&&!wc.isDestroyed())wc.executeJavaScript('document.fullscreenElement ? document.exitFullscreen() : undefined').catch(()=>{});layout();}
@@ -192,6 +196,9 @@ let panelGlass=false;
 // its sidebar, the popover panels and Lens. glass.node turns it into the glass style and tint (see glass.mm) and the
 // pages follow --glass-tint. Moving the slider re-tints every open surface at once; hosts leave the set when closed.
 const glassHosts=new Map();
+// One corner for every floating panel (0.69.3): popovers, Settings, Beam and Save password. It follows the rows inside:
+// 18-20 px rounds, 6 px from the edge. The same number is --pop-radius in style.css, surface.css and password-save.css.
+const POP_RADIUS=24;
 function surfaceGlass(host,radius,again=()=>surfaceGlass(host,radius)){if(!host||host.isDestroyed?.())return 'none';if(!glassHosts.has(host)){glassHosts.set(host,again);host.once?.('closed',()=>glassHosts.delete(host));}
  if(!isMac)return 'none';const solid=accessibility().reduceTransparency||settings.material==='solid';
  try{const result=require('./native/glass.node').configure(host.getNativeWindowHandle(),solid?'solid':'regular',accent(),radius,settings.liquidGlass);return solid?'none':result;}catch{return 'none';}}
@@ -201,10 +208,10 @@ const frostedHosts=new WeakSet();
 function panelSection(host,section){const frosted=!section.startsWith('quick-');if(frosted===frostedHosts.has(host))return;if(frosted)frostedHosts.add(host);else frostedHosts.delete(host);panelHost(host,true);}
 function panelHost(host,again){let result='none';
  if(frostedHosts.has(host)&&!accessibility().reduceTransparency&&settings.material!=='solid'){glassHosts.set(host,()=>panelHost(host,true));
-  try{result=require('./native/glass.node').configure(host.getNativeWindowHandle(),'frosted',accent(),16,settings.liquidGlass);}catch{}
+  try{result=require('./native/glass.node').configure(host.getNativeWindowHandle(),'frosted',accent(),POP_RADIUS,settings.liquidGlass);}catch{}
   if(smoke&&process.env.PRISM_TEST_PANEL_GLASS)result='Native frosted glass';const on=/^Native/.test(result);if(on!==panelGlass){panelGlass=on;toolWindows?.publish();}toolWindows?.publish();return;}
  if(!again)try{const kind=require('./native/glass.node').popover?.(host.getNativeWindowHandle());if(smoke)console.log('popover window: '+kind);}catch{}
- result=surfaceGlass(host,16,()=>panelHost(host,true));glassHosts.set(host,()=>panelHost(host,true));
+ result=surfaceGlass(host,POP_RADIUS,()=>panelHost(host,true));glassHosts.set(host,()=>panelHost(host,true));
  // Test runs on other systems can pretend the glass is there to check the translucent styles.
  if(smoke&&process.env.PRISM_TEST_PANEL_GLASS)result='Native Liquid Glass';
  const on=/^Native/.test(result);if(on!==panelGlass){panelGlass=on;toolWindows?.publish();}}
@@ -288,7 +295,10 @@ let pageArea=null,popoverReturn=null,popoverSeq=0,savePrompt=null;
 // Compact mode (0.32, compact-ui.js): no toolbar and no sidebar until the pointer reaches the window's left edge; the
 // sidebar (with the address bar in it) then slides back and leaves again when the pointer does.
 let compactReveal=false;
-function toolbarTop(){return settings.compactMode||settings.addressBar==='sidebar'&&!settings.sidebarCollapsed?6:44;}
+function toolbarTop(){return settings.compactMode||settings.addressBar==='sidebar'&&!settings.sidebarCollapsed?6:52;}
+// Close, minimise and zoom sit where Safari has them (measured on macOS 27): 19 pt from the left and the top, so their
+// line is the middle of the 52 pt toolbar (style.css --toolbar).
+const WINDOW_BUTTONS={x:19,y:19};
 // 0.40.1: tabs stay in the window's view tree and are only hidden again. Taking hidden tabs out of the tree (0.40.0)
 // made Prism crash and quit on its own.
 function showTabView(view,visible){view.setVisible(visible);}
@@ -305,7 +315,6 @@ function layout() {
  const panelWidth=space==='private'?0:sidePanels?.reserve()||0;
  const area={x:left,y:top+bar+extra,width:Math.max(1,w-left-6-panelWidth-(inspectorWidth?inspectorWidth+8:0)),height:Math.max(1,h-top-6-bar-extra)};pageArea=area;if(savePrompt?.visible())savePrompt.place();
  const pair=split?splitBounds(area,split.mode,split.ratio):null;
- const buttonY=15;if(win._prismButtonY!==buttonY){win.setWindowButtonPosition?.({x:22,y:buttonY});win._prismButtonY=buttonY;}
  const buttons=!(settings.compactMode&&!compactReveal);if(win._prismButtons!==buttons){win.setWindowButtonVisibility?.(buttons);win._prismButtons=buttons;}
  for(const t of tabs)if(t.view&&!t.pip){const full=htmlFullscreen===t.view.webContents;const visible=!overlay&&(htmlFullscreen?full:split?split.ids.includes(t.id):t.id===activeId);const bounds=full?{x:0,y:0,width:w,height:h}:pair&&split.ids.includes(t.id)?pair[split.ids.indexOf(t.id)]:area;const radius=full?0:10;if(t.view._prismRadius!==radius){t.view.setBorderRadius(radius);t.view._prismRadius=radius;}const key=JSON.stringify(bounds);if(visible&&t.view._prismBounds!==key){t.view.setBounds(bounds);t.view._prismBounds=key;}if(t.view._prismVisible!==visible){showTabView(t.view,visible);t.view._prismVisible=visible;}}
  sidePanels?.place(area,!overlay&&!htmlFullscreen&&space!=='private');reader?.place(area,!overlay&&!htmlFullscreen&&!split,activeId);peek?.follow();
@@ -460,6 +469,7 @@ function attach(t) {
   wc.once('did-finish-load',()=>bootMark('first-tab-load'));
   wc.on('did-stop-loading', () => {const changed=t.loading;t.loading=false; if(changed)emit();if(!isPrivate&&!power.saving&&t.id===activeId&&library.bookmarks.some(b=>b.favorite&&b.url===t.url))services?.thumbnail(t);});
   // Every tab shows its site's icon (0.63), not only bookmarked sites; Private keeps none.
+  wc.on('did-change-theme-color',(_e,color)=>{const c=/^#[0-9a-f]{6}$/i.test(String(color||''))?String(color).toLowerCase():null;if(t.themeColor===c)return;t.themeColor=c;if(t.id===activeId)emitLazy();});
   wc.on('page-favicon-updated',(_event,urls)=>{if(!isPrivate&&/^https?:/.test(t.url)&&urls[0])services?.favicon(t.url,urls[0]);});
   wc.on('dom-ready', () => {applyPinch(wc);if(!isPrivate)wc.executeJavaScript(require('./media.cjs').TRACK).catch(()=>{});if(!isPrivate)siteControls?.apply(wc).catch(()=>{});wc.executeJavaScriptInIsolatedWorld(999,[{code:tracker}]).catch(()=>{});});
   const navigated = (_event,_url,main=true) => {if(!main)return;// A new page leaves Reader (0.45); an in-page change only when it moves to another path (a single-page site's next article).
@@ -539,11 +549,55 @@ function archiveAction(name,value){
 // Save song as MP3 (0.64, song-download.cjs): the song on a YouTube or SoundCloud tab goes to Downloads, listed there
 // like any download (Private tabs in Private's list). Started from Beam, the page menu or File.
 let songDownloader=null;
+// 0.1 Beta: the debugger lets an extension read and change a page completely. Chrome shows an infobar; Prism marks the tab
+// (tab.debuggedBy, Stop item in its right-click menu) and says so once per extension per session in a notification.
+const debuggerNoticed=new Set();
+function debuggerChanged({tabId,extensionId,attached}){const t=tabs.find(x=>x.view?.webContents&&!x.view.webContents.isDestroyed()&&x.view.webContents.id===tabId);
+ if(attached){const name=String(services?.extensionRows?.().find(e=>e.id===extensionId)?.name||'An extension').slice(0,60);if(t)t.debuggedBy=name;
+  if(!debuggerNoticed.has(extensionId)){debuggerNoticed.add(extensionId);try{const {Notification}=require('electron');if(Notification.isSupported())new Notification({title:name+' is controlling a tab',body:'It can read and change that page. To stop it, right-click the tab and choose Stop.',silent:true}).show();}catch{}}}
+ else if(t)delete t.debuggedBy;
+ if(t)emit();}
 function songs(){return songDownloader||=require('./song-download.cjs').createSongDownloader({dir:path.join(app.getPath('userData'),'tools'),fetch:(url,options)=>require('electron').net.fetch(url,options),
  folder:()=>settings.downloadDirectory||app.getPath('downloads'),track:o=>(o.privateMode?privateServices:services).external(o),notify:message=>feedback('note',{message})});}
-function songTab(t){return !!t?.view&&!t.view.webContents.isDestroyed()&&require('./song-download.cjs').supports(t.view.webContents.getURL());}
+function songTab(t){return !!settings.saveMedia&&!!t?.view&&!t.view.webContents.isDestroyed()&&require('./song-download.cjs').supports(t.view.webContents.getURL());}
 function saveSong(t=tabs.find(x=>x.id===activeId)){if(!songTab(t)){feedback('note',{message:'There is no song on this page.'});return;}const wc=t.view.webContents,privateMode=t.space==='private'&&!!privateServices;
  songs().start({url:wc.getURL(),title:wc.getTitle(),session:wc.session,playing:()=>wc.executeJavaScript(require('./song-download.cjs').PLAYING,true)},{privateMode}).catch(error=>{console.error('save song',error);feedback('note',{message:'Couldn’t save the song: '+String(error?.message||error).slice(0,160)});});}
+// Download video or MP3 (0.65, ⇧⌘M): on a page with a video (YouTube, X, Vimeo, Instagram…) Prism asks whether to
+// save the video (MP4, best quality) or only its sound as an MP3. SoundCloud pages stay MP3 without asking. A plain
+// video file is downloaded as it is; everything else goes through yt-dlp (song-download.cjs).
+async function downloadMedia(t=tabs.find(x=>x.id===activeId)){
+ if(!settings.saveMedia){feedback('note',{message:'Turn on Save video and music in Settings → Downloads.'});return;}
+ const none=()=>feedback('note',{message:menuLabel('No video or song found here. If the page plays music, start it, then press ⇧⌘M again.')});
+ if(!t?.view||t.view.webContents.isDestroyed())return none();
+ const wc=t.view.webContents,S=require('./song-download.cjs'),url=wc.getURL(),song=S.songURL(url);
+ if(song?.site==='soundcloud'||(!song&&S.supports(url)))return saveSong(t);
+ const video=/^https?:/i.test(url)?await wc.executeJavaScript(S.VIDEO_PROBE,true).catch(()=>null):null;
+ if(!song&&!video){// A page that plays a plain audio file (untitled.stream, podcasts…): MP3 straight away, no question.
+  const audio=/^https?:/i.test(url)?await wc.executeJavaScript(S.AUDIO_PROBE,true).catch(()=>null):null;if(!audio?.src)return none();
+  const ses=wc.session,referer=/^https?:/i.test(audio.page||'')?audio.page:url,get=async(u,o={})=>{try{return await ses.fetch(u,{...o,headers:{Referer:referer}});}catch(e){if(o.signal?.aborted)throw e;return ses.fetch(u,o);}};
+  songs().start({url,title:wc.getTitle(),session:ses,direct:{url:audio.src,title:audio.title,artist:audio.artist,album:audio.album,cover:audio.cover,page:audio.page,fetch:get}},{privateMode:t.space==='private'&&!!privateServices}).catch(error=>{console.error('save audio',error);feedback('note',{message:menuLabel('Couldn’t save the song.')+' '+String(error?.message||error).slice(0,160)});});return;}
+ const {response}=await dialog.showMessageBox(win,{type:'question',message:menuLabel('Download this video?'),detail:menuLabel('Video saves an MP4 in the best quality the site offers. MP3 keeps only the sound.'),buttons:[menuLabel('Video'),menuLabel('MP3'),menuLabel('Cancel')],defaultId:0,cancelId:2});
+ if(response===2||wc.isDestroyed())return;
+ const privateMode=t.space==='private'&&!!privateServices,kind=response===1?'audio':'video';
+ const direct=kind==='video'&&!song&&video?.src&&S.directVideo(video.src);
+ if(direct){wc.downloadURL(direct);return;}
+ songs().start({url,title:wc.getTitle(),session:wc.session,playing:()=>wc.executeJavaScript(S.PLAYING,true)},{privateMode,kind,any:true}).catch(error=>{console.error('download media',error);feedback('note',{message:menuLabel(kind==='video'?'Couldn’t save the video.':'Couldn’t save the song.')+' '+String(error?.message||error).slice(0,160)});});}
+// Save image (0.65, ⇧⌘N, image-pick.cjs): a blue frame follows the picture under the pointer while the page scrolls as
+// usual; a click saves the biggest version of that picture to Downloads. Esc, or ⇧⌘N again, stops.
+const imagePicks=new Set();
+async function pickImage(t=tabs.find(x=>x.id===activeId)){
+ if(!t?.view||t.view.webContents.isDestroyed()||!/^(https?|file):/i.test(t.view.webContents.getURL())){feedback('note',{message:menuLabel('Open a page with pictures first.')});return;}
+ const wc=t.view.webContents,P=require('./image-pick.cjs'),run=code=>wc.executeJavaScriptInIsolatedWorld(P.WORLD,[{code}],true);
+ if(imagePicks.has(wc.id)){imagePicks.delete(wc.id);if(await run(P.STOP).catch(()=>false))return;}
+ imagePicks.add(wc.id);let pick=null;
+ const labels={title:menuLabel('Save image'),hint:menuLabel('Click a picture to save its biggest version · Esc to stop'),image:menuLabel('Image')};
+ try{pick=await run(`(${P.PICKER})(${JSON.stringify(labels)})`);}catch(error){console.error('pick image',error);}finally{imagePicks.delete(wc.id);}
+ if(!pick||pick.stopped||wc.isDestroyed())return;
+ const ses=wc.session,referrer=/^https?:/i.test(pick.page||'')?pick.page:wc.getURL();
+ const get=async(u,o={})=>{try{return await ses.fetch(u,{...o,headers:{Referer:referrer}});}catch(e){if(o.signal?.aborted)throw e;return ses.fetch(u,o);}};
+ const found=await P.best(pick,{fetch:get}).catch(()=>null);
+ if(!found||wc.isDestroyed()){feedback('note',{message:menuLabel('Couldn’t save this picture.')});return;}
+ try{wc.downloadURL(found.url,{headers:{Referer:referrer}});}catch{wc.downloadURL(found.url);}}
 app.once('will-quit',()=>songDownloader?.cancelAll());
 // Command bar (0.32, command-bar.cjs, ⌘K): what it can find and do. Private shows only its own tabs and actions.
 function commandActions(){
@@ -557,6 +611,7 @@ function commandActions(){
   ['tour','Show me around','sparkles','tour guide help tips where welcome',()=>action('tour')],
   ...(page&&isMac?[['add-to-dock','Add to Dock…','plus','web app install application pwa',()=>action('add-to-dock')]]:[]),
   ...(page?[[ 'reader',reader?.isOn(activeId)?'Hide Reader':'Show Reader','reader','article read clean text',()=>action('reader-toggle')]]:[]),
+  ...(page&&settings.saveMedia?[['save-video','Download video or MP3','download','video mp4 mp3 download save indir film klip',()=>downloadMedia()],['save-image','Save image from this page','download','image picture photo download save biggest original görsel resim fotoğraf indir',()=>pickImage()]]:[]),
   ...(songTab(tabs.find(t=>t.id===activeId))?[['save-song','Save song as MP3','download','mp3 music audio song download save youtube soundcloud indir şarkı müzik',()=>saveSong()]]:[]),
   ['sidebar',settings.sidebarCollapsed?'Show sidebar':'Hide sidebar','sidebar','toggle',()=>set('sidebarCollapsed',!settings.sidebarCollapsed)],
   ['address',settings.addressBar==='sidebar'?'Move address bar above the page':'Move address bar to the sidebar','sidebar','url toolbar location',()=>set('addressBar',settings.addressBar==='sidebar'?'top':'sidebar')],
@@ -570,7 +625,7 @@ function commandActions(){
   ['downloads','Downloads','download','files',panel('downloads')],
   ['settings','Settings','settings','preferences',panel('appearance')],
   // Settings pages and browser places (0.35), so Beam reaches anything in a few letters.
-  ...[['appearance','Appearance','brush','theme look colour dark light glass'],['design','Customize','brush','design theme wallpaper'],['workspace','Tabs & layout','sidebar','tabs sidebar sleep archive'],['performance','Performance','power','memory speed sleep'],['blocking','Prism Shield','shield','ads trackers blocker privacy'],['passwords','Passwords','key','logins credentials'],['autofill','AutoFill','card','credit cards payment contacts addresses autofill wallet'],['extensions','Extensions','extension','add-ons plugins'],['ai','AI & assistants','sparkles','apple intelligence chatgpt'],['private','Private network','lock','zapret proxy private'],['accessibility','Accessibility','accessibility','text size contrast motion'],['updates','Updates','reload','version chromium'],['profile','Profile','folder','account name'],['imports','Imports','download','arc chrome import bookmarks'],['permissions','Site permissions','lock','camera microphone location']].map(([section,title,icon,keywords])=>['open-'+section,title,icon,'settings '+keywords,panel(section)]),
+  ...[['appearance','Appearance','brush','theme look colour dark light glass accent page light logo'],['design','Customize','brush','design theme wallpaper'],['general','General settings','settings','language address bar search suggestions start page'],['workspace','Tabs & layout','sidebar','tabs sidebar sleep archive'],['performance','Performance','power','memory speed sleep'],['blocking','Prism Shield','shield','ads trackers blocker privacy'],['passwords','Passwords','key','logins credentials'],['autofill','AutoFill','card','credit cards payment contacts addresses autofill wallet'],['extensions','Extensions','extension','add-ons plugins'],['ai','AI & assistants','sparkles','apple intelligence chatgpt'],['private','Private network','lock','zapret proxy private'],['accessibility','Accessibility','accessibility','text size contrast motion'],['updates','Updates','reload','version chromium'],['profile','Profile','folder','account name'],['imports','Imports','download','arc chrome import bookmarks'],['permissions','Site permissions','lock','camera microphone location']].map(([section,title,icon,keywords])=>['open-'+section,title,icon,'settings '+keywords,panel(section)]),
   ['release-notes','Release notes','history','what’s new changes version',()=>action('release-notes')],
   ['image-search','Search with an image','image','picture photo google lens reverse',()=>action('image-search')],
   ['web-store','Chrome Web Store','extension','extensions add install',()=>action('web-store')],
@@ -824,6 +879,8 @@ async function action(name,value) {
   if(name==='group-menu'){Menu.buildFromTemplate(localizedMenu([{label:'Rename Group…',click:()=>win.webContents.executeJavaScript(`window.prismRenameGroup?.(${JSON.stringify(value.group)})`).catch(()=>{})},{label:'New Tab in Group',click:()=>{const t=makeTab('',true,space);G.join(tabs,t.id,members.at(-1).id);commit();command('l');}},{type:'separator'},{label:'Ungroup',click:()=>action('group-ungroup',{group:value.group})},{label:'Close Group',click:()=>action('group-close',{group:value.group})}])).popup({window:win});return;}}
  if(name==='tab-menu'){const target=tabs.find(t=>t.id===value&&inSpace(t,space));if(!target)return;const favoriteIds=new Set(library.bookmarks.map(b=>b.id));const others=sidebarEdit.closeTargets(tabs,target.id,'others',space,favoriteIds),below=sidebarEdit.closeTargets(tabs,target.id,'below',space,favoriteIds);
   Menu.buildFromTemplate(localizedMenu([
+   // 0.1 Beta: an extension using the debugger on this tab (e.g. Claude) can be stopped here, as from Chrome's infobar.
+   ...(target.debuggedBy?[{label:'Stop '+target.debuggedBy+' Controlling This Tab',click:()=>{try{extensionApis?.stopDebugger(target.view.webContents.id);}catch{}}},{type:'separator'}]:[]),
    {label:'Rename tab…',click:()=>win.webContents.send('rename-tab',target.id)},
    {label:'Use page title',enabled:!!target.customTitle,click:()=>action('tab-rename',{id:target.id,title:''})},
    ...(!target.pinned&&!target.favoriteId?[target.group?{label:'Remove from Group',click:()=>action('tab-ungroup',target.id)}:{label:'Add to New Group',click:()=>action('tab-group-new',target.id)}]:[]),
@@ -912,7 +969,7 @@ async function action(name,value) {
   const t=tabs.find(t=>t.id===activeId);
   if(name==='blocker-toggle'||name==='blocker-site'){if(name==='blocker-toggle')blocker.toggle(value);else blocker.toggleSite(t?.url,space==='private');emit();return {message:'Protection changed. Reload the page to apply cosmetic changes.'};}
   // Site controls (src/site-controls.cjs), for the active tab.
-  if(name==='site-info')return siteControls.info();
+  if(name==='site-info'){const info=await siteControls.info(),images=info.site&&!info.private&&services?.images();return images?{...info,icon:images[tabs.find(t=>t.id===activeId)?.url]?.icon||images[info.site]?.icon||''}:info;}
   if(name==='private-keep-remove'){if(typeof value==='string'&&value.length<300)privateKeep.forget(value);return;}
   if(name.startsWith('site-')){const r=await siteControls.handle(name,value);if(r!==null)return r;}
   // Prism passkeys (src/passkeys.cjs): listed without keys; removal asks first.
@@ -940,10 +997,18 @@ async function action(name,value) {
   if(name==='extension-menu'){extensionMenu(value?.id);return;}
   if(name==='permission-reset'){if(space!=='private'&&value){permissions.reset(value.origin,value.permission);return {message:'Permission reset. Reload the site to end existing access.'};}return;}
   if(name==='gmail-add'&&space!=='private'){const existing=library.bookmarks.find(b=>require('./gmail.cjs').gmailURL(b.url));if(existing)existing.favorite=true;else library.bookmarks.push(bookmark({title:'Gmail',url:'https://mail.google.com/mail/u/0/#inbox',favorite:true}));saveLibrary();emit();return {message:'Gmail is in Favorites. Open it and sign in to load your inbox.'};}
+  // Gmail preview (0.69): opens at once from what the Gmail tab last reported (gmail.cjs), asks the tab for a fresh
+  // list, and wakes a sleeping Gmail tab in the background so the list fills in while the preview is open. A message
+  // being read keeps the preview open when the pointer leaves; a click elsewhere closes it.
   if(name==='gmail-hover-keep'){clearTimeout(gmailTimer);return;}
-  if(name==='gmail-hover-end'){gmailGeneration++;clearTimeout(gmailTimer);gmailTimer=setTimeout(()=>{if(toolWindows?.section()==='quick-gmail')toolWindows.closeAll();},400);return;}
-  if(name==='gmail-hover'&&space!=='private'&&settings.gmailPreview){const b=library.bookmarks.find(b=>b.id===value?.id&&b.favorite);const gmail=require('./gmail.cjs');if(!b||!gmail.gmailURL(b.url)||toolWindows.visible()&&toolWindows.section()!=='quick-gmail')return;clearTimeout(gmailTimer);const generation=++gmailGeneration;const tab=favoriteTab(tabs,b,space);let data;try{data=await gmail.preview(tab);}catch{data={messages:[],message:'Open Gmail to refresh your inbox.'};}if(space==='private'||generation!==gmailGeneration)return;await toolWindows.open('quick-gmail',value.anchor);toolWindows.get()?.webContents.send('gmail-preview',{...data,id:b.id});return;}
-  if(name==='gmail-open'&&space!=='private'){const b=library.bookmarks.find(b=>b.id===value);if(!b||!require('./gmail.cjs').gmailURL(b.url))return;toolWindows.closeAll();const target=favoriteTab(tabs,b,space)||makeTab(b.url,false);target.favoriteId=b.id;selectTab(target.id);const u=new URL(b.url);u.hash='inbox';await target.view?.webContents.loadURL(u.href);return;}
+  if(name==='gmail-hover-end'){if(gmailPanel?.reading&&toolWindows?.section()==='quick-gmail'&&toolWindows.visible())return;gmailGeneration++;clearTimeout(gmailTimer);gmailTimer=setTimeout(()=>{if(toolWindows?.section()==='quick-gmail')toolWindows.closeAll();},400);return;}
+  if(name==='gmail-hover'&&space!=='private'&&settings.gmailPreview){const b=library.bookmarks.find(b=>b.id===value?.id&&b.favorite);const gmail=require('./gmail.cjs');if(!b||!gmail.gmailURL(b.url)||toolWindows.visible()&&toolWindows.section()!=='quick-gmail')return;clearTimeout(gmailTimer);const generation=++gmailGeneration;const tab=favoriteTab(tabs,b,space);
+   const live=tab?.view&&!tab.view.webContents.isDestroyed();if(live)tab.view.webContents.send('prism-gmail-refresh');else if(tab&&tab.url&&!tab.parked&&!(settings.leanMemory&&await memoryManager?.underPressure()))wakeKeptAwake(tab);
+   const waking=!!tab?.view&&!live;const data=tab&&gmailInbox.has(tab)?{...gmailInbox.get(tab),type:'list'}:{type:'list',messages:[],loading:!!tab?.view,message:tab?.view?'Loading your inbox…':'Open Gmail once in Prism and your inbox shows up here.'};
+   if(space==='private'||generation!==gmailGeneration)return;const same=gmailPanel?.id===b.id&&toolWindows.visible()&&toolWindows.section()==='quick-gmail';gmailPanel={id:b.id,tabId:tab?.id??null,reading:same&&gmailPanel.reading};if(same)return;await toolWindows.open('quick-gmail',value.anchor);if(generation!==gmailGeneration&&!toolWindows.visible())return;toolWindows.get()?.webContents.send('gmail-preview',{...data,waking,id:b.id});return;}
+  if(name==='gmail-read'&&space!=='private'&&gmailPanel){const t=tabs.find(x=>x.id===gmailPanel.tabId);const thread=String(value?.thread||'').slice(0,25),legacy=String(value?.legacy||'').slice(0,20);if(!/^\d*$/.test(thread)||!/^[0-9a-f]*$/i.test(legacy)||!thread&&!legacy)return;gmailPanel.reading=true;clearTimeout(gmailTimer);if(!t?.view||t.view.webContents.isDestroyed())return {error:'Gmail is asleep. Hover the favorite again in a moment.'};t.view.webContents.send('prism-gmail-read',{thread,legacy});return;}
+  if(name==='gmail-back'){if(gmailPanel)gmailPanel.reading=false;return;}
+  if(name==='gmail-open'&&space!=='private'){const id=value&&typeof value==='object'?value.id:value;const b=library.bookmarks.find(b=>b.id===id);const gmail=require('./gmail.cjs');if(!b||!gmail.gmailURL(b.url))return;toolWindows.closeAll();gmailPanel=null;const target=favoriteTab(tabs,b,space)||makeTab(b.url,false);target.favoriteId=b.id;selectTab(target.id);const legacy=value&&typeof value==='object'?value.legacy:'';const href=gmail.threadURL(target.view?.webContents.getURL()||b.url,legacy);if(href&&(legacy||!/#inbox(?:$|[/?])/.test(target.view?.webContents.getURL()||'')))await target.view?.webContents.loadURL(href);return;}
   if(name==='memory-trim'){toolWindows?.release();await memoryManager.trim();return {message:'Eligible idle tabs released and disposable HTTP cache cleared.'};}
   if(name==='performance-stats'){const metrics=app.getAppMetrics();return {memoryMiB:metrics.reduce((n,p)=>n+p.memory.workingSetSize/1024,0),cpuPercent:metrics.reduce((n,p)=>n+p.cpu.percentCPUUsage,0),awake:tabs.filter(t=>t.view).length,sleeping:tabs.filter(t=>!t.view&&t.url).length,processes:metrics.map(p=>({type:p.type,memoryMiB:p.memory.workingSetSize/1024})).sort((a,b)=>b.memoryMiB-a.memoryMiB)};}
   if(name==='apply-design-preset'){saveDesign(value,true);return;}
@@ -969,6 +1034,11 @@ async function action(name,value) {
   if(name==='reset-design-theme'){saveDesign(defaultTheme);return;}
   if(name==='import-design-theme'){const choice=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Prism theme',extensions:['json']}]});if(!choice.canceled){if(fs.statSync(choice.filePaths[0]).size>65536)throw Error('Theme file is too large.');saveDesign(JSON.parse(fs.readFileSync(choice.filePaths[0],'utf8')));}return;}
   if(name==='export-design-theme'){const choice=await dialog.showSaveDialog(win,{defaultPath:'Prism-theme.json',filters:[{name:'Prism theme',extensions:['json']}]});if(!choice.canceled)fs.writeFileSync(choice.filePath,JSON.stringify(designTheme,null,2),{mode:0o600});return;}
+  // The tabs of the other spaces, asked for once when a sidebar swipe starts so the next space is visible beside this one
+  // (0.69). Private is never included.
+  if(name==='space-preview')return settings.spaces.filter(s=>s.id!==space).map(s=>{const list=tabs.filter(t=>inSpace(t,s.id)&&!library.bookmarks.some(b=>b.id===t.favoriteId));return {id:s.id,activeId:selectedInSpace[s.id]??list[0]?.id??null,tabs:list.slice(0,60).map(t=>({id:t.id,title:t.customTitle||t.title,url:t.url,sleeping:!t.view&&!!t.url,loading:!!t.loading,keepAwake:t.keepAwake,pinned:t.pinned,parked:t.parked,group:t.group,groupName:t.groupName,groupColor:t.groupColor}))};});
+  // The icons of up to three sites open in each space, for the spaces popover (0.69). Nothing in or about Private.
+  if(name==='space-sites'){if(space==='private')return [];const images=services?.images()||{};return settings.spaces.map(s=>{const icons=new Map();for(const t of tabs){if(icons.size===3)break;if(!inSpace(t,s.id)||!/^https?:/.test(t.url||''))continue;let origin='';try{origin=new URL(t.url).origin;}catch{continue;}const icon=images[t.url]?.icon||images[origin]?.icon;if(icon&&!icons.has(origin))icons.set(origin,icon);}return {id:s.id,icons:[...icons.values()]};});}
   if(name==='space'){pageAssistant?.cancel();split=null;inspector?.close();if(!validSpace(settings.spaces,value))throw Error('Invalid space');if(instagramApp?.isOpen()&&instagramApp.isPrivate()!==(value==='private'))instagramApp.close();space=value;const next=tabs.find(x=>x.id===selectedInSpace[space])||tabs.find(x=>inSpace(x,space));if(next)selectTab(next.id);else makeTab();return;}
   // Spaces (src/spaces.cjs): up to 40 of the user's own, each with a name, an icon and a colour; the spaces popover
   // (spaces-ui.js) switches, creates, customizes and deletes them. Deleting one closes its tabs.
@@ -1066,6 +1136,7 @@ async function action(name,value) {
   if(name==='save-password')return passwords.saveCurrent(t);
   if(name==='never-save-reset'){settings.neverSavePasswords=[];saveSettings();emit();return {message:'Prism will offer to save passwords on every site again.'};}
   if(name==='import-passwords')return passwords.importCSV();
+  if(name==='export-passwords'){if(space==='private')return {error:'Password vault is disabled in Private.'};if(!await confirmOwner('export your saved passwords'))return {error:'Passwords not exported.'};const r=await passwords.exportCSV();if(r?.file)shell.showItemInFolder(r.file);return r;}
   if(name==='import-apple-passwords')return passwords.importApplePasswords();
   if(name==='apple-passwords'){const error=await shell.openPath('/System/Applications/Passwords.app');if(error)throw Error(error);return;}
   // Apple Passwords (0.47). Apple's iCloud Passwords extension fills and saves through Apple Passwords over native
@@ -1299,7 +1370,7 @@ function setupMenu() {
   const localize=items=>items.map(item=>({...item,...(item.label?{label:translate(settings.language,item.label)}:{}),...(item.submenu?{submenu:localize(item.submenu)}:{})}));
   Menu.setApplicationMenu(Menu.buildFromTemplate(localize([
     {label:'Prism',submenu:[{role:'about'},{label:'Check for Updates…',click:()=>{win.webContents.send('open-panel','updates');updater.check();}},{label:translate(settings.language,'What’s New'),click:()=>showWhatsNew()},{label:'Release Notes',click:()=>action('release-notes')},{label:'Settings…',accelerator:'CmdOrCtrl+,',click:()=>win.webContents.send('open-panel','appearance')},{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},
-    {label:'File',submenu:[{label:'New tab',accelerator:'CmdOrCtrl+K',click:()=>command('k')},{label:'New Lens Window',accelerator:'CmdOrCtrl+Alt+N',click:()=>action('lens-window')},{label:'Tidy Tabs',accelerator:'CmdOrCtrl+Alt+K',click:()=>action('tidy').then(r=>{if(r?.message)feedback('note',{message:r.message});})},{label:'Never Sleep This Tab',accelerator:'CmdOrCtrl+Alt+A',click:()=>action('protect')},{label:'Close tab',accelerator:'CmdOrCtrl+W',click:()=>command('w')},{label:'Reopen closed tab',accelerator:'CmdOrCtrl+Shift+T',click:()=>command('reopen')},{type:'separator'},{label:'Save Page As…',accelerator:'CmdOrCtrl+S',click:()=>action('save-page')},{label:'Save Song as MP3',accelerator:'CmdOrCtrl+Shift+M',click:()=>saveSong()},{label:'Print…',accelerator:'CmdOrCtrl+P',click:()=>action('print')},{type:'separator'},{label:'Import From',submenu:[{label:'Another Browser…',click:()=>action('open-tool',{section:'imports'})},{type:'separator'},{label:'Bookmarks File…',click:()=>action('import-bookmark-file').then(r=>{if(r?.error||r?.message)feedback('note',{message:r.error||r.message});},e=>feedback('note',{message:e.message}))},{label:'Google Sign-in…',click:()=>offerGoogleSignin(tabs.find(x=>x.id===activeId),true)},{label:'Passwords File…',click:()=>action('import-passwords').then(r=>{if(r?.error||r?.message)feedback('note',{message:r.error||r.message});},e=>feedback('note',{message:e.message}))}]},{label:'Add to Dock…',visible:isMac,click:()=>action('add-to-dock').then(r=>{if(r?.error)feedback('note',{message:r.error});})}]},
+    {label:'File',submenu:[{label:'New tab',accelerator:'CmdOrCtrl+K',click:()=>command('k')},{label:'New Lens Window',accelerator:'CmdOrCtrl+Alt+N',click:()=>action('lens-window')},{label:'Tidy Tabs',accelerator:'CmdOrCtrl+Alt+K',click:()=>action('tidy').then(r=>{if(r?.message)feedback('note',{message:r.message});})},{label:'Never Sleep This Tab',accelerator:'CmdOrCtrl+Alt+A',click:()=>action('protect')},{label:'Close tab',accelerator:'CmdOrCtrl+W',click:()=>command('w')},{label:'Reopen closed tab',accelerator:'CmdOrCtrl+Shift+T',click:()=>command('reopen')},{type:'separator'},{label:'Save Page As…',accelerator:'CmdOrCtrl+S',click:()=>action('save-page')},{label:'Download Video or MP3…',accelerator:'CmdOrCtrl+Shift+M',click:()=>downloadMedia()},{label:'Save Image…',accelerator:'CmdOrCtrl+Shift+N',click:()=>pickImage()},{label:'Print…',accelerator:'CmdOrCtrl+P',click:()=>action('print')},{type:'separator'},{label:'Import From',submenu:[{label:'Another Browser…',click:()=>action('open-tool',{section:'imports'})},{type:'separator'},{label:'Bookmarks File…',click:()=>action('import-bookmark-file').then(r=>{if(r?.error||r?.message)feedback('note',{message:r.error||r.message});},e=>feedback('note',{message:e.message}))},{label:'Google Sign-in…',click:()=>offerGoogleSignin(tabs.find(x=>x.id===activeId),true)},{label:'Passwords File…',click:()=>action('import-passwords').then(r=>{if(r?.error||r?.message)feedback('note',{message:r.error||r.message});},e=>feedback('note',{message:e.message}))}]},{label:'Add to Dock…',visible:isMac,click:()=>action('add-to-dock').then(r=>{if(r?.error)feedback('note',{message:r.error});})}]},
     {label:'Edit',submenu:[{label:'Copy page link',accelerator:'Control+Shift+C',click:()=>action('copy-page-url')},{label:'Undo',accelerator:'CmdOrCtrl+Z',click:()=>undoKey()},{label:'Restore closed tab',accelerator:'Control+Z',visible:false,acceleratorWorksWhenHidden:true,click:()=>undoKey()},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'pasteAndMatchStyle'},{role:'delete'},{role:'selectAll'}]},
     {label:'Bookmarks',submenu:[{label:'Bookmark this page',accelerator:'CmdOrCtrl+D',click:()=>action('bookmark-current')},{type:'separator'},{label:'Import from Another Browser…',click:()=>action('open-tool',{section:'imports'})}]},
     {label:'View',submenu:[{label:'Instagram Mobile App',click:()=>action('instagram-app-open')},{type:'separator'},{label:'Tabs & layout',click:()=>win.webContents.send('open-panel','workspace')},{label:'Profile',click:()=>win.webContents.send('open-panel','profile')},{label:'Inspect page',accelerator:'CmdOrCtrl+Alt+I',click:()=>action('inspect')},{label:'Picture in picture',click:()=>action('pip')},{label:'Translate selected text',click:()=>action('page-ai-open-selection')},{label:'Page assistant',click:()=>win.webContents.send('open-panel','page-assistant')},{label:'AI & assistants',click:()=>win.webContents.send('open-panel','ai')},{label:'Find in page',accelerator:'CmdOrCtrl+F',click:()=>command('f')},{label:'Site permissions',click:()=>win.webContents.send('open-panel','permissions')},{label:'Address bar',accelerator:'CmdOrCtrl+L',click:()=>command('l')},{label:'Beam',accelerator:'CmdOrCtrl+T',click:()=>commandBar?.open()},{label:'Clear view',accelerator:'CmdOrCtrl+Alt+S',click:()=>action('set-setting',{key:'compactMode',value:!settings.compactMode})},{label:'Reload page',accelerator:'CmdOrCtrl+R',click:()=>command('r')},{label:'Reload without cache',accelerator:'CmdOrCtrl+Shift+R',click:()=>command('R')},{label:'Show Reader',accelerator:'CmdOrCtrl+Alt+R',click:()=>action('reader-toggle').then(r=>{if(r?.error)feedback('note',{message:r.error});})},{type:'separator'},{label:'Zoom in',accelerator:'CmdOrCtrl+Plus',click:()=>zoomActive(1)},{label:'Zoom in',accelerator:'CmdOrCtrl+=',visible:false,acceleratorWorksWhenHidden:true,click:()=>zoomActive(1)},{label:'Zoom out',accelerator:'CmdOrCtrl+-',click:()=>zoomActive(-1)},{label:'Actual size',accelerator:'CmdOrCtrl+0',click:()=>zoomActive(0)},{role:'togglefullscreen'}]},
@@ -1310,12 +1381,12 @@ function setupMenu() {
     {label:'History',submenu:[{label:'Back',accelerator:'CmdOrCtrl+[',click:()=>action('back')},{label:'Forward',accelerator:'CmdOrCtrl+]',click:()=>action('forward')},{type:'separator'},{label:'Reopen closed tab',click:()=>command('reopen')},{label:'Show All History',accelerator:'CmdOrCtrl+Y',click:()=>command('y')}]},
     {label:'Downloads',submenu:[{label:'Show downloads',accelerator:'CmdOrCtrl+J',click:()=>win.webContents.send('open-panel','downloads')}]},
     {label:'Window',role:'windowMenu'},
-    {label:'Help',role:'help',submenu:[{label:'Release Notes',click:()=>action('release-notes')},{label:'Moving from Arc…',click:()=>action('moving-from-arc')},{label:'What’s New',click:()=>showWhatsNew()},{type:'separator'},{label:'Show Me Around',click:()=>action('tour')}]}
+    {label:'Help',role:'help',submenu:[{label:'Release Notes',click:()=>action('release-notes')},{label:'Moving from Arc…',click:()=>action('moving-from-arc')},{label:'What’s New',click:()=>showWhatsNew()},{type:'separator'},{label:'Show Me Around',click:()=>action('tour')},{type:'separator'},{label:'Report a Problem…',click:()=>betaReport.reportProblem(win)}]}
   ])));
 }
 app.on('login',(event,wc,details,authInfo,callback)=>{event.preventDefault();signInPrompt(authInfo,wc).then(answer=>answer?callback(answer.username,answer.password):callback(),()=>callback());});
 app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widevine.cjs');widevine.start();for(const file of [vaultFile,walletFile,addressFile,passkeyFile])secureFile(file).load().catch(error=>console.error('Prism could not unlock '+path.basename(file)+': '+error.message));
-  app.setAboutPanelOptions({applicationName:'Prism',applicationVersion:require('../package.json').version,iconPath:path.join(__dirname,'..','assets','prism-glass.png')});
+  app.setAboutPanelOptions({applicationName:'Prism',applicationVersion:require('./beta-report.cjs').displayVersion(require('../package.json')),version:'Build '+require('../package.json').version,iconPath:path.join(__dirname,'..','assets','prism-current-mark.png')});
   if(!smoke){localUpdater=require('./local-updater.cjs').createLocalUpdater({app,config:require('./local-update-config.json'),onChange:()=>{if(win)emit();}});if(settings.automaticUpdates&&await localUpdater.startup()){app.exit(0);return;}}
   if(!smoke){try{library={...library,...JSON.parse(fs.readFileSync(libraryFile,'utf8'))};}catch{}}library.archive=normalizeArchive(library.archive);library.folderIcons=require('./folders.cjs').normalizeFolderIcons(library.folderIcons);
   if(!fs.existsSync(settingsFile)&&!smoke)settings.theme=library.theme||'system';
@@ -1400,7 +1471,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
     update:(key,{title,color})=>{const members=tabs.filter(t=>t.group===key);if(title)G.rename(members,key,title);if(color)for(const t of members)t.groupColor=color;commit();}};
    extensionApis=require('./extension-apis.cjs').createExtensionApis({ses,router:extensionApi.ctx.router,store:extensionApi.ctx.store,groups,
     tabsApi:{updated:wc=>{try{extensionApi.api?.tabs?.onUpdated(wc.id);}catch{}},details:wc=>{try{return extensionApi.api?.tabs?.getTabDetails(wc);}catch{return {id:wc.id};}}},
-    headerHook:details=>googleIdentity.headers(details),sidePanelContexts:()=>sidePanels?.contexts?.()||[],downloadsDir:()=>settings.downloadDirectory||app.getPath('downloads'),log:error=>console.error('extension apis',error)});}
+    headerHook:details=>googleIdentity.headers(details),sidePanelContexts:()=>sidePanels?.contexts?.()||[],downloadsDir:()=>settings.downloadDirectory||app.getPath('downloads'),log:error=>console.error('extension apis',error),onDebugger:debuggerChanged});}
   {const browserAction=extensionApi.api?.browserAction;if(browserAction&&typeof browserAction.activateClick==='function'){const original=browserAction.activateClick.bind(browserAction);
    browserAction.activateClick=details=>{const ext=services.extensionRows().find(e=>e.id===details?.extensionId&&e.loaded);if(ext?.hasPopup){action('extension-action',{id:ext.id}).catch(()=>{});return;}return original(details);};}}
   // Extension right-click items outlive a restart (0.44), as in Chrome. Most extensions create them once, in
@@ -1425,7 +1496,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   blocker=new Blocker({file:path.join(app.getPath('userData'),'blocking.json'),changed:emit});privacyReport=require('./privacy-report.cjs').createPrivacyReport({file:path.join(app.getPath('userData'),'privacy-report.json'),allowed:()=>!settings.privacyEverywhere});blocker.report=privacyReport;app.on('will-quit',()=>privacyReport.flush());blocker.bind(ses,false,details=>siteBypass.observe(details));normalNetwork=new PrivateNetwork({session:ses,gate:false,direct:true,label:'normal',helper:tpwsHelper,route:siteBypass.route,changed:emit,secureDns:on=>{dnsWants.normal=on;syncDns();}});if(settings.bypassNormal!=='off')applyBypass();require('./release-notes.cjs').register(ses,{root:path.join(__dirname,'..'),version:require('../package.json').version,t:k=>translate(settings.language,k),run:cmd=>{const report=r=>{if(r?.error||r?.message)feedback('note',{message:r.error||r.message});};if(cmd==='import-arc')importArc().then(report,e=>report({error:e.message}));else if(cmd==='google-signin')offerGoogleSignin(tabs.find(x=>x.id===activeId),true);else if(cmd==='default-browser')Promise.resolve(action('make-default-browser')).then(report,()=>{});else if(cmd==='tour')action('tour');}});
   setupPrivate();if(settings.privacyEverywhere)applyPrivacyEverywhere();
   ai=require('./ai.cjs').createAI({app,safeStorage,settings,emit,downloads:()=>services.downloads(),saveDownloads:()=>services.persistDownloads(),isPrivate:()=>space==='private'});
-  savePrompt=require('./password-save.cjs').createSavePrompt({BrowserWindow,ipcMain,parent:()=>win,area:()=>pageArea,glass:host=>{try{require('./native/glass.node').popover?.(host.getNativeWindowHandle());}catch{}return surfaceGlass(host,16);}});
+  savePrompt=require('./password-save.cjs').createSavePrompt({BrowserWindow,ipcMain,parent:()=>win,area:()=>pageArea,glass:host=>{try{require('./native/glass.node').popover?.(host.getNativeWindowHandle());}catch{}return surfaceGlass(host,POP_RADIUS);}});
   passwords=createPasswords({ask:details=>savePrompt.ask({...details,reduceMotion:settings.reduceMotion||false,labels:Object.fromEntries(Object.entries({save:'Save password?',update:'Update password?',username:'Username',password:'Password',never:'Never for This Site',later:'Not Now',saveButton:'Save',updateButton:'Update',note:'Encrypted on this Mac with Keychain',saved:'Password saved',updated:'Password updated',show:'Show password'}).map(([k,v])=>[k,menuLabel(v)]))}),never:origin=>{settings.neverSavePasswords=[...new Set([...(settings.neverSavePasswords||[]),origin])].slice(-500);saveSettings();emit();},app,window:()=>win,settings,readVault,writeVault:entries=>saveEncrypted(vaultFile,entries),importVault:next=>commitWithUndo({...importStore('passwords'),next}),activeTab:()=>tabs.find(t=>t.id===activeId),emit,customPicker:true,confirm:confirmOwner,openApple:async()=>{if(smoke)return;const error=await shell.openPath('/System/Applications/Passwords.app');if(error)throw Error(error);},trash:file=>shell.trashItem(file)});
   pageAssistant=require('./page-assistant.cjs').createPageAssistant({activeTab:()=>tabs.find(t=>t.id===activeId),isPrivate:()=>space==='private',getKey:()=>ai.pageKey(),getProvider:()=>ai.provider()});
   // Web Share from the active tab's main frame: re-validated here, then shown in the native macOS share menu.
@@ -1493,9 +1564,11 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   await installChromeWebStore({session:ses,extensionsPath:path.join(app.getPath('userData'),'store-extensions'),loadExtensions:false,autoUpdate:!smoke,beforeInstall:async details=>({action:await services.reviewExtension(details.manifest,details.localizedName)?'allow':'deny'})});
   // Widevine for Spotify, Netflix and other protected media (0.54.0): restored tabs must not ask before it is there.
   {const wv=await widevine.ready(2500);bootMark('widevine');if(!wv.available)console.warn('Widevine: '+(wv.reason||'still installing'));}
-  win=new BrowserWindow({...windowFrame(),minWidth:760,minHeight:560,title:'Prism',...(isMac?{titleBarStyle:'hiddenInset',trafficLightPosition:{x:22,y:15},transparent:true,backgroundColor:'#00000000'}:{titleBarStyle:'hidden',titleBarOverlay:titleBarOverlay(),autoHideMenuBar:true,backgroundColor:titleBar.color,...(process.platform==='win32'?{icon:path.join(__dirname,'..','assets','Prism.ico')}:{})}),show:false,webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
+  win=new BrowserWindow({...windowFrame(),minWidth:760,minHeight:560,title:'Prism',...(isMac?{titleBarStyle:'hiddenInset',trafficLightPosition:WINDOW_BUTTONS,transparent:true,backgroundColor:'#00000000'}:{titleBarStyle:'hidden',titleBarOverlay:titleBarOverlay(),autoHideMenuBar:true,backgroundColor:titleBar.color,...(process.platform==='win32'?{icon:path.join(__dirname,'..','assets','Prism.ico')}:{})}),show:false,webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
   instagramApp=createInstagramApp({BrowserWindow,parent:win,chromeVersion:process.versions.chrome,onExternal:(url,isPrivate,tabSpace)=>{makeTab(url,true,isPrivate?'private':tabSpace);if(win?.isMinimized())win.restore();win?.show();win?.focus();}});
-  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));bootMark('window');win.once('ready-to-show',()=>{bootMark('ready-to-show');fontServiceCheck();});if(process.platform==='darwin')try{nativeGlass()?.forceClick?.(win.getNativeWindowHandle(),()=>forceClickLens());}catch{}
+  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));bootMark('window');win.once('ready-to-show',()=>{bootMark('ready-to-show');fontServiceCheck();setTimeout(()=>betaReport.offerAfterCrash(win).catch(()=>{}),1500);});if(process.platform==='darwin')try{nativeGlass()?.forceClick?.(win.getNativeWindowHandle(),()=>forceClickLens());}catch{}
+  // The trackpad's own finger phases for the sidebar's space swipe (0.69, space-swipe.js).
+  if(process.platform==='darwin')try{nativeGlass()?.scrollPhase?.(win.getNativeWindowHandle(),code=>{if(win&&!win.isDestroyed()&&settings.trackpadGestures)win.webContents.send('scroll-phase',code);});}catch{}
   // Right-click editing in Prism's own fields (0.37, edit-menu.cjs).
   const editMenu=wc=>require('./edit-menu.cjs').attachEditMenu(wc,{Menu,window:()=>win,translate:menuLabel});editMenu(win.webContents);
   win.webContents.on('will-navigate',event=>event.preventDefault());
@@ -1510,7 +1583,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   wallet=require('./wallet.cjs').createWallet({read:readCards,write:rows=>saveEncrypted(walletFile,rows),readAddresses,writeAddresses:rows=>saveEncrypted(addressFile,rows)});
   autofill=require('./autofill.cjs').createAutofill({WebContentsView,ipcMain,window:()=>win,activeTab:()=>tabs.find(t=>t.id===activeId),readVault,wallet,settings,nativeTheme,isOverlay:()=>overlay||toolWindows?.visible(),fillCard:(tab,frame,id,expect)=>fillCard(tab,frame,id,expect).then(notifyFill).catch(()=>{})});
   win.on('blur',()=>autofill.dismiss());
-  const front=()=>tabs.find(t=>t.id===activeId);win.on('blur',()=>spectrum.focus(false,'',quiet(space)));win.on('focus',()=>{spectrum.focus(true,front()?.url,quiet(space));beamPrewarm();setTimeout(settingsPrewarm,1500).unref?.();});
+  const front=()=>tabs.find(t=>t.id===activeId);win.on('blur',()=>spectrum.focus(false,'',quiet(space)));win.on('focus',()=>{spectrum.focus(true,front()?.url,quiet(space));beamPrewarm();});
   updater=localUpdater?.snapshot().configured?localUpdater:createUpdater({autoUpdater,app,config:require('./update-config.json'),onChange:emit});updater.schedule(settings.automaticUpdates);if(settings.automaticUpdates&&localUpdater?.snapshot().configured){localUpdater.watchFeed();app.on('did-become-active',()=>localUpdater.resumed());}checkWhatsNew();
   {const mm=require('./memory-manager.cjs');memoryManager=mm.createMemoryManager({app,session:ses,settings,tabs:()=>tabs,activeId:()=>activeId,sleepTab,systemPressure:process.platform==='darwin'?()=>mm.readSystemPressure():undefined});}
   inspector=require('./inspector.cjs').createInspector({WebContentsView,parent:()=>win,changed:()=>{layout();emit();}});
@@ -1522,7 +1595,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   // After an update the launcher copied into each web app is copied again, so they keep starting.
   if(!smoke)setTimeout(()=>webApps.refresh().catch(()=>{}),8000).unref?.();
   beamContext=require('./beam-context.cjs').createBeamContext({tabs:()=>tabs.filter(t=>inSpace(t,space)),activeTab:()=>tabs.find(t=>t.id===activeId),isPrivate:t=>t.space==='private',allowed:()=>settings.beamReadsTabs!==false&&space!=='private'});if(!smoke||process.env.PRISM_TEST_BEAM_CONTEXT==='1')beamContext.start();
-  commandBar=require('./command-bar.cjs').createCommandBar({BrowserWindow,parent:()=>win,surfaces,glass:host=>surfaceGlass(host,14),entries:commandEntries,finish:commandImages,picks:()=>space==='private'||settings.privacyEverywhere?null:library.beamPicks||null,pick:(query,key)=>{if(space==='private'||settings.privacyEverywhere)return;library.beamPicks=require('./command-bar.cjs').remember(library.beamPicks,query,key);saveLibrary();},run:commandRun,suggest:searchSuggestions,decorate:editMenu,ask:beamAsk,image:bytes=>action('image-search',{bytes}),look:()=>({dark:nativeTheme.shouldUseDarkColors,language:settings.language,reduceMotion:!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion})});
+  commandBar=require('./command-bar.cjs').createCommandBar({BrowserWindow,parent:()=>win,surfaces,glass:host=>surfaceGlass(host,POP_RADIUS),entries:commandEntries,finish:commandImages,picks:()=>space==='private'||settings.privacyEverywhere?null:library.beamPicks||null,pick:(query,key)=>{if(space==='private'||settings.privacyEverywhere)return;library.beamPicks=require('./command-bar.cjs').remember(library.beamPicks,query,key);saveLibrary();},run:commandRun,suggest:searchSuggestions,decorate:editMenu,ask:beamAsk,image:bytes=>action('image-search',{bytes}),look:()=>({dark:nativeTheme.shouldUseDarkColors,language:settings.language,reduceMotion:!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion})});
   setTimeout(beamPrewarm,4000).unref?.();setTimeout(settingsPrewarm,8000).unref?.();
   media=require('./media.cjs').createMedia({tabs:()=>tabs,visibleIds:()=>split?split.ids:[activeId],emit});
   pip=require('./pip.cjs').createPip({BrowserWindow,WebContentsView,screen,parent:()=>win,surfaces,language:()=>settings.language,savedPlace:()=>settings.pipPlace,savePlace:place=>{settings.pipPlace=place;saveSettings();},onChange:()=>{layout();emit();},reduceMotion:()=>!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion,
@@ -1574,6 +1647,11 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   let sweeping=false;timer=setInterval(async()=>{if(sweeping)return;if(!tabs.some(t=>t.view&&t.id!==activeId&&!t.pip)){archiveIdle();return;}sweeping=true;try{for(const t of [...tabs]){if(quitting)break;await sleepTab(t);}if(!quitting){await enforceAwakeBudget();await memoryManager?.sweep();archiveIdle();}}finally{sweeping=false;}},30000);
   // Scroll positions for session restore arrive from the page when a scroll ends (page-preload.cjs, 0.40). They used to
   // be asked for every 5 s, forever, even with the window hidden; tab switches, sleep and quit still ask directly.
+  // Gmail preview (0.69): the Gmail tab reports its inbox list and messages read in the preview (page-preload.cjs).
+  {const gmail=require('./gmail.cjs');const from=event=>{const t=tabs.find(x=>x.view?.webContents===event.sender);return t&&event.senderFrame===event.sender.mainFrame&&t.space!=='private'&&gmail.gmailURL(event.sender.getURL())?t:null;};
+   const panelFor=t=>gmailPanel&&gmailPanel.tabId===t.id&&toolWindows?.visible()&&toolWindows.section()==='quick-gmail'?toolWindows.get()?.webContents:null;
+   ipcMain.on('prism-gmail-inbox',(event,value)=>{const t=from(event),data=t&&gmail.cleanInbox(value);if(!data)return;gmailInbox.set(t,data);panelFor(t)?.send('gmail-preview',{...data,type:'list',id:gmailPanel.id});});
+   ipcMain.on('prism-gmail-message',(event,value)=>{const t=from(event),data=t&&gmail.cleanMessage(value);if(!data)return;panelFor(t)?.send('gmail-preview',{...data,type:'message',id:gmailPanel.id});});}
   ipcMain.on('prism-scrolled',(event,value)=>{const t=tabs.find(x=>x.view?.webContents===event.sender);if(!t||event.senderFrame!==event.sender.mainFrame||t.space==='private'||t.loading||t.restoring)return;
    const scroll=scrollRecord(value,recoveryURL(t.url));if(!scroll||t.recovery?.scroll&&scroll.x===t.recovery.scroll.x&&scroll.y===t.recovery.scroll.y&&scroll.url===t.recovery.scroll.url)return;captureNavigation(t);t.recovery={...t.recovery,scroll};persist();});
   win.show();bootMark('shown');localUpdater?.healthy(); emit();if(!smoke)setTimeout(warmFavoriteIcons,3000).unref?.();if(!smoke&&settings.chromiumCheck!==false)setTimeout(()=>chromiumCheck.check().then(noteChromium).catch(()=>{}),6000).unref?.();externalReady=true;for(const url of pendingExternal.splice(0))receiveExternal(url);

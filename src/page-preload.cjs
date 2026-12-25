@@ -186,3 +186,55 @@ if(process.isMainFrame&&/^https?:$/.test(location.protocol)){
 // a site's microphone button started listening and then failed with a "network" error. Without it, sites hide the
 // button or offer typing instead, as they do in Firefox. Dictation (Fn Fn) still works in any field.
 if(process.isMainFrame)require('electron').webFrame.executeJavaScript(`(()=>{for(const name of ['SpeechRecognition','webkitSpeechRecognition','SpeechRecognitionEvent','webkitSpeechRecognitionEvent'])try{delete window[name];}catch{}})()`).catch(()=>{});
+// Option + right-click (0.65): Google Docs, Figma, video players and many other sites draw their own right-click menu
+// in place of the browser's. Holding ⌥ while right-clicking keeps that click away from the page (this listener runs
+// before any of the page's own), so Prism's page menu opens as usual: Copy Link, Save Image, Inspect and the rest.
+{const mine=e=>e.isTrusted&&e.altKey&&(e.type==='contextmenu'||e.button===2||(e.button===0&&e.ctrlKey));
+ const pass=e=>{if(mine(e))e.stopImmediatePropagation();};
+ for(const type of ['contextmenu','pointerdown','pointerup','mousedown','mouseup','auxclick'])window.addEventListener(type,pass,true);}
+// Gmail preview (0.69): the Gmail tab reports what its inbox list shows, so hovering the Gmail favorite answers at once,
+// also while this tab is hidden or asleep (a hidden tab used to leave the preview empty on the Mac). It reads only the
+// page's own list, at most about once a second after it changes, and never polls the network. Reading a message in the
+// preview fetches Gmail's plain print view of that one conversation, keeps its text only (no images or tracking
+// pixels load) and leaves it unread: if Gmail counts the fetch as a read, Prism marks it unread again right away.
+if(process.isMainFrame&&location.protocol==='https:'&&location.hostname==='mail.google.com'){
+ const shown=el=>!!el&&el.getClientRects().length>0;
+ const clip=(v,n)=>String(v||'').replace(/\s+/g,' ').trim().slice(0,n);
+ const listView=()=>/^(?:#inbox(?:$|[?]|\/p\d+$)|#category\/\w+$|$)/.test(location.hash);
+ const rows=()=>[...document.querySelectorAll('[role="main"] tr.zA')].filter(shown);
+ const threadOf=row=>{const legacy=row.querySelector('[data-legacy-thread-id]')?.getAttribute('data-legacy-thread-id')||'';const t=(row.querySelector('[data-thread-id]')?.getAttribute('data-thread-id')||'').match(/(\d{6,25})/);return {legacy,thread:t?t[1]:''};};
+ const findRow=(thread,legacy)=>[...document.querySelectorAll('[role="main"] tr.zA')].find(r=>{const id=threadOf(r);return (thread&&id.thread===thread)||(legacy&&id.legacy===legacy);});
+ const rowData=row=>{const id=threadOf(row),people=row.querySelector('.yW'),first=people?.querySelector('[email]'),time=row.querySelector('td.xW span[title],td.xW span');
+  return {...id,sender:clip(people?.textContent||first?.getAttribute('name'),120),email:clip(first?.getAttribute('email'),200),subject:clip(row.querySelector('.bog')?.textContent,200),snippet:clip(row.querySelector('.y2')?.textContent,240),time:clip(time?.textContent,40),date:clip(time?.getAttribute('title'),80),unread:row.classList.contains('zE'),attachment:!!row.querySelector('.brd,.aKS,[data-tooltip*="ttach"],[aria-label*="ttach"],img.yE'),starred:!!row.querySelector('.T-KT.byM,[aria-label="Starred"]')};};
+ let last='',timer=null,loadedAt=Date.now();
+ const report=force=>{timer=null;if(!listView())return;const list=rows();if(!list.length&&!(document.querySelector('[role="main"]')&&Date.now()-loadedAt>6000))return;
+  const title=document.title||'',count=title.match(/\((\d[\d.,\s]*)\)/),account=(title.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)||[''])[0];
+  const data={messages:list.slice(0,8).map(rowData),unread:count?Number(count[1].replace(/\D/g,'')):0,account,label:clip(document.querySelector('[role="navigation"] .TO.nZ .nU, [role="navigation"] .aim.ain .nU')?.textContent,60)||'Inbox'};
+  const key=JSON.stringify(data);if(!force&&key===last)return;last=key;ipcRenderer.send('prism-gmail-inbox',data);};
+ const soon=()=>{if(!timer)timer=setTimeout(report,900);};
+ const start=()=>{new MutationObserver(soon).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});addEventListener('hashchange',soon);soon();};
+ if(document.body)start();else addEventListener('DOMContentLoaded',start,{once:true});
+ ipcRenderer.on('prism-gmail-refresh',()=>{clearTimeout(timer);report(true);});
+ // Print view → plain text with paragraph breaks; quoted earlier replies are left out.
+ const BLOCK=/^(P|DIV|TR|LI|UL|OL|H[1-6]|BLOCKQUOTE|TABLE|PRE|HR|SECTION|ARTICLE|HEADER|FOOTER)$/;
+ const toText=node=>{let out='';const walk=n=>{if(n.nodeType===3){out+=n.nodeValue.replace(/\s+/g,' ');return;}if(n.nodeType!==1)return;const tag=n.tagName;if(/^(STYLE|SCRIPT|HEAD|TITLE|IMG|svg)$/i.test(tag)||n.classList.contains('gmail_quote')||n.classList.contains('gmail_signature_prefix'))return;if(tag==='BR'){out+='\n';return;}const block=BLOCK.test(tag),para=/^(P|BLOCKQUOTE|H[1-6]|UL|OL|TABLE|PRE)$/.test(tag);if(block)out+=para?'\n\n':'\n';if(tag==='TD')out+=' ';for(const c of n.childNodes)walk(c);if(block)out+=para?'\n\n':'\n';};walk(node);return out.replace(/[ \t]+\n/g,'\n').replace(/\n[ \t]+/g,'\n').replace(/\n{3,}/g,'\n\n').trim();};
+ const click=el=>{for(const type of ['mousedown','mouseup','click'])el.dispatchEvent(new MouseEvent(type,{bubbles:true,cancelable:true,view:window}));};
+ const UNREAD=/unread|okunmad|non lu|ungelesen|no le[ií]d|n[aã]o lid|non lett|ongelezen|nieprzeczytan|непрочитан/i;
+ async function keepUnread(thread,legacy){for(const wait of [1200,2800]){await new Promise(r=>setTimeout(r,wait));const row=findRow(thread,legacy);if(!row)return {stillUnread:false,markedRead:false};if(row.classList.contains('zE'))continue;
+   const box=row.querySelector('[role="checkbox"]');
+   // Gmail's button acts on every ticked message, so with any ticked by hand this leaves the list alone.
+   if(!box||document.querySelector('[role="main"] tr.zA [role="checkbox"][aria-checked="true"]'))return {markedRead:true};click(box);await new Promise(r=>setTimeout(r,250));
+   const button=[...document.querySelectorAll('[role="button"][data-tooltip],[role="button"][aria-label]')].find(b=>shown(b)&&UNREAD.test((b.getAttribute('data-tooltip')||'')+' '+(b.getAttribute('aria-label')||'')));
+   if(button)click(button);await new Promise(r=>setTimeout(r,400));if(box.getAttribute('aria-checked')==='true')click(box);soon();for(let i=0;i<10;i++){if(findRow(thread,legacy)?.classList.contains('zE'))return {stillUnread:true};await new Promise(r=>setTimeout(r,200));}return {markedRead:true};}
+  return {stillUnread:true};}
+ ipcRenderer.on('prism-gmail-read',async(_event,value)=>{const thread=String(value?.thread||''),legacy=String(value?.legacy||'');const answer=extra=>ipcRenderer.send('prism-gmail-message',{thread,legacy,...extra});
+  try{const row=findRow(thread,legacy),wasUnread=!!row?.classList.contains('zE');
+   const ik=await require('electron').webFrame.executeJavaScript('(()=>{try{return String(window.GLOBALS&&GLOBALS[9]||"")}catch{return ""}})()').catch(()=>'');
+   const base=(location.pathname.match(/^\/mail\/u\/\d+/)||['/mail/u/0'])[0],q=new URLSearchParams({ik,view:'pt',search:'all'});if(thread)q.set('permthid','thread-f:'+thread);if(legacy)q.set('th',legacy);
+   const response=await fetch(base+'/?'+q,{credentials:'same-origin',redirect:'follow'});if(!response.ok)throw new Error('status '+response.status);
+   const doc=new DOMParser().parseFromString(await response.text(),'text/html'),tables=[...doc.querySelectorAll('table.message')];if(!tables.length)throw new Error('no message');
+   const messages=tables.map(t=>{const head=t.querySelector('tr');const who=head?.querySelector('b')?.textContent||'',line=head?.querySelector('td')?.textContent||'',email=(line.match(/<([^>]+@[^>]+)>/)||['',''])[1],date=head?.querySelector('td[align="right"]')?.textContent||'';const body=t.querySelector('div[style*="overflow"]')||t.querySelector('table table')||t;return {from:clip(who,160),email:clip(email,200),date:clip(date,80),text:toText(body).slice(0,20000)};});
+   const subject=clip(doc.querySelector('.maincontent font b, .maincontent b')?.textContent||doc.title,300);
+   answer({subject,messages,count:messages.length});if(wasUnread)answer({subject,messages,count:messages.length,...await keepUnread(thread,legacy)});}
+  catch{answer({error:'This message could not be loaded here. Open it in Gmail instead.'});}});
+}

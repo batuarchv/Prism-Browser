@@ -1,0 +1,57 @@
+/* Prism 0.68 "Prizma" skin: the look of the approved preview (bright glass, page light, glass capsules, a raised white
+   lens on the selected tab). On only with real window glass (liquid.js sets data-prizma: native Liquid Glass or frosted
+   glass, not Solid, not Increase Contrast); otherwise the classic look stays. CSS only: no new layers or loops. */
+:root{--pz-veil:color-mix(in srgb,#fbfbfe 58%,var(--prism-sidebar,#e4edf6));--pz-hi:rgba(255,255,255,.95);--pz-lo:rgba(0,0,0,.12);--pz-sh:rgba(30,30,60,.18);--pz-cap:rgba(255,255,255,.62);
+ --pz-lens:rgba(255,255,255,.74);--pz-hv:rgba(0,0,0,.045);--pz-k:var(--ink);--pz-k2:color-mix(in srgb,var(--ink) 68%,transparent);--pz-k3:color-mix(in srgb,var(--ink) 50%,transparent)}
+:root[data-theme=dark]{--pz-veil:color-mix(in srgb,#14161c 45%,var(--prism-sidebar,#1b2939));--pz-hi:rgba(255,255,255,.24);--pz-lo:rgba(0,0,0,.5);--pz-sh:rgba(0,0,0,.42);--pz-cap:rgba(255,255,255,.075);
+ --pz-lens:rgba(255,255,255,.13);--pz-hv:rgba(255,255,255,.065);--pz-k:var(--ink)}
+
+/* Material: a light, bright veil over the system glass (the preview's 50 %), not a grey wash. The Glass slider still
+   runs from very clear (0) to almost solid (1). */
+:root[data-prizma]:not([data-tool]):not([data-material=solid]):not([data-contrast=high]){--chrome:color-mix(in srgb,var(--pz-veil) clamp(14%,calc(16% + var(--glass-opacity)*42% + var(--glass-tint)*30%),94%),transparent)}
+:root[data-prizma] #sidebar{color:var(--pz-k)}
+
+/* Page light: the site's colour from the top left, a little from the bottom, and along the sidebar's page edge. */
+:root[data-prizma] #sidebar::before{opacity:0;background:
+ radial-gradient(120% 46% at 30% 0%,color-mix(in oklab,var(--page-light,transparent) calc(var(--page-light-level,.6)*70%),transparent),transparent 72%),
+ radial-gradient(100% 40% at 0% 100%,color-mix(in oklab,var(--page-light,transparent) calc(var(--page-light-level,.6)*40%),transparent),transparent 70%),
+ linear-gradient(90deg,transparent 45%,color-mix(in oklab,var(--page-light,transparent) calc(var(--page-light-level,.6)*43%),transparent) 100%)}
+:root[data-prizma][data-page-light] #sidebar::before{opacity:1}
+:root[data-prizma][data-theme=dark][data-page-light] #sidebar::before{opacity:.85}
+
+/* Glass capsules: the navigation cluster and the address field. */
+:root[data-prizma] #sidebar .toolbar-dock.dock-nav{background:var(--pz-cap);border-radius:999px;padding:3px;box-sizing:border-box;
+ box-shadow:inset 0 .5px 0 var(--pz-hi),inset 0 -.5px 0 var(--pz-lo),0 .5px 1px var(--pz-sh)}
+:root[data-prizma] #sidebar .toolbar-dock.dock-nav button{border-radius:999px!important;color:var(--pz-k2)}
+:root[data-prizma] #sidebar .toolbar-dock.dock-nav button:hover:not(:disabled){background:var(--pz-hv)!important;color:var(--pz-k)}
+:root[data-prizma] #sidebar #address-form{height:36px!important;border-radius:12px!important;border-color:transparent!important;background:var(--pz-cap)!important;
+ box-shadow:inset 0 .5px 0 var(--pz-hi),inset 0 -.5px 0 var(--pz-lo),0 .5px 1px var(--pz-sh)!important}
+:root[data-prizma] #sidebar #address-form:focus-within{background:color-mix(in srgb,var(--pz-cap) 60%,var(--pz-veil))!important;
+ box-shadow:inset 0 .5px 0 var(--pz-hi),inset 0 -.5px 0 var(--pz-lo),0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent),0 4px 14px -6px var(--pz-sh)!important}
+
+/* Selection: a raised white glass lens; rows are plain text on glass, hover is a faint wash. */
+:root[data-prizma] .selection-lens{border-radius:10px;background:var(--pz-lens);
+ box-shadow:inset 0 .5px 0 var(--pz-hi),inset 0 -.5px 0 var(--pz-lo),0 1px 2px var(--pz-sh),0 8px 18px -10px var(--pz-sh)}
+:root[data-prizma] #sidebar .space-page .tab.selected{background:var(--pz-lens)!important;box-shadow:inset 0 .5px 0 var(--pz-hi),inset 0 -.5px 0 var(--pz-lo),0 1px 2px var(--pz-sh),0 8px 18px -10px var(--pz-sh)!important}
+:root[data-prizma] #sidebar .tab{border-radius:10px;border-color:transparent!important}
+:root[data-prizma] #sidebar .tab:not(.selected):hover{background:var(--pz-hv)!important}
+:root[data-prizma] #sidebar .tab .tab-title{color:var(--pz-k)}
+:root[data-prizma] #sidebar .tab.sleeping .tab-title{color:var(--pz-k2)}
+:root[data-prizma] #sidebar .section-label{color:var(--pz-k3);font-weight:600}
+:root[data-prizma] #favorites .favorite{border-radius:12px;background:transparent;border-color:transparent;box-shadow:none}
+:root[data-prizma] #favorites .favorite:hover{box-shadow:inset 0 .5px 0 var(--pz-hi),inset 0 0 0 .5px color-mix(in srgb,var(--pz-k) 6%,transparent)}
+:root[data-prizma] #favorites .favorite.selected{background:var(--pz-lens)!important;box-shadow:inset 0 .5px 0 var(--pz-hi),inset 0 -.5px 0 var(--pz-lo),0 1px 2px var(--pz-sh)!important}
+
+/* Light under the pointer on glass controls (liquid.js sets --mx/--my on the one under the pointer only). */
+:root[data-prizma] :is(#sidebar .tab,#favorites .favorite){position:relative}
+:root[data-prizma] :is(#sidebar .tab,#favorites .favorite)::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .16s;
+ background:radial-gradient(90px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.55),rgba(255,255,255,.12) 45%,transparent 70%)}
+:root[data-prizma][data-theme=dark] :is(#sidebar .tab,#favorites .favorite)::after{background:radial-gradient(90px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.12),rgba(255,255,255,.03) 45%,transparent 70%)}
+:root[data-prizma] :is(#sidebar .tab,#favorites .favorite):hover::after{opacity:1;transition-duration:.07s}
+:root[data-prizma][data-motion=reduced] :is(#sidebar .tab,#favorites .favorite)::after{display:none}
+
+/* Foot of the sidebar (0.69): Settings, Downloads and the update button answer like the navigation buttons at the top,
+   a round, faint wash in a fine glass edge, and stay lit the same way while their menu is open. */
+:root[data-prizma] #sidebar .sidebar-bottom .utilities button{border-radius:999px!important;color:var(--pz-k2)}
+:root[data-prizma] #sidebar .sidebar-bottom .utilities button:is(:hover,:focus-visible,.selected,[aria-pressed=true]):not(:disabled):not([data-kind=ready]){background:var(--pz-hv)!important;color:var(--pz-k)}
+:root[data-prizma] #tools-menu{--menu:color-mix(in srgb,var(--pz-veil) 84%,transparent);color:var(--pz-k);box-shadow:var(--shadow-3),inset 0 .5px 0 var(--pz-hi)}

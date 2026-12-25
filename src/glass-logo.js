@@ -75,7 +75,8 @@
  const LIGHT_FS=`#version 300 es
  precision mediump float;in vec4 vCol;out vec4 o;void main(){o=vCol;}`;
 
- function supported(){try{const gl=document.createElement('canvas').getContext('webgl2');return !!(gl&&gl.getExtension('EXT_color_buffer_float')&&root.PrismGlassModel);}catch{return false;}}
+ // The answer is kept (0.66): each probe made a WebGL2 context of its own, and the sidebar logo now mounts on demand.
+ let canGlass;function supported(){if(canGlass!==undefined)return canGlass;try{const gl=document.createElement('canvas').getContext('webgl2');canGlass=!!(gl&&gl.getExtension('EXT_color_buffer_float')&&root.PrismGlassModel);gl?.getExtension('WEBGL_lose_context')?.loseContext();}catch{canGlass=false;}return canGlass;}
 
  const active=new Set();
  // Draws the glass on a canvas laid over the logo box `box` (the still image). Returns the controller.

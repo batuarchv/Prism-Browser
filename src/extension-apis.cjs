@@ -75,7 +75,7 @@ function commandFor(extensionList,input,mac=process.platform==='darwin'){for(con
  for(const [name,cmd] of Object.entries(cmds)){const s=cmd?.suggested_key;const text=typeof s==='string'?s:(mac?s?.mac:s?.windows||s?.linux)||s?.default;if(shortcutMatches(parseShortcut(text,mac),input))return {extensionId:ext.id,name};}}return null;}
 
 // --- the APIs ------------------------------------------------------------------------------------------------------------
-function createExtensionApis({ses,router,store,tabsApi,groups,sidePanelContexts=()=>[],downloadsDir,openWindow,headerHook=null,log=()=>{}}){
+function createExtensionApis({ses,router,store,tabsApi,groups,sidePanelContexts=()=>[],downloadsDir,openWindow,headerHook=null,log=()=>{},onDebugger=()=>{}}){
  const handle=router.apiHandler(),extensions=ses.extensions||ses;
  const send=(id,name,...args)=>{try{router.sendEvent(id,name,...args);}catch(error){log(error);}};
  const tabById=tabId=>{const wc=store.getTabById(Number(tabId));return wc&&!wc.isDestroyed()?wc:null;};
@@ -85,7 +85,7 @@ function createExtensionApis({ses,router,store,tabsApi,groups,sidePanelContexts=
  // debugger: one extension at a time per tab, like Chrome. Prism's own short WebAuthn use (passkeys.cjs) is refused
  // while an extension is attached, and the extension is refused while Prism is.
  const attached=new Map();// webContents id → {extensionId, onMessage, onDetach}
- function detach(wcId,reason){const a=attached.get(wcId);if(!a)return;attached.delete(wcId);const wc=tabById(wcId);
+ function detach(wcId,reason){const a=attached.get(wcId);if(!a)return;attached.delete(wcId);onDebugger({tabId:wcId,extensionId:a.extensionId,attached:false});const wc=tabById(wcId);
   if(wc){wc.debugger.removeListener('message',a.onMessage);wc.debugger.removeListener('detach',a.onDetach);try{if(wc.debugger.isAttached())wc.debugger.detach();}catch{}}
   if(reason)send(a.extensionId,'debugger.onDetach',{tabId:wcId},reason);}
  const target=t=>{const id=t?.tabId??(t?.targetId!=null?Number(t.targetId):undefined);if(!Number.isInteger(Number(id)))throw Error('Either tab id or extension id must be specified.');return Number(id);};
@@ -94,9 +94,9 @@ function createExtensionApis({ses,router,store,tabsApi,groups,sidePanelContexts=
   if(attached.has(tabId)||wc.debugger.isAttached())throw Error(`Another debugger is already attached to the tab with id: ${tabId}.`);
   wc.debugger.attach(typeof version==='string'&&/^1\.\d$/.test(version)?version:'1.3');
   const a={extensionId:extension.id,onMessage:(_e,method,params,sessionId)=>send(extension.id,'debugger.onEvent',sessionId?{tabId,sessionId}:{tabId},method,params),
-   onDetach:(_e,reason)=>{if(attached.get(tabId)===a){attached.delete(tabId);wc.debugger.removeListener('message',a.onMessage);send(extension.id,'debugger.onDetach',{tabId},reason==='target closed'?'target_closed':'canceled_by_user');}}};
-  attached.set(tabId,a);wc.debugger.on('message',a.onMessage);wc.debugger.on('detach',a.onDetach);
-  wc.once('destroyed',()=>{if(attached.get(tabId)===a){attached.delete(tabId);send(extension.id,'debugger.onDetach',{tabId},'target_closed');}});},{permission:'debugger'});
+   onDetach:(_e,reason)=>{if(attached.get(tabId)===a){attached.delete(tabId);onDebugger({tabId,extensionId:extension.id,attached:false});wc.debugger.removeListener('message',a.onMessage);send(extension.id,'debugger.onDetach',{tabId},reason==='target closed'?'target_closed':'canceled_by_user');}}};
+  attached.set(tabId,a);onDebugger({tabId,extensionId:extension.id,attached:true});wc.debugger.on('message',a.onMessage);wc.debugger.on('detach',a.onDetach);
+  wc.once('destroyed',()=>{if(attached.get(tabId)===a){attached.delete(tabId);onDebugger({tabId,extensionId:extension.id,attached:false});send(extension.id,'debugger.onDetach',{tabId},'target_closed');}});},{permission:'debugger'});
  handle('debugger.detach',({extension},t)=>{const tabId=target(t),a=attached.get(tabId);if(!a||a.extensionId!==extension.id)throw Error(`Debugger is not attached to the tab with id: ${tabId}.`);detach(tabId);},{permission:'debugger'});
  handle('debugger.sendCommand',async({extension},t,method,params)=>{const tabId=target(t),a=attached.get(tabId);
   if(!a||a.extensionId!==extension.id)throw Error(`Debugger is not attached to the tab with id: ${tabId}.`);
@@ -237,7 +237,7 @@ function createExtensionApis({ses,router,store,tabsApi,groups,sidePanelContexts=
    if(listening)deliver();else ses.serviceWorkers.startWorkerForScope(`chrome-extension://${ext.id}/`).then(async()=>{for(let i=0;i<30&&!(router.listeners?.get('runtime.onMessageExternal')||[]).some(l=>l.extensionId===ext.id);i++)await new Promise(r=>setTimeout(r,100));deliver();},()=>{pendingReplies.get(id)?.reject(Error('Could not establish connection. Receiving end does not exist.'));});});});
  handle('runtime.externalResponse',({extension},id,value,none)=>{const p=pendingReplies.get(Number(id));if(!p||p.extensionId!==extension.id)return;if(none)p.resolve(undefined);else{try{p.resolve(JSON.parse(JSON.stringify(value??null)));}catch{p.resolve(undefined);}}});
 
- return {groupIdOf,attachedBy:wcId=>attached.get(wcId)?.extensionId||null,offscreen:id=>offscreen.get(id)||null,sessionRules:id=>sessionRules.get(id)||[],
+ return {groupIdOf,stopDebugger:wcId=>detach(wcId,'canceled_by_user'),attachedBy:wcId=>attached.get(wcId)?.extensionId||null,offscreen:id=>offscreen.get(id)||null,sessionRules:id=>sessionRules.get(id)||[],
   dispose(){for(const wcId of [...attached.keys()])detach(wcId);for(const w of offscreen.values())if(!w.isDestroyed())w.destroy();offscreen.clear();}};
 }
 module.exports={createExtensionApis,parseShortcut,shortcutMatches,commandFor,matchPattern,urlFilterMatches,ruleMatches,applyHeaderRules,safeFileName,parseDataURL,COLORS};

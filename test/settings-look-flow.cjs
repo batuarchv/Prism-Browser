@@ -14,9 +14,10 @@ exports.run=async({app,win,action,toolWindows})=>{
   const cold=await timeOpen('appearance');await action('close-tools');await wait(500);const warm=await timeOpen('appearance');await action('close-tools');await wait(500);
   console.log('SETTINGS OPEN ms',JSON.stringify({cold,warm}));
   const panes=(process.env.PANES||'appearance,workspace,passwords,blocking,performance,updates').split(',');
+  if(process.env.LANGUAGE_CODE)await action('set-setting',{key:'language',value:process.env.LANGUAGE_CODE});
   for(const theme of (process.env.THEMES||'light,dark').split(',')){
    await action('set-setting',{key:'theme',value:theme});await wait(400);
-   for(const p of panes){await action('open-tool',{section:p});await wait(900);await shot(toolWindows.get().webContents,`${p}-${theme}`);}
+   for(const p of panes){await action('open-tool',{section:p});await wait(650);if(process.env.SCROLL)await toolWindows.get().webContents.executeJavaScript(`document.querySelector('#prefs-content').scrollTop=${Number(process.env.SCROLL)}`),await wait(200);await shot(toolWindows.get().webContents,`${p}-${theme}`);}
    const wc=toolWindows.get().webContents;
    await wc.executeJavaScript(`(()=>{const s=document.querySelector('#prefs-search');s.focus();s.value='tab';s.dispatchEvent(new Event('input'));})()`);await wait(500);await shot(wc,'search-'+theme);
    await wc.executeJavaScript(`(()=>{const s=document.querySelector('#prefs-search');s.value='';s.dispatchEvent(new Event('input'));})()`);

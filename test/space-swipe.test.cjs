@@ -1,0 +1,16 @@
+// The sidebar's space swipe (src/space-swipe.js): the trackpad's phases decide when the fingers lift, never a guess.
+const test=require('node:test'),assert=require('node:assert/strict');const {createGesture,rubber}=require('../src/space-swipe.js');
+function rig(fallback){const log=[];const g=createGesture({width:()=>240,start:()=>log.push('start'),move:x=>log.push(x),end:(dir,x)=>log.push(['end',dir,Math.round(x)]),fallback});
+ let t=1000;return {log,g,down(){g.phase(1,t);},up(code=2){g.phase(code,t);},wheel(dx,dy=0,dt=8){t+=dt;return g.wheel({deltaX:dx,deltaY:dy,timeStamp:t});},rest(ms){t+=ms;},ends(){return log.filter(Array.isArray);},last(){return log.filter(x=>typeof x==='number').at(-1);}};}
+test('a slow drag follows the fingers one to one and goes on past 40 % of the width',()=>{const r=rig();r.down();for(let i=0;i<25;i++)r.wheel(4,0,16);assert.equal(r.last(),-100);r.rest(400);r.up();assert.deepEqual(r.ends(),[['end',-1,-100]]);});
+test('fingers that rest halfway do not let go, and a short slow drag goes back',()=>{const r=rig();r.down();for(let i=0;i<10;i++)r.wheel(6,0,16);r.rest(900);assert.equal(r.ends().length,0);r.wheel(2);assert.equal(r.last(),-62);r.rest(300);r.up();assert.deepEqual(r.ends(),[['end',0,-62]]);});
+test('a quick flick goes on after a few pixels',()=>{const r=rig();r.down();for(const d of [6,14,22,20])r.wheel(d);r.up();assert.deepEqual(r.ends(),[['end',-1,-62]]);});
+test('moving back before letting go stays',()=>{const r=rig();r.down();for(let i=0;i<14;i++)r.wheel(9);for(let i=0;i<5;i++)r.wheel(-14);r.up();assert.deepEqual(r.ends(),[['end',0,-56]]);});
+test('momentum never moves or commits anything',()=>{const r=rig();r.down();for(const d of [10,24,30,28])r.wheel(d);r.up();r.g.phase(4,2000);const n=r.log.length;for(let v=26;v>1;v*=.9)assert.equal(r.wheel(v),false);r.g.phase(5,3000);assert.equal(r.log.length,n);});
+test('a second swipe right after the first counts, even in its momentum',()=>{const r=rig();for(let k=0;k<3;k++){r.down();for(const d of [12,26,30,24])r.wheel(d);r.up();r.g.phase(4,2000);r.wheel(20);r.wheel(15);}assert.deepEqual(r.ends().map(x=>x[1]),[-1,-1,-1]);});
+test('scrolling the tab list up and down is left alone; a slightly slanted swipe is not',()=>{const r=rig();r.down();for(let i=0;i<8;i++)assert.equal(r.wheel(1,9),false);assert.equal(r.wheel(30,2),false);r.up();assert.equal(r.log.length,0);
+ r.down();r.wheel(2,3);r.wheel(7,3);r.wheel(9,2);assert.equal(r.last(),-18);});
+test('wheel events that arrive just before the news of the fingers still count',()=>{const r=rig();r.g.phase(5,900);r.wheel(5);r.wheel(6);r.down();r.wheel(6);assert.equal(r.last(),-17);});
+test('a cancelled swipe goes back',()=>{const r=rig();r.down();for(let i=0;i<20;i++)r.wheel(9);r.up(3);assert.equal(r.ends()[0][1],0);});
+test('without phases the wheel tracker decides, and the first phase takes over',()=>{let fed=0,cancelled=0;const r=rig({feed(){fed++;return 'track';},cancel(){cancelled++;}});assert.equal(r.wheel(9),true);assert.equal(fed,1);r.down();r.wheel(9);assert.equal(fed,1);assert.equal(cancelled,1);});
+test('the edge gives way less and less and stays under one width',()=>{assert.ok(rubber(60,240)<35&&rubber(60,240)>20);assert.ok(rubber(2000,240)<240);assert.equal(rubber(-60,240),-rubber(60,240));});

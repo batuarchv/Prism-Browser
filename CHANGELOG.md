@@ -2,6 +2,148 @@
 
 All notable changes to Prism, newest first. Downloads are on the [Releases page](https://github.com/batuarchv/Prism-Browser/releases).
 
+## 0.69.5 — Swipe, Gmail and Spectrum
+
+### New
+- **Swiping between spaces, rebuilt.** The next space's tabs slide in right beside this one and follow your fingers exactly. Rest halfway, change your mind, or flick through several in a row.
+- **Gmail preview, rebuilt.** Hover the Gmail favorite and your inbox shows up at once, even when Gmail is in a background or sleeping tab, and new mail appears while the preview is open. Click a message to read it right there: it stays unread in Gmail, and only its text loads, so images and tracking pixels don't.
+- **Spectrum, redesigned.** Your day at the bottom of the sidebar is now real spectral light: every kind of activity has its own colour (watching red, social orange, work blue, coding indigo, AI violet…), so you can read the day at a glance. Click it to open Spectrum in a wider glass panel: your time against your usual day, each hour lit in the colours of what it went to, chapters on a timeline (bring their tabs back), and the last seven days.
+- **A new spaces menu.** One line per space, with the sites open in it and how many tabs. The current one is lit in its colour, and editing a space's name, icon and colour got the same rounder look.
+- **Downloads and site settings, redrawn.** Both menus now look like the spaces menu. A running download lights up its row as far as it has come, and you can pause or cancel it right there. In site settings each permission's badge shows its state: filled when allowed, grey when blocked.
+- **A clearer Settings menu.** The menu at the bottom left names every page tool and shows its shortcut, and tools that are on light up.
+- **One corner everywhere.** Menus, Settings, Beam and the password panel now share the same corner, shaped to the rows inside them.
+- **A calmer new tab.** Under the glass pyramid, the start page now carries the prism. wordmark from your profile card. Its dot takes your accent colour and drops into place when the page opens.
+- **Window buttons where Safari has them.** Close, minimise and zoom sit at Safari's distance from the corner, on one line with the navigation buttons. Settings and Downloads now answer the pointer like the buttons at the top.
+- **A dark app icon.** With dark icons on in macOS, Prism's icon in the Dock is now dark too. Tinted and clear icon styles work as well.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.69.4 — Swipe, Gmail and Spectrum
+
+### New
+- **Swiping between spaces, rebuilt.** The next space's tabs slide in right beside this one and follow your fingers exactly. Rest halfway, change your mind, or flick through several in a row.
+- **Gmail preview, rebuilt.** Hover the Gmail favorite and your inbox shows up at once, even when Gmail is in a background or sleeping tab, and new mail appears while the preview is open. Click a message to read it right there: it stays unread in Gmail, and only its text loads, so images and tracking pixels don't.
+- **Spectrum, redesigned.** Your day at the bottom of the sidebar is now real spectral light: every kind of activity has its own colour (watching red, social orange, work blue, coding indigo, AI violet…), so you can read the day at a glance. Click it to open Spectrum in a wider glass panel: your time against your usual day, each hour lit in the colours of what it went to, chapters on a timeline (bring their tabs back), and the last seven days.
+- **A new spaces menu.** One line per space, with the sites open in it and how many tabs. The current one is lit in its colour, and editing a space's name, icon and colour got the same rounder look.
+- **Downloads and site settings, redrawn.** Both menus now look like the spaces menu. A running download lights up its row as far as it has come, and you can pause or cancel it right there. In site settings each permission's badge shows its state: filled when allowed, grey when blocked.
+- **A clearer Settings menu.** The menu at the bottom left names every page tool and shows its shortcut, and tools that are on light up.
+- **One corner everywhere.** Menus, Settings, Beam and the password panel now share the same corner, shaped to the rows inside them.
+- **A calmer new tab.** The start page now greets you with the prism. wordmark from your profile card. Its dot takes your accent colour and drops into place when the page opens.
+- **Window buttons where Safari has them.** Close, minimise and zoom sit at Safari's distance from the corner, on one line with the navigation buttons. Settings and Downloads now answer the pointer like the buttons at the top.
+- **A dark app icon.** With dark icons on in macOS, Prism's icon in the Dock is now dark too. Tinted and clear icon styles work as well.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.69.3 — Swipe, Gmail and Spectrum
+
+### New
+- **Swiping between spaces, rebuilt.** The next space's tabs slide in right beside this one and follow your fingers exactly. Rest halfway, change your mind, or flick through several in a row.
+- **Gmail preview, rebuilt.** Hover the Gmail favorite and your inbox shows up at once, even when Gmail is in a background or sleeping tab, and new mail appears while the preview is open. Click a message to read it right there: it stays unread in Gmail, and only its text loads, so images and tracking pixels don't.
+- **Spectrum, redesigned.** Your day at the bottom of the sidebar is now real spectral light: every kind of activity has its own colour (watching red, social orange, work blue, coding indigo, AI violet…), so you can read the day at a glance. Click it to open Spectrum in a wider glass panel: your time against your usual day, each hour lit in the colours of what it went to, chapters on a timeline (bring their tabs back), and the last seven days.
+- **A new spaces menu.** One line per space, with the sites open in it and how many tabs. The current one is lit in its colour, and editing a space's name, icon and colour got the same rounder look.
+- **Downloads and site settings, redrawn.** Both menus now look like the spaces menu. A running download lights up its row as far as it has come, and you can pause or cancel it right there. In site settings each permission's badge shows its state: filled when allowed, grey when blocked.
+- **A clearer Settings menu.** The menu at the bottom left names every page tool and shows its shortcut, and tools that are on light up.
+- **One corner everywhere.** Menus, Settings, Beam and the password panel now share the same corner, shaped to the rows inside them.
+- **Window buttons where Safari has them.** Close, minimise and zoom sit at Safari's distance from the corner, on one line with the navigation buttons. Settings and Downloads now answer the pointer like the buttons at the top.
+- **A dark app icon.** With dark icons on in macOS, Prism's icon in the Dock is now dark too. Tinted and clear icon styles work as well.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.69.2 — Swipe, Gmail and Spectrum
+
+### New
+- **Swiping between spaces, rebuilt.** The next space's tabs slide in right beside this one and follow your fingers exactly. Rest halfway, change your mind, or flick through several in a row.
+- **Gmail preview, rebuilt.** Hover the Gmail favorite and your inbox shows up at once, even when Gmail is in a background or sleeping tab, and new mail appears while the preview is open. Click a message to read it right there: it stays unread in Gmail, and only its text loads, so images and tracking pixels don't.
+- **Spectrum, redesigned.** Your day at the bottom of the sidebar is now real spectral light: every kind of activity has its own colour (watching red, social orange, work blue, coding indigo, AI violet…), so you can read the day at a glance. Click it to open Spectrum in a wider glass panel: your time against your usual day, each hour lit in the colours of what it went to, chapters on a timeline (bring their tabs back), and the last seven days.
+- **A new spaces menu.** One line per space, with the sites open in it and how many tabs. The current one is lit in its colour, and editing a space's name, icon and colour got the same rounder look.
+- **Downloads and site settings, redrawn.** Both menus now look like the spaces menu. A running download lights up its row as far as it has come, and you can pause or cancel it right there. In site settings each permission's badge shows its state: filled when allowed, grey when blocked.
+- **A clearer Settings menu.** The menu at the bottom left names every page tool and shows its shortcut, and tools that are on light up.
+- **Window buttons where Safari has them.** Close, minimise and zoom sit at Safari's distance from the corner, on one line with the navigation buttons. Settings and Downloads now answer the pointer like the buttons at the top.
+- **A dark app icon.** With dark icons on in macOS, Prism's icon in the Dock is now dark too. Tinted and clear icon styles work as well.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.69.1 — Swipe, Gmail and Spectrum
+
+### New
+- **Swiping between spaces, rebuilt.** The next space's tabs slide in right beside this one and follow your fingers exactly. Rest halfway, change your mind, or flick through several in a row.
+- **Gmail preview, rebuilt.** Hover the Gmail favorite and your inbox shows up at once, even when Gmail is in a background or sleeping tab, and new mail appears while the preview is open. Click a message to read it right there: it stays unread in Gmail, and only its text loads, so images and tracking pixels don't.
+- **Spectrum, redesigned.** Your day at the bottom of the sidebar is now real spectral light: every kind of activity has its own colour (watching red, social orange, work blue, coding indigo, AI violet…), so you can read the day at a glance. Click it to open Spectrum in a wider glass panel: your time against your usual day, each hour lit in the colours of what it went to, chapters on a timeline (bring their tabs back), and the last seven days.
+- **A new spaces menu.** One line per space, with the sites open in it and how many tabs. The current one is lit in its colour, and editing a space's name, icon and colour got the same rounder look.
+- **A clearer Settings menu.** The menu at the bottom left names every page tool and shows its shortcut, and tools that are on light up.
+- **Window buttons where Safari has them.** Close, minimise and zoom sit at Safari's distance from the corner, on one line with the navigation buttons. Settings and Downloads now answer the pointer like the buttons at the top.
+- **A dark app icon.** With dark icons on in macOS, Prism's icon in the Dock is now dark too. Tinted and clear icon styles work as well.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.69.0 — Swipe, Gmail and Spectrum
+
+### New
+- **Swiping between spaces, rebuilt.** The next space's tabs slide in right beside this one and follow your fingers exactly. Rest halfway, change your mind, or flick through several in a row.
+- **Gmail preview, rebuilt.** Hover the Gmail favorite and your inbox shows up at once, even when Gmail is in a background or sleeping tab, and new mail appears while the preview is open. Click a message to read it right there: it stays unread in Gmail, and only its text loads, so images and tracking pixels don't.
+- **Spectrum, redesigned.** Your day at the bottom of the sidebar is now real spectral light: every kind of activity has its own colour (watching red, social orange, work blue, coding indigo, AI violet…), so you can read the day at a glance. Click it to open Spectrum in a wider glass panel: your time against your usual day, each hour lit in the colours of what it went to, chapters on a timeline (bring their tabs back), and the last seven days.
+- **A new spaces menu.** One line per space, with the sites open in it and how many tabs. The current one is lit in its colour, and editing a space's name, icon and colour got the same rounder look.
+- **A clearer Settings menu.** The menu at the bottom left names every page tool and shows its shortcut, and tools that are on light up.
+- **Window buttons where Safari has them.** Close, minimise and zoom sit at Safari's distance from the corner, on one line with the navigation buttons. Settings and Downloads now answer the pointer like the buttons at the top.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.68.0 — Prizma: the new glass look
+
+### New
+- **Bright, clear glass.** The sidebar is a light veil over the system glass instead of a grey wash. Back, forward, reload and the address field are raised glass capsules, and the selected tab sits on a glass lens that springs to the next one.
+- **Spaces in a box of light.** Your space names share one box beside the logo, lit from its left end in the current space's color. Switch, or swipe with two fingers in the sidebar, and the new color comes in from the right, runs along the edges and settles on the left.
+- **A softer, living logo.** The pyramid is now one smooth piece of glass with rounded edges, and its beam is soft light that starts to split inside the glass. It turns with your spaces, leans toward the pointer, and on the start page you can spin it by hand or click to switch its light on and off. It draws only while it moves. The app icon has the same glass, without the light.
+- **New Settings.** Nine places instead of nineteen, a clear title, tabs and cards, and a search that says where each setting lives.
+- **Make it yours.** Twelve themes (new: Aurora, Sunset, Paper, Honey, Midnight), an accent color of your choice on top of any theme, glass, page light and sidebar width, with small windows that preview the result.
+- **Page light.** The sidebar glows softly with the color of the site you're on; choose how much, or turn it off.
+
+### Fixed
+- A site's icon now appears in its tab even when it arrives after the page has finished loading.
+- The start page logo is cropped so the text below it never overlaps.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.67.0 — Prizma: liquid glass, quicker and lighter
+
+### New
+- **A new Prism logo.** A real glass pyramid that splits light into a spectrum, made in 3D. The app icon shows the pyramid alone.
+- **Tabs and buttons answer instantly.** A tab is chosen the moment you press it, not when you let go, and buttons react on the first frame.
+- **A glass lens carries the selection.** When you pick another tab, one highlight springs over to it instead of the old one blinking out.
+- **Spaces at a glance.** With two or more spaces, a strip under the space name shows them all. Press one to switch, or swipe with two fingers in the sidebar and the lens follows your fingers.
+- **Page light.** The sidebar takes a faint tint from the site you're on, if the site has a colour of its own.
+- **Spring motion everywhere.** Lists, panels, the tour and space switches move with short springs that settle quickly, and closing is quicker still. A one-time spectrum of light runs round the address field when you click into it and round Downloads when a file finishes.
+- **More real Liquid Glass.** On macOS 26 and later the sidebar paints much less grey over the system glass, so the glass itself shows. The Glass slider still goes all the way to solid.
+- **Uses less memory.** Smaller logo images, the live glass logo only while the pointer is over the sidebar, and Settings is no longer kept loaded all the time (it still loads ahead when you point at its button). In our test the browser uses about 6% less memory overall and its window about 17% less.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.65.1 — Songs from any player
+
+### New
+- **⇧⌘M saves songs from sites with their own player**, like untitled.stream. Play the track and press ⇧⌘M: it's saved as an MP3 with its title, artist and cover.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
+## 0.65.0 — Save what you see
+
+### New
+- **⇧⌘M asks: video or MP3?** On a page with a video (YouTube, X, Vimeo, Instagram and most other sites) Prism asks whether to save the video as an MP4 in the best quality the site offers, or only its sound as an MP3. SoundCloud still saves the MP3 right away. It's in File → Download Video or MP3… and in Beam.
+- **⇧⌘N saves a picture in its biggest size.** Press ⇧⌘N and keep scrolling: a blue frame follows the picture under the pointer and shows its size. Click it and Prism saves the largest version the site has, not the small one on the page (originals on X, Pinterest, Wikipedia, Reddit, Google, Amazon, shops and blogs too). Esc or ⇧⌘N again stops.
+- **⌥ Option + right-click opens Prism's menu everywhere.** Sites like Google Docs, Figma and video players replace the right-click menu with their own. Hold ⌥ while right-clicking and Prism's own menu opens instead, with Copy Link, Save Image, Inspect and the rest.
+
+### Install notes
+This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
+
 ## 0.64.0 — Lighter
 
 ### New
