@@ -27,6 +27,8 @@ function createDesignTools(o){
  // Keys come from shortcut-keys.js (people can change them in Settings → General → Keyboard).
  const key=id=>{const a=shortcut(id);return a?{accelerator:a}:{};};
  const exec=(wc,world,code)=>wc.executeJavaScriptInIsolatedWorld(world,[{code}],true);
+ // PRISM_DESIGN_DEBUG=1 prints what the page tools answer (flow tests).
+ const debug=(...a)=>{if(process.env.PRISM_DESIGN_DEBUG==='1')console.log('[design]',...a.map(v=>typeof v==='string'?v:JSON.stringify(v instanceof Error?String(v):v)));};
  const tabOk=t=>t?.view&&!t.view.webContents.isDestroyed()&&/^(https?|file):/i.test(t.view.webContents.getURL());
  const sourceOf=wc=>({url:wc.getURL(),title:wc.getTitle()});
  const running=new Map();// webContents id → tool name, so pressing the shortcut again stops it
@@ -40,7 +42,7 @@ function createDesignTools(o){
    for(let round=0;round<200&&!wc.isDestroyed();round++){
     const shot=await wc.capturePage();if(shot.isEmpty())return note(label('Couldn’t read this page’s colors.'));
     const labels=L({title:'Pick a color',hint:'Click to copy · ⌥-click to keep picking · Esc to stop'});
-    const r=await exec(wc,S.WORLD.color,S.script(S.colorPicker,labels,{b64:shot.toPNG().toString('base64'),x,y})).catch(()=>null);
+    const r=await exec(wc,S.WORLD.color,S.script(S.colorPicker,labels,{b64:shot.toPNG().toString('base64'),x,y})).catch(e=>{debug('color error',e);return null;});debug('color',r,shot.getSize());
     if(!r||r.stopped||r.error)return;
     if(r.again){x=r.x;y=r.y;await delay(140);continue;}
     if(r.hex){keepColor(r.hex,sourceOf(wc),{copy:true});if(!r.more)return;x=r.x;y=r.y;}}});}

@@ -19,9 +19,11 @@ exports.run=async({app,win,makeTab})=>{const {Menu,clipboard,nativeImage,Browser
  const click=(wc,[x,y])=>{for(const type of ['mouseDown','mouseUp'])wc.sendInputEvent({type,button:'left',x,y,clickCount:1});};
  const has=(wc,tag)=>wc.executeJavaScript(`!!document.querySelector(${JSON.stringify(tag)})`);
  try{try{await win.webContents.executeJavaScript('typeof finishSetup==="function"&&finishSetup()');}catch{}
+  process.env.PRISM_DESIGN_DEBUG='1';
   const pick=item('Pick Color'),fonts=item('Inspect Fonts');assert(pick&&fonts&&item('Design Tools'),'View → Design Tools is in the menu');
   assert.equal(pick.accelerator,'CmdOrCtrl+Control+C');assert.equal(fonts.accelerator,'CmdOrCtrl+Control+T');assert.equal(item('All Images on This Page…').accelerator,'CmdOrCtrl+Alt+Shift+N');
   const tab=makeTab(base+'/');await until(()=>tab.view&&!tab.loading);await delay(900);const wc=tab.view.webContents;wc.focus();
+  wc.on('console-message',(e,level,message)=>console.log('[page]',typeof e?.message==='string'?e.message:message));
   // Pick Color: the loupe follows the pointer, a click copies the colour there.
   clipboard.writeText('');pick.click();assert(await until(()=>has(wc,'prism-color-pick')),'loupe shown');
   const navy=await at(wc,'#navy');wc.sendInputEvent({type:'mouseMove',x:navy[0],y:navy[1]});await delay(250);click(wc,navy);

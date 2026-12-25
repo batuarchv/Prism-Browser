@@ -58,6 +58,7 @@ function colorPicker(LABELS,SHOT,K){
   function stop(result){removeEventListener('keydown',key,true);if(raf)cancelAnimationFrame(raf);h.remove();delete window.__prismColor;done(result||null);}
   const result=more=>{const [r,g,b]=at(x,y);return {hex:hex(r,g,b),rgb:[r,g,b],x:x/sx,y:y/sy,more:!!more};};
   cover.addEventListener('pointermove',e=>{x=e.clientX*sx;y=e.clientY*sy;later();});
+  cover.addEventListener('mousedown',e=>{if(!e.defaultPrevented){e.preventDefault();e.stopPropagation();x=e.clientX*sx;y=e.clientY*sy;stop(result(e.altKey||e.shiftKey));}});
   cover.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();x=e.clientX*sx;y=e.clientY*sy;stop(result(e.altKey||e.shiftKey));});
   cover.addEventListener('contextmenu',e=>{e.preventDefault();stop(null);});
   cover.addEventListener('wheel',e=>{e.preventDefault();const s=document.scrollingElement||document.documentElement;s.scrollBy(e.deltaX,e.deltaY);stop({again:true,x:e.clientX,y:e.clientY});},{passive:false});
