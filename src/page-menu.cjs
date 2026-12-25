@@ -1,6 +1,6 @@
 // Built on demand; no page script, polling loop, or persistent menu per tab.
 function webURL(value){try{const u=new URL(value);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
-function pageMenu({wc,params:p,song,clipboard,openTab,bookmark,inspect,pip,translate,peek,passwords,autofill,extensions=[]}){
+function pageMenu({wc,params:p,song,clipboard,openTab,bookmark,inspect,pip,translate,translatePage,peek,passwords,autofill,extensions=[]}){
  const items=[],flags=p.editFlags||{},alive=fn=>()=>{if(!wc.isDestroyed())fn();};
  const addGroup=rows=>{if(!rows.length)return;if(items.length)items.push({type:'separator'});items.push(...rows);};
  const command=(label,method,enabled=true)=>({label,enabled,click:alive(()=>{wc.focus();wc[method]();})});
@@ -36,6 +36,8 @@ function pageMenu({wc,params:p,song,clipboard,openTab,bookmark,inspect,pip,trans
  if(song&&!p.isEditable)addGroup([{label:'Save Song as MP3',click:song}]);
  if(p.mediaType==='video'&&pip)addGroup([{label:'Picture in Picture',click:pip}]);
  if(inspect)addGroup([{label:'Inspect Element',click:inspect}]);
+ // Translate this page (0.70): the page in your language, or back to the original. The label comes localized.
+ if(!selected&&!p.isEditable&&translatePage)addGroup([{label:translatePage.label,raw:true,click:translatePage.click}]);
  addGroup(extensions);return items;
 }
 // Apple-style: three groups of six letters and digits, joined by dashes, from the system's secure random source.
