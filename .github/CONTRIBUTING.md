@@ -4,7 +4,7 @@ Thanks for taking an interest in Prism. It's a personal browser project that cha
 
 ## Reporting a bug
 
-Open an [issue](https://github.com/batuarchv/Prism-Browser/issues/new/choose) with the Prism version (Prism → About Prism), your macOS or Windows version, what you did and what happened. Leave out passwords, signed-in screenshots and personal browsing data.
+Open an [issue](https://github.com/batuarchv/Prism-Browser/issues/new/choose) with the Prism version (Prism → About Prism), your macOS version, what you did and what happened. Leave out passwords, signed-in screenshots and personal browsing data.
 
 Security problems go privately to the maintainer; see [SECURITY.md](SECURITY.md).
 
