@@ -100,8 +100,11 @@ test('sets up yt-dlp once, checks its checksum and reuses it',async()=>{
  assert.equal(s.createTools({dir,fetch,platform:'darwin',env:{PRISM_FFMPEG:'/x/ffmpeg'}}).systemFfmpeg(),'/x/ffmpeg');
 });
 
-test('Prism side: one row per save, the player bar on SoundCloud, failures shown',async()=>{
+test('Prism side: one row per save, the player bar on SoundCloud, failures shown',async t=>{
  const rows=[],notes=[];const track=o=>{const row={...o,updates:[]};rows.push(row);return {update:p=>row.updates.push(p),done:(state,p)=>Object.assign(row,p,{state})};};
+ // 0.1 Beta: ffmpeg comes from a pinned release (src/ffmpeg-pin.json, written at release time); a fixture pin lets setup reach the network here.
+ const pin=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'ffpin-')),'pin.json');fs.writeFileSync(pin,JSON.stringify({tag:'b0',sha256:{[`ffmpeg-${process.platform}-${process.arch}`]:'0'.repeat(64)}}));const oldPin=process.env.PRISM_FFMPEG_PIN;process.env.PRISM_FFMPEG_PIN=pin;
+ t.after(()=>{if(oldPin===undefined)delete process.env.PRISM_FFMPEG_PIN;else process.env.PRISM_FFMPEG_PIN=oldPin;});
  const d=s.createSongDownloader({dir:os.tmpdir(),fetch:async()=>{throw Error('offline');},folder:()=>os.tmpdir(),track,notify:m=>notes.push(m)});
  assert.equal(await d.start({url:'https://example.com/'}),null);assert.match(notes.pop(),/no song/);
  assert.equal(await d.start({url:'https://soundcloud.com/discover',playing:async()=>''}),null);assert.match(notes.pop(),/Play a track/);
