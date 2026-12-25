@@ -63,5 +63,7 @@ exports.run=async({app,win,action,spectrum,makeTab,snapshot,toolWindows})=>{cons
  // A making space: time there counts with no timer.
  await action('space-update',{id:'personal',making:true});spectrum.presence('https://x.com/','personal','Home');check('making space flag kept',()=>assert.equal(snapshot().settings.spaces.find(s=>s.id==='personal').making,true));
  await action('space-update',{id:'personal',making:false});
- // Beam: "focus 25" is a row.
+ // The switch lives in the space editor, after Profile and before the footer.
+ await action('space-customize',{});await wait(2200);{const wc=panelWc();const ed=wc?await wc.executeJavaScript(`(()=>{const sw=document.getElementById('space-making');const sec=sw?.closest('.space-section');return {found:!!sw,title:sec?.querySelector('h3')?.textContent,next:sec?.nextElementSibling?.className||'',checked:sw?.checked}})()`):{};log('editor',JSON.stringify(ed));
+  check('making switch in the space editor',()=>{assert.ok(ed.found);assert.equal(ed.title,'Focus');assert.match(ed.next,/space-editor-foot/);});if(wc)await shot('space-editor',wc);}
  Date.now=realNow;log('done');console.log(failed?'FOCUS TEMPO FLOW FAILED':'FOCUS TEMPO FLOW PASSED');app.exit(failed?1:0);};

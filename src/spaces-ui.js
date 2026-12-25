@@ -126,7 +126,7 @@
  // Editor: name, one of 40 icons and a colour. An existing space changes as you go; a new one is made by Create.
  function renderEditor(id){const s=state,existing=spacesOf(s).find(x=>x.id===id);if(id&&!existing){renderList();return;}
   view='edit';const used=new Set(spacesOf(s).map(x=>x.icon));
-  draft=existing?{...existing}:{id:null,name:'',icon:PrismSpaceIcons.names.find(n=>!used.has(n))||'star',color:'',making:false};
+  draft=existing?{...existing,profile:existing.profile||'',making:!!existing.making}:{id:null,name:'',icon:PrismSpaceIcons.names.find(n=>!used.has(n))||'star',color:'',profile:'',making:false};
   heading(existing?t('Customize space'):t('New space'));
   const save=patch=>{Object.assign(draft,patch);if(draft.id)act('space-update',{id:draft.id,...patch});};
   const back=el('button','space-back');back.type='button';back.append(icon('back'));back.title=t('Spaces');back.setAttribute('aria-label',t('Spaces'));back.onclick=()=>leave();
@@ -171,6 +171,40 @@
    if(document.activeElement!==hex){hex.value=shown.toUpperCase();hexBox.classList.remove('invalid');}hexDot.style.setProperty('--swatch',shown);
    refreshPreview();}
   function refreshPreview(){preview.replaceChildren(glyph(draft.icon));const c=colorOf(draft);pane.style.setProperty('--chip',c);pane.style.setProperty('--on-chip',ink(c));}
+  // Profile (0.70, profiles.cjs): the main profile, or one with its own sign-ins, cookies and site data. Several spaces
+  // can share one, so a profile is also a group of spaces. This editor is the only place profiles show: they are made,
+  // renamed and deleted here, never in the sidebar or the tab list.
+  let profiles=[...(s.settings.profiles||[])],profileMode='',profileBusy=false;
+  const profileBox=el('div','space-profiles');profileBox.setAttribute('role','radiogroup');profileBox.setAttribute('aria-label',t('Profile'));
+  const profileNote=el('p','space-profile-note'),profileTools=el('div','space-profile-tools');
+  const profileName=id=>id?profiles.find(p=>p.id===id)?.name||t('Main'):t('Main');
+  const nextProfileName=()=>{for(let n=profiles.length+1;;n++)if(!profiles.some(p=>p.name===t('Profile')+' '+n))return t('Profile')+' '+n;};
+  function pickProfile(id){if(draft.profile===id)return;save({profile:id});renderProfiles();}
+  function profileField(value,placeholder,submit){const input=el('input','space-profile-input');input.maxLength=32;input.spellcheck=false;input.value=value;input.placeholder=placeholder;input.setAttribute('aria-label',t('Profile name'));input.setAttribute('translate','no');
+   input.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();event.stopPropagation();submit(input.value.trim()||placeholder);}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();profileMode='';renderProfiles();}};
+   input.onblur=()=>{if(profileMode&&!profileBusy)setTimeout(()=>{if(profileMode&&!profileBusy&&!profileBox.contains(document.activeElement)){profileMode='';renderProfiles();}},120);};
+   requestAnimationFrame(()=>{input.focus();input.select();});return input;}
+  function renderProfiles(){const options=[{id:'',name:t('Main')},...profiles];
+   const buttons=options.map(p=>{if(profileMode==='rename'&&p.id&&p.id===draft.profile)return profileField(p.name,p.name,async v=>{profileBusy=true;try{await act('profile-rename',{id:p.id,name:v});profiles=profiles.map(x=>x.id===p.id?{...x,name:v}:x);}finally{profileBusy=false;profileMode='';renderProfiles();}});
+    const b=el('button','space-profile');b.type='button';b.dataset.profile=p.id;b.setAttribute('role','radio');b.setAttribute('aria-checked',String((draft.profile||'')===p.id));b.tabIndex=(draft.profile||'')===p.id?0:-1;b.append(el('span',null,p.id?p.name:t('Main')));b.setAttribute('translate','no');b.onclick=()=>pickProfile(p.id);
+    b.onkeydown=event=>{const list=[...profileBox.querySelectorAll('.space-profile')],i=list.indexOf(b),step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[event.key];if(!step)return;event.preventDefault();const next=list[(i+step+list.length)%list.length];next.focus();next.click();};return b;});
+   let add;
+   if(profileMode==='add')add=profileField('',nextProfileName(),async v=>{if(profileBusy)return;profileBusy=true;try{const r=await act('profile-add',{name:v});if(r?.id){profiles=[...profiles,{id:r.id,name:r.name||v}];profileMode='';save({profile:r.id});}}finally{profileBusy=false;profileMode='';renderProfiles();}});
+   else{add=el('button','space-profile-new');add.type='button';add.append(icon('plus'),el('span',null,t('New profile')));add.disabled=profiles.length>=12;if(add.disabled)add.title=t('You can have up to 12 profiles.');add.onclick=()=>{profileMode='add';renderProfiles();};}
+   profileBox.replaceChildren(...buttons,add);
+   const tabs=draft.id?tabCount(state,draft.id):0;
+   profileNote.textContent=(draft.profile?t('This space has its own sign-ins, cookies and site data.'):t('Spaces on Main share sign-ins, cookies and site data.'))+(draft.id&&tabs?' '+t('Changing it reloads this space’s tabs.'):'');
+   profileTools.replaceChildren();profileTools.classList.remove('confirm');
+   if(draft.profile&&profileMode!=='rename'){const p=profiles.find(x=>x.id===draft.profile);if(p){
+    const rename=el('button','space-profile-action',t('Rename'));rename.type='button';rename.onclick=()=>{profileMode='rename';renderProfiles();};
+    const remove=el('button','space-profile-action danger',t('Delete profile'));remove.type='button';remove.onclick=()=>confirmProfileDelete(p);
+    profileTools.append(rename,remove);}}
+   fit();}
+  function confirmProfileDelete(p){const others=spacesOf(state).filter(x=>x.profile===p.id&&x.id!==draft.id).length;profileTools.classList.add('confirm');
+   const text=el('div','space-confirm-text');text.append(el('strong',null,t('Delete “{name}”?').replace('{name}',p.name)),el('span',null,t('Its sign-ins, cookies and site data are erased.')+' '+(others?t('Its spaces go back to Main.'):t('This space goes back to Main.'))));
+   const cancel=el('button','space-cancel',t('Cancel'));cancel.type='button';cancel.onclick=()=>renderProfiles();
+   const yes=el('button','space-confirm-delete',t('Delete'));yes.type='button';yes.onclick=async()=>{yes.disabled=true;profileBusy=true;try{await act('profile-remove',{id:p.id});profiles=profiles.filter(x=>x.id!==p.id);draft.profile='';}finally{profileBusy=false;renderProfiles();}};
+   const buttons=el('div','space-confirm-buttons');buttons.append(cancel,yes);profileTools.replaceChildren(text,buttons);yes.focus();fit();}
   // Making space (0.70, focus.cjs): one switch; time here then counts as making in Spectrum, with or without a timer.
   const making=el('label','space-making');const makingSwitch=el('input');makingSwitch.type='checkbox';makingSwitch.setAttribute('role','switch');makingSwitch.id='space-making';makingSwitch.checked=!!draft.making;
   const makingWords=el('span','space-making-words');makingWords.append(el('strong',null,t('Making space')),el('small',null,t('Time here counts as making in Spectrum')));making.append(makingWords,makingSwitch);
@@ -187,15 +221,15 @@
    const buttons=el('div','space-confirm-buttons');buttons.append(cancel,yes);foot.replaceChildren(text,buttons);yes.focus();fit();}
   let busy=false;
   async function done(){if(draft.id){flushName();flushColor();act('close-tool');return;}
-   if(busy)return;busy=true;try{const r=await act('space-add',{name:name.value,icon:draft.icon,color:draft.color,making:!!draft.making});if(r&&!r.error){view='list';act('close-tool');}}finally{busy=false;}}
+   if(busy)return;busy=true;try{const r=await act('space-add',{name:name.value,icon:draft.icon,color:draft.color,profile:draft.profile||'',making:!!draft.making});if(r&&!r.error){view='list';act('close-tool');}}finally{busy=false;}}
   // Back (or Esc) returns to the list, keeping what was changed; a new space is only made by Create space.
   function leave(){flushName();flushColor();renderList();slide(-1);}
   slide(1);
   pane.onkeydown=event=>{if(view!=='edit'||event.key!=='Escape')return;event.preventDefault();event.stopPropagation();if(foot.classList.contains('confirm'))foot.querySelector('.space-cancel').click();else leave();};
   const section=(title,...children)=>{const s=el('div','space-section');s.append(el('h3',null,title),...children);return s;};
-  pane.replaceChildren(bar,hero,section(t('Icon'),icons),section(t('Color'),swatches,hexBox),section(t('Focus'),making),foot);
+  pane.replaceChildren(bar,hero,section(t('Icon'),icons),section(t('Color'),swatches,hexBox),section(t('Profile'),profileBox,profileNote,profileTools),section(t('Focus'),making),foot);
   pane.style.setProperty('--on-accent',ink(getComputedStyle(document.documentElement).getPropertyValue('--accent')));
-  footer();markIcon();markColor();fit();requestAnimationFrame(()=>{name.focus();if(existing)name.select();});
+  footer();markIcon();markColor();renderProfiles();fit();requestAnimationFrame(()=>{name.focus();if(existing)name.select();});
   editorFlush=()=>{flushName();flushColor();};}
  let editorFlush=null;
  // The name a new space gets when the field is left empty (spaces.cjs nextName).

@@ -84,7 +84,7 @@ const popupWindows=new Set();let lastEmit=0;
  }
  // Also handles downloads from Private sites that stay signed in (private-keep.cjs), which have their own session.
  const onDownload=(_event,item,source)=>{
-  const record={id:randomUUID(),name:item.getFilename(),pageTitle:privateMode?'':String(source?.getTitle()||'').slice(0,250),mime:item.getMimeType(),url:item.getURL(),path:'',received:0,total:item.getTotalBytes(),state:'progressing',active:true,startedAt:Date.now()};downloads.unshift(record);downloads=downloads.slice(0,150);live.set(record.id,item);
+  const record={id:randomUUID(),name:item.getFilename(),pageTitle:privateMode?'':String(source?.getTitle()||'').slice(0,250),mime:item.getMimeType(),url:item.getURL(),site:privateMode?'':(()=>{try{const u=new URL(source?.getURL()||'');return /^https?:$/.test(u.protocol)?u.hostname:'';}catch{return '';}})(),path:'',received:0,total:item.getTotalBytes(),state:'progressing',active:true,startedAt:Date.now()};downloads.unshift(record);downloads=downloads.slice(0,150);live.set(record.id,item);
   const directory=settings.downloadDirectory||app.getPath('downloads');fs.mkdirSync(directory,{recursive:true});
   const proposed=uniqueFile(directory,item.getFilename());
   // Files go straight to Downloads (0.44, like Safari), Private too; "Ask where to save each file" is off unless chosen.
