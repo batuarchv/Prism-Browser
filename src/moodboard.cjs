@@ -1,0 +1,174 @@
+'use strict';
+// Boards (0.70): a free canvas for each space where pictures, links, colours, palettes, fonts and notes are dropped,
+// moved and sized by hand. It opens only when asked: ⌥⌘B, Beam ("board"), the sidebar's right-click menu, or a
+// right-click on a picture or link ("Add to Board"). Nothing about it shows in the toolbar or sidebar.
+// The board window is a glass window with Prism's own page (moodboard.html, surface-preload.cjs: it only sends named
+// commands and gets its own state). The page does the editing; this file keeps the boards on disk
+// (<userData>/Moodboards/<space>.json), brings pictures into the reference archive (references.cjs) with their credit,
+// and exports: PNG (drawn by the page), PDF and the one-file web page (collection-page.cjs), and a GitHub Pages link
+// (github-share.cjs).
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const KINDS=['image','link','color','palette','font','note'],MAX_ITEMS=600;
+const hex=v=>/^#[0-9a-f]{6}$/i.test(v||'')?String(v).toLowerCase():null;
+const web=v=>{try{const u=new URL(String(v));return /^https?:$/.test(u.protocol)&&String(v).length<=8192?u.href:'';}catch{return '';}};
+const text=(v,n)=>String(v??'').slice(0,n);
+const clamp=(v,a,b,d)=>Number.isFinite(+v)?Math.max(a,Math.min(b,+v)):d;
+const SPACE=/^[a-z0-9][a-z0-9-]{0,39}$/;
+// The size a new card starts at.
+function defaultSize(item){switch(item.kind){
+ case 'image':{const w=+item.width||0,h=+item.height||0;if(w>0&&h>0){const s=Math.min(320/w,320/h,1.5);return {w:Math.max(80,Math.round(w*s)),h:Math.max(60,Math.round(h*s))};}return {w:280,h:210};}
+ case 'link':return {w:260,h:88};case 'color':return {w:132,h:168};case 'palette':return {w:Math.min(560,64*Math.max(2,(item.colors||[]).length)),h:132};
+ case 'font':return {w:320,h:150};default:return {w:220,h:150};}}
+function normalizeItem(i){if(!i||!KINDS.includes(i.kind))return null;
+ const out={id:/^[a-z0-9-]{4,40}$/.test(i.id||'')?i.id:newId(),kind:i.kind,x:clamp(i.x,-1e6,1e6,0),y:clamp(i.y,-1e6,1e6,0),w:clamp(i.w,24,6000,200),h:clamp(i.h,24,6000,150),z:clamp(i.z,-1e6,1e6,0)|0,at:Number.isFinite(i.at)?i.at:Date.now()};
+ if(i.kind==='image'){if(!/^[a-z0-9]{6,20}-[a-z0-9]{4,8}$/.test(i.ref||''))return null;out.ref=i.ref;}
+ if(i.kind==='link'){out.url=web(i.url);if(!out.url)return null;out.title=text(i.title,200);out.icon=/^(https:\/\/|data:image\/(png|jpeg|webp|gif|x-icon|vnd\.microsoft\.icon);base64,)/.test(i.icon||'')&&String(i.icon).length<200000?i.icon:'';}
+ if(i.kind==='color'){out.hex=hex(i.hex);if(!out.hex)return null;out.name=text(i.name,40);}
+ if(i.kind==='palette'){out.colors=(Array.isArray(i.colors)?i.colors:[]).map(hex).filter(Boolean).slice(0,12);if(out.colors.length<1)return null;}
+ if(i.kind==='font'){const f=i.font||i;out.font={family:text(f.family,80)||'Serif',weight:clamp(f.weight,100,1000,400)|0,size:clamp(f.size,6,400,32),lineHeight:clamp(f.lineHeight,0,10,0)||undefined,letterSpacing:text(f.letterSpacing,16),sample:text(f.sample,160)||'Aa Bb Cc 123'};}
+ if(i.kind==='note'){out.text=text(i.text,4000);out.tint=hex(i.tint)||'';}
+ for(const k of ['source','page'])if(web(i[k]))out[k]=web(i[k]);
+ return out;}
+function normalizeBoard(b,space=''){const items=(Array.isArray(b?.items)?b.items:[]).map(normalizeItem).filter(Boolean);const seen=new Set();
+ return {version:1,space:SPACE.test(b?.space||space)?(b?.space||space):'',items:items.filter(i=>!seen.has(i.id)&&seen.add(i.id)).slice(0,MAX_ITEMS),
+  view:{x:clamp(b?.view?.x,-1e6,1e6,0),y:clamp(b?.view?.y,-1e6,1e6,0),zoom:clamp(b?.view?.zoom,.1,4,1),w:clamp(b?.view?.w,200,10000,1100),h:clamp(b?.view?.h,200,10000,700)},
+  shared:b?.shared&&web(b.shared.url)?{url:web(b.shared.url),slug:text(b.shared.slug,60),at:Number.isFinite(b.shared.at)?b.shared.at:0}:null,updated:Number.isFinite(b?.updated)?b.updated:0};}
+function newId(){return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);}
+// A free spot for a new card: the middle of what the board shows, then outwards on a grid until nothing overlaps.
+function placeNew(board,size){const v=board.view,cx=v.x+v.w/2/v.zoom,cy=v.y+v.h/2/v.zoom,gap=16;
+ const hits=(x,y)=>board.items.some(i=>x<i.x+i.w+gap&&x+size.w+gap>i.x&&y<i.y+i.h+gap&&y+size.h+gap>i.y);
+ const step=40;for(let r=0;r<40;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const x=Math.round(cx-size.w/2+dx*step),y=Math.round(cy-size.h/2+dy*step);if(!hits(x,y))return {x,y};}
+ return {x:Math.round(cx-size.w/2),y:Math.round(cy-size.h/2)};}
+// Cards from other parts of Prism (the colour and font tools, right-click): their shapes become board items.
+function itemFrom(input){if(!input||typeof input!=='object')return null;const k=input.kind;
+ if(k==='color')return {kind:'color',hex:input.hex,name:input.name,source:input.source?.url};
+ if(k==='palette')return {kind:'palette',colors:input.colors,source:input.source?.url};
+ if(k==='font')return {kind:'font',font:input,source:input.source?.url};
+ if(k==='note'||k==='text')return {kind:'note',text:input.text};
+ if(k==='link')return {kind:'link',url:input.url,title:input.title,icon:input.icon};
+ return null;}
+
+function createMoodboard({dir,BrowserWindow,dialog,clipboard,shell,surfaces,references,vision=null,share=null,ai=null,glass=()=>{},look=()=>({dark:false,language:'en',reduceMotion:false}),
+ spaces=()=>[],currentSpace=()=>'personal',openTab=()=>{},image=null,windowLook=()=>({}),savedBounds=()=>null,saveBounds=()=>{},screen=null,isMac=process.platform==='darwin',log=()=>{}}){
+ let win=null,active='',ready=false,drawer=false;const cache=new Map();
+ const fileOf=space=>path.join(dir,space+'.json');
+ function load(space){if(cache.has(space))return cache.get(space);let b;try{b=normalizeBoard(JSON.parse(fs.readFileSync(fileOf(space),'utf8')),space);}catch{b=normalizeBoard({},space);}b.space=space;cache.set(space,b);return b;}
+ function store(space,b){const board=normalizeBoard({...b,space},space);board.space=space;board.updated=Date.now();cache.set(space,board);try{fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(fileOf(space)+'.tmp',JSON.stringify(board));fs.renameSync(fileOf(space)+'.tmp',fileOf(space));}catch(e){log('board save '+e.message);}return board;}
+ const boardList=()=>spaces().filter(s=>s&&SPACE.test(s.id)&&s.id!=='private').map(s=>({id:s.id,name:String(s.name||s.id).slice(0,60),color:hex(s.color)||''}));
+ const nameOf=space=>boardList().find(b=>b.id===space)?.name||'Board';
+ const send=value=>{if(win&&!win.isDestroyed()&&ready)surfaces.send(win.webContents,value);};
+ function refSummary(r){const {creditLine,usage}=require('./references.cjs');const language=look().language;
+  return {id:r.id,title:r.title,artist:r.artist,artistUrl:r.artistUrl,site:r.site,page:r.page,url:r.url,license:r.license,usage:usage(r.license),rights:r.rights,credit:r.credit,creditLine:creditLine(r,{language}),creditHtml:creditLine(r,{language,format:'html'}),creditMd:creditLine(r,{language,format:'markdown'}),alt:r.alt,width:r.width,height:r.height,mime:r.mime,labels:r.labels.slice(0,10),text:r.text.slice(0,160),colors:r.colors,tags:r.tags,at:r.at,analysed:!!(r.colors.length&&r.fp),vision:r.vision};}
+ function state(){const b=load(active);return {type:'board',board:{...b,name:nameOf(active)},boards:boardList(),...look(),share:{available:!!share?.available()},vision:!!vision?.available()};}
+ // A picture as a data: URL, made smaller when it is big (max px on the long side) so pages and exports stay light.
+ function dataUrl(r,{max=0,thumb=false}={}){if(thumb&&r.thumb){const b=references.read(r,'thumb');if(b)return 'data:image/jpeg;base64,'+b.toString('base64');}
+  const buf=references.read(r);if(!buf)return '';
+  if(max&&image&&/jpeg|png/.test(r.mime)&&Math.max(r.width,r.height)>max){try{const img=image.createFromBuffer(buf);if(!img.isEmpty()){const s=max/Math.max(r.width,r.height);return 'data:image/jpeg;base64,'+img.resize({width:Math.round(r.width*s),height:Math.round(r.height*s),quality:'best'}).toJPEG(86).toString('base64');}}catch{}}
+  if(thumb&&buf.length>4*1024*1024)return '';return 'data:'+r.mime+';base64,'+buf.toString('base64');}
+
+ // ---- bringing pictures in ----
+ // From a page (right-click, the colour/image tools) or a drop: fetch the biggest version with the tab's session, read
+ // what the page and the file say about its author and licence, and keep it in References.
+ async function importImage({url='',page='',wc=null,point=null,bytes=null,name='',space=active||currentSpace(),fetchWith=null}={}){
+  const R=require('./references.cjs');let buf=bytes?Buffer.from(bytes):null,src=web(url);
+  const ses=wc&&!wc.isDestroyed()?wc.session:null,referer=web(page)||(wc&&!wc.isDestroyed()?web(wc.getURL()):'');
+  const get=fetchWith||((u,o={})=>(ses?ses.fetch(u,{...o,headers:referer?{Referer:referer}:{}}):fetch(u,o)));
+  if(!buf&&src){const got=await R.fetchBest([src],{fetch:get}).catch(()=>null);if(got){buf=got.buf;src=got.url;}}
+  if(!buf&&/^data:image\//.test(url)){try{buf=Buffer.from(String(url).split(',')[1]||'','base64');}catch{}}
+  if(!buf)throw Error('Couldn’t get this picture.');
+  let scanned={};if(wc&&!wc.isDestroyed()){const C=require('./credit-scan.cjs');try{scanned=await wc.executeJavaScriptInIsolatedWorld(C.WORLD,[{code:`(${C.SCRIPT})(${JSON.stringify({src:url,x:point?.x,y:point?.y})})`}])||{};}catch{scanned={};}}
+  let commons=null;const cf=R.commonsFile(src)||R.commonsFile(referer);if(cf){try{const res=await get(R.commonsApi(cf));if(res?.ok)commons=R.commonsMeta(await res.json());}catch{}}
+  const facts=R.mergeCredit({page:scanned,file:R.fileMeta(buf),commons,imageUrl:src,pageUrl:scanned.pageUrl||referer});
+  if(!facts.title&&name)facts.title=String(name).replace(/\.[a-z0-9]{2,5}$/i,'').slice(0,200);
+  return references.add(buf,{...facts,url:src,pageTitle:scanned.page?.title||'',space});}
+ // Adds a card to a board (its window shows it at once when open). Returns {ok,id}.
+ async function add(input,{board,wc=null,point=null}={}){const space=SPACE.test(board||'')&&board!=='private'?board:(active&&win?active:currentSpace());if(space==='private')throw Error('Boards aren’t kept in Private.');
+  let item;
+  if(input?.kind==='image'){let ref=input.ref&&references.get(input.ref);
+   if(!ref){const file=typeof input.file==='string'&&path.isAbsolute(input.file)?input.file:'';let bytes=null;if(file)try{if(fs.statSync(file).size<=require('./references.cjs').MAX_BYTES)bytes=fs.readFileSync(file);}catch{}
+    ref=(await importImage({url:input.url||'',page:input.pageURL||input.page||'',wc,point,bytes,name:file?path.basename(file):'',space})).ref;}
+   item={kind:'image',ref:ref.id,width:ref.width,height:ref.height,page:ref.page};}
+  else item=itemFrom(input);
+  if(!item)throw Error('This can’t go on a board.');
+  const b=load(space),size=defaultSize(item),at=placeNew(b,size);
+  const made=normalizeItem({...item,...size,...at,z:b.items.reduce((m,i)=>Math.max(m,i.z),0)+1});if(!made)throw Error('This can’t go on a board.');
+  if(win&&active===space&&ready)send({type:'added',item:made,ref:item.ref?refSummary(references.get(item.ref)):null});else store(space,{...b,items:[...b.items,made]});
+  return {ok:true,id:made.id,board:space};}
+
+ // ---- exports ----
+ function imagesFor(board,max){const out={};for(const i of board.items)if(i.kind==='image'&&!out[i.ref]){const r=references.get(i.ref);if(r)out[i.ref]={...refSummary(r),src:dataUrl(r,{max})};}return out;}
+ const pageHtml=(board,mode,max)=>require('./collection-page.cjs').renderCollection({board:{...board,name:nameOf(board.space)},images:imagesFor(board,max),language:look().language,mode});
+ async function saveAs(defaultName,filters,data){if(!win||win.isDestroyed())return {cancelled:true};const r=await dialog.showSaveDialog(win,{defaultPath:path.join(os.homedir(),'Downloads',defaultName),filters});if(r.canceled||!r.filePath)return {cancelled:true};await fs.promises.writeFile(r.filePath,data);return {saved:r.filePath};}
+ async function pdf(board){const html=pageHtml(board,'print',2400),tmp=path.join(os.tmpdir(),'prism-board-'+process.pid+'-'+Date.now()+'.html');await fs.promises.writeFile(tmp,html);
+  const w=new BrowserWindow({show:false,width:1200,height:900,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,javascript:false}});
+  try{await w.loadFile(tmp);const size=require('./collection-page.cjs').printSize(board);return await w.webContents.printToPDF({pageSize:size,printBackground:true,margins:{marginType:'none'},preferCSSPageSize:false});}
+  finally{if(!w.isDestroyed())w.destroy();fs.rm(tmp,{force:true},()=>{});}}
+ const fileName=(ext)=>require('./github-share.cjs').slugify(nameOf(active)+'-board')+'.'+ext;
+
+ // ---- the page's commands ----
+ async function ask(name,v,bytes){const R=require('./references.cjs');
+  switch(name){
+  case 'images':{const out={};for(const id of (Array.isArray(v?.ids)?v.ids:[]).slice(0,80)){const r=references.get(id);if(!r)continue;const src=dataUrl(r,{thumb:true,max:v?.full?2400:0});out[id]={src,needsThumb:!r.thumb&&r.mime!=='image/svg+xml',needsAnalysis:!(r.colors.length&&r.fp),width:r.width,height:r.height};}return out;}
+  case 'refs':{const q=text(v?.query,200).trim();let list=q?references.search(q):references.load();
+   if(q&&list.length<3&&ai?.visionLabels){try{const extra=(await Promise.race([ai.visionLabels(q),new Promise((_,j)=>setTimeout(()=>j(Error('slow')),3000))]))?.labels||[];if(extra.length)list=references.search(q,{extra});}catch{}}
+   if(v?.filter==='board'){const ids=new Set(load(active).items.filter(i=>i.kind==='image').map(i=>i.ref));list=list.filter(r=>ids.has(r.id));}
+   if(v?.filter==='check')list=list.filter(r=>!r.license||!r.artist);
+   const offset=Math.max(0,v?.offset|0);return {total:list.length,items:list.slice(offset,offset+120).map(refSummary)};}
+  case 'ref':{const r=references.get(v?.id);return r?refSummary(r):null;}
+  case 'similar':return references.similar(v?.id,12).map(refSummary);
+  case 'ref-update':{const r=references.update(v?.id,v?.patch||{});return refSummary(r);}
+  case 'ref-remove':{const used=boardList().some(b=>load(b.id).items.some(i=>i.ref===v?.id));if(used&&!v?.force)return {used:true};references.remove(v?.id);
+   for(const b of boardList()){const board=load(b.id);if(board.items.some(i=>i.ref===v?.id))store(b.id,{...board,items:board.items.filter(i=>i.ref!==v?.id)});}send(state());return {removed:true};}
+  case 'thumb':{if(bytes&&R.sniff(Buffer.from(bytes))?.ext==='jpg')references.setThumb(v?.id,bytes);return true;}
+  case 'analysis':{const r=references.get(v?.id);if(!r)return false;const patch={colors:v.colors,fp:v.fp};if(!r.labels.length&&Array.isArray(v.labels))patch.labels=v.labels;if(!r.vision)patch.vision='basic';if(!r.width&&v.width){patch.width=v.width;patch.height=v.height;}references.update(r.id,patch,{analysis:true});return true;}
+  case 'drop':{// Files from Finder (bytes) or a picture/link dragged from a page.
+   if(bytes){const res=await importImage({bytes,name:text(v?.name,200)});return {ref:refSummary(res.ref),existed:res.existed};}
+   const url=web(v?.url);if(!url&&!/^data:image\//.test(v?.url||''))throw Error('Nothing to add.');
+   if(v?.as==='link')return {link:{url,title:text(v?.title,200)}};
+   const res=await importImage({url:v.url,page:web(v?.page)});return {ref:refSummary(res.ref),existed:res.existed};}
+  case 'export-png':{if(!bytes)return {error:'Nothing to export.'};return saveAs(fileName('png'),[{name:'PNG',extensions:['png']}],Buffer.from(bytes));}
+  case 'export-pdf':{const b=load(active);if(!b.items.length)return {error:'This board is empty.'};return saveAs(fileName('pdf'),[{name:'PDF',extensions:['pdf']}],await pdf(b));}
+  case 'export-page':{const b=load(active);if(!b.items.length)return {error:'This board is empty.'};return saveAs(fileName('html'),[{name:'Web page',extensions:['html']}],pageHtml(b,'page',1800));}
+  case 'share-status':{if(!share?.available())return {available:false};const acct=await share.account().catch(()=>null);return {available:true,login:acct?.login||'',shared:load(active).shared};}
+  case 'share-signin':{const s=await share.startSignIn();clipboard.writeText(s.code);openTab(s.url,currentSpace());share.finishSignIn().then(r=>send({type:'share-signed-in',login:r.login}),e=>send({type:'share-error',message:e.message}));return s;}
+  case 'share-cancel':share?.cancelSignIn();return true;
+  case 'share-signout':await share.signOut();return true;
+  case 'share-publish':{const b=load(active);if(!b.items.length)return {error:'This board is empty.'};const slug=b.shared?.slug||require('./github-share.cjs').slugify(nameOf(active)+'-'+Date.now().toString(36).slice(-4));
+   const r=await share.publish({slug,html:pageHtml(b,'page',1600)});store(active,{...load(active),shared:{url:r.url,slug:r.slug,at:Date.now()}});clipboard.writeText(r.url);return r;}
+  case 'share-stop':{const b=load(active);if(b.shared)await share.unpublish({slug:b.shared.slug});store(active,{...load(active),shared:null});return true;}
+  }
+  return null;}
+ function command(name,v){
+  if(name==='ready'){ready=true;send(state());if(drawer){drawer=false;send({type:'drawer'});}return;}
+  if(name==='save'&&v&&v.space===active){store(active,{...load(active),items:v.items,view:v.view});return;}
+  if(name==='board'&&SPACE.test(v||'')&&v!=='private'){active=v;send(state());return;}
+  if(name==='open'&&web(v?.url)){openTab(web(v.url),active);return;}
+  if(name==='copy'&&typeof v==='string'){clipboard.writeText(v.slice(0,20000));return;}
+  if(name==='copy-image'&&references.get(v)){try{clipboard.writeImage(image.createFromPath(references.filePath(references.get(v))));}catch{}return;}
+  if(name==='reveal'&&references.get(v)){shell.showItemInFolder(references.filePath(references.get(v)));return;}
+  // Drag a reference out to Finder, Figma, Photoshop…: macOS gets the file itself.
+  if(name==='drag-out'&&references.get(v)&&win){const r=references.get(v);let icon;try{icon=image.createFromPath(references.thumbPath(r)).resize({width:96});}catch{}try{win.webContents.startDrag({file:references.filePath(r),icon:icon&&!icon.isEmpty()?icon:image.createEmpty()});}catch{}return;}
+  if(name==='close'&&win){win.close();}}
+
+ // ---- the window ----
+// opts.references opens the References drawer too (Beam: References).
+ function open(space,opts={}){const target=SPACE.test(space||'')&&space!=='private'?space:currentSpace()==='private'?(boardList()[0]?.id||'personal'):currentSpace();active=target;
+  if(win&&!win.isDestroyed()){send(state());if(opts.references)send({type:'drawer'});win.show();win.focus();return win;}
+  drawer=!!opts.references;
+  ready=false;const work=screen?.getPrimaryDisplay().workArea||{x:0,y:0,width:1440,height:900},saved=savedBounds();
+  const fits=b=>b&&[b.x,b.y,b.width,b.height].every(Number.isFinite)&&b.width>=640&&b.height>=420;
+  const bounds=fits(saved)?saved:{width:Math.min(1280,work.width-80),height:Math.min(820,work.height-80),x:Math.round(work.x+(work.width-Math.min(1280,work.width-80))/2),y:Math.round(work.y+(work.height-Math.min(820,work.height-80))/2)};
+  win=new BrowserWindow({...bounds,show:false,minWidth:640,minHeight:420,...(isMac?{titleBarStyle:'hidden',trafficLightPosition:{x:16,y:17},vibrancy:'under-window',visualEffectState:'active'}:{frame:false}),...windowLook({dark:look().dark}),
+   title:'Board',fullscreenable:true,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false,spellcheck:true}});
+  const w=win;glass(w);surfaces.register(w.webContents,{command,ask:(n,v,b)=>ask(n,v,b).catch(e=>({error:e.message||'Something went wrong.'}))});
+  w.webContents.on('will-attach-webview',e=>e.preventDefault());
+  let timer;const remember=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!w.isDestroyed()&&!w.isFullScreen())saveBounds(w.getBounds());},400);};w.on('resize',remember);w.on('move',remember);
+  w.once('ready-to-show',()=>{w.show();w.focus();});w.on('closed',()=>{if(win===w){win=null;ready=false;}});
+  w.loadFile(surfaces.page('moodboard.html')).catch(()=>{});return w;}
+ function restyle(){send({type:'look',...look()});}
+ // Keys the app menu would otherwise take while the board window is in front (⌘Z is Prism's "reopen closed tab").
+ const owns=w=>!!win&&!win.isDestroyed()&&w===win;
+ function key(name){send({type:'key',name});}
+ function analysed(id){if(!win)return;const r=references.get(id);if(r)send({type:'ref',ref:refSummary(r)});}
+ return {open,add,importImage,boards:boardList,restyle,analysed,owns,key,isOpen:()=>!!win&&!win.isDestroyed(),window:()=>win,load,store,ask,command};}
+module.exports={createMoodboard,normalizeBoard,normalizeItem,placeNew,defaultSize,itemFrom,KINDS};
