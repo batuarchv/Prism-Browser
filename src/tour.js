@@ -15,7 +15,9 @@
   ['','Lens','Shift-click a link to peek at it without leaving the page. Keep open turns it into a small quick browser, and ⌥⌘N opens a new one.',['⇧ click','⌥⌘ N']],
   ['#extensions','Extensions','Add Chrome extensions and reach them here.',[]],
   ['#downloads','Downloads','Files you download appear here. Drag one straight into another app.',['⌘ J']],
-  ['#settings','Settings','Make Prism yours. To keep a site in the Dock as its own app, choose File → Add to Dock. Help → Show Me Around brings this tour back.',['⌘ ,']]];
+  ['#settings','Settings','Make Prism yours. To keep a site in the Dock as its own app, choose File → Add to Dock. Help → Show Me Around brings this tour back.',['⌘ ,']],
+  // The last card hands over to Discover Prism, the page with what only Prism does (discover.cjs).
+  ['','There’s more','A few things only Prism does, in one place.',[]]];
  const layer=document.createElement('div');layer.id='tour';layer.hidden=true;layer.setAttribute('role','dialog');layer.setAttribute('aria-modal','true');layer.setAttribute('aria-labelledby','tour-title');
  layer.innerHTML='<div class="tour-spot"></div><section class="tour-card"><p class="tour-count"></p><h2 id="tour-title"></h2><p class="tour-text"></p><div class="tour-keys"></div><footer><button type="button" class="tour-skip">Skip</button><button type="button" class="tour-back">Back</button><button type="button" class="tour-next primary">Next</button></footer></section>';
  document.body.append(layer);
@@ -34,13 +36,13 @@
  function draw(){const [,title,text,keys]=shown[index];layer.querySelector('.tour-count').textContent=t('{n} of {total}').replace('{n}',index+1).replace('{total}',shown.length);
   layer.querySelector('#tour-title').textContent=t(title);layer.querySelector('.tour-text').textContent=t(text);
   layer.querySelector('.tour-keys').replaceChildren(...keys.map(k=>Object.assign(document.createElement('kbd'),{textContent:k})));
-  layer.querySelector('.tour-back').hidden=index===0;layer.querySelector('.tour-skip').hidden=index===shown.length-1;layer.querySelector('.tour-next').textContent=t(index===shown.length-1?'Done':'Next');
+  layer.querySelector('.tour-back').hidden=index===0;layer.querySelector('.tour-skip').hidden=index===shown.length-1;layer.querySelector('.tour-next').textContent=t(index===shown.length-1?(shown[index][1]==='There’s more'?'Discover Prism':'Done'):'Next');
   card.classList.remove('arrive');void card.offsetWidth;card.classList.add('arrive');place();layer.querySelector('.tour-next').focus({focusVisible:false});}
  function start(){if(typeof onboardingOpen!=='undefined'&&onboardingOpen)return;if(typeof panel!=='undefined'&&panel&&typeof closePanel==='function')closePanel();if(typeof suggestionsOpen!=='undefined'&&suggestionsOpen&&typeof dismissSuggestions==='function')dismissSuggestions();
   shown=steps.filter(([sel])=>visible(sel));index=0;if(!shown.length)return;window.tourOpen=true;layer.hidden=false;
   for(const el of [document.querySelector('main'),document.getElementById('sidebar')])if(el)el.inert=true;if(typeof overlay==='function')overlay();draw();}
  function end(){if(layer.hidden)return;layer.hidden=true;window.tourOpen=false;for(const el of [document.querySelector('main'),document.getElementById('sidebar')])if(el)el.inert=false;if(typeof overlay==='function')overlay();act('set-setting',{key:'tourDone',value:true});}
- function move(delta){const next=index+delta;if(next<0)return;if(next>=shown.length)return end();index=next;draw();}
+ function move(delta){const next=index+delta;if(next<0)return;if(next>=shown.length){const more=shown[index]?.[1]==='There’s more';end();if(more)act('discover');return;}index=next;draw();}
  layer.querySelector('.tour-next').onclick=()=>move(1);layer.querySelector('.tour-back').onclick=()=>move(-1);layer.querySelector('.tour-skip').onclick=end;
  layer.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();end();}else if(event.key==='ArrowRight'){event.preventDefault();move(1);}else if(event.key==='ArrowLeft'){event.preventDefault();move(-1);}
   else if(event.key==='Tab'){const els=[...card.querySelectorAll('button')].filter(b=>!b.hidden);const i=els.indexOf(document.activeElement);event.preventDefault();els[(i+(event.shiftKey?-1:1)+els.length)%els.length]?.focus();}});
