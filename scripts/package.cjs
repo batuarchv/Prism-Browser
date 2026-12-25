@@ -26,7 +26,7 @@ require('./prepare-extensions.cjs');
   // prism-vision (0.70, on-device picture labels for References): built here on the Mac when it is missing; a build
   // without it still works (the board window then makes colour and shape hints itself).
   const vision=path.join(root,'src/native/prism-vision');
-  if(process.platform==='darwin'&&!fs.existsSync(vision))try{execFileSync('xcrun',['swiftc','-O','-target','arm64-apple-macos14.0',path.join(root,'src/native/prism-vision.swift'),'-o',vision],{stdio:'inherit'});}catch{console.warn('prism-vision was not built; References will use basic labels.');}
+  if(process.platform==='darwin'&&!fs.existsSync(vision))try{execFileSync('xcrun',['swiftc','-parse-as-library','-O','-target','arm64-apple-macos14.0',path.join(root,'src/native/prism-vision.swift'),'-o',vision],{stdio:'inherit'});}catch{console.warn('prism-vision was not built; References will use basic labels.');}
   const {packager}=await import('@electron/packager');
   const electronVersion=require('electron/package.json').version;
   let electronZipDir=process.env.PRISM_ELECTRON_ZIP_DIR;
