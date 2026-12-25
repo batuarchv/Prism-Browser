@@ -35,7 +35,7 @@ const chromiumNotedFile=path.join(app.getPath('userData'),'chromium-check.json')
 function noteChromium(result){if(result?.status!=='available'||!result.nextChromium)return;const key=result.nextChromium;let noted='';try{noted=JSON.parse(fs.readFileSync(chromiumNotedFile,'utf8')).noted||'';}catch{}if(noted===key)return;
  try{fs.writeFileSync(chromiumNotedFile,JSON.stringify({noted:key}),{mode:0o600});}catch{}feedback('chromium-update',Number(key.split('.')[0]));}
 const {PrivateNetwork}=require('./private-network.cjs');
-const {normalTabs,inSpace,validSpace,fallbackSpace,addSpace,updateSpace,removeSpace,moveSpace}=require('./spaces.cjs');
+const {normalTabs,inSpace,validSpace,fallbackSpace,addSpace,updateSpace,removeSpace,moveSpace}=require('./spaces.cjs');const profilesLib=require('./profiles.cjs');
 const {favoriteTab,opensNewFavoriteTab}=require('./favorite-tabs.cjs');
 const {pageMenu}=require('./page-menu.cjs');
 const {createSessionStore,captureSnapshot,navigationRecord,scrollRecord,url:recoveryURL}=require('./session-recovery.cjs');
@@ -429,7 +429,7 @@ function externalPrompt({app:name,site,canRemember}){const t=text=>translate(set
 // Open in background (0.35): a middle click, ⌘-click or the link menu opens the page next to the tab it came from and
 // starts loading it there, while you stay where you are.
 function openInBackground(url,opener){const t=makeTab(url,false,opener.space);const after=tabs.indexOf(opener);if(after>=0){tabs.splice(tabs.indexOf(t),1);let at=after+1;while(tabs[at]&&tabs[at].openedBy===opener.id)at++;tabs.splice(at,0,t);}t.openedBy=opener.id;t.lastUsed=Date.now();
- warming=t;try{attach(t);}finally{warming=null;}const front=tabs.find(x=>x.id===activeId);if(front?.view&&front.space!=='private')extensionApi?.selectTab(front.view.webContents);persist();emit();feedback('background-tab');return t;}
+ warming=t;try{attach(t);}finally{warming=null;}const front=tabs.find(x=>x.id===activeId);if(front?.view?.inExtensions)extensionApi?.selectTab(front.view.webContents);persist();emit();feedback('background-tab');return t;}
 // Google Lens takes an uploaded image as a form post, as Chrome sends it; the new tab makes that request when it loads.
 function lensSearch(png){const boundary='----PrismLens'+randomUUID().replace(/-/g,''),body=Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="encoded_image"; filename="image.png"\r\nContent-Type: image/png\r\n\r\n`),png,Buffer.from(`\r\n--${boundary}--\r\n`)]);
  const t=makeTab('https://lens.google.com/',false,space);t.title='Google Lens';t.pendingPost={url:'https://lens.google.com/v3/upload?ep=ccm&s=&st='+Date.now(),body,type:'multipart/form-data; boundary='+boundary};selectTab(t.id);persist();}
@@ -458,7 +458,32 @@ function guardPopup(child,t){const wc=child.webContents,isPrivate=t.space==='pri
 // the consent; denying it made upload buttons on sites using the File System Access API do nothing.
 const openWithoutPrompt=new Set(['mediaKeySystem','clipboard-sanitized-write','pointerLock','fileSystem','display-capture','keyboardLock','speaker-selection']);
 function allowedTabURL(url){try{const parsed=new URL(url);return ['http:','https:'].includes(parsed.protocol)||(parsed.protocol==='chrome-extension:'&&!!session.fromPartition(browserPartition).extensions.getExtension(parsed.hostname))||url==='about:blank';}catch{return false;}}
-function pageWebPreferences(isPrivate,kept=false){return {session:kept?keptSession():isPrivate?privateSession:session.fromPartition(browserPartition),disableDialogs:smoke,safeDialogs:true,preload:path.join(__dirname,'page-preload.cjs'),nodeIntegration:false,nodeIntegrationInSubFrames:true,contextIsolation:true,sandbox:true,webSecurity:true,allowRunningInsecureContent:false};}
+function pageWebPreferences(isPrivate,kept=false,tabSpace=null){return {session:kept?keptSession():isPrivate?privateSession:spaceSession(tabSpace),disableDialogs:smoke,safeDialogs:true,preload:path.join(__dirname,'page-preload.cjs'),nodeIntegration:false,nodeIntegrationInSubFrames:true,contextIsolation:true,sandbox:true,webSecurity:true,allowRunningInsecureContent:false};}
+// Profiles (0.70, profiles.cjs): a space that uses its own profile opens its tabs in that profile's session, with its
+// own cookies, sign-ins and site data. Spaces on the main profile keep 'persist:prism', as before. Extensions stay in
+// the main profile: tabs in another profile run without them (electron-chrome-extensions is set up for one session).
+const profileSessions=new Map();
+const spaceProfile=tabSpace=>{const id=profilesLib.profileOf(settings.spaces,tabSpace);return id&&settings.profiles?.some(p=>p.id===id)?id:'';};
+const mainProfileTab=t=>t.space!=='private'&&!spaceProfile(t.space);
+function spaceSession(tabSpace){const id=spaceProfile(tabSpace);if(!id)return session.fromPartition(browserPartition);
+ const part=profilesLib.partitionFor(id,{main:browserPartition,smoke});let ses=profileSessions.get(part);if(ses)return ses;
+ ses=session.fromPartition(part);profileSessions.set(part,ses);setupProfileSession(ses);return ses;}
+// The same page handling as the main profile: site permissions and devices (shared, per site), passkeys, screen
+// sharing, gestures, Prism Shield, Google's sign-in user agent, downloads into the one list, and release notes.
+let passkeyPicker=null,registerNotes=null;
+function setupProfileSession(ses){
+ ses.setPermissionRequestHandler((wc,p,cb,d)=>{if(p==='fullscreen'){cb(allowFullscreen(wc));return;}if(openWithoutPrompt.has(p)){cb(true);return;}if(p==='openExternal'){cb(false);if(d?.externalURL)openExternalLink(wc,d.externalURL,false);return;}if(!permissions){cb(false);return;}permissions.request(wc,p,cb,d).catch(()=>{});});
+ ses.setPermissionCheckHandler((wc,p,url,d)=>p==='fullscreen'?allowFullscreen(wc):openWithoutPrompt.has(p)||!!devices?.check(wc,p,url)||!!permissions?.check(wc,p,url,d));
+ if(passkeyPicker)ses.on('select-webauthn-account',passkeyPicker);
+ devices?.attach(ses);shareScreen(ses);registerGestures(ses);
+ blocker?.bind(ses,false,details=>siteBypass.observe(details));
+ ses.webRequest.onBeforeSendHeaders((details,callback)=>{let own=null;try{own=googleIdentity.headers(details);}catch{}callback(own?{requestHeaders:own}:{});});
+ ses.on('will-download',(...args)=>services?.onDownload?.(...args));
+ try{registerNotes?.(ses);}catch(error){console.error('profile notes',error);}
+}
+// After a space changes profile (or its profile is deleted), its open pages reopen in the new session.
+function reopenSpace(spaceId){for(const t of tabs)if(inSpace(t,spaceId)&&t.view&&t.space!=='private'){if(t.view.webContents&&!t.view.webContents.isDestroyed())t.url=t.view.webContents.getURL()||t.url;dispose(t);}
+ const active=tabs.find(t=>t.id===activeId);if(active&&inSpace(active,spaceId))selectTab(active.id);persist();}
 // Peek (0.32, peek.cjs): a link to another site clicked in a pinned tab or favorite opens over the page instead of
 // taking the tab away from its site. The click is reported by page-preload.cjs, so redirects and scripts never peek.
 const siteOf=url=>{try{return new URL(url).hostname.split('.').slice(-2).join('.');}catch{return '';}};
@@ -470,9 +495,9 @@ function makeTab(url = '', activate = true,tabSpace=space) {
 function attach(t) {
   if (t.view || !t.url) return;
   const isPrivate=t.space==='private',kept=isPrivate&&privateKeep.keeps(t.url);t.kept=kept;
-  const view = new WebContentsView({webPreferences:pageWebPreferences(isPrivate,kept)});
+  const view = new WebContentsView({webPreferences:pageWebPreferences(isPrivate,kept,t.space)});
   view.setBorderRadius(10);t.view = view; win.contentView.addChildView(view); layout();
-  const wc = view.webContents;blocker?.attach(wc,isPrivate);if(!isPrivate){extensionApi?.addTab(wc,win);devices?.attachBluetooth(wc);}wc.setZoomFactor(settings.pageZoom);applyPinch(wc);
+  const wc = view.webContents;blocker?.attach(wc,isPrivate);if(!isPrivate){if(mainProfileTab(t)&&extensionApi){extensionApi.addTab(wc,win);view.inExtensions=true;}devices?.attachBluetooth(wc);}wc.setZoomFactor(settings.pageZoom);applyPinch(wc);
   if(isPrivate)wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');else if(settings.privacyEverywhere)wc.setWebRTCIPHandlingPolicy('default_public_interface_only');
   wc.setWindowOpenHandler(({url,disposition}) => {if(disposition==='new-window'&&(/^https?:\/\//i.test(url)||url==='about:blank'||url===''))return {action:'allow',overrideBrowserWindowOptions:{autoHideMenuBar:true,backgroundColor:'#ffffff',fullscreenable:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,allowRunningInsecureContent:false}}};if(disposition!=='background-tab'&&peekLink(t,url))return {action:'deny'};if (/^https?:\/\//i.test(url)){if(disposition==='background-tab')openInBackground(url,t);else makeTab(url,true,t.space);} else openExternalLink(wc,url,isPrivate); return {action:'deny'};});
   wc.on('did-create-window',child=>guardPopup(child,t));
@@ -526,7 +551,7 @@ function dispose(t) {
   const view=t.view; if (!view) return;media?.forget(t.id);
   t.view=null; t.loading=false; t.audible=false;
   win?.contentView.removeChildView(view);
-  if (!view.webContents.isDestroyed()) {if(t.space!=='private'){sidePanels?.forgetTab(view.webContents.id);extensionApi?.removeTab(view.webContents);}if(t.hung){t.hung=false;try{view.webContents.forcefullyCrashRenderer();}catch{}}view.webContents.close();}
+  if (!view.webContents.isDestroyed()) {if(t.space!=='private'){sidePanels?.forgetTab(view.webContents.id);if(view.inExtensions)extensionApi?.removeTab(view.webContents);}if(t.hung){t.hung=false;try{view.webContents.forcefullyCrashRenderer();}catch{}}view.webContents.close();}
 }
 // Smart group names (0.70): a new group of tabs from different sites gets a name from what they share, from Apple
 // Intelligence on this Mac, unless it was renamed meanwhile. Same-site groups keep the site's name.
@@ -543,7 +568,7 @@ function selectTab(id) {
   // Picture in picture (0.32): leaving a tab whose video is playing floats the video; coming back to it returns it.
   if(t.pip)pip?.end('return');else if(old&&old.id!==id&&settings.autoPip&&old.view&&old.audible&&!old.pip&&!split?.ids.includes(old.id))pip?.enter(old,{auto:true});
   if(id!==activeId){closeFind(false);passwords?.closeManager();}
-  t.parked=false;{const now=Date.now();t.returns=[...(t.returns||[]).filter(x=>now-x<3600000),now].slice(-12);}space=t.space||'personal';tabSelection.select(t.id);selectedInSpace[space]=id;activeId=id; t.lastUsed=Date.now(); attach(t);translator?.selected(t); if(t.view&&space!=='private')extensionApi?.selectTab(t.view.webContents);sidePanels?.sync();layout(); emit(); persist();queueFavoriteThumbnail(t);spectrum.presence(t.url,quiet(t.space),t.title);
+  t.parked=false;{const now=Date.now();t.returns=[...(t.returns||[]).filter(x=>now-x<3600000),now].slice(-12);}space=t.space||'personal';tabSelection.select(t.id);selectedInSpace[space]=id;activeId=id; t.lastUsed=Date.now(); attach(t);translator?.selected(t); if(t.view?.inExtensions)extensionApi?.selectTab(t.view.webContents);sidePanels?.sync();layout(); emit(); persist();queueFavoriteThumbnail(t);spectrum.presence(t.url,quiet(t.space),t.title);
 }
 // How long a tab may sit unused before the idle timer puts it to sleep (0.33.2). Pinned tabs, favorites and tabs you
 // keep coming back to (three times in the last hour) get four times the setting and at least 20 minutes, so the tabs
@@ -563,7 +588,7 @@ async function sleepTab(t, manual=false) {
 }
 // Never sleep this tab (0.48): a kept-awake tab is skipped by the idle timer, the awake budget, memory pressure, power
 // saving and Tidy. Turning it on wakes the tab if it was asleep, and kept-awake tabs wake again after a restart, one by one.
-function wakeKeptAwake(t){if(!t||t.view||!t.url||t.parked||quitting||!win||win.isDestroyed())return;warming=t;try{attach(t);}finally{warming=null;}const front=tabs.find(x=>x.id===activeId);if(front?.view&&front.space!=='private')extensionApi?.selectTab(front.view.webContents);}
+function wakeKeptAwake(t){if(!t||t.view||!t.url||t.parked||quitting||!win||win.isDestroyed())return;warming=t;try{attach(t);}finally{warming=null;}const front=tabs.find(x=>x.id===activeId);if(front?.view?.inExtensions)extensionApi?.selectTab(front.view.webContents);}
 function toggleKeepAwake(t){if(!t?.url)return null;t.keepAwake=!t.keepAwake;if(t.keepAwake&&t.id!==activeId)wakeKeptAwake(t);persist();emit();feedback(t.keepAwake?'never-sleep':'may-sleep');return t.keepAwake;}
 const {archiveCandidates,addToArchive,normalizeArchive}=require('./archive.cjs');
 function archiveIdle(){const idle=archiveCandidates(tabs,{activeId,split:split?.ids,after:settings.archiveAfter});if(!idle.length)return;library.archive=addToArchive(library.archive,idle);for(const t of idle){tabSelection.remove(t.id);tabs.splice(tabs.indexOf(t),1);}saveLibrary();persist();emit();}
@@ -1119,8 +1144,8 @@ async function action(name,value) {
   if(name==='space'){pageAssistant?.cancel();split=null;inspector?.close();if(!validSpace(settings.spaces,value))throw Error('Invalid space');if(instagramApp?.isOpen()&&instagramApp.isPrivate()!==(value==='private'))instagramApp.close();space=value;const next=tabs.find(x=>x.id===selectedInSpace[space])||tabs.find(x=>inSpace(x,space));if(next)selectTab(next.id);else makeTab();return;}
   // Spaces (src/spaces.cjs): up to 40 of the user's own, each with a name, an icon and a colour; the spaces popover
   // (spaces-ui.js) switches, creates, customizes and deletes them. Deleting one closes its tabs.
-  if(name==='space-add'){const r=addSpace(settings.spaces,value||{});settings.spaces=r.spaces;saveSettings();setupMenu();await action('space',r.space.id);emit();return {id:r.space.id};}
-  if(name==='space-update'){const before=settings.spaces.find(s=>s.id===value?.id)?.name;settings.spaces=updateSpace(settings.spaces,value?.id,value||{});saveSettings();if(settings.spaces.find(s=>s.id===value?.id)?.name!==before)setupMenu();emit();return;}
+  if(name==='space-add'){const r=addSpace(settings.spaces,value||{});settings.spaces=profilesLib.cleanSpaces(r.spaces,settings.profiles);saveSettings();setupMenu();await action('space',r.space.id);emit();return {id:r.space.id};}
+  if(name==='space-update'){const was=settings.spaces.find(s=>s.id===value?.id),before=was?.name,profileBefore=was?.profile||'';settings.spaces=profilesLib.cleanSpaces(updateSpace(settings.spaces,value?.id,value||{}),settings.profiles);saveSettings();const now=settings.spaces.find(s=>s.id===value?.id);if(now?.name!==before)setupMenu();if(now&&(now.profile||'')!==profileBefore)reopenSpace(now.id);emit();return;}
   if(name==='space-move'){settings.spaces=moveSpace(settings.spaces,value?.id,value?.beforeId);saveSettings();setupMenu();emit();return;}
   if(name==='space-remove'){const id=typeof value==='string'?value:value?.id,target=settings.spaces.find(s=>s.id===id);if(!target)return;if(settings.spaces.length<=1)return {error:translate(settings.language,'Keep at least one space.')};
    // The spaces popover asks first (confirmed); anything else gets the native question when the space has open pages.
@@ -1128,6 +1153,14 @@ async function action(name,value) {
    settings.spaces=removeSpace(settings.spaces,target.id);saveSettings();if(space===target.id)await action('space',homeSpace());
    for(const tab of tabs.filter(t=>inSpace(t,target.id)))dispose(tab);tabs=tabs.filter(t=>!inSpace(t,target.id));delete selectedInSpace[target.id];persist();setupMenu();emit();return;}
   // Right-clicking the space switcher opens the popover straight to customizing the current space.
+  // Profiles (profiles.cjs): made, renamed and deleted only from the space editor. Deleting one erases its cookies and
+  // site data; its spaces go back to the main profile and their pages reopen there.
+  if(name==='profile-add'){const r=profilesLib.addProfile(settings.profiles||[],value||{});settings.profiles=r.profiles;saveSettings();emit();return {id:r.profile.id,name:r.profile.name};}
+  if(name==='profile-rename'){settings.profiles=profilesLib.renameProfile(settings.profiles||[],value?.id,value?.name);saveSettings();emit();return;}
+  if(name==='profile-remove'){const id=value?.id;if(!(settings.profiles||[]).some(p=>p.id===id))return;const users=settings.spaces.filter(s=>s.profile===id).map(s=>s.id);
+   const r=profilesLib.removeProfile(settings.profiles,settings.spaces,id);settings.profiles=r.profiles;settings.spaces=r.spaces;saveSettings();for(const sid of users)reopenSpace(sid);
+   const part=profilesLib.partitionFor(id,{main:browserPartition,smoke}),ses=session.fromPartition(part);profileSessions.delete(part);
+   await ses.clearStorageData().catch(()=>{});await ses.clearCache().catch(()=>{});await ses.clearAuthCache().catch(()=>{});emit();return;}
   if(name==='space-intent'){const intent=spaceIntent;spaceIntent=null;return intent;}
   if(name==='space-customize'){const a=value?.anchor;spaceIntent={edit:space==='private'?homeSpace():space};return toolWindows.open('quick-spaces',a&&[a.x,a.y,a.left].every(Number.isFinite)?{x:a.x,y:a.y,left:a.left}:undefined);}
   if(name==='end-private'){await endPrivate();return {message:'Private session cleared. Saved downloads remain on disk.'};}
@@ -1263,7 +1296,7 @@ async function action(name,value) {
   // Private, for a closed pinned tab, or while macOS is short of memory.
   if(name==='tab-warm'&&Number.isInteger(value)){const target=tabs.find(x=>x.id===value&&inSpace(x,space));if(!target||target.view||!target.url||target.parked||target.space==='private'||Date.now()-warmedAt<400)return;if(settings.leanMemory&&await memoryManager?.underPressure())return;warmedAt=Date.now();target.lastUsed=Date.now();
    // The extension layer makes a new tab active when it does not know the front one; keep the front tab in front.
-   warming=target;try{attach(target);}finally{warming=null;}const front=tabs.find(x=>x.id===activeId);if(front?.view&&front.space!=='private')extensionApi?.selectTab(front.view.webContents);emit();return;}
+   warming=target;try{attach(target);}finally{warming=null;}const front=tabs.find(x=>x.id===activeId);if(front?.view?.inExtensions)extensionApi?.selectTab(front.view.webContents);emit();return;}
   if(name==='tab-park'&&Number.isInteger(value)){const target=tabs.find(x=>x.id===value&&inSpace(x,space));if(!target)return;if(target.pinned&&!target.parked)await parkTab(target);else await closeTab(target.id);return;}
   if (name==='navigate' && typeof value==='string' && value.length<8192) {
     const url=normalizeAddress(value); if (!url) return {error:'Use an HTTP or HTTPS address, or enter a search.'};
@@ -1508,6 +1541,8 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   if(!smoke){try{library={...library,...JSON.parse(fs.readFileSync(libraryFile,'utf8'))};}catch{}}library.archive=normalizeArchive(library.archive);library.readingList=require('./reading-list.cjs').normalizeReadingList(library.readingList);library.folderIcons=require('./folders.cjs').normalizeFolderIcons(library.folderIcons);
   if(!fs.existsSync(settingsFile)&&!smoke)settings.theme=library.theme||'system';
   nativeTheme.themeSource=settings.theme;
+  // Folders of profiles deleted last time (profiles.cjs), now that nothing can be using them.
+  if(!smoke)try{const dir=path.join(app.getPath('userData'),'Partitions');for(const n of profilesLib.staleFolders(fs.readdirSync(dir),settings.profiles||[]))fs.rmSync(path.join(dir,n),{recursive:true,force:true});}catch{}
   const ses=session.fromPartition(browserPartition);
   const permissionFile=path.join(app.getPath('userData'),'site-permissions.json');let savedPermissions=[];if(!smoke)try{savedPermissions=JSON.parse(fs.readFileSync(permissionFile,'utf8'));}catch{}
   const externalFile=path.join(app.getPath('userData'),'external-links.json');let savedExternal=[];if(!smoke)try{savedExternal=JSON.parse(fs.readFileSync(externalFile,'utf8'));}catch{}
@@ -1538,7 +1573,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
    writeHidden:value=>{hiddenMemory=value;if(!smoke){fs.mkdirSync(path.dirname(hiddenFile),{recursive:true});fs.writeFileSync(hiddenFile+'.tmp',JSON.stringify(value),{mode:0o600});fs.renameSync(hiddenFile+'.tmp',hiddenFile);}},
    confirm:async message=>smoke||(await dialog.showMessageBox(win,{type:'question',message,buttons:[translate(settings.language,'Cancel'),translate(settings.language,'Clear')],defaultId:0,cancelId:0})).response===1});
   ses.setPermissionRequestHandler((wc,p,cb,d)=>{if(p==='fullscreen'){cb(allowFullscreen(wc));return;}if(openWithoutPrompt.has(p)){cb(true);return;}if(p==='openExternal'){cb(false);if(d?.externalURL)openExternalLink(wc,d.externalURL,false);return;}permissions.request(wc,p,cb,d).catch(()=>{});});
-  ses.on('select-webauthn-account',require('./passkey-selection.cjs').passkeyHandler({activeTab:()=>tabs.find(t=>t.id===activeId),choose:async(origin,accounts)=>{if(accounts.length===1)return accounts[0].credentialId;const choice=await dialog.showMessageBox(win,{message:'Choose a passkey',detail:origin,buttons:['Cancel',...accounts.map(a=>String(a.name||a.displayName||'Saved account').slice(0,200))],defaultId:0,cancelId:0});return accounts[choice.response-1]?.credentialId;}}));
+  passkeyPicker=require('./passkey-selection.cjs').passkeyHandler({activeTab:()=>tabs.find(t=>t.id===activeId),choose:async(origin,accounts)=>{if(accounts.length===1)return accounts[0].credentialId;const choice=await dialog.showMessageBox(win,{message:'Choose a passkey',detail:origin,buttons:['Cancel',...accounts.map(a=>String(a.name||a.displayName||'Saved account').slice(0,200))],defaultId:0,cancelId:0});return accounts[choice.response-1]?.credentialId;}});ses.on('select-webauthn-account',passkeyPicker);
   ses.setPermissionCheckHandler((wc,p,url,d)=>p==='fullscreen'?allowFullscreen(wc):openWithoutPrompt.has(p)||devices.check(wc,p,url)||permissions.check(wc,p,url,d));devices.attach(ses);shareScreen(ses);
   // Registered before electron-chrome-extensions, which freezes `chrome` once its own APIs are in place.
   for(const type of ['frame','service-worker'])ses.registerPreloadScript({id:'prism-extension-compat-'+type,type,filePath:path.join(__dirname,'extension-compat-preload.cjs')});
@@ -1611,7 +1646,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   ElectronChromeExtensions.handleCRXProtocol(session.defaultSession);
   services=createServices({app,ses,window:()=>win,settings,saveSettings,emit,smoke,onDownloadComplete:id=>ai?.enqueue(id)});
   services.setSongRetry?.(d=>songs().start({url:d.url,title:d.name,session:ses}));
-  blocker=new Blocker({file:path.join(app.getPath('userData'),'blocking.json'),changed:emit});privacyReport=require('./privacy-report.cjs').createPrivacyReport({file:path.join(app.getPath('userData'),'privacy-report.json'),allowed:()=>!settings.privacyEverywhere});blocker.report=privacyReport;app.on('will-quit',()=>privacyReport.flush());blocker.bind(ses,false,details=>siteBypass.observe(details));normalNetwork=new PrivateNetwork({session:ses,gate:false,direct:true,label:'normal',helper:tpwsHelper,route:siteBypass.route,changed:emit,secureDns:on=>{dnsWants.normal=on;syncDns();}});if(settings.bypassNormal!=='off')applyBypass();require('./release-notes.cjs').register(ses,{root:path.join(__dirname,'..'),version:require('../package.json').version,t:k=>translate(settings.language,k),run:cmd=>{const report=r=>{if(r?.error||r?.message)feedback('note',{message:r.error||r.message});};if(cmd==='import-arc')importArc().then(report,e=>report({error:e.message}));else if(cmd==='google-signin')offerGoogleSignin(tabs.find(x=>x.id===activeId),true);else if(cmd==='default-browser')Promise.resolve(action('make-default-browser')).then(report,()=>{});else if(cmd==='tour')action('tour');}});
+  blocker=new Blocker({file:path.join(app.getPath('userData'),'blocking.json'),changed:emit});privacyReport=require('./privacy-report.cjs').createPrivacyReport({file:path.join(app.getPath('userData'),'privacy-report.json'),allowed:()=>!settings.privacyEverywhere});blocker.report=privacyReport;app.on('will-quit',()=>privacyReport.flush());blocker.bind(ses,false,details=>siteBypass.observe(details));normalNetwork=new PrivateNetwork({session:ses,gate:false,direct:true,label:'normal',helper:tpwsHelper,route:siteBypass.route,changed:emit,secureDns:on=>{dnsWants.normal=on;syncDns();}});if(settings.bypassNormal!=='off')applyBypass();registerNotes=target=>require('./release-notes.cjs').register(target,{root:path.join(__dirname,'..'),version:require('../package.json').version,t:k=>translate(settings.language,k),run:cmd=>{const report=r=>{if(r?.error||r?.message)feedback('note',{message:r.error||r.message});};if(cmd==='import-arc')importArc().then(report,e=>report({error:e.message}));else if(cmd==='google-signin')offerGoogleSignin(tabs.find(x=>x.id===activeId),true);else if(cmd==='default-browser')Promise.resolve(action('make-default-browser')).then(report,()=>{});else if(cmd==='tour')action('tour');}});registerNotes(ses);
   setupPrivate();if(settings.privacyEverywhere)applyPrivacyEverywhere();
   ai=require('./ai.cjs').createAI({app,safeStorage,settings,emit,downloads:()=>services.downloads(),saveDownloads:()=>services.persistDownloads(),isPrivate:()=>space==='private'});
   // Translate this page (0.70): Apple's on-device translation, offered in the address field on pages in another language.
@@ -1723,7 +1758,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   pip=require('./pip.cjs').createPip({BrowserWindow,WebContentsView,screen,parent:()=>win,surfaces,language:()=>settings.language,savedPlace:()=>settings.pipPlace,savePlace:place=>{settings.pipPlace=place;saveSettings();},onChange:()=>{layout();emit();},reduceMotion:()=>!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion,
    detach:t=>{win.contentView.removeChildView(t.view);t.view.setVisible(true);t.view._prismVisible=null;t.view._prismBounds=null;t.view._prismRadius=null;},
    attachBack:(t,show)=>{if(!win||win.isDestroyed()||!t.view)return;win.contentView.addChildView(t.view);t.view._prismVisible=null;t.view._prismBounds=null;t.view._prismRadius=null;if(show&&tabs.includes(t))selectTab(t.id);else layout();}});
-  peek=require('./peek.cjs').createPeek({BrowserWindow,WebContentsView,parent:()=>win,pageArea:()=>pageArea,webPreferences:tabSpace=>pageWebPreferences(tabSpace==='private'),surfaces,openTab:(url,tabSpace)=>{makeTab(url,true,tabSpace);if(win&&!win.isDestroyed()){win.show();win.focus();}},screen,normalize:normalizeAddress,cleanLink:url=>require('./blocker.cjs').cleanLink(url),copy:text=>{clipboard.writeText(text);feedback('link-copied');},
+  peek=require('./peek.cjs').createPeek({BrowserWindow,WebContentsView,parent:()=>win,pageArea:()=>pageArea,webPreferences:tabSpace=>pageWebPreferences(tabSpace==='private',false,tabSpace),surfaces,openTab:(url,tabSpace)=>{makeTab(url,true,tabSpace);if(win&&!win.isDestroyed()){win.show();win.focus();}},screen,normalize:normalizeAddress,cleanLink:url=>require('./blocker.cjs').cleanLink(url),copy:text=>{clipboard.writeText(text);feedback('link-copied');},
    glass:host=>{surfaceGlass(host,12);},
    savedBounds:()=>{try{return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'),'lens-window.json'),'utf8'));}catch{return null;}},saveBounds:b=>{try{fs.writeFileSync(path.join(app.getPath('userData'),'lens-window.json'),JSON.stringify(b));}catch{}},
    configure:(wc,tabSpace)=>{const isPrivate=tabSpace==='private';blocker?.attach(wc,isPrivate);wc.setZoomFactor(settings.pageZoom);applyPinch(wc);if(isPrivate)wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');},
