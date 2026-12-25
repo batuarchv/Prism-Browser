@@ -126,7 +126,7 @@
  // Editor: name, one of 40 icons and a colour. An existing space changes as you go; a new one is made by Create.
  function renderEditor(id){const s=state,existing=spacesOf(s).find(x=>x.id===id);if(id&&!existing){renderList();return;}
   view='edit';const used=new Set(spacesOf(s).map(x=>x.icon));
-  draft=existing?{...existing}:{id:null,name:'',icon:PrismSpaceIcons.names.find(n=>!used.has(n))||'star',color:''};
+  draft=existing?{...existing}:{id:null,name:'',icon:PrismSpaceIcons.names.find(n=>!used.has(n))||'star',color:'',making:false};
   heading(existing?t('Customize space'):t('New space'));
   const save=patch=>{Object.assign(draft,patch);if(draft.id)act('space-update',{id:draft.id,...patch});};
   const back=el('button','space-back');back.type='button';back.append(icon('back'));back.title=t('Spaces');back.setAttribute('aria-label',t('Spaces'));back.onclick=()=>leave();
@@ -171,6 +171,10 @@
    if(document.activeElement!==hex){hex.value=shown.toUpperCase();hexBox.classList.remove('invalid');}hexDot.style.setProperty('--swatch',shown);
    refreshPreview();}
   function refreshPreview(){preview.replaceChildren(glyph(draft.icon));const c=colorOf(draft);pane.style.setProperty('--chip',c);pane.style.setProperty('--on-chip',ink(c));}
+  // Making space (0.70, focus.cjs): one switch; time here then counts as making in Spectrum, with or without a timer.
+  const making=el('label','space-making');const makingSwitch=el('input');makingSwitch.type='checkbox';makingSwitch.setAttribute('role','switch');makingSwitch.id='space-making';makingSwitch.checked=!!draft.making;
+  const makingWords=el('span','space-making-words');makingWords.append(el('strong',null,t('Making space')),el('small',null,t('Time here counts as making in Spectrum')));making.append(makingWords,makingSwitch);
+  makingSwitch.onchange=()=>save({making:makingSwitch.checked});
   // Footer: Delete (asks right here first; never the last space), and Done or Create space.
   const foot=el('div','space-editor-foot');
   function footer(){foot.classList.remove('confirm');const parts=[];
@@ -183,13 +187,13 @@
    const buttons=el('div','space-confirm-buttons');buttons.append(cancel,yes);foot.replaceChildren(text,buttons);yes.focus();fit();}
   let busy=false;
   async function done(){if(draft.id){flushName();flushColor();act('close-tool');return;}
-   if(busy)return;busy=true;try{const r=await act('space-add',{name:name.value,icon:draft.icon,color:draft.color});if(r&&!r.error){view='list';act('close-tool');}}finally{busy=false;}}
+   if(busy)return;busy=true;try{const r=await act('space-add',{name:name.value,icon:draft.icon,color:draft.color,making:!!draft.making});if(r&&!r.error){view='list';act('close-tool');}}finally{busy=false;}}
   // Back (or Esc) returns to the list, keeping what was changed; a new space is only made by Create space.
   function leave(){flushName();flushColor();renderList();slide(-1);}
   slide(1);
   pane.onkeydown=event=>{if(view!=='edit'||event.key!=='Escape')return;event.preventDefault();event.stopPropagation();if(foot.classList.contains('confirm'))foot.querySelector('.space-cancel').click();else leave();};
   const section=(title,...children)=>{const s=el('div','space-section');s.append(el('h3',null,title),...children);return s;};
-  pane.replaceChildren(bar,hero,section(t('Icon'),icons),section(t('Color'),swatches,hexBox),foot);
+  pane.replaceChildren(bar,hero,section(t('Icon'),icons),section(t('Color'),swatches,hexBox),section(t('Focus'),making),foot);
   pane.style.setProperty('--on-accent',ink(getComputedStyle(document.documentElement).getPropertyValue('--accent')));
   footer();markIcon();markColor();fit();requestAnimationFrame(()=>{name.focus();if(existing)name.select();});
   editorFlush=()=>{flushName();flushColor();};}
