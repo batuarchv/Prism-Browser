@@ -1,0 +1,19 @@
+/* Device Preview (0.70): the window is macOS glass; each device is a page with a soft frame and a quiet label. */
+.dv-bar{position:fixed;left:0;right:0;top:0;height:52px;display:flex;align-items:center;gap:8px;padding:0 12px 0 14px;-webkit-app-region:drag}
+.dv-title{display:flex;align-items:baseline;gap:8px;min-width:0;margin-left:4px}
+.dv-title strong{font-size:13px;font-weight:600;white-space:nowrap}
+#dv-host{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36vw}
+.dv-spacer{flex:1}
+.dv-seg{display:flex;padding:2px;border-radius:999px;background:var(--hover);box-shadow:inset 0 0 0 .5px var(--line);-webkit-app-region:no-drag}
+.dv-seg button{height:26px;padding:0 12px;border-radius:999px;font-weight:500;color:var(--muted);transition:background .16s,color .16s}
+.dv-seg button[aria-pressed=true]{background:color-mix(in srgb,Canvas 78%,transparent);color:var(--ink);box-shadow:0 1px 3px #0000001f,inset 0 0 0 .5px var(--line)}
+#dv-sync{-webkit-app-region:no-drag}#dv-sync[aria-pressed=false]{background:transparent;color:var(--muted);box-shadow:none}
+.dv-frame{position:fixed;pointer-events:none}
+.dv-glow{position:absolute;inset:-7px;border-radius:calc(var(--r) + 7px);background:color-mix(in srgb,var(--ink) 7%,transparent);box-shadow:inset 0 0 0 .5px var(--line),0 18px 50px #0000002e,0 2px 6px #0000001a}
+.dv-label{position:absolute;left:0;right:0;top:calc(100% + 13px);display:flex;align-items:center;justify-content:center;gap:4px;pointer-events:auto}
+.dv-label b{font-weight:600}
+.dv-label span{color:var(--muted);font-variant-numeric:tabular-nums;margin:0 4px}
+.dv-label .glass-icon{width:24px;height:24px;border-radius:7px}
+.dv-label .glass-icon .icon{width:14px;height:14px}
+.dv-loading .dv-glow{animation:dvPulse 1.2s ease-in-out infinite}
+@keyframes dvPulse{50%{background:color-mix(in srgb,var(--accent) 12%,transparent)}}

@@ -29,6 +29,13 @@ const COMMANDS=[
  ['clear-view','Clear view','View','CmdOrCtrl+Alt+S'],
  ['web-panel','Show or Hide Web Panel','View',''],
  ['inspect','Inspect page','View','CmdOrCtrl+Alt+I'],
+ // Design tools (0.70, design-tools.cjs): ⌃⌘C, ⌃⌘T and ⌥⇧⌘N by default.
+ ['pick-color','Pick Color','View','CmdOrCtrl+Control+C'],
+ ['inspect-fonts','Inspect Fonts','View','CmdOrCtrl+Control+T'],
+ ['all-images','All Images on This Page…','View','CmdOrCtrl+Alt+Shift+N'],
+ ['mockup','Mockup Overlay','View',''],
+ ['device-preview','Device Preview','View',''],
+ ['design-kit','Colors & Fonts…','View',''],
  ['back','Back','History','CmdOrCtrl+['],
  ['forward','Forward','History','CmdOrCtrl+]'],
  ['history','Show All History','History','CmdOrCtrl+Y'],
