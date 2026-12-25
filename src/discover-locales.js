@@ -1,0 +1,251 @@
+// 0.1 Beta strings for Discover Prism (discover.cjs), tips (tips.js) and the tour's last card. Like tools-locales.js it
+// only fills in missing keys, so it never overrides locales.js. Works in the window (after locales.js) and in main.cjs.
+(function(){const add={
+"Discover Prism": {
+"tr": "Prism'i Keşfet",
+"es": "Descubre Prism",
+"pt": "Descobrir o Prism",
+"fr": "Découvrir Prism",
+"uk": "Відкрийте Prism"
+},
+"Only in Prism": {
+"tr": "Yalnızca Prism'de",
+"es": "Solo en Prism",
+"pt": "Só no Prism",
+"fr": "Seulement dans Prism",
+"uk": "Лише в Prism"
+},
+"A few things worth knowing.": {
+"tr": "Bilmeye değer birkaç şey.",
+"es": "Algunas cosas que vale la pena conocer.",
+"pt": "Algumas coisas que vale a pena saber.",
+"fr": "Quelques choses à connaître.",
+"uk": "Кілька речей, які варто знати."
+},
+"Try": {
+"tr": "Dene",
+"es": "Probar",
+"pt": "Experimentar",
+"fr": "Essayer",
+"uk": "Спробувати"
+},
+"See all": {
+"tr": "Tümünü gör",
+"es": "Ver todo",
+"pt": "Ver tudo",
+"fr": "Tout voir",
+"uk": "Усе"
+},
+"Open, find, ask or convert, all from one box.": {
+"tr": "Aç, bul, sor ya da çevir; hepsi tek kutudan.",
+"es": "Abre, busca, pregunta o convierte, todo desde un cuadro.",
+"pt": "Abra, encontre, pergunte ou converta, tudo numa caixa.",
+"fr": "Ouvrir, trouver, demander ou convertir, depuis une seule case.",
+"uk": "Відкривайте, шукайте, питайте чи конвертуйте в одному полі."
+},
+"Peek at a link without leaving the page.": {
+"tr": "Sayfadan ayrılmadan bir bağlantıya göz at.",
+"es": "Echa un vistazo a un enlace sin salir de la página.",
+"pt": "Espreite um link sem sair da página.",
+"fr": "Jetez un œil à un lien sans quitter la page.",
+"uk": "Зазирніть за посилання, не покидаючи сторінку."
+},
+"⇧ click": {
+"tr": "⇧ tıkla",
+"es": "⇧ clic",
+"pt": "⇧ clique",
+"fr": "⇧ clic",
+"uk": "⇧ клік"
+},
+"Work and life apart, each with its own sign-ins.": {
+"tr": "İş ve hayat ayrı, her birinin kendi oturumlarıyla.",
+"es": "Trabajo y vida por separado, cada uno con sus sesiones.",
+"pt": "Trabalho e vida à parte, cada um com as suas sessões.",
+"fr": "Travail et vie séparés, chacun avec ses connexions.",
+"uk": "Робота й життя окремо, кожне зі своїми входами."
+},
+"Keep a song or video": {
+"tr": "Şarkıyı ya da videoyu sakla",
+"es": "Guarda una canción o un vídeo",
+"pt": "Guarde uma música ou vídeo",
+"fr": "Gardez une chanson ou une vidéo",
+"uk": "Збережіть пісню чи відео"
+},
+"From YouTube or SoundCloud, as MP3 or video.": {
+"tr": "YouTube ya da SoundCloud'dan, MP3 ya da video olarak.",
+"es": "De YouTube o SoundCloud, en MP3 o vídeo.",
+"pt": "Do YouTube ou SoundCloud, em MP3 ou vídeo.",
+"fr": "Depuis YouTube ou SoundCloud, en MP3 ou en vidéo.",
+"uk": "З YouTube чи SoundCloud, як MP3 або відео."
+},
+"Read and translate": {
+"tr": "Oku ve çevir",
+"es": "Lee y traduce",
+"pt": "Ler e traduzir",
+"fr": "Lire et traduire",
+"uk": "Читайте й перекладайте"
+},
+"Articles as a calm book, in your language, on this Mac.": {
+"tr": "Makaleler sakin bir kitap gibi, kendi dilinde, bu Mac'te.",
+"es": "Artículos como un libro tranquilo, en tu idioma, en este Mac.",
+"pt": "Artigos como um livro calmo, no seu idioma, neste Mac.",
+"fr": "Des articles comme un livre paisible, dans votre langue, sur ce Mac.",
+"uk": "Статті як спокійна книга, вашою мовою, на цьому Mac."
+},
+"For makers": {
+"tr": "Üretenler için",
+"es": "Para creadores",
+"pt": "Para quem cria",
+"fr": "Pour les créatifs",
+"uk": "Для творців"
+},
+"Boards, a colour picker, fonts and every image on a page.": {
+"tr": "Panolar, renk seçici, yazı tipleri ve sayfadaki tüm görseller.",
+"es": "Tableros, selector de color, fuentes y todas las imágenes de una página.",
+"pt": "Quadros, seletor de cor, tipos de letra e todas as imagens de uma página.",
+"fr": "Tableaux, pipette, polices et toutes les images d’une page.",
+"uk": "Дошки, піпетка, шрифти й усі зображення сторінки."
+},
+"Spectrum shows making and browsing. Focus keeps you making.": {
+"tr": "Spectrum üretmeyi ve gezinmeyi gösterir. Odak, üretmeye devam ettirir.",
+"es": "Spectrum muestra cuándo creas y cuándo navegas. Focus te mantiene creando.",
+"pt": "O Spectrum mostra quando cria e quando navega. O Foco mantém-no a criar.",
+"fr": "Spectrum montre création et navigation. Focus vous garde dans la création.",
+"uk": "Spectrum показує, коли ви творите, а коли гортаєте. Фокус тримає у творенні."
+},
+"No ads or trackers, and passwords checked for leaks.": {
+"tr": "Reklam ve izleyici yok, parolalar sızıntıya karşı denetlenir.",
+"es": "Sin anuncios ni rastreadores, y contraseñas revisadas contra filtraciones.",
+"pt": "Sem anúncios nem rastreadores, e palavras-passe verificadas contra fugas.",
+"fr": "Ni pubs ni traqueurs, et des mots de passe vérifiés contre les fuites.",
+"uk": "Без реклами й трекерів, а паролі перевірено на витоки."
+},
+"Keep this song": {
+"tr": "Bu şarkıyı sakla",
+"es": "Guarda esta canción",
+"pt": "Guarde esta música",
+"fr": "Gardez cette chanson",
+"uk": "Збережіть цю пісню"
+},
+"Save it as MP3 or video.": {
+"tr": "MP3 ya da video olarak kaydet.",
+"es": "Guárdala en MP3 o vídeo.",
+"pt": "Guarde-a em MP3 ou vídeo.",
+"fr": "Enregistrez-la en MP3 ou en vidéo.",
+"uk": "Збережіть як MP3 або відео."
+},
+"Read it like a book": {
+"tr": "Kitap gibi oku",
+"es": "Léelo como un libro",
+"pt": "Leia como um livro",
+"fr": "Lisez-le comme un livre",
+"uk": "Читайте як книгу"
+},
+"Just the story, calm and clean.": {
+"tr": "Yalnızca yazı, sakin ve temiz.",
+"es": "Solo la historia, tranquila y limpia.",
+"pt": "Só a história, calma e limpa.",
+"fr": "Juste l’histoire, calme et nette.",
+"uk": "Лише текст, спокійно й чисто."
+},
+"Collect what inspires you": {
+"tr": "Sana ilham vereni topla",
+"es": "Reúne lo que te inspira",
+"pt": "Junte o que o inspira",
+"fr": "Rassemblez ce qui vous inspire",
+"uk": "Збирайте те, що надихає"
+},
+"Add images to a Board, or pick a colour.": {
+"tr": "Görselleri bir Panoya ekle ya da bir renk seç.",
+"es": "Añade imágenes a un tablero o elige un color.",
+"pt": "Adicione imagens a um quadro ou escolha uma cor.",
+"fr": "Ajoutez des images à un tableau ou prélevez une couleur.",
+"uk": "Додайте зображення на дошку або візьміть колір."
+},
+"Lots of tabs?": {
+"tr": "Çok mu sekme var?",
+"es": "¿Muchas pestañas?",
+"pt": "Muitos separadores?",
+"fr": "Beaucoup d’onglets ?",
+"uk": "Забагато вкладок?"
+},
+"Tidy puts the quiet ones away. ⌘Z brings them back.": {
+"tr": "Topla, sessiz olanları kaldırır. ⌘Z geri getirir.",
+"es": "Ordenar guarda las que no usas. ⌘Z las devuelve.",
+"pt": "Arrumar guarda os que não usa. ⌘Z traz de volta.",
+"fr": "Ranger met de côté les onglets calmes. ⌘Z les ramène.",
+"uk": "Прибрати сховає неактивні. ⌘Z поверне їх."
+},
+"Peek at links": {
+"tr": "Bağlantılara göz at",
+"es": "Echa un vistazo a enlaces",
+"pt": "Espreite links",
+"fr": "Jetez un œil aux liens",
+"uk": "Зазирайте за посилання"
+},
+"Shift-click a link to see it without leaving.": {
+"tr": "Ayrılmadan görmek için bir bağlantıya Shift ile tıkla.",
+"es": "Haz Mayús-clic en un enlace para verlo sin salir.",
+"pt": "Shift-clique num link para o ver sem sair.",
+"fr": "Maj-clic sur un lien pour le voir sans partir.",
+"uk": "Shift-клік по посиланню, щоб побачити його, не йдучи."
+},
+"Ask Beam": {
+"tr": "Beam'e sor",
+"es": "Pregunta a Beam",
+"pt": "Pergunte ao Beam",
+"fr": "Demandez à Beam",
+"uk": "Запитайте Beam"
+},
+"It knows your tabs, does sums and converts money.": {
+"tr": "Sekmelerini bilir, hesap yapar, para birimi çevirir.",
+"es": "Conoce tus pestañas, hace cuentas y convierte monedas.",
+"pt": "Conhece os seus separadores, faz contas e converte moedas.",
+"fr": "Il connaît vos onglets, calcule et convertit les devises.",
+"uk": "Знає ваші вкладки, рахує й конвертує валюти."
+},
+"Making or browsing?": {
+"tr": "Üretiyor musun, geziniyor musun?",
+"es": "¿Creando o navegando?",
+"pt": "A criar ou a navegar?",
+"fr": "Créer ou naviguer ?",
+"uk": "Творите чи гортаєте?"
+},
+"Spectrum shows your day. Focus keeps you making.": {
+"tr": "Spectrum gününü gösterir. Odak, üretmeye devam ettirir.",
+"es": "Spectrum muestra tu día. Focus te mantiene creando.",
+"pt": "O Spectrum mostra o seu dia. O Foco mantém-no a criar.",
+"fr": "Spectrum montre votre journée. Focus vous garde dans la création.",
+"uk": "Spectrum показує ваш день. Фокус тримає у творенні."
+},
+"Tips": {
+"tr": "İpuçları",
+"es": "Consejos",
+"pt": "Dicas",
+"fr": "Astuces",
+"uk": "Поради"
+},
+"Now and then, a feature you haven’t tried yet, right when it helps.": {
+"tr": "Arada bir, henüz denemediğin bir özellik, tam işe yarayacağı anda.",
+"es": "De vez en cuando, una función que aún no has probado, justo cuando ayuda.",
+"pt": "De vez em quando, uma funcionalidade que ainda não experimentou, quando ajuda.",
+"fr": "De temps en temps, une fonction pas encore essayée, au bon moment.",
+"uk": "Час від часу функція, яку ви ще не пробували, саме тоді, коли вона допоможе."
+},
+"There’s more": {
+"tr": "Dahası var",
+"es": "Hay más",
+"pt": "Há mais",
+"fr": "Ce n’est pas tout",
+"uk": "Це ще не все"
+},
+"A few things only Prism does, in one place.": {
+"tr": "Yalnızca Prism'in yaptığı birkaç şey, tek yerde.",
+"es": "Algunas cosas que solo hace Prism, en un lugar.",
+"pt": "Algumas coisas que só o Prism faz, num só lugar.",
+"fr": "Quelques choses que seul Prism fait, réunies.",
+"uk": "Кілька речей, які вміє лише Prism, в одному місці."
+}
+};
+const catalog=globalThis.PrismLanguages?.catalog||(typeof module!=='undefined'&&typeof require==='function'?require('./locales.js').catalog:null);if(!catalog)return;for(const [key,value] of Object.entries(add))if(!catalog[key])catalog[key]=value;
+if(typeof module!=='undefined'&&module.exports)module.exports=add;})();

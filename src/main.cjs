@@ -109,7 +109,7 @@ const betaReport=require('./beta-report.cjs').createBetaReport({app,dir:path.joi
 function saveSettings(){if(smoke)return;fs.mkdirSync(path.dirname(settingsFile),{recursive:true});fs.writeFileSync(settingsFile+'.tmp',JSON.stringify(settings),{mode:0o600});fs.renameSync(settingsFile+'.tmp',settingsFile);}
 let extensionApi,extensionApis,sidePanels,passwords,ai,autofill,wallet,pageAssistant;
 // 0.70: web panels (web-panels.cjs), screenshots and page notes (page-tools.cjs), changeable shortcuts (shortcut-keys.js).
-let webPanels=null,pageNotesStore=null,shortcutRecording=false;const pageTools=require('./page-tools.cjs'),shortcutKeys=require('./shortcut-keys.js');require('./tools-locales.js');
+let webPanels=null,pageNotesStore=null,shortcutRecording=false;const pageTools=require('./page-tools.cjs'),shortcutKeys=require('./shortcut-keys.js');require('./tools-locales.js');require('./discover-locales.js');
 const pageNotes=()=>pageNotesStore||(pageNotesStore=pageTools.createPageNotes({file:path.join(app.getPath('userData'),'page-notes.json'),persist:!smoke}));
 let translator,groupNaming=0,tidyGroups=null;// Translate this page and smart group names (0.70)
 let space=fallbackSpace(settings.spaces),privateSession,privateNetwork,privateServices,normalNetwork;
@@ -714,6 +714,10 @@ function boardMenu(t,wc,params){const point={x:params.x,y:params.y},page=wc.getU
   link:(url,title)=>moodboard.add({kind:'link',url,title},{board:t.space}).then(()=>done('Added to the board. ⌥⌘B opens it.'),fail),
   note:text=>moodboard.add({kind:'note',text},{board:t.space}).then(()=>done('Added to the board. ⌥⌘B opens it.'),fail)};}
 // Command bar (0.32, command-bar.cjs, ⌘K): what it can find and do. Private shows only its own tabs and actions.
+// Runs a feature by its menu item id (so it does exactly what the menu does) or else by its Beam action id. Used by
+// Discover Prism's Try buttons and by tips. Only ids listed in discover.cjs / TIP_COMMANDS get here.
+const TIP_COMMANDS=['beam','lens-window','board','save-media','reader','tidy','tempo','pick-color','focus','privacy-report'];
+function runFeature(id){const item=Menu.getApplicationMenu()?.getMenuItemById(id);if(item&&item.enabled!==false&&typeof item.click==='function'){item.click();return true;}const a=commandActions().find(a=>a.id==='action:'+id);if(a){a.go();return true;}return false;}
 function commandActions(){
  const panel=section=>()=>win.webContents.send('open-panel',section),set=(key,value)=>action('set-setting',{key,value}),page=!!tabs.find(t=>t.id===activeId)?.view;
  return [
@@ -726,6 +730,7 @@ function commandActions(){
   ['tidy','Tidy tabs','archive','clean clear old idle sweep archive',()=>action('tidy')],
   ...(space!=='private'&&(library.readingList||[]).length?[['reading-show','Reading List','reader','read later saved articles sonra oku okuma listesi',()=>feedback('reading-show')]]:[]),
   ['tour','Show me around','sparkles','tour guide help tips where welcome',()=>action('tour')],
+  ['discover','Discover Prism','sparkles','discover features tips what can prism do only special özellikler keşfet ipucu',()=>action('discover')],
   ...(page&&isMac?[['add-to-dock','Add to Dock…','plus','web app install application pwa',()=>action('add-to-dock')]]:[]),
   ...(page?[[ 'reader',reader?.isOn(activeId)?'Hide Reader':'Show Reader','reader','article read clean text',()=>action('reader-toggle')]]:[]),
   ...(page&&settings.saveMedia?[['save-video','Download video or MP3','download','video mp4 mp3 download save indir film klip',()=>downloadMedia()],['save-image','Save image from this page','download','image picture photo download save biggest original görsel resim fotoğraf indir',()=>pickImage()]]:[]),
@@ -1340,6 +1345,10 @@ async function action(name,value) {
   if(name==='address-menu'){const text=clipboard.readText().trim().slice(0,8192),edit=require('./edit-menu.cjs').editItems({isEditable:true,editFlags:{canUndo:true,canRedo:true,canCut:true,canCopy:true,canPaste:!!text,canSelectAll:true}},{translate:menuLabel});
    Menu.buildFromTemplate([...(text?[{label:menuLabel(normalizeAddress(text)?.startsWith('https://www.google.com/search?')?'Paste and Search':'Paste and Go'),click:()=>{const t=tabs.find(x=>x.id===activeId);if(t?.url)action('navigate',text);else{const url=normalizeAddress(text);if(url){makeTab(url,true,space);persist();}}}},{type:'separator'}]:[]),...edit]).popup({window:win});return;}
   if(name==='moving-from-arc'){const url=require('./arc-move.cjs').URL,target=space==='private'?homeSpace():space,open=tabs.find(t=>t.space===target&&t.url===url);if(open)selectTab(open.id);else{const t=makeTab(url,true,target);t.title=translate(settings.language,'Moving from Arc');}return;}
+  if(name==='discover'){const url=require('./discover.cjs').URL,target=space==='private'?homeSpace():space,open=tabs.find(t=>t.space===target&&t.url===url);if(open)selectTab(open.id);else{const t=makeTab(url,true,target);t.title=translate(settings.language,'Discover Prism');}return;}
+  // Tips (tips.js): Try runs the feature; a tip seen is never shown again, and the next one waits a while.
+  if(name==='feature-run'){if(!TIP_COMMANDS.includes(value))throw Error('Unknown feature');return {ok:runFeature(value)};}
+  if(name==='tip-seen'){const id=String(value||'');if(!/^[a-z-]{1,24}$/.test(id))throw Error('Invalid tip');settings.tipsSeen=[...new Set([...(settings.tipsSeen||[]),id])].slice(-40);settings.tipsAt=Date.now();saveSettings();emit();return;}
   if(name==='release-notes'){const url=require('./release-notes.cjs').URL,target=space==='private'?homeSpace():space,open=tabs.find(t=>t.space===target&&t.url===url);if(open)selectTab(open.id);else{const t=makeTab(url,true,target);t.title=translate(settings.language,'Release notes');}return;}
   // Pointing at a sleeping tab starts waking it (0.33.2), so it is usually ready by the time the click lands; never in
   // Private, for a closed pinned tab, or while macOS is short of memory.
@@ -1580,7 +1589,7 @@ function setupMenu() {
     {label:'History',submenu:[{label:'Back',...K('back'),click:()=>action('back')},{label:'Forward',...K('forward'),click:()=>action('forward')},{type:'separator'},{label:'Reopen closed tab',click:()=>command('reopen')},{label:'Show All History',...K('history'),click:()=>command('y')}]},
     {label:'Downloads',submenu:[{label:'Show downloads',...K('downloads'),click:()=>win.webContents.send('open-panel','downloads')}]},
     {label:'Window',role:'windowMenu'},
-    {label:'Help',role:'help',submenu:[{label:'Release Notes',click:()=>action('release-notes')},{label:'Moving from Arc…',click:()=>action('moving-from-arc')},{label:'What’s New',click:()=>showWhatsNew()},{type:'separator'},{label:'Show Me Around',click:()=>action('tour')},{type:'separator'},{label:'Report a Problem…',click:()=>betaReport.reportProblem(win)}]}
+    {label:'Help',role:'help',submenu:[{label:'Release Notes',click:()=>action('release-notes')},{label:'Moving from Arc…',click:()=>action('moving-from-arc')},{label:'What’s New',click:()=>showWhatsNew()},{type:'separator'},{label:'Discover Prism',click:()=>action('discover')},{label:'Show Me Around',click:()=>action('tour')},{type:'separator'},{label:'Report a Problem…',click:()=>betaReport.reportProblem(win)}]}
   ])));
 }
 app.on('login',(event,wc,details,authInfo,callback)=>{event.preventDefault();signInPrompt(authInfo,wc).then(answer=>answer?callback(answer.username,answer.password):callback(),()=>callback());});
@@ -1695,7 +1704,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   ElectronChromeExtensions.handleCRXProtocol(session.defaultSession);
   services=createServices({app,ses,window:()=>win,settings,saveSettings,emit,smoke,onDownloadComplete:id=>ai?.enqueue(id)});
   services.setSongRetry?.(d=>songs().start({url:d.url,title:d.name,session:ses}));
-  blocker=new Blocker({file:path.join(app.getPath('userData'),'blocking.json'),changed:emit});privacyReport=require('./privacy-report.cjs').createPrivacyReport({file:path.join(app.getPath('userData'),'privacy-report.json'),allowed:()=>!settings.privacyEverywhere});blocker.report=privacyReport;app.on('will-quit',()=>privacyReport.flush());blocker.bind(ses,false,details=>siteBypass.observe(details));normalNetwork=new PrivateNetwork({session:ses,gate:false,direct:true,label:'normal',helper:tpwsHelper,route:siteBypass.route,changed:emit,secureDns:on=>{dnsWants.normal=on;syncDns();}});if(settings.bypassNormal!=='off')applyBypass();registerNotes=target=>require('./release-notes.cjs').register(target,{root:path.join(__dirname,'..'),version:require('../package.json').version,t:k=>translate(settings.language,k),run:cmd=>{const report=r=>{if(r?.error||r?.message)feedback('note',{message:r.error||r.message});};if(cmd==='import-arc')importArc().then(report,e=>report({error:e.message}));else if(cmd==='google-signin')offerGoogleSignin(tabs.find(x=>x.id===activeId),true);else if(cmd==='default-browser')Promise.resolve(action('make-default-browser')).then(report,()=>{});else if(cmd==='tour')action('tour');}});registerNotes(ses);
+  blocker=new Blocker({file:path.join(app.getPath('userData'),'blocking.json'),changed:emit});privacyReport=require('./privacy-report.cjs').createPrivacyReport({file:path.join(app.getPath('userData'),'privacy-report.json'),allowed:()=>!settings.privacyEverywhere});blocker.report=privacyReport;app.on('will-quit',()=>privacyReport.flush());blocker.bind(ses,false,details=>siteBypass.observe(details));normalNetwork=new PrivateNetwork({session:ses,gate:false,direct:true,label:'normal',helper:tpwsHelper,route:siteBypass.route,changed:emit,secureDns:on=>{dnsWants.normal=on;syncDns();}});if(settings.bypassNormal!=='off')applyBypass();registerNotes=target=>require('./release-notes.cjs').register(target,{root:path.join(__dirname,'..'),version:require('../package.json').version,t:k=>translate(settings.language,k),run:cmd=>{const report=r=>{if(r?.error||r?.message)feedback('note',{message:r.error||r.message});};if(cmd==='import-arc')importArc().then(report,e=>report({error:e.message}));else if(cmd==='google-signin')offerGoogleSignin(tabs.find(x=>x.id===activeId),true);else if(cmd==='default-browser')Promise.resolve(action('make-default-browser')).then(report,()=>{});else if(cmd==='tour')action('tour');else runFeature(cmd);},discover:()=>({keys:shortcutKeys.current(settings.shortcuts),display:a=>shortcutKeys.display(a,isMac)})});registerNotes(ses);
   setupPrivate();if(settings.privacyEverywhere)applyPrivacyEverywhere();
   ai=require('./ai.cjs').createAI({app,safeStorage,settings,emit,downloads:()=>services.downloads(),saveDownloads:()=>services.persistDownloads(),isPrivate:()=>space==='private'});
   // Translate this page (0.70): Apple's on-device translation, offered in the address field on pages in another language.

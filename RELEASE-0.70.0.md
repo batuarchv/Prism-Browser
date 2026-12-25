@@ -6,6 +6,7 @@
 Prism leaves alpha. This is the first public beta, with everything from the last months and a set of new tools for people who make things. New tools stay out of the way: they open from the right-click menu, Beam, the menus or a shortcut, never as new buttons in the toolbar.
 
 ## New
+- **Discover Prism and tips.** Help → Discover Prism (or the end of Show Me Around) shows the eight things that set Prism apart, each with its keys and a Try button. A small tip at the foot of the sidebar shows a feature once, when it helps: a song on YouTube, an article, a moodboard site, lots of tabs. Settings → General → Tips turns them off.
 - **Translate this page.** On a page in another language, click the translate button in the address field or press ⌥⌘T. Apple translates on your Mac, nothing is sent, and it works in Private too. Right-click the button to always translate a language or never translate a site.
 - **Profiles for spaces.** Give a space its own sign-ins, cookies and site data, for example a work and a personal Google account side by side. Choose it in New space or Customize space; several spaces can share a profile.
 - **Password Checkup.** Settings → Passwords finds reused and weak passwords, and on request checks them against known leaks without ever sending a password (only the first 5 characters of its fingerprint).

@@ -17,7 +17,8 @@ exports.run=async({app,win,snapshot,settings,action,makeTab,selectTab})=>{const 
    assert.equal(await js("document.querySelector('#tour .tour-count').textContent"),(i+1)+' of '+steps.length);
    if(i===1){await js("document.getElementById('tour').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))");assert.equal(await js("document.querySelector('#tour .tour-count').textContent"),'1 of '+steps.length,'← goes back');await js("document.getElementById('tour').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))");}
    if(i<steps.length-1)await js("document.querySelector('#tour .tour-next').click()");}
-  assert.equal(await js("document.querySelector('#tour .tour-next').textContent"),'Done');await js("document.querySelector('#tour .tour-next').click()");await delay(200);
+  assert.equal(await js("document.querySelector('#tour .tour-next').textContent"),'Discover Prism','the last card hands over to Discover Prism');await js("document.querySelector('#tour .tour-next').click()");await delay(600);
+  assert.ok(snapshot().tabs.some(t=>t.url==='prism-notes://discover'),'Discover Prism opens in a tab');
   assert.equal(await js('window.prismTour.isOpen()'),false);assert.equal(snapshot().settings.tourDone,true);
   // Help → Show Me Around (the action) brings it back, and Esc ends it.
   await action('tour');await delay(300);assert.equal(await js('window.prismTour.isOpen()'),true,'Show me around reopens');
