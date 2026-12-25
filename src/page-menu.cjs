@@ -1,6 +1,6 @@
 // Built on demand; no page script, polling loop, or persistent menu per tab.
 function webURL(value){try{const u=new URL(value);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
-function pageMenu({wc,params:p,song,pageTools,clipboard,openTab,bookmark,readLater,inspect,pip,translate,translatePage,peek,passwords,autofill,extensions=[],design=null}){
+function pageMenu({wc,params:p,song,tempo,pageTools,clipboard,openTab,bookmark,readLater,inspect,pip,translate,translatePage,peek,passwords,autofill,extensions=[],design=null}){
  const items=[],flags=p.editFlags||{},alive=fn=>()=>{if(!wc.isDestroyed())fn();};
  const addGroup=rows=>{if(!rows.length)return;if(items.length)items.push({type:'separator'});items.push(...rows);};
  const command=(label,method,enabled=true)=>({label,enabled,click:alive(()=>{wc.focus();wc[method]();})});
@@ -37,7 +37,8 @@ function pageMenu({wc,params:p,song,pageTools,clipboard,openTab,bookmark,readLat
  // 0.70: a screenshot of the whole page or what's visible, and the page's note (page-tools.cjs).
  if(pageTools&&!p.isEditable)addGroup([{label:'Take Screenshot',submenu:[{label:'Full Page',click:()=>pageTools.screenshot(true)},{label:'Visible Area',click:()=>pageTools.screenshot(false)}]},...(pageTools.note?[{label:pageTools.hasNote?'Show Page Note':'Add Note to Page…',click:pageTools.note}]:[])]);
  // 0.64: on a YouTube or SoundCloud page, the song goes to Downloads as an MP3 (song-download.cjs).
- if(song&&!p.isEditable)addGroup([{label:'Save Song as MP3',click:song}]);
+ // 0.70: while the page plays sound, its tempo and key (listen.cjs) in one item, grouped with the song.
+ if(!p.isEditable&&(song||tempo))addGroup([...(song?[{label:'Save Song as MP3',click:song}]:[]),...(tempo?[{label:'Find Tempo and Key',click:tempo}]:[])]);
  if(p.mediaType==='video'&&pip)addGroup([{label:'Picture in Picture',click:pip}]);
  // 0.70: one Design Tools ▸ row for the color picker, fonts, all images, mockup overlay and device preview.
  addGroup([...(design?.tools&&!p.isEditable?[design.tools]:[]),...(inspect?[{label:'Inspect Element',click:inspect}]:[])]);

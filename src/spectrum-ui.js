@@ -7,6 +7,9 @@
 // total against your usual day, the day's light hour by hour, what the time went to, a few plain notes, chapters on a
 // timeline (choose one to bring its tabs back), what you usually open now and the last seven days.
 // Long pauses still shrink to a short break, so the band is about the time you actually spent.
+// 0.70 focus: while a focus session runs, a soft light fills the band from the left as the time passes (nothing else
+// is added to the sidebar). The panel starts, extends and ends focus, and splits today into making and browsing;
+// the week shows each day's making as the lit part of its bar.
 (()=>{
  const t=key=>window.prismLocale?.t?.(key)||key;
  const KIND={mail:'Mail',ai:'Asking AI',code:'Coding',work:'Working',video:'Watching',music:'Listening',social:'Social',news:'Catching up on news',shopping:'Shopping',learning:'Learning',travel:'Planning travel',money:'Money matters',web:'Browsing'};
@@ -25,15 +28,22 @@
  const badge=(url,label)=>{const b=el('span','tab-icon');b.append(symbol(url,label));return b;};
  const pace=(view,diff)=>{const soFar=view.glance?.typical?.soFar||0;return Math.abs(diff)<Math.max(600000,soFar*.15)?{text:t('about usual'),tone:'even'}:{text:(diff>0?'+':'−')+duration(Math.abs(diff))+' '+t('vs usual'),tone:diff>0?'up':'down'};};
  const AT_KEY='prism.spectrum.at';
+ const left=f=>Math.max(0,f.until-Date.now()),minutesLeft=f=>Math.max(1,Math.ceil(left(f)/60000));
+ // Focus times on this page's clock, from the time left when the state arrived (main and this page may differ).
+ const localFocus=f=>f?{from:Date.now()-Math.max(0,f.length-f.left),until:Date.now()+f.left,key:f.from+':'+f.until}:null;
 
  if(!toolMode){
  // ───────── The band in the sidebar ─────────
  const root=el('div');root.id='spectrum';root.hidden=true;
  root.innerHTML='<div class="sp-glance" aria-hidden="true" hidden><div class="sp-glance-head"><i class="sp-glance-dot"></i><strong></strong><small></small></div><div class="sp-glance-tabs"></div><div class="sp-glance-foot"></div></div>'
-  +'<div class="sp-strip" role="slider" tabindex="0" aria-label="Spectrum" aria-valuemin="0" aria-valuemax="100"><div class="sp-glow"></div><div class="sp-track"></div><i class="sp-now"></i><div class="sp-cursor"></div></div>';
+  +'<div class="sp-strip" role="slider" tabindex="0" aria-label="Spectrum" aria-valuemin="0" aria-valuemax="100"><div class="sp-glow"></div><div class="sp-track"></div><i class="sp-focus" aria-hidden="true"></i><i class="sp-now"></i><div class="sp-cursor"></div></div>';
  document.querySelector('#sidebar .sidebar-bottom').prepend(root);
  const $s=sel=>root.querySelector(sel),strip=$s('.sp-strip'),track=$s('.sp-track'),glow=$s('.sp-glow'),cursor=$s('.sp-cursor'),glance=$s('.sp-glance');
- let shownSpace=null,view=null,revision=null,cursorTime=null,fetching=false,map=null;const moments=new Map();
+ let shownSpace=null,view=null,revision=null,cursorTime=null,fetching=false,map=null,focus=null,focusTick=null;const moments=new Map();
+ // Focus light: how much of the session has passed, refreshed every ten seconds while it runs.
+ function showFocus(){root.classList.toggle('focusing',!!focus);clearInterval(focusTick);focusTick=null;if(!focus){strip.style.removeProperty('--focus');if(view)draw();else root.hidden=true;return;}
+  const paint=()=>{if(!focus)return;strip.style.setProperty('--focus',Math.min(1,Math.max(.012,(Date.now()-focus.from)/Math.max(1,focus.until-focus.from))).toFixed(4));strip.title=t('Focus · {m} min left').replace('{m}',minutesLeft(focus));};
+  paint();focusTick=setInterval(paint,10000);root.hidden=false;}
  const chapterAt=time=>view?.chapters.find(c=>time>=c.from-60000&&time<=c.to+60000)||null;
  // Time to band position. Pauses of ten minutes or more become a fixed short break; everything else is to scale.
  const BREAK=600000,BREAK_SHARE=.022;
@@ -46,7 +56,7 @@
  const xOf=time=>{for(const p of map)if(time<=p.t1)return p.gap?p.x0:p.x0+(p.x1-p.x0)*Math.max(0,(time-p.t0)/Math.max(1,p.t1-p.t0));return 1;};
  const timeOf=x=>{for(const p of map)if(x<=p.x1)return p.gap?p.t0:p.t0+(p.t1-p.t0)*Math.max(0,(x-p.x0)/Math.max(1e-9,p.x1-p.x0));return view.now;};
  // Sites are colour stops that melt into each other over a short blend; a break is see-through.
- function draw(){if(!view)return;root.hidden=!view.segments.length;if(root.hidden)return;map=buildMap();const pct=v=>(v*100).toFixed(3)+'%',BLEND=.004;
+ function draw(){if(!view)return;root.hidden=!view.segments.length&&!focus;if(!view.segments.length){track.style.backgroundImage='';glow.style.backgroundImage='';map=null;return;}map=buildMap();const pct=v=>(v*100).toFixed(3)+'%',BLEND=.004;
   const marks=[...view.segments.map(s=>{const a=xOf(s.from),b=Math.max(xOf(s.to),a+.006),c=siteColour(s.host,s.kind);return {x:a,stops:[`${c} ${pct(a+BLEND)}`,`${c} ${pct(Math.max(a+BLEND,b-BLEND))}`]};}),...map.filter(p=>p.gap).map(p=>({x:p.x0,stops:[`transparent ${pct(p.x0)}`,`transparent ${pct(p.x1)}`]}))].sort((a,b)=>a.x-b.x);
   const image=`linear-gradient(90deg,${marks.flatMap(m=>m.stops).join(',')})`;track.style.backgroundImage=image;glow.style.backgroundImage=image;
   const live=view.now-(view.segments.at(-1)?.to||0)<BREAK;$s('.sp-now').hidden=!live;
@@ -57,7 +67,7 @@
  let glanceFor=0;
  async function point(x){if(!view||!map)return;const time=timeOf(x);cursorTime=time;cursor.style.transform=`translateX(${(x*strip.clientWidth).toFixed(1)}px)`;const seg=view.segments.find(s=>time>=s.from&&time<=s.to),chapter=chapterAt(time);
   strip.setAttribute('aria-valuenow',String(Math.round(x*100)));strip.setAttribute('aria-valuetext',clock(time)+' · '+(seg?seg.host:t('Away')));
-  glance.hidden=false;{const typical=view.glance?.typical;$s('.sp-glance-foot').textContent=t('Today {time}').replace('{time}',duration(view.active))+(typical&&typical.soFar>=600000?' · '+pace(view,view.active-typical.soFar).text:'');}
+  glance.hidden=false;{const typical=view.glance?.typical;$s('.sp-glance-foot').textContent=t('Today {time}').replace('{time}',duration(view.active))+(focus?' · '+t('Focus · {m} min left').replace('{m}',minutesLeft(focus)):typical&&typical.soFar>=600000?' · '+pace(view,view.active-typical.soFar).text:'');}
   glance.style.setProperty('--x',(x*100)+'%');$s('.sp-glance-head strong').textContent=clock(time);$s('.sp-glance-head small').textContent=chapter?title(chapter):seg?seg.host:t('Away');
   $s('.sp-glance-dot').style.background=seg?siteColour(seg.host,seg.kind):'transparent';$s('.sp-glance-dot').classList.toggle('away',!seg);
   const ticket=++glanceFor,moment=await momentAt(time);if(ticket!==glanceFor)return;const tabs=moment?.tabs||[],row=$s('.sp-glance-tabs');
@@ -70,10 +80,12 @@
  strip.addEventListener('pointerenter',()=>{if(Date.now()-warmed>20000){warmed=Date.now();act('prewarm-tool');}});
  strip.addEventListener('pointermove',e=>{root.classList.add('hover');point(xAt(e.clientX));});
  strip.addEventListener('pointerleave',leave);
- strip.addEventListener('click',e=>openPanel(view&&map?timeOf(xAt(e.clientX)):Date.now()));
+ strip.addEventListener('click',e=>{if(view)openPanel(map?timeOf(xAt(e.clientX)):Date.now());});
  strip.addEventListener('focus',()=>{root.classList.add('hover');if(view&&map)point(cursorTime!=null?xOf(cursorTime):1);});strip.addEventListener('blur',leave);
  strip.addEventListener('keydown',e=>{if(!view||!map)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const x=xOf(cursorTime??view.now)+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?.1:.02);point(Math.max(0,Math.min(1,x)));}else if(e.key==='Enter'||e.key===' '){e.preventDefault();openPanel(cursorTime??view.now);}else if(e.key==='Escape')leave();});
- window.prism.onState(s=>{language=s.settings.language||'en';if(s.space==='private'||s.spectrum==null){root.hidden=true;leave();return;}if(s.spectrum!==revision||s.space!==shownSpace){revision=s.spectrum;shownSpace=s.space;refresh();}});
+ window.prism.onState(s=>{language=s.settings.language||'en';if(s.space==='private'||s.spectrum==null){root.hidden=true;leave();return;}
+  const nextKey=s.focus?s.focus.from+':'+s.focus.until:'';if(nextKey!==(focus?.key||'')){focus=localFocus(s.focus);showFocus();}
+  if(s.spectrum!==revision||s.space!==shownSpace){revision=s.spectrum;shownSpace=s.space;refresh();}});
  setInterval(()=>{if(!document.hidden&&!root.hidden)refresh();},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
  window.spectrumBand={refresh,view:()=>view,openPanel};
  return;}
@@ -83,6 +95,8 @@
  const pane=el('section','sp-panel');pane.dataset.pane='spectrum';pane.hidden=true;pane.setAttribute('aria-label','Spectrum');content.append(pane);
  pane.innerHTML='<header class="sp-head"><span class="sp-mark" aria-hidden="true"></span><strong class="sp-day"></strong><div class="sp-scope" role="radiogroup"><button type="button" role="radio" data-all="0"></button><button type="button" role="radio" data-all="1"></button></div></header>'
   +'<div class="sp-hero"><span class="sp-total"></span><span class="sp-pace" hidden></span></div><p class="sp-summary"></p>'
+  +'<div class="sp-focusbox"><div class="sp-focus-row"><span class="sp-focus-mark" aria-hidden="true"></span><span class="sp-focus-words"><strong></strong><small></small></span><span class="sp-focus-actions"></span></div>'
+  +'<div class="sp-make" hidden><div class="sp-make-bar"><i class="mk"></i><i class="br"></i></div><div class="sp-make-legend"></div></div></div>'
   +'<div class="sp-hours" role="img"><div class="sp-hour-bars"></div><div class="sp-hour-axis"></div></div>'
   +'<div class="sp-mix"><div class="sp-mix-bar"></div><div class="sp-mix-legend"></div></div>'
   +'<div class="sp-notes" role="list"></div>'
@@ -90,7 +104,7 @@
   +'<div class="sp-section sp-usual" hidden><div class="sp-label"></div><div class="sp-chips"></div></div>'
   +'<div class="sp-section sp-week" hidden><div class="sp-week-head"><span class="sp-label"></span><small></small></div><div class="sp-week-bars"></div></div>';
  const $p=sel=>pane.querySelector(sel);
- let all=false,view=null,chosen=null,open=false,fetching=false,revision=null;const moments=new Map();
+ let all=false,view=null,chosen=null,open=false,fetching=false,revision=null,focusKey='',focusTimer=null,focusNow=null;const moments=new Map();
  const lower=text=>text.toLocaleLowerCase(language);
  const hourName=h=>{const d=new Date();d.setHours(h,0,0,0);return new Intl.DateTimeFormat(language,{hour:'numeric'}).format(d);};
  const range=(a,b)=>{const f=new Intl.DateTimeFormat(language,{hour:'numeric',minute:'2-digit'});try{return f.formatRange(a,b);}catch{return clock(a)+'–'+clock(b);}};
@@ -131,6 +145,7 @@
   {const total=g.kinds.reduce((n,k)=>n+k.ms,0)||1,mix=$p('.sp-mix');mix.hidden=!g.kinds.length;
    $p('.sp-mix-bar').replaceChildren(...g.kinds.map(k=>{const part=el('i');part.style.flexGrow=String(k.ms/total);part.style.background=kindColour(k.kind);part.title=name(k.kind)+' · '+duration(k.ms);return part;}));
    $p('.sp-mix-legend').replaceChildren(...g.kinds.slice(0,4).map(k=>{const item=el('span','sp-mix-item');const dot=el('i');dot.style.background=kindColour(k.kind);item.title=Math.round(k.ms/total*100)+'%';item.append(dot,el('span','sp-mix-name',name(k.kind)),el('small','',duration(k.ms)));return item;}));}
+  fillFocus(g);
   {const notes=$p('.sp-notes'),list=view.notes||[];notes.hidden=!list.length;notes.replaceChildren(...list.map(noteOf));}
   // Chapters on a timeline, newest first; the rail is lit in the colours of each chapter's sites.
   $p('.sp-chapters-label').textContent=view.chapters.length>4?t('Latest chapters'):t('Chapters');
@@ -144,8 +159,20 @@
   // The last seven days; today is lit with the whole spectrum.
   {const week=$p('.sp-week'),days=view.week||[],past=days.filter(d=>!d.today&&d.active>0);week.hidden=!past.length;if(!week.hidden){const most=Math.max(60,...days.map(d=>d.active)),day=new Intl.DateTimeFormat(language,{weekday:'narrow'}),avg=past.reduce((n,d)=>n+d.active,0)/past.length;
    week.querySelector('.sp-label').textContent=t('Last 7 days');week.querySelector('small').textContent=t('Average {time}').replace('{time}',duration(avg*60000));week.style.setProperty('--avg',(avg/most).toFixed(3));
-   week.querySelector('.sp-week-bars').replaceChildren(...days.map(d=>{const col=el('span','sp-day-col'+(d.today?' today':''));const bar=el('i');bar.style.setProperty('--h',(d.active/most).toFixed(3));const [y,m,dd]=d.day.split('-').map(Number);col.title=new Intl.DateTimeFormat(language,{weekday:'long'}).format(new Date(y,m-1,dd))+' · '+(d.active?duration(d.active*60000):t('Away'));col.append(bar,el('small','',day.format(new Date(y,m-1,dd))));return col;}));}}
+   week.querySelector('.sp-week-bars').replaceChildren(...days.map(d=>{const col=el('span','sp-day-col'+(d.today?' today':''));const bar=el('i');bar.style.setProperty('--h',(d.active/most).toFixed(3));if(d.making>0){const lit=el('b');lit.style.setProperty('--m',Math.min(1,d.making/Math.max(1,d.active)).toFixed(3));bar.append(lit);}const [y,m,dd]=d.day.split('-').map(Number);col.title=new Intl.DateTimeFormat(language,{weekday:'long'}).format(new Date(y,m-1,dd))+' · '+(d.active?duration(d.active*60000):t('Away'))+(d.making>0?' · '+t('making {time}').replace('{time}',duration(d.making*60000)):'');col.append(bar,el('small','',day.format(new Date(y,m-1,dd))));return col;}));}}
   fit();}
+ // Focus: start one (25, 50 or 90 minutes), or see the time left with +10 min and End; under it, today's making and
+ // browsing side by side.
+ function fillFocus(g){if((state?.focus?state.focus.from+':'+state.focus.until:'')!==(focusNow?.key||''))focusNow=localFocus(state?.focus);const f=focusNow,box=$p('.sp-focusbox'),button=(label,cls,go,title)=>{const b=el('button','sp-chip sp-focus-chip'+(cls?' '+cls:''),label);b.type='button';if(title)b.title=title;b.onclick=async()=>{await go();refresh();};return b;};
+  box.classList.toggle('on',!!f);box.style.setProperty('--focus',f?Math.min(1,(Date.now()-f.from)/Math.max(1,f.until-f.from)).toFixed(4):'0');
+  $p('.sp-focus-words strong').textContent=f?t('Focus · {m} min left').replace('{m}',minutesLeft(f)):t('Focus');
+  $p('.sp-focus-words small').textContent=f?t('Since {time} · ends {end}').replace('{time}',clock(f.from)).replace('{end}',clock(f.until)):t('A timed stretch for making things');
+  $p('.sp-focus-actions').replaceChildren(...(f?[button(t('+10 min'),'',()=>act('focus-extend',10)),button(t('End'),'end',()=>act('focus-stop'))]:[25,50,90].map(m=>button(t('{m} min').replace('{m}',m),'',()=>act('focus-start',{minutes:m}),t('Start focus · {n} min').replace('{n}',m)))));
+  const making=g.making||0,browsing=Math.max(0,g.browsing??(view.active-making)),make=$p('.sp-make');make.hidden=!(making>=60000||f);
+  if(!make.hidden){const total=making+browsing||1;make.querySelector('.mk').style.flexGrow=String(making/total);make.querySelector('.br').style.flexGrow=String(browsing/total);
+   const item=(cls,label,ms)=>{const x=el('span','sp-make-item '+cls);x.append(el('i'),el('span','',label),el('small','',ms>=60000?duration(ms):'0'));return x;};
+   $p('.sp-make-legend').replaceChildren(item('mk',t('Making'),making),item('br',t('Browsing'),browsing));}
+  clearTimeout(focusTimer);if(f&&open)focusTimer=setTimeout(()=>{if(open)fillFocus(view?.glance||g);},20000);}
  // A chapter's tabs, as they were at its end, with one button to bring them back.
  function chapterTabs(c){const box=el('div','sp-chapter-tabs');momentAt(Math.min(c.to,view.now)).then(moment=>{const tabs=moment?.tabs||[];if(!tabs.length){box.remove();fit();return;}
   const icons=el('div','sp-chapter-icons');icons.append(...tabs.slice(0,8).map(x=>{const b=badge(x.url,x.title);b.title=x.title||x.url;return b;}));
@@ -157,5 +184,5 @@
   all=false;chosen=null;view=null;moments.clear();await refresh();chosen=at!=null?chapterAt(at)?.from??null:null;fill();$('prefs-content').scrollTop=0;
   requestAnimationFrame(()=>(pane.querySelector('.sp-chapter.chosen .sp-chapter-row')||pane.querySelector('.sp-scope [aria-checked=true]'))?.focus({focusVisible:false}));});
  window.prism.onPanelHidden?.(()=>{open=false;document.documentElement.removeAttribute('data-spectrum-panel');});
- window.prism.onState(s=>{language=s.settings?.language||'en';if(open&&s.spectrum!==revision){revision=s.spectrum;refresh();}});
+ window.prism.onState(s=>{language=s.settings?.language||'en';const key=s.focus?s.focus.from+':'+s.focus.until:'';if(key!==focusKey){focusKey=key;focusNow=localFocus(s.focus);if(open){revision=s.spectrum;refresh();return;}}if(open&&s.spectrum!==revision){revision=s.spectrum;refresh();}});
 })();

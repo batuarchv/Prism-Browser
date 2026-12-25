@@ -28,6 +28,8 @@ const COMMANDS=[
  ['reader','Show Reader','View','CmdOrCtrl+Alt+R'],
  ['clear-view','Clear view','View','CmdOrCtrl+Alt+S'],
  ['web-panel','Show or Hide Web Panel','View',''],
+ ['focus','Focus','View','CmdOrCtrl+Alt+F'],
+ ['tempo','Find Tempo and Key','View',''],
  ['inspect','Inspect page','View','CmdOrCtrl+Alt+I'],
  // Design tools (0.70, design-tools.cjs): ⌃⌘C, ⌃⌘T and ⌥⇧⌘N by default.
  ['pick-color','Pick Color','View','CmdOrCtrl+Control+C'],
