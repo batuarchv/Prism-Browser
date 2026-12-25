@@ -130,6 +130,8 @@ Other scripts: `npm run build:native` rebuilds the AppKit glass bridge, `npm run
 - Update checks only download this repository's public release files.
 - Optional cloud AI features send text to Anthropic or OpenAI only after you add your own key, and never from Private. Apple Intelligence runs on your Mac.
 
+Every connection Prism makes by itself is listed in [PRIVACY.md](PRIVACY.md).
+
 ## Contributing
 
 Bug reports and small, focused pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately, as described in [SECURITY.md](SECURITY.md).

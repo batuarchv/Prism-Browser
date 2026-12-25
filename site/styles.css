@@ -307,6 +307,17 @@ body::before { content: ""; position: absolute; top: 0; left: 0; right: 0; heigh
 .notes-page .footer { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 26px calc(var(--inset) + var(--gutter)) calc(var(--inset) + 34px); color: var(--ink-3); }
 .notes-page .footer a { text-decoration: none; }
 
+/* ---------- Privacy page ---------- */
+.notes.privacy { grid-template-columns: minmax(0, 880px); justify-content: center; }
+.privacy .note-body { --c: var(--ink-3); }
+.privacy .note-body h2:first-of-type { margin-top: 30px; }
+.privacy .note-body p { margin: 0 0 12px; }
+.table-wrap { overflow-x: auto; margin: 6px 0 4px; }
+.note-body table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.45; }
+.note-body th { text-align: left; font: 700 10.5px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink); padding: 0 14px 10px 0; border-bottom: 1px solid var(--line); }
+.note-body td { vertical-align: top; padding: 12px 14px 12px 0; border-bottom: 1px solid var(--line); }
+.note-body tr:last-child td { border-bottom: 0; }
+
 /* ---------- Reveal ---------- */
 .reveal { opacity: 0; transform: translateY(18px); transition: opacity .9s var(--ease), transform 1s var(--ease); }
 .reveal.in { opacity: 1; transform: none; }
