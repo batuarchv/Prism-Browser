@@ -39,4 +39,4 @@ Imports read the other browser's files on your Mac only when you ask, and copy t
 
 ## Questions
 
-Open an issue on [GitHub](https://github.com/batuarchv/Prism-Browser/issues). To report a security problem privately, see [SECURITY.md](SECURITY.md).
+Open an issue on [GitHub](https://github.com/batuarchv/Prism-Browser/issues). To report a security problem privately, see [the security policy](https://github.com/batuarchv/Prism-Browser/security/policy).
