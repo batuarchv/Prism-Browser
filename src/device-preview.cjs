@@ -31,7 +31,15 @@ function createDevicePreview({BrowserWindow,WebContentsView,screen,surfaces,pare
  function state(p){if(!p||p.win.isDestroyed())return;const lead=p.devices.find(d=>!d.hidden&&d.view)?.view?.webContents;let title='',url='';try{url=lead?.getURL()||p.url;title=lead?.getTitle()||'';}catch{}
   surfaces.send(p.win.webContents,{dark:dark(),language:language(),reduceMotion:reduceMotion(),url,title,host:(()=>{try{return new URL(url).hostname.replace(/^www\./,'');}catch{return '';}})(),sync:p.sync,frames:p.frames,devices:p.devices.map(d=>({id:d.id,name:d.name,width:d.turned?d.height:d.width,height:d.turned?d.width:d.height,hidden:!!d.hidden,turned:!!d.turned,loading:!!d.view&&!d.view.webContents.isDestroyed()&&d.view.webContents.isLoading()}))});}
  function emulate(d,scale){const wc=d.view.webContents,w=d.turned?d.height:d.width,h=d.turned?d.width:d.height;
+  // Phones and tablets go through DevTools' device metrics with mobile:true, the only switch that makes Blink honour
+  // <meta name=viewport> (enableDeviceEmulation leaves responsive pages at the 980 px desktop fallback). If the
+  // debugger can't attach (someone else holds it), enableDeviceEmulation is the fallback.
+  if(d.mobile&&cdp(wc)){const send=(m,a)=>wc.debugger.sendCommand(m,a).catch(e=>console.error('device emulation',m,e?.message||e));
+   send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:d.scale,mobile:true,scale,screenWidth:w,screenHeight:h,positionX:0,positionY:0,screenOrientation:d.turned?{type:'landscapePrimary',angle:90}:{type:'portraitPrimary',angle:0}});
+   send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});return;}
   try{wc.enableDeviceEmulation({screenPosition:d.mobile?'mobile':'desktop',screenSize:{width:w,height:h},viewPosition:{x:0,y:0},deviceScaleFactor:d.scale,viewSize:{width:w,height:h},scale});}catch(e){console.error('device emulation',e);}}
+ function cdp(wc){if(wc.isDestroyed())return false;if(wc.debugger.isAttached())return wc.__prismPreviewCdp===true;
+  try{wc.debugger.attach('1.3');wc.__prismPreviewCdp=true;wc.debugger.once('detach',()=>{wc.__prismPreviewCdp=false;});return true;}catch{wc.__prismPreviewCdp=false;return false;}}
  function place(p){if(!p||p.win.isDestroyed())return;const [w,h]=p.win.getContentSize(),{scale,frames}=layout(p.devices,w,h);p.scale=scale;p.frames=frames;
   for(const d of p.devices){if(!d.view)continue;const f=frames.find(x=>x.id===d.id);d.view.setVisible(!!f);if(!f)continue;d.view.setBounds({x:f.x,y:f.y,width:f.width,height:f.height});d.view.setBorderRadius?.(f.radius);emulate(d,scale);}
   state(p);}
