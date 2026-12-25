@@ -26,7 +26,7 @@ exports.run=async({app,win,action,makeTab,selectTab,toolWindows,snapshot,setting
   await win.webContents.executeJavaScript('closePanel()');await until(()=>win.webContents.executeJavaScript(`!document.getElementById('page-note-button').hidden`),'note mark');checks.push('note mark in the address field');
   // Keyboard: the pane lists every command; a recorded key rebinds the menu item.
   await win.webContents.executeJavaScript(`openPanel('keyboard')`);const st=await until(()=>toolWindows.visible()&&toolWindows.section()==='keyboard'&&toolWindows.get(),'settings');const sj=code=>st.webContents.executeJavaScript(code);
-  await until(()=>sj(`document.querySelectorAll('[data-pane=keyboard] .shortcut-key').length===29`),'29 rows');await grab('3-keyboard');
+  await until(()=>sj(`document.querySelectorAll('[data-pane=keyboard] .shortcut-key').length===${require('../src/shortcut-keys.js').COMMANDS.length}`),'one row per command');await grab('3-keyboard');
   await sj(`document.querySelector('[data-id=page-note]').click()`);await until(()=>sj(`document.querySelector('[data-id=page-note]').classList.contains('listening')`),'listening');
   st.webContents.focus();st.webContents.sendInputEvent({type:'keyDown',keyCode:'J',modifiers:['control','shift']});
   await until(()=>settings.shortcuts['page-note']==='CmdOrCtrl+Shift+J','recorded key '+JSON.stringify(settings.shortcuts));
