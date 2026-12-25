@@ -1,5 +1,5 @@
 // 0.1 Beta: features that work but carry risk are grouped as Experimental. Save video and music (song-download.cjs) is
-// off for new installs (sites' terms and copyright), on for anyone who already used it; the censorship bypass is marked
+// on by default (batu, 2026-12-25) and can be turned off here; the censorship bypass is marked
 // Experimental where it lives (Settings → Private network). Settings window only.
 (()=>{if(!new URLSearchParams(location.search).has('tool'))return;const t=key=>window.prismLocale?.t?.(key)||key;
  const downloads=document.querySelector('[data-pane=downloads]');

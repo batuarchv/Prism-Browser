@@ -67,8 +67,7 @@ const settingsFile=path.join(app.getPath('userData'),'settings.json');
 let rawSettings={};try{rawSettings=JSON.parse(fs.readFileSync(settingsFile,'utf8'));}catch{}
 if(smoke&&process.env.PRISM_TEST_HARDWARE_OFF==='1')rawSettings.hardwareAcceleration=false;
 const settings=normalizeSettings(rawSettings);
-// 0.1 Beta: Save video and music is Experimental and off for new installs; anyone who already used it keeps it.
-if(!('saveMedia' in rawSettings))settings.saveMedia=fs.existsSync(path.join(app.getPath('userData'),'tools','yt-dlp'));// Lean memory used to cap the HTTP disk cache at 128 MB, which made every sleeping tab reload from the network; the
+// Lean memory used to cap the HTTP disk cache at 128 MB, which made every sleeping tab reload from the network; the
 // cache is on disk, not in memory, so it now keeps up to 1 GB (0.33.2).
 // 0.60: Electron exposes FedCM (navigator.credentials.get({identity})) but can't complete it, so Google's "Sign in with
 // Google" One Tap chose FedCM and silently failed. With the broken API turned off, sites fall back to Google's own One
