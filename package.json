@@ -1,7 +1,8 @@
 {
   "name": "prism-browser",
   "productName": "Prism",
-  "version": "0.69.5",
+  "version": "0.70.0",
+  "displayVersion": "0.1 Beta",
   "description": "A liquid-glass Chromium browser with sleeping tabs",
   "main": "src/main.cjs",
   "scripts": {

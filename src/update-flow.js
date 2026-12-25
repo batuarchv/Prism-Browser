@@ -14,7 +14,7 @@
  const ICONS=[[/memory|lighter/i,'moon'],[/split/i,'sidebar'],[/site controls/i,'shield'],[/spaces?\b/i,'folder'],[/quicker|faster/i,'forward'],[/new tab/i,'plus'],[/close/i,'close'],[/zoom|pinch|look up/i,'search'],[/swipe|step/i,'arrow'],[/panel|side/i,'sidebar'],[/setting/i,'settings'],[/extension/i,'extension'],[/update|install/i,'reload'],[/download/i,'download'],[/password|login|key/i,'key'],[/favorite|bookmark/i,'star'],[/sidebar|corner|tab/i,'sidebar'],[/logo|glass|look|motion|animation/i,'sparkles']];
  // RELEASE-x.md → {version, title, items:[{icon,title,detail}]}: bold lead-ins of the "## New" list, first sentence after.
  function releaseNotes(markdown,version){
-  const text=String(markdown||''),heading=text.match(/^#\s+Prism\s+(\d+\.\d+\.\d+)\s*[·—-]\s*(.+)$/m),section=(text.split(/^##\s+New\s*$/m)[1]||'').split(/^##\s/m)[0];
+  const text=String(markdown||''),heading=text.match(/^#\s+Prism\s+(\d+\.\d+(?:\.\d+)?(?:\s+Beta)?)\s*[·—-]\s*(.+)$/m),section=(text.split(/^##\s+New\s*$/m)[1]||'').split(/^##\s/m)[0];
   const items=[];for(const line of section.split('\n')){const m=line.match(/^-\s+\*\*(.+?)\*\*\s*(.*)$/);if(!m)continue;
    const title=m[1].replace(/[.:]\s*$/,'').trim(),rest=m[2].replace(/\*\*/g,'').trim(),detail=(rest.match(/^.*?[.!?](?=\s|$)/)||[rest])[0];
    items.push({icon:(ICONS.find(([re])=>re.test(title))||[,'sparkles'])[1],title:title.slice(0,80),detail:detail.slice(0,160)});}

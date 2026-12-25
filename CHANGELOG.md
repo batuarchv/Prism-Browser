@@ -2,7 +2,41 @@
 
 All notable changes to Prism, newest first. Downloads are on the [Releases page](https://github.com/batuarchv/Prism-Browser/releases).
 
+## 0.70.0 — Prism 0.1 Beta, the public beta
+
+### New
+- **Translate this page.** On a page in another language, click the translate button in the address field or press ⌥⌘T. Apple translates on your Mac, nothing is sent, and it works in Private too. Right-click the button to always translate a language or never translate a site.
+- **Profiles for spaces.** Give a space its own sign-ins, cookies and site data, for example a work and a personal Google account side by side. Choose it in New space or Customize space; several spaces can share a profile.
+- **Password Checkup.** Settings → Passwords finds reused and weak passwords, and on request checks them against known leaks without ever sending a password (only the first 5 characters of its fingerprint).
+- **Reading List.** Save a page for later with ⇧⌘D, its right-click menu or Beam. It waits above Archived in the sidebar with its site and reading time.
+- **Boards and References.** A free canvas per space for images, links, colours, fonts and notes (⌥⌘B, or right-click → Add Image to Board). Every saved picture keeps its source, artist, licence and a credit line ready to copy, and your Mac labels it so you can search by what's in it. Export a board as PNG, PDF or a single web page, or share it as a link.
+- **Design tools.** Pick Color (⌃⌘C), Inspect Fonts (⌃⌘T), colours from a page or image with .ase export, All Images on This Page (⌥⇧⌘N), Send Image To Figma, Photoshop, Pixelmator Pro, Affinity Photo, Blender or Procreate, a mockup overlay with rulers and grid, and Device Preview for phone, tablet and desktop. All in right-click → Design Tools, View → Design Tools and Beam.
+- **Focus.** A timed stretch for making things (⌥⌘F, or "focus 50" in Beam). Spectrum shows making and browsing apart, and a space can be marked as a Making space.
+- **Find Tempo and Key.** The BPM, key and Camelot number of the song a tab is playing, worked out on your Mac while it keeps playing (Beam "bpm", right-click or the View menu).
+- **Full-page screenshots and page notes.** ⇧⌘S captures the whole page; ⇧⌘E opens a note for the page you're on, saved as you type, with a small mark in the address field.
+- **Web panels.** Dock WhatsApp, Spotify, Calendar or any site next to your tabs from the sidebar's right-click menu → Web Panels. Nothing loads until you open one.
+- **Your own keyboard shortcuts.** Settings → General → Keyboard: click a command and press the new keys. A key that's taken moves, and reset puts everything back.
+- **Memory per tab.** A tab's right-click menu shows how much memory it uses, and Settings → System lists the heaviest tabs with a Sleep button.
+- **Smarter Apple Intelligence.** Organize tabs groups them by topic, new groups get a name for what they share, Summarize and Translate selection work without an API key, and downloads are named from what is inside the file. Apple Intelligence also answers sooner.
+- **Works with your Mac.** Control Prism from AppleScript and Shortcuts, open prism:// links from other apps, and (Experimental) sync bookmarks and open tabs between your Macs through iCloud Drive.
+- **Report a Problem.** Help → Report a Problem… opens a GitHub report with your Prism and macOS versions and recent errors already filled in. It never includes the sites you visit, and you can read and change everything before you send it.
+- **If Prism ever quits unexpectedly,** it says so the next time it opens and offers to report it, with the crash file ready in Finder. Nothing is sent unless you choose to.
+- **You always know when an extension controls a tab.** When an extension such as Claude takes control of a page, Prism tells you once, and the tab's right-click menu has a Stop item.
+- **Export your passwords.** Settings → Passwords → Export passwords saves a CSV that Chrome, Safari and password managers can import, after Touch ID.
+
+### Improved
+- Save as MP3 now downloads one fixed, checksum-verified build of ffmpeg instead of whatever was published last.
+- Video and music saving is listed under Settings → Downloads → Experimental, where it can be turned off.
+- Passkeys say plainly that they are kept on this Mac only.
+- A privacy page lists every connection Prism makes by itself: https://github.com/batuarchv/Prism-Browser/blob/main/PRIVACY.md
+- Restart to update works even when Prism was opened from somewhere other than Applications.
+
+### Install notes
+Apple Silicon (arm64) only.
+
 ## 0.69.5 — Swipe, Gmail and Spectrum
+
+Covers 0.69.0 to 0.69.5.
 
 ### New
 - **Swiping between spaces, rebuilt.** The next space's tabs slide in right beside this one and follow your fingers exactly. Rest halfway, change your mind, or flick through several in a row.
@@ -15,81 +49,6 @@ All notable changes to Prism, newest first. Downloads are on the [Releases page]
 - **A calmer new tab.** Under the glass pyramid, the start page now carries the prism. wordmark from your profile card. Its dot takes your accent colour and drops into place when the page opens.
 - **Window buttons where Safari has them.** Close, minimise and zoom sit at Safari's distance from the corner, on one line with the navigation buttons. Settings and Downloads now answer the pointer like the buttons at the top.
 - **A dark app icon.** With dark icons on in macOS, Prism's icon in the Dock is now dark too. Tinted and clear icon styles work as well.
-
-### Install notes
-This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
-
-## 0.69.4 — Swipe, Gmail and Spectrum
-
-### New
-- **Swiping between spaces, rebuilt.** The next space's tabs slide in right beside this one and follow your fingers exactly. Rest halfway, change your mind, or flick through several in a row.
-- **Gmail preview, rebuilt.** Hover the Gmail favorite and your inbox shows up at once, even when Gmail is in a background or sleeping tab, and new mail appears while the preview is open. Click a message to read it right there: it stays unread in Gmail, and only its text loads, so images and tracking pixels don't.
-- **Spectrum, redesigned.** Your day at the bottom of the sidebar is now real spectral light: every kind of activity has its own colour (watching red, social orange, work blue, coding indigo, AI violet…), so you can read the day at a glance. Click it to open Spectrum in a wider glass panel: your time against your usual day, each hour lit in the colours of what it went to, chapters on a timeline (bring their tabs back), and the last seven days.
-- **A new spaces menu.** One line per space, with the sites open in it and how many tabs. The current one is lit in its colour, and editing a space's name, icon and colour got the same rounder look.
-- **Downloads and site settings, redrawn.** Both menus now look like the spaces menu. A running download lights up its row as far as it has come, and you can pause or cancel it right there. In site settings each permission's badge shows its state: filled when allowed, grey when blocked.
-- **A clearer Settings menu.** The menu at the bottom left names every page tool and shows its shortcut, and tools that are on light up.
-- **One corner everywhere.** Menus, Settings, Beam and the password panel now share the same corner, shaped to the rows inside them.
-- **A calmer new tab.** The start page now greets you with the prism. wordmark from your profile card. Its dot takes your accent colour and drops into place when the page opens.
-- **Window buttons where Safari has them.** Close, minimise and zoom sit at Safari's distance from the corner, on one line with the navigation buttons. Settings and Downloads now answer the pointer like the buttons at the top.
-- **A dark app icon.** With dark icons on in macOS, Prism's icon in the Dock is now dark too. Tinted and clear icon styles work as well.
-
-### Install notes
-This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
-
-## 0.69.3 — Swipe, Gmail and Spectrum
-
-### New
-- **Swiping between spaces, rebuilt.** The next space's tabs slide in right beside this one and follow your fingers exactly. Rest halfway, change your mind, or flick through several in a row.
-- **Gmail preview, rebuilt.** Hover the Gmail favorite and your inbox shows up at once, even when Gmail is in a background or sleeping tab, and new mail appears while the preview is open. Click a message to read it right there: it stays unread in Gmail, and only its text loads, so images and tracking pixels don't.
-- **Spectrum, redesigned.** Your day at the bottom of the sidebar is now real spectral light: every kind of activity has its own colour (watching red, social orange, work blue, coding indigo, AI violet…), so you can read the day at a glance. Click it to open Spectrum in a wider glass panel: your time against your usual day, each hour lit in the colours of what it went to, chapters on a timeline (bring their tabs back), and the last seven days.
-- **A new spaces menu.** One line per space, with the sites open in it and how many tabs. The current one is lit in its colour, and editing a space's name, icon and colour got the same rounder look.
-- **Downloads and site settings, redrawn.** Both menus now look like the spaces menu. A running download lights up its row as far as it has come, and you can pause or cancel it right there. In site settings each permission's badge shows its state: filled when allowed, grey when blocked.
-- **A clearer Settings menu.** The menu at the bottom left names every page tool and shows its shortcut, and tools that are on light up.
-- **One corner everywhere.** Menus, Settings, Beam and the password panel now share the same corner, shaped to the rows inside them.
-- **Window buttons where Safari has them.** Close, minimise and zoom sit at Safari's distance from the corner, on one line with the navigation buttons. Settings and Downloads now answer the pointer like the buttons at the top.
-- **A dark app icon.** With dark icons on in macOS, Prism's icon in the Dock is now dark too. Tinted and clear icon styles work as well.
-
-### Install notes
-This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
-
-## 0.69.2 — Swipe, Gmail and Spectrum
-
-### New
-- **Swiping between spaces, rebuilt.** The next space's tabs slide in right beside this one and follow your fingers exactly. Rest halfway, change your mind, or flick through several in a row.
-- **Gmail preview, rebuilt.** Hover the Gmail favorite and your inbox shows up at once, even when Gmail is in a background or sleeping tab, and new mail appears while the preview is open. Click a message to read it right there: it stays unread in Gmail, and only its text loads, so images and tracking pixels don't.
-- **Spectrum, redesigned.** Your day at the bottom of the sidebar is now real spectral light: every kind of activity has its own colour (watching red, social orange, work blue, coding indigo, AI violet…), so you can read the day at a glance. Click it to open Spectrum in a wider glass panel: your time against your usual day, each hour lit in the colours of what it went to, chapters on a timeline (bring their tabs back), and the last seven days.
-- **A new spaces menu.** One line per space, with the sites open in it and how many tabs. The current one is lit in its colour, and editing a space's name, icon and colour got the same rounder look.
-- **Downloads and site settings, redrawn.** Both menus now look like the spaces menu. A running download lights up its row as far as it has come, and you can pause or cancel it right there. In site settings each permission's badge shows its state: filled when allowed, grey when blocked.
-- **A clearer Settings menu.** The menu at the bottom left names every page tool and shows its shortcut, and tools that are on light up.
-- **Window buttons where Safari has them.** Close, minimise and zoom sit at Safari's distance from the corner, on one line with the navigation buttons. Settings and Downloads now answer the pointer like the buttons at the top.
-- **A dark app icon.** With dark icons on in macOS, Prism's icon in the Dock is now dark too. Tinted and clear icon styles work as well.
-
-### Install notes
-This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
-
-## 0.69.1 — Swipe, Gmail and Spectrum
-
-### New
-- **Swiping between spaces, rebuilt.** The next space's tabs slide in right beside this one and follow your fingers exactly. Rest halfway, change your mind, or flick through several in a row.
-- **Gmail preview, rebuilt.** Hover the Gmail favorite and your inbox shows up at once, even when Gmail is in a background or sleeping tab, and new mail appears while the preview is open. Click a message to read it right there: it stays unread in Gmail, and only its text loads, so images and tracking pixels don't.
-- **Spectrum, redesigned.** Your day at the bottom of the sidebar is now real spectral light: every kind of activity has its own colour (watching red, social orange, work blue, coding indigo, AI violet…), so you can read the day at a glance. Click it to open Spectrum in a wider glass panel: your time against your usual day, each hour lit in the colours of what it went to, chapters on a timeline (bring their tabs back), and the last seven days.
-- **A new spaces menu.** One line per space, with the sites open in it and how many tabs. The current one is lit in its colour, and editing a space's name, icon and colour got the same rounder look.
-- **A clearer Settings menu.** The menu at the bottom left names every page tool and shows its shortcut, and tools that are on light up.
-- **Window buttons where Safari has them.** Close, minimise and zoom sit at Safari's distance from the corner, on one line with the navigation buttons. Settings and Downloads now answer the pointer like the buttons at the top.
-- **A dark app icon.** With dark icons on in macOS, Prism's icon in the Dock is now dark too. Tinted and clear icon styles work as well.
-
-### Install notes
-This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
-
-## 0.69.0 — Swipe, Gmail and Spectrum
-
-### New
-- **Swiping between spaces, rebuilt.** The next space's tabs slide in right beside this one and follow your fingers exactly. Rest halfway, change your mind, or flick through several in a row.
-- **Gmail preview, rebuilt.** Hover the Gmail favorite and your inbox shows up at once, even when Gmail is in a background or sleeping tab, and new mail appears while the preview is open. Click a message to read it right there: it stays unread in Gmail, and only its text loads, so images and tracking pixels don't.
-- **Spectrum, redesigned.** Your day at the bottom of the sidebar is now real spectral light: every kind of activity has its own colour (watching red, social orange, work blue, coding indigo, AI violet…), so you can read the day at a glance. Click it to open Spectrum in a wider glass panel: your time against your usual day, each hour lit in the colours of what it went to, chapters on a timeline (bring their tabs back), and the last seven days.
-- **A new spaces menu.** One line per space, with the sites open in it and how many tabs. The current one is lit in its colour, and editing a space's name, icon and colour got the same rounder look.
-- **A clearer Settings menu.** The menu at the bottom left names every page tool and shows its shortcut, and tools that are on light up.
-- **Window buttons where Safari has them.** Close, minimise and zoom sit at Safari's distance from the corner, on one line with the navigation buttons. Settings and Downloads now answer the pointer like the buttons at the top.
 
 ### Install notes
 This beta is **ad-hoc signed and not notarized by Apple**. Apple Silicon (arm64) only.
@@ -1033,8 +992,6 @@ Trackpad gestures follow macOS's "Swipe between pages" setting and can be turned
 ### Install notes
 This beta is **ad-hoc signed and not notarized by Apple**. The first time you open it, macOS may say it can't verify the developer: right-click (or Control-click) Prism in Applications and choose **Open**, then **Open** again. Apple Silicon (arm64) only.
 
-Validation: 115 unit tests and the isolated smoke suite pass; every new flow was exercised in the test profile with test data (screenshots in the release notes).
-
 ## 0.24.0 — cleaner extensions, passwords, downloads and tab editing
 
 ### Sidebar
@@ -1063,8 +1020,6 @@ Validation: 115 unit tests and the isolated smoke suite pass; every new flow was
 ### Install notes
 This beta is **ad-hoc signed and not notarized by Apple**. The first time you open it, macOS may say it can't verify the developer: right-click (or Control-click) Prism in Applications and choose **Open**, then **Open** again. Apple Silicon (arm64) only.
 
-Validation: 115 unit tests and the isolated smoke suite pass; every new flow was exercised in the test profile with test data (screenshots in the release notes).
-
 ## 0.23.0 — working copy buttons, censorship bypass, quick feedback
 
 ### New
@@ -1089,8 +1044,6 @@ Removed, with what they fall back to:
 ### Install notes
 This beta is **ad-hoc signed and not notarized by Apple**. The first time you open it, macOS may say it can't verify the developer: right-click (or Control-click) Prism in Applications and choose **Open**, then **Open** again. Apple Silicon (arm64) only.
 
-Validation: 111 unit tests and the isolated smoke suite pass; web features tested on a local fixture page; release archive signature, size and SHA-256 are verified before and after upload.
-
 ## 0.22.0 — welcome guide, installer and GitHub updates
 
 ### What's new
@@ -1103,15 +1056,11 @@ Also in recent releases: a cleaner sidebar, a native "Open app?" prompt when a s
 ### Install notes
 This beta is **ad-hoc signed and not notarized by Apple**. The first time you open it, macOS may say it can't verify the developer: right-click (or Control-click) Prism in Applications and choose **Open**, then **Open** again. Apple Silicon (arm64) only.
 
-Validation: unit tests and the isolated smoke suite pass; release archive signature, size and SHA-256 are verified before and after upload.
-
 ## 0.21.9 — sidebar refinement and app sign-in handoff
 
 - **Sidebar:** the profile row (icon and name) is gone from the sidebar footer, leaving Settings and Downloads; the profile remains in Settings → Personal → Profile. The thin line on the sidebar's right edge is removed in both themes; resizing by dragging that edge still works.
 - **Back to the app after signing in:** when a sign-in page sends you back to the app that opened it (an app link such as `myapp://…`), Prism now asks "Open “App”?" in a native macOS dialog instead of silently ignoring it. Redirects, scripts, auto-refresh, links and popups are all covered. "Always allow <site> to open these links" remembers the choice per site and app (never in Private). Links that could run scripts, reach local files, browser internals or network shares are never passed to macOS, and links with no installed app are ignored.
 - **Popup sign-ins:** "Sign in with…" popups open as real, sandboxed popup windows that keep their connection to the opening page, so they can report back and close. Normal new-tab links still open as tabs.
-
-Validation: 102 unit tests (5 new for app-link rules) and the isolated smoke suite pass; `lint:ui` shows no new findings. End-to-end on a local test page with `mailto:` (dialog simulated, no app opened): the prompt appears for redirect, script, meta refresh, link and popup; nothing happens for `file:` or an uninstalled app; "Always allow" suppresses the next prompt; a popup sign-in posts back to its opener and closes. Not yet tried with a real third-party app login. Screenshots and results: the release notes. This local beta is ad-hoc signed and delivered through the private local update feed; public publishing and notarization are not configured.
 
 ## 0.21.8 — Settings fixes
 
@@ -1124,13 +1073,9 @@ First release validated in the running app. It fixes the 0.21.7 Settings refinem
 - **Stability:** fixed a startup script-order error (`uiMotion is not defined`) in the browser window.
 - **Tests:** the smoke suite finds Settings in its own view again, and `lint:ui` now audits the Settings view.
 
-Validation: 97 unit tests pass and the isolated smoke suite passes. `lint:ui` runs; its remaining findings predate this release (fractional font sizes in older panes, the transparent root background used for glass, the icon-only close button, and placeholder contrast the tool cannot measure). Screenshots and the GUI report are in the release notes. This local beta is ad-hoc signed and delivered through the private local update feed; public update publishing and notarization are not configured.
-
 ## 0.21.7 — refined Settings
 
 Settings now groups preferences into Personal, Browsing, Privacy & security, Intelligence and System. Search finds matching controls across sections and opens the relevant pane at that preference. The navigation remains available in narrow windows, and the new labels use Prism's six supported interface languages. The footer reads the current Prism version from app state.
-
-Validation: 97 unit tests pass; JavaScript syntax and HTML/CSS structure checks pass. GUI rendering could not be captured because Electron exits with status 134 in this environment. This local beta is ad-hoc signed; public update publishing is not configured.
 
 ## 0.21.6 — Instagram Mobile
 
@@ -1141,8 +1086,6 @@ Open Instagram in a dedicated, phone-sized Prism window from **View → Instagra
 - Instagram links stay in the mobile window; links to other sites open in tabs in the corresponding Prism space.
 - The standard desktop Instagram tab and favorite are unchanged.
 - This is Instagram's mobile website in Chromium, not Instagram's native iOS/Android app. Site behavior and available features remain controlled by Instagram and may change.
-
-Validation: URL allowlist, user-agent, viewport emulation, shared-session wiring, private-session separation, and external-link routing are covered by focused unit tests. GUI network behavior still depends on Instagram's current site and account state.
 
 ## 0.21.5 — local account preview
 
@@ -1156,8 +1099,6 @@ Profile settings now include a development account manager backed by the separat
 - Existing logo retained unchanged.
 
 Backend: workspace `services/prism-account`, zero npm dependencies, Node 24+, SQLite, loopback only. Start its `.command` launcher separately. Local preview is in Settings → Profile. The separate server source ZIP includes API documentation and the hosting/iOS roadmap.
-
-Validation: two backend integration scenarios cover account isolation, persistence, expiration, rate limits, single-use codes, profile conflicts and revocation/deletion. Desktop GUI fixture passes sign-in, macOS encrypted token persistence, explicit profile upload/download, device list and sign-out. Panel screenshot reviewed. No public email, internet account or iPhone sync is claimed.
 
 ## 0.21.4 — personal profile card
 
@@ -1255,8 +1196,6 @@ Package retains the icon resource from the previous build. Ad-hoc signed for App
 - Closing the active tab returns to the most recently selected surviving tab in the current space, including favorites.
 - Memory pressure release prioritizes heavier eligible renderer processes, discounts shared processes, and rechecks pressure between releases. Automatic batches allow four tabs; manual cleanup allows eight. Existing active/form/media/capture protections remain.
 
-Validation: seven focused unit tests passed. Focused Electron checks passed for favorite-tab return, collapsed page bounds, traffic-light position and sidebar restoration. The renderer screenshot excludes native child views, so it is not a full composited-window visual check. RAM reduction varies with workload; no measured percentage is claimed. Automatic update publishing remains unconfigured.
-
 ## 0.18 — beta
 
 ### Live backgrounds and compact panels
@@ -1348,8 +1287,6 @@ The toolbar is 44 points high, its controls 28 points, its icons consistently 16
 
 Extensions opens a compact toggle panel with a Manage extensions in Settings link. Full extension removal/options/reload/popup controls remain in Settings. Pending toggle buttons disable until the action completes. Downloads retains both its compact panel and the full Settings section.
 
-Validation: 55 unit tests pass. Focused live-Electron GUI checks passed for in-browser panels, extension toggles, page-snapshot cleanup, favorite navigation, reduced motion and onboarding. The full GUI smoke suite passed for extensions, downloads, password filling, native glass, tab sleep/wake, Private isolation and setup. Captured quick-extension layout was visually inspected. The search test was updated to wait for panel-close animation before entering a query; no production change was needed during this validation pass. Tests used isolated temporary profiles. Real default-browser settings and the installed app were not changed.
-
 ## 0.15.2
 
 The welcome guide now includes an optional default-browser step, with a Make Prism default action, verified HTTP/HTTPS status, and a System Settings fallback. Development/test runs cannot register the Electron development executable. Packaged Prism declares its web schemes and accepts HTTP(S) links from other apps, including bounded queuing during startup. External links open in Personal rather than inheriting a Private session. No default setting is changed automatically.
@@ -1367,8 +1304,6 @@ Restores favorite identity during website links, redirects and form submissions.
 Settings, Extensions, History and other preference panes now use a reusable nonmodal Prism window. The sidebar Downloads shortcut opens a separate compact window, while the full Downloads pane remains in Settings. Windows are created lazily and destroyed on close. Their IPC is restricted to registered local window main frames. Website views remain visible behind these windows.
 
 Website views have native 10-point rounded corners, with a thinner 6-point right/bottom surround. The address bar has a finer border and is slightly shorter. The keep-awake toolbar control now provides feedback and is disabled on empty tabs; Extensions opens its own Settings window.
-
-Validation: 53 unit tests passed. Prior GUI inspection confirmed the new windows rendered; the focused test found a focus/suggestion overlay issue on returning to the main window. The source now blurs/dismisses suggestions before opening windows. Final focused and full GUI tests could not launch in the current sandbox (Electron exited 134), so that correction and final visual behavior still need a GUI test. This is not a fully GUI-verified release.
 
 Delivery: preview package only. The installed /Applications/Prism.app was not replaced by this release because final GUI validation remains blocked.
 
@@ -1403,8 +1338,6 @@ Use the shield beside the address bar or Settings → Ads & trackers. Pause an e
 Private request filtering composes with the existing Zapret guard. Pausing protection cannot bypass stopped or failed Private networking. Extension onHeadersReceived hooks remain intact.
 
 Network filtering includes ad/tracker requests, third-party conditions and list exceptions. Host-specific and base CSS hiding are applied to the main document. No scriptlet injection, extended selectors, DOM-dependent cosmetic rules, subframe CSS, HTML rewriting or guaranteed video-ad removal. This is useful protection, not universal blocking or anonymity. Rules are bundled offline with this build and currently updated with app releases, not automatically. Refresh both official source lists and run scripts/build-blocker.cjs before a future release.
-
-Validation: 48 unit tests pass, including standard list matches, rule exceptions, Private exception isolation and fail-closed behavior. A real Electron/local HTTP test confirms blocked scripts never reach the server, ordinary scripts load, cosmetic hiding works, and site pause/re-enable works. The complete local browser smoke suite passes, including extensions, downloads, tab suspension, password filling and Private lifecycle.
 
 Measured in a single isolated run: deserializing the shared engine took 17.5 ms, approximately 3.0 MiB heap / 8.2 MiB RSS delta (after module loading). A synthetic page with a deliberately 64 MiB advertising script used 91.5 MiB renderer working set with protection, versus 158.0 MiB paused. This demonstrates avoided allocation; it does not predict real-site savings or compare Prism with Arc. Re-enabling after loading the ad did not immediately reclaim all memory (150.9 MiB). See reports/blocker-0.14.json. No claim of measured battery savings.
 
