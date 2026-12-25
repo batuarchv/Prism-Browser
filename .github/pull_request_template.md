@@ -5,7 +5,7 @@
 ## How it was tested
 
 - [ ] `npm test`
-- [ ] Tried in Prism (`npm start`) on macOS / Windows
+- [ ] Tried in Prism (`npm start`) on macOS
 
 ## Checklist
 
