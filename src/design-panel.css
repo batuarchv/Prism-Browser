@@ -12,7 +12,7 @@
 .dp-tools kbd{font:11px -apple-system,system-ui,sans-serif;color:var(--muted);margin-left:2px}
 .dp-i{display:grid;place-items:center;width:16px;height:16px}
 section{margin-bottom:16px}section[hidden]{display:none}
-h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--muted)}
+h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:11px;font-weight:600;color:var(--muted)}
 .dp-actions{display:flex;gap:2px}
 .dp-actions button{height:22px;padding:0 8px;border-radius:6px;font-size:11.5px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--accent)}
 .dp-actions button:hover{background:var(--hover)}

@@ -3,21 +3,9 @@
    welcome-guide rules in style.css without touching them. */
 #onboarding.first-run{padding:0;display:block;overflow:hidden;background:var(--surface);--fr-col:min(600px,calc(100vw - 64px))}
 #onboarding.first-run:before{display:none}
-#onboarding.first-run .fr-aurora{position:absolute;inset:-20%;pointer-events:none;filter:blur(70px) saturate(1.15);opacity:.34}
-[data-theme=dark] #onboarding.first-run .fr-aurora{opacity:.26}
-#onboarding.first-run .fr-aurora i{position:absolute;width:46%;aspect-ratio:1;border-radius:50%;animation:fr-drift 26s ease-in-out infinite alternate}
-#onboarding.first-run .fr-aurora i:nth-child(1){left:8%;top:4%;background:#ff9a8b}
-#onboarding.first-run .fr-aurora i:nth-child(2){right:6%;top:8%;background:#8fb8ff;animation-delay:-6s}
-#onboarding.first-run .fr-aurora i:nth-child(3){left:24%;bottom:0;background:#b9f0a8;animation-delay:-12s;opacity:.8}
-#onboarding.first-run .fr-aurora i:nth-child(4){right:18%;bottom:6%;background:#d8b4ff;animation-delay:-18s}
-@keyframes fr-drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(4%,3%) scale(1.08)}100%{transform:translate(-3%,-2%) scale(.96)}}
-[data-motion=reduced] #onboarding.first-run .fr-aurora i{animation:none}
-@media (prefers-reduced-motion:reduce){#onboarding.first-run .fr-aurora i{animation:none}}
-/* The frosted sheet the steps sit on. */
 #onboarding.first-run .setup-shell{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:100%;max-width:none;min-height:0;height:100vh;margin:0;padding:18px 28px 22px;grid-template-columns:none}
 #onboarding.first-run .fr-top{display:flex;width:100%;align-items:center;justify-content:space-between;height:32px}
 #onboarding.first-run .fr-top select{font-size:12px;padding:4px 24px 4px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--line) 80%,transparent);background:color-mix(in srgb,var(--raised) 60%,transparent);color:var(--muted);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
-#onboarding.first-run .fr-count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;opacity:.7}
 #onboarding.first-run .fr-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:12px 0}
 #onboarding.first-run #setup-content{flex:none;width:var(--fr-col);max-width:none;text-align:center;margin:auto 0}
 #onboarding.first-run h1,#onboarding.first-run .fr-sub,#onboarding.first-run .fr-lead,#onboarding.first-run .fr-hello-words span{text-align:center}
@@ -50,7 +38,9 @@
 #onboarding.first-run .fr-logo{display:grid;place-items:center;height:132px;margin-bottom:6px}
 #onboarding.first-run .fr-logo img,#onboarding.first-run .fr-logo canvas{width:120px;height:120px;filter:drop-shadow(0 20px 26px color-mix(in srgb,var(--ink) 22%,transparent))}
 #onboarding.first-run .fr-hello{position:relative;height:104px;margin:0 0 10px;font-family:ui-rounded,"SF Pro Rounded",-apple-system,sans-serif;font-size:88px;font-weight:700;letter-spacing:-.04em;line-height:104px}
-#onboarding.first-run .fr-hello-words span{position:absolute;left:50%;top:0;width:max-content;padding:0 .06em;opacity:0;filter:blur(8px);transform:translate(-50%,8px) scale(.98);transition:opacity .7s var(--ease-out,ease),filter .7s,transform .7s;background:linear-gradient(100deg,#ff7a7a,#ffb35c 22%,#e9c93f 38%,#4fc98a 56%,#4f9dff 74%,#a07bff 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+#onboarding.first-run .fr-hello-words span{position:absolute;left:50%;top:0;width:max-content;padding:0 .06em;opacity:0;filter:blur(8px);transform:translate(-50%,8px) scale(.98);transition:opacity .7s var(--ease-out,ease),filter .7s,transform .7s;color:var(--ink)}
+/* The full stop of the “prism.” wordmark. */
+#onboarding.first-run .fr-hello-words span:after{content:'.';color:var(--accent)}
 #onboarding.first-run .fr-hello-words span.on{opacity:1;filter:none;transform:translate(-50%,0)}
 #onboarding.first-run .fr-lead{margin:0 0 6px;font-size:22px;font-weight:600;letter-spacing:-.015em}
 #onboarding.first-run[data-step=hello] .fr-sub{margin-bottom:0}
@@ -72,6 +62,8 @@
 #onboarding.first-run .fr-imports .import-go{border-radius:999px}
 /* Less to read here: the cards note and the Apple Passwords note repeat what the links below the list offer. */
 #onboarding.first-run .fr-imports .import-note:not(:has(.import-link)),#onboarding.first-run .fr-imports .import-note:has(.import-link+.import-link){display:none}
+/* The list of other browsers only helps when none were found here. */
+#onboarding.first-run .import-list~:is(.import-supported,.import-chips){display:none}
 #onboarding.first-run .fr-more{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 10px;margin-top:16px;font-size:12px;color:var(--muted)}
 #onboarding.first-run .fr-link{padding:2px 4px;border:0;background:none;color:var(--accent);font-size:12px;font-weight:500;border-radius:6px}
 #onboarding.first-run .fr-link:hover{text-decoration:underline}
@@ -133,4 +125,3 @@
 
 @media (max-height:700px){#onboarding.first-run .fr-logo{height:96px}#onboarding.first-run .fr-logo img,#onboarding.first-run .fr-logo canvas{width:88px;height:88px}#onboarding.first-run .fr-hello{font-size:68px;height:84px;line-height:84px}#onboarding.first-run .fr-sub{margin-bottom:18px}#onboarding.first-run .fr-site{padding:12px 6px 10px}}
 @media (max-width:620px){#onboarding.first-run .fr-favorites{grid-template-columns:repeat(3,1fr)}}
-[data-contrast=high] #onboarding.first-run .fr-aurora,[data-transparency=reduced] #onboarding.first-run .fr-aurora{display:none}

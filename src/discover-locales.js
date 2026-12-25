@@ -15,13 +15,6 @@
 "fr": "Seulement dans Prism",
 "uk": "Лише в Prism"
 },
-"A few things worth knowing.": {
-"tr": "Bilmeye değer birkaç şey.",
-"es": "Algunas cosas que vale la pena conocer.",
-"pt": "Algumas coisas que vale a pena saber.",
-"fr": "Quelques choses à connaître.",
-"uk": "Кілька речей, які варто знати."
-},
 "Try": {
 "tr": "Dene",
 "es": "Probar",
@@ -191,7 +184,7 @@
 "uk": "Shift-клік по посиланню, щоб побачити його, не йдучи."
 },
 "Ask Beam": {
-"tr": "Beam'e sor",
+"tr": "Işın'a sor",
 "es": "Pregunta a Beam",
 "pt": "Pergunte ao Beam",
 "fr": "Demandez à Beam",

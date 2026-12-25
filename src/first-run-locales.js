@@ -8,12 +8,12 @@
 "fr": "Bienvenue dans Prism.",
 "uk": "Вітаємо в Prism."
 },
-"A calm, private browser. Setting up takes about a minute.": {
-"tr": "Sakin ve gizli bir tarayıcı. Kurulum yaklaşık bir dakika sürer.",
-"es": "Un navegador tranquilo y privado. Configurarlo lleva un minuto.",
-"pt": "Um navegador calmo e privado. A configuração leva cerca de um minuto.",
-"fr": "Un navigateur calme et privé. La configuration prend environ une minute.",
-"uk": "Спокійний і приватний браузер. Налаштування займе близько хвилини."
+"Setup takes about a minute.": {
+"tr": "Kurulum yaklaşık bir dakika sürer.",
+"es": "La configuración lleva un minuto.",
+"pt": "A configuração leva cerca de um minuto.",
+"fr": "L’installation prend environ une minute.",
+"uk": "Налаштування займе близько хвилини."
 },
 "Get Started": {
 "tr": "Başla",
@@ -29,12 +29,12 @@
 "fr": "Apportez vos affaires",
 "uk": "Перенесіть свої дані"
 },
-"Bookmarks, passwords and history come over in one click. Nothing changes in the other browser.": {
-"tr": "Yer imleri, parolalar ve geçmiş tek tıkla gelir. Diğer tarayıcıda hiçbir şey değişmez.",
-"es": "Marcadores, contraseñas e historial llegan con un clic. Nada cambia en el otro navegador.",
-"pt": "Favoritos, senhas e histórico chegam com um clique. Nada muda no outro navegador.",
-"fr": "Signets, mots de passe et historique arrivent en un clic. Rien ne change dans l’autre navigateur.",
-"uk": "Закладки, паролі та історія переносяться одним натиском. В іншому браузері нічого не зміниться."
+"Nothing changes in the other browser.": {
+"tr": "Diğer tarayıcıda hiçbir şey değişmez.",
+"es": "Nada cambia en el otro navegador.",
+"pt": "Nada muda no outro navegador.",
+"fr": "Rien ne change dans l’autre navigateur.",
+"uk": "В іншому браузері нічого не зміниться."
 },
 "Password import progress": {
 "tr": "Parola aktarma ilerlemesi",
@@ -120,12 +120,12 @@
 "fr": "Faites-le vôtre",
 "uk": "Зробіть його своїм"
 },
-"Pick a look. You can change it anytime in Settings.": {
-"tr": "Bir görünüm seç. Ayarlar’dan istediğin zaman değiştirebilirsin.",
-"es": "Elige un aspecto. Puedes cambiarlo cuando quieras en Ajustes.",
-"pt": "Escolha um visual. Você pode mudar quando quiser em Ajustes.",
-"fr": "Choisissez une apparence. Modifiable à tout moment dans Réglages.",
-"uk": "Оберіть вигляд. Змінити його можна будь-коли в Параметрах."
+"You can change this later in Settings.": {
+"tr": "Bunu sonra Ayarlar’dan değiştirebilirsin.",
+"es": "Puedes cambiarlo más tarde en Ajustes.",
+"pt": "Pode alterar isto mais tarde nas Definições.",
+"fr": "Vous pourrez changer cela plus tard dans les Réglages.",
+"uk": "Це можна змінити пізніше в налаштуваннях."
 },
 "Appearance": {
 "tr": "Görünüm",
@@ -183,12 +183,12 @@
 "fr": "Tout est prêt",
 "uk": "Усе готово"
 },
-"Prism is ready. A few things already work for you.": {
-"tr": "Prism hazır. Bazı şeyler şimdiden senin için çalışıyor.",
-"es": "Prism está listo. Algunas cosas ya trabajan para ti.",
-"pt": "O Prism está pronto. Algumas coisas já trabalham para você.",
-"fr": "Prism est prêt. Certaines choses travaillent déjà pour vous.",
-"uk": "Prism готовий. Дещо вже працює для вас."
+"Prism already blocks ads and trackers.": {
+"tr": "Prism reklamları ve izleyicileri şimdiden engelliyor.",
+"es": "Prism ya bloquea anuncios y rastreadores.",
+"pt": "O Prism já bloqueia anúncios e rastreadores.",
+"fr": "Prism bloque déjà les publicités et les traqueurs.",
+"uk": "Prism уже блокує рекламу й трекери."
 },
 "Start Browsing": {
 "tr": "Gezinmeye Başla",
@@ -210,48 +210,6 @@
 "pt": "Padrão",
 "fr": "Par défaut",
 "uk": "Основний"
-},
-"Ads and trackers are blocked": {
-"tr": "Reklamlar ve izleyiciler engellenir",
-"es": "Anuncios y rastreadores bloqueados",
-"pt": "Anúncios e rastreadores bloqueados",
-"fr": "Publicités et traqueurs bloqués",
-"uk": "Рекламу й трекери заблоковано"
-},
-"Prism Shield works on every site. The lock icon in the address bar turns it off for one site.": {
-"tr": "Prism Shield her sitede çalışır. Adres çubuğundaki kilit simgesi onu tek bir site için kapatır.",
-"es": "Prism Shield funciona en todos los sitios. El candado de la barra de direcciones lo desactiva para un sitio.",
-"pt": "O Prism Shield funciona em todos os sites. O cadeado na barra de endereço o desativa para um site.",
-"fr": "Prism Shield fonctionne sur tous les sites. Le cadenas de la barre d’adresse le désactive pour un site.",
-"uk": "Prism Shield працює на всіх сайтах. Замок в адресному рядку вимикає його для одного сайту."
-},
-"Your passwords stay on this Mac": {
-"tr": "Parolaların bu Mac’te kalır",
-"es": "Tus contraseñas se quedan en este Mac",
-"pt": "Suas senhas ficam neste Mac",
-"fr": "Vos mots de passe restent sur ce Mac",
-"uk": "Ваші паролі залишаються на цьому Mac"
-},
-"Encrypted, and filled in only when you choose.": {
-"tr": "Şifrelenir ve yalnızca sen seçtiğinde doldurulur.",
-"es": "Cifradas, y se rellenan solo cuando tú eliges.",
-"pt": "Criptografadas e preenchidas só quando você escolhe.",
-"fr": "Chiffrés, et remplis seulement quand vous le décidez.",
-"uk": "Зашифровані й заповнюються лише за вашим вибором."
-},
-"Tabs rest when you’re away": {
-"tr": "Sen yokken sekmeler dinlenir",
-"es": "Las pestañas descansan cuando no estás",
-"pt": "As abas descansam quando você sai",
-"fr": "Les onglets se reposent en votre absence",
-"uk": "Вкладки відпочивають, коли вас немає"
-},
-"Idle tabs sleep to save memory and battery. Choose one to wake it.": {
-"tr": "Boştaki sekmeler bellek ve pil için uyur. Uyandırmak için birini seç.",
-"es": "Las pestañas inactivas duermen para ahorrar memoria y batería. Elige una para despertarla.",
-"pt": "Abas inativas dormem para poupar memória e bateria. Escolha uma para acordá-la.",
-"fr": "Les onglets inactifs dorment pour économiser mémoire et batterie. Choisissez-en un pour le réveiller.",
-"uk": "Неактивні вкладки сплять, щоб заощадити пам’ять і батарею. Оберіть вкладку, щоб її розбудити."
 },
 "Open links from other apps in Prism": {
 "tr": "Diğer uygulamalardaki bağlantıları Prism’de aç",

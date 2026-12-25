@@ -93,10 +93,10 @@
 .sp-mix-item small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .sp-mix-item .sp-mix-share{display:none}
 
-/* Notes: one line each with a small lit mark. */
+/* Notes: one line each with a small coloured mark. */
 .sp-notes{display:flex;flex-direction:column;gap:0;margin:-2px 0}.sp-notes[hidden]{display:none}
 .sp-note{display:grid;grid-template-columns:24px 1fr;align-items:center;gap:10px;padding:5px 2px}
-.sp-note-mark{--tone:oklch(var(--sp-l) var(--sp-c) 254);display:grid;place-items:center;width:24px;height:24px;border-radius:7px;font-size:12px;font-weight:700;color:oklch(calc(var(--sp-l) - .2) var(--sp-c) 254);background:color-mix(in srgb,var(--tone) 22%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--tone) 40%,transparent)}
+.sp-note-mark{--tone:oklch(var(--sp-l) var(--sp-c) 254);display:grid;place-items:center;width:24px;height:24px;font-size:13px;font-weight:700;color:oklch(calc(var(--sp-l) - .2) var(--sp-c) 254)}
 .sp-note.focus .sp-note-mark,.sp-note.kind .sp-note-mark{color:color-mix(in oklab,var(--tone) 55%,#000)}
 .sp-note.pace.up .sp-note-mark{--tone:oklch(var(--sp-l) var(--sp-c) 152);color:oklch(calc(var(--sp-l) - .2) var(--sp-c) 152)}
 .sp-note.pace.down .sp-note-mark,.sp-note.switching .sp-note-mark{--tone:oklch(var(--sp-l) var(--sp-c) 52);color:oklch(calc(var(--sp-l) - .2) var(--sp-c) 52)}
@@ -109,21 +109,21 @@
 .sp-section{display:flex;flex-direction:column;gap:6px}.sp-section[hidden]{display:none}
 .sp-label{font-size:11px;font-weight:650;color:var(--muted);letter-spacing:.1px}
 
-/* Chapters on a timeline: a lit rail per chapter, joined into one line. */
+/* Chapters: a dot in the kind's colour, as in the legend above. */
 .sp-chapters{display:flex;flex-direction:column}
 .sp-chapter{position:relative;border-radius:12px}
 .sp-chapter.chosen{background:color-mix(in srgb,var(--ink) 5%,transparent)}
-#preferences #prefs-content .sp-panel .sp-chapter-row{display:grid;grid-template-columns:4px minmax(0,1fr) auto;align-items:center;gap:11px;width:100%;min-height:40px;padding:4px 9px 4px 8px;border:0;border-radius:12px;background:transparent;color:var(--ink);text-align:left}
+#preferences #prefs-content .sp-panel .sp-chapter-row{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:40px;padding:4px 9px 4px 8px;border:0;border-radius:12px;background:transparent;color:var(--ink);text-align:left}
 #preferences #prefs-content .sp-panel .sp-chapter-row:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
-.sp-rail{align-self:stretch;width:4px;border-radius:2px;background:var(--rail);box-shadow:0 0 8px -1px var(--tone)}
+.sp-dot{width:8px;height:8px;border-radius:50%;background:var(--tone)}
 .sp-chapter-words{display:flex;flex-direction:column;gap:1px;min-width:0}
 .sp-chapter-words strong{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp-chapter-words small,.sp-chapter-time{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sp-chapter-time{font-weight:550}
-.sp-chapter-tabs{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 9px 9px 23px;animation:spRise .28s var(--sp-spring) both}
+.sp-chapter-tabs{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 9px 9px 26px;animation:spRise .28s var(--sp-spring) both}
 .sp-chapter-icons{display:flex;gap:3px;min-width:0;overflow:hidden}
-#preferences #prefs-content .sp-panel .sp-restore{flex:none;min-height:0;height:26px;padding:0 12px;border:0;border-radius:999px;font-size:11.5px;font-weight:600;color:#fff;background:color-mix(in srgb,var(--accent) 86%,#000);box-shadow:inset 0 .5px 0 #fff5,0 2px 6px -2px color-mix(in srgb,var(--accent) 70%,transparent)}
-#preferences #prefs-content .sp-panel .sp-restore:hover{filter:brightness(1.07)}
+#preferences #prefs-content .sp-panel .sp-restore{flex:none;min-height:0;height:26px;padding:0 12px;border:0;border-radius:999px;font-size:11.5px;font-weight:550;color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent);box-shadow:none}
+#preferences #prefs-content .sp-panel .sp-restore:hover{background:color-mix(in srgb,var(--ink) 13%,transparent)}
 #preferences #prefs-content .sp-panel .sp-restore:active,#preferences #prefs-content .sp-panel .sp-chip:active,#preferences #prefs-content .sp-panel .sp-chapter-row:active{transform:scale(.98)}
 
 .sp-chips{display:flex;flex-wrap:wrap;gap:5px}

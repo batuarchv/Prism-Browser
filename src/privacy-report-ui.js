@@ -34,7 +34,7 @@
   const rows=view==='sites'?r.bySite.map(s=>({name:s.site,detail:t(s.count===1?'1 tracker':'{n} trackers').replace('{n}',fmt(s.count)),sub:s.trackers.slice(0,4).join(', ')+(s.trackers.length>4?'…':'')})):r.topTrackers.map(x=>({name:x.domain,detail:t(x.sites===1?'1 website':'{n} websites').replace('{n}',fmt(x.sites)),sub:''}));
   const shown=expanded?rows:rows.slice(0,6);list.replaceChildren(...shown.map(row=>{const li=el('li');const text=el('span','pr-row-text');text.append(el('strong','',row.name));if(row.sub)text.append(el('small','',row.sub));li.append(favicon(row.name),text,el('span','pr-count',row.detail));return li;}));
   more.hidden=rows.length<=6;more.textContent=t(expanded?'Show less':'Show all');
-  for(const x of [tiles,chart,tabs,list])x.hidden=!has;if(!has)more.hidden=true;empty.hidden=has;empty.textContent=t(card.dataset.off==='1'?'Shield is off, so nothing is being blocked.':'Browse for a while with Shield on and your report fills in here.');reset.hidden=!has;}
+  for(const x of [hero,seg,tiles,chart,tabs,list,foot])x.hidden=!has;if(!has)more.hidden=true;empty.hidden=has;empty.textContent=t(card.dataset.off==='1'?'Shield is off, so nothing is being blocked.':'Browse for a while with Shield on and your report fills in here.');reset.hidden=!has;}
  async function refresh(){if(pane.hidden)return;try{const r=await window.prism.action('privacy-report',{span});if(r&&Array.isArray(r.days)){last=r;render();}}catch{}}
  // Fresh numbers when the pane opens, then every 15 seconds while it stays open.
  new MutationObserver(()=>{clearInterval(timer);timer=null;if(!pane.hidden){refresh();timer=setInterval(refresh,15000);}}).observe(pane,{attributes:true,attributeFilter:['hidden']});

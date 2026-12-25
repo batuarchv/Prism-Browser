@@ -26,7 +26,7 @@ function render({markdown,logo,version}){
 main{max-width:760px;margin:0 auto;padding:8px 20px 80px;display:flex;flex-direction:column;gap:18px}
 .release{position:relative;padding:26px 28px 22px;border-radius:22px;background:var(--card);box-shadow:0 1px 0 #ffffff80 inset,0 0 0 .5px var(--line),0 10px 30px #00000014;backdrop-filter:blur(20px)}
 .release.latest:before{content:'';position:absolute;inset:0;border-radius:inherit;padding-top:3px;background:linear-gradient(90deg,#ff7a7a,#ffb85c,#f2e05a,#6fdc9a,#5fb4ff,#a98bff,#ff7ad1);-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-header .version{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.badge{margin-left:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#5fb4ff2e;color:#2f7ad1}
+header .version{font-size:12px;font-weight:600;color:var(--muted)}.badge{margin-left:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#5fb4ff2e;color:#2f7ad1}
 h2{margin:6px 0 4px;font-size:24px;letter-spacing:-.01em;line-height:1.25}h3{margin:18px 0 6px;font-size:13px;font-weight:600;color:var(--muted)}
 ul{margin:0;padding-left:20px}li{margin:6px 0}li strong{font-weight:600}code{font:13px ui-monospace,Menlo,monospace;padding:1px 5px;border-radius:5px;background:#8881}
 footer{text-align:center;color:var(--muted);font-size:13px;padding-bottom:40px}

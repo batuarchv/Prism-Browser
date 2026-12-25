@@ -51,7 +51,7 @@
 "uk": "Відкриті вкладки"
 },
 "Tabs open on your other Macs appear in Beam.": {
-"tr": "Diğer Mac’lerinde açık sekmeler Beam’de görünür.",
+"tr": "Diğer Mac’lerinde açık sekmeler Işın’da görünür.",
 "es": "Las pestañas abiertas en tus otros Mac aparecen en Beam.",
 "pt": "Os separadores abertos nos seus outros Mac aparecem no Beam.",
 "fr": "Les onglets ouverts sur vos autres Mac apparaissent dans Beam.",

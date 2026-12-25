@@ -43,12 +43,13 @@
 :root #preferences[data-mode=settings] #prefs-content[data-searching=true]{padding-top:34px}
 #preferences:not([data-mode=settings]) :is(.prefs-top,.prefs-tabs),#prefs-content[data-searching=true]>:is(.prefs-top,.prefs-tabs){display:none!important}
 .prefs-top{padding:42px 2px 0}
-:root #preferences #prefs-content .prefs-top h2{margin:0;font-size:26px;font-weight:700;letter-spacing:-.022em;line-height:1.15;color:var(--ink)}
-:root #preferences #prefs-content .prefs-top p{margin:3px 0 16px;font-size:13px;line-height:1.4;color:var(--muted)}
+:root #preferences #prefs-content .prefs-top h2{margin:0 0 14px;font-size:26px;font-weight:700;letter-spacing:-.022em;line-height:1.15;color:var(--ink)}
+
 #preferences .segmented{flex:none;width:max-content;min-width:0;margin-left:auto}
 .segmented{position:relative;display:inline-flex;gap:1px;padding:2.5px;border-radius:10.5px;background:color-mix(in srgb,var(--ink) 6.5%,transparent)}
 :root #preferences[data-mode=settings] #prefs-content .segmented button{position:relative;height:25px;min-height:25px;margin:0;padding:0 12px;border:0;border-radius:8px;background:none!important;box-shadow:none;color:var(--muted);font-size:12px;font-weight:500;white-space:nowrap;transition:color 120ms ease-out}
-:root #preferences[data-mode=settings] #prefs-content .segmented button:is(:hover,[aria-checked=true],[aria-selected=true]){color:var(--ink)}
+:root #preferences[data-mode=settings] #prefs-content .segmented button:is(:hover,[aria-checked=true],[aria-selected=true],[aria-pressed=true]){color:var(--ink)}
+:root #preferences[data-mode=settings] #prefs-content .segmented button[aria-pressed=true]{outline:0;background:var(--set-lens)!important;box-shadow:var(--set-shadow)}
 :root #preferences[data-mode=settings] #prefs-content .segmented button:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:-1px}
 :root #preferences[data-mode=settings] #prefs-content .prefs-tabs{position:sticky;z-index:5;top:10px;display:flex;width:max-content;max-width:100%;margin:0 auto 18px;margin-left:max(0px,calc(50% - 320px));background:color-mix(in srgb,var(--ink) 6.5%,color-mix(in srgb,var(--surface) 84%,transparent));-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
 :root #preferences[data-mode=settings] #prefs-content .prefs-tabs[hidden]{display:none}

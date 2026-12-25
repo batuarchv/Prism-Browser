@@ -2,9 +2,9 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const discover=require('../src/discover.cjs'),tips=require('../src/tips.js'),keys=require('../src/shortcut-keys.js'),{normalizeSettings,setting}=require('../src/settings.cjs');
 require('../src/discover-locales.js');const {translate}=require('../src/locales.js');
 
-test('Discover Prism shows eight cards with the person’s own keys',()=>{
+test('Discover Prism shows eight rows with the person’s own keys',()=>{
  const html=discover.render({keys:keys.current({beam:'CmdOrCtrl+Shift+B',board:''}),display:a=>keys.display(a,true)});
- assert.equal((html.match(/<article class="card"/g)||[]).length,8);
+ assert.equal((html.match(/<li id=/g)||[]).length,8);
  assert.match(html,/<kbd>⇧⌘B<\/kbd>/,'a changed shortcut shows the new key');
  assert.doesNotMatch(html,/<kbd>⌥⌘B<\/kbd>/,'a cleared shortcut shows no key');
  assert.match(html,/<kbd>⇧⌘M<\/kbd>/,'defaults show as macOS writes them');
@@ -12,7 +12,7 @@ test('Discover Prism shows eight cards with the person’s own keys',()=>{
  for(const [,cmd] of html.matchAll(/prism-notes:\/\/do\/([a-z-]+)/g))assert.ok(discover.COMMANDS.includes(cmd),cmd);});
 
 test('Discover Prism speaks the person’s language',()=>{
- const html=discover.render({t:k=>translate('tr',k)});assert.match(html,/Yalnızca Prism'de|Yalnızca Prism&#39;de|Yalnızca Prism/);assert.match(html,/>Dene</);});
+ const html=discover.render({t:k=>translate('tr',k)});assert.match(html,/Yalnızca Prism'de|Yalnızca Prism&#39;de|Yalnızca Prism/);assert.match(html,/>Prism Kalkanı</);});
 
 test('every Discover Try and tip Try only opens something',()=>{
  for(const [id,,,,cmd] of discover.HIGHLIGHTS)if(cmd)assert.ok(discover.COMMANDS.includes(cmd),id);

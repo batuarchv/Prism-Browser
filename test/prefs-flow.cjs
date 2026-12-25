@@ -30,7 +30,7 @@ exports.run=async({app,win,action,toolWindows,snapshot})=>{
   ok('page light reaches the window',Math.abs(snapshot().settings.pageLight-.9)<.001&&(await win.webContents.executeJavaScript(`getComputedStyle(document.documentElement).getPropertyValue('--page-light-level')`)).trim()==='0.9',snapshot().settings.pageLight);
   await js(`document.querySelector('[data-setting=liveLogo]').click()`);await wait(300);ok('live logo can be turned off',snapshot().settings.liveLogo===false&&await win.webContents.executeJavaScript(`document.documentElement.dataset.logo==='still'&&prismSpaceLogo.turn(1)===false`));await js(`document.querySelector('[data-setting=liveLogo]').click()`);
   // Search says where things are and opens the right tab.
-  await js(`(()=>{const s=document.querySelector('#prefs-search');s.value='links cleaned';s.dispatchEvent(new Event('input'));})()`);await wait(150);
+  await js(`(()=>{const s=document.querySelector('#prefs-search');s.value='cookie banners';s.dispatchEvent(new Event('input'));})()`);await wait(150);
   const found=await js(`({heads:[...document.querySelectorAll('.settings-search-group>h3')].map(h=>h.textContent),dim:document.querySelectorAll('.prefs-cats .no-hit').length})`);ok('search shows the path and dims the rest',found.heads.some(h=>/Privacy › /.test(h))&&found.dim>0,found);
   await js(`document.querySelector('.settings-search-result').click()`);await wait(250);const w=await where();ok('a result opens its pane',w.cat==='privacy',w);
   // Links from elsewhere still land on their pane.
