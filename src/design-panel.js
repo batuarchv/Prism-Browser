@@ -25,6 +25,7 @@
   if(remove){const x=el('span','x',d,'✕');x.onclick=e=>{e.stopPropagation();remove();};}return d;}
  function strip(parent,colors){parent.replaceChildren();for(const c of colors){const b=el('button','',parent);b.style.setProperty('background',c.hex);const label=el('b','',b,c.hex);label.style.setProperty('color',ink(c.hex));b.title=c.hex;b.onclick=()=>surface.send('select',{hex:c.hex});}}
  function render(){applySurfaceTheme(s);const tab=s.tab==='fonts'?'fonts':'colors';
+  $('dp-pick-key').textContent=s.keys?.pick||'';$('dp-inspect-key').textContent=s.keys?.inspect||'';
   for(const b of document.querySelectorAll('.dp-seg button'))b.setAttribute('aria-selected',String(b.dataset.tab===tab));
   $('dp-colors').hidden=tab!=='colors';$('dp-fonts').hidden=tab!=='fonts';
   const c=s.current;$('dp-current').hidden=!c;

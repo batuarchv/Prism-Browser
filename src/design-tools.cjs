@@ -134,7 +134,8 @@ function createDesignTools(o){
 
  // ── Colors & Fonts panel ────────────────────────────────────────────────────────────────────────────────────────
  let panel=null,tab='colors';
- function state(){const snap=kit.snapshot(),b=board();return {dark:dark(),language:language(),reduceMotion:reduceMotion(),tab,current,palette,styles,colors:snap.colors,palettes:snap.palettes,fonts:snap.fonts,board:!!b?.add,boards:b?.boards?.()||[]};}
+ function state(){const snap=kit.snapshot(),b=board();const shown=id=>{try{return require('./shortcut-keys.js').display(shortcut(id),process.platform==='darwin');}catch{return '';}};
+  return {dark:dark(),language:language(),reduceMotion:reduceMotion(),keys:{pick:shown('pick-color'),inspect:shown('inspect-fonts')},tab,current,palette,styles,colors:snap.colors,palettes:snap.palettes,fonts:snap.fonts,board:!!b?.add,boards:b?.boards?.()||[]};}
  function update(){if(panel&&!panel.isDestroyed())surfaces.send(panel.webContents,state());}
  kit.onChange(update);
  function place(){const owner=parent();if(!owner||owner.isDestroyed())return {x:80,y:80,width:332,height:600};const b=owner.getContentBounds(),work=screen.getDisplayMatching(b).workArea;

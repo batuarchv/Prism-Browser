@@ -8,7 +8,7 @@
  <button id="dp-close" class="glass-icon" aria-label="Close" title="Close (Esc)"></button>
 </header>
 <main id="dp-colors" class="dp-page">
- <div class="dp-tools"><button id="dp-pick" class="glass-pill"><span class="dp-i" data-icon="drop"></span><span data-i18n="Pick Color">Pick Color</span><kbd>⌃⌘C</kbd></button><button id="dp-page" class="glass-pill"><span class="dp-i" data-icon="palette"></span><span data-i18n="From Page">From Page</span></button></div>
+ <div class="dp-tools"><button id="dp-pick" class="glass-pill"><span class="dp-i" data-icon="drop"></span><span data-i18n="Pick Color">Pick Color</span><kbd id="dp-pick-key"></kbd></button><button id="dp-page" class="glass-pill"><span class="dp-i" data-icon="palette"></span><span data-i18n="From Page">From Page</span></button></div>
  <section id="dp-current" hidden>
   <div id="dp-swatch"><span id="dp-swatch-hex"></span><button id="dp-current-board" class="dp-mini" title="Add to Board" aria-label="Add to Board" hidden></button></div>
   <div id="dp-formats"></div>
@@ -19,7 +19,7 @@
   <div id="dp-palettes"></div></section>
 </main>
 <main id="dp-fonts" class="dp-page" hidden>
- <div class="dp-tools"><button id="dp-inspect" class="glass-pill"><span class="dp-i" data-icon="type"></span><span data-i18n="Inspect Fonts">Inspect Fonts</span><kbd>⌃⌘T</kbd></button></div>
+ <div class="dp-tools"><button id="dp-inspect" class="glass-pill"><span class="dp-i" data-icon="type"></span><span data-i18n="Inspect Fonts">Inspect Fonts</span><kbd id="dp-inspect-key"></kbd></button></div>
  <div id="dp-font-list"></div>
  <p id="dp-fonts-empty" class="dp-empty" data-i18n="Hover text with Inspect Fonts and click to keep a font here. Its CSS is copied too.">Hover text with Inspect Fonts and click to keep a font here. Its CSS is copied too.</p>
 </main>
