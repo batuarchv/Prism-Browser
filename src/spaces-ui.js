@@ -42,10 +42,16 @@
  const pane=el('section');pane.dataset.pane='spaces';pane.hidden=true;content.append(pane);
  const mac=/Mac/.test(navigator.platform),keyLabel=n=>(mac?'⌃':'Ctrl+')+n;
  let view='list',draft=null,nameTimer,colorTimer,pendingColor=false,shownName='',query='',listKey='';
+ // The sites open in each space, as small icons in its row (0.69; main.cjs space-sites, nothing about Private).
+ let sites=new Map(),sitesKey='';
+ function askSites(s){const k=JSON.stringify([s.spaceTabs,s.space,s.tabs.map(x=>x.url)]);if(k===sitesKey)return;sitesKey=k;act('space-sites').then(all=>{if(!Array.isArray(all))return;sites=new Map(all.map(x=>[x.id,x.icons]));for(const row of pane.querySelectorAll('.space-row[data-id]'))row.querySelector('.space-sites')?.replaceChildren(...siteIcons(row.dataset.id));}).catch(()=>{});}
+ const siteIcons=id=>(sites.get(id)||[]).map(src=>{const img=el('img');img.alt='';img.draggable=false;img.onerror=()=>img.remove();img.src=src;return img;});
  const tabCount=(s,id)=>s?.spaceTabs?.[id]||0;
  const tabsText=n=>n===0?t('No tabs'):n===1?t('1 tab'):t('{count} tabs').replace('{count}',String(n));
+ // The editor comes in from the right, the list back from the left.
+ function slide(dir){if(document.documentElement.dataset.motion==='reduced'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;pane.animate([{opacity:0,transform:`translateX(${dir*18}px)`},{opacity:1,transform:'none'}],{duration:220,easing:window.prismMotion?.snap||'ease-out'});}
  function heading(text){const h1=document.querySelector('.prefs-heading h1');if(h1)h1.textContent=text;}
- function fit(){requestAnimationFrame(()=>{const head=document.querySelector('.prefs-heading');act('panel-fit',(head?.offsetHeight||40)+pane.scrollHeight+24);});}
+ function fit(){requestAnimationFrame(()=>{const head=document.querySelector('.prefs-heading');act('panel-fit',(head?.offsetHeight||0)+pane.scrollHeight+14);});}
  const themeAccent=()=>getComputedStyle(document.documentElement).getPropertyValue('--prism-accent').trim()||'#507fad';
  const colorOf=sp=>(sp.id==='private'?sp.color:resolve(sp.color))||themeAccent();
  function chipFor(sp){const c=el('span','space-chip');c.append(glyph(sp.icon));const color=colorOf(sp);c.style.setProperty('--chip',color);c.style.setProperty('--on-chip',ink(color));return c;}
@@ -55,7 +61,7 @@
  // List: the user's spaces in order (drag, or ⌥↑/⌥↓, to reorder), then Private, then New space. The first nine have
  // ⌃1…⌃9 (also 1…9 while this is open). With more than six spaces a search field filters them; Enter opens the first.
  let rows,search,empty,priv,add;
- function renderList(){view='list';draft=null;heading(t('Spaces'));listKey='';pane.style.removeProperty('--chip');pane.style.removeProperty('--on-chip');
+ function renderList(){view='list';draft=null;heading(t('Spaces'));listKey=sitesKey='';pane.style.removeProperty('--chip');pane.style.removeProperty('--on-chip');
   search=el('input','space-search');search.type='search';search.id='space-search';search.placeholder=t('Find a space');search.setAttribute('aria-label',t('Find a space'));search.spellcheck=false;search.value=query;
   const searchBox=el('label','space-search-box');searchBox.append(icon('search'),search);
   search.oninput=()=>{query=search.value;filter();};
@@ -66,13 +72,14 @@
   add=el('button','space-new');add.type='button';add.append(el('span','space-new-chip'),el('span','space-label',t('New space')));add.firstChild.append(icon('plus'));add.onclick=()=>renderEditor(null);
   const foot=el('div','space-foot');foot.append(add);
   pane.replaceChildren(searchBox,rows,empty,priv,foot);
-  updateList(state,true);}
+  updateList(state,true);
+  // The list opens on the current space, ready for the arrow keys.
+  requestAnimationFrame(()=>{if(view==='list'&&!pane.contains(document.activeElement))pane.querySelector('.space-row.current .space-pick')?.focus({focusVisible:false,preventScroll:true});});}
  function rowFor(sp,s,index){const isPrivate=sp.id==='private',current=sp.id===s.space,row=el('div','space-row'+(current?' current':'')+(isPrivate?' space-private':''));row.dataset.id=sp.id;row.setAttribute('role','listitem');
   row.style.setProperty('--row',colorOf(sp));
   const pick=el('button','space-pick');pick.type='button';pick.dataset.id=sp.id;if(current)pick.setAttribute('aria-current','true');
-  const text=el('span','space-text');text.append(el('span','space-label',t(sp.name)),el('span','space-meta',tabsText(tabCount(s,sp.id))));
-  pick.append(chipFor(sp),text);pick.onclick=()=>choose(sp.id);
-  if(current){const check=icon('check');check.classList.add('space-check');pick.append(check);}
+  const n=tabCount(s,sp.id),marks=el('span','space-sites'),count=el('span','space-meta',n?String(n):'');marks.append(...siteIcons(sp.id));for(const e of [marks,count])e.setAttribute('aria-hidden','true');
+  pick.setAttribute('aria-label',t(sp.name)+', '+tabsText(n));pick.append(chipFor(sp),el('span','space-label',t(sp.name)),marks,count);pick.onclick=()=>choose(sp.id);
   row.append(pick);
   if(!isPrivate){
    const tail=el('span','space-tail');if(index<9){const k=el('kbd','space-key',keyLabel(index+1));k.setAttribute('aria-hidden','true');tail.append(k);pick.setAttribute('aria-keyshortcuts',(mac?'Control+':'Control+')+(index+1));}
@@ -89,7 +96,7 @@
   priv.replaceWith(priv=rowFor(PRIVATE,s,-1));
   add.disabled=list.length>=MAX;add.title=list.length>=MAX?t('You can have up to 40 spaces.'):'';
   search.parentElement.hidden=list.length<=6;if(search.parentElement.hidden&&query){query=search.value='';}
-  filter(false);
+  filter(false);askSites(s);
   if(focused){const row=pane.querySelector(`.space-row[data-id="${CSS.escape(focused)}"]`);(focusEdit?row?.querySelector('.space-edit'):row?.querySelector('.space-pick'))?.focus({preventScroll:false});}
   fit();}
  function filter(refit=true){const q=query.trim().toLocaleLowerCase();let shown=0;
@@ -119,10 +126,11 @@
  // Editor: name, one of 40 icons and a colour. An existing space changes as you go; a new one is made by Create.
  function renderEditor(id){const s=state,existing=spacesOf(s).find(x=>x.id===id);if(id&&!existing){renderList();return;}
   view='edit';const used=new Set(spacesOf(s).map(x=>x.icon));
-  draft=existing?{...existing}:{id:null,name:'',icon:PrismSpaceIcons.names.find(n=>!used.has(n))||'star',color:''};
+  draft=existing?{...existing,profile:existing.profile||'',making:!!existing.making}:{id:null,name:'',icon:PrismSpaceIcons.names.find(n=>!used.has(n))||'star',color:'',profile:'',making:false};
   heading(existing?t('Customize space'):t('New space'));
   const save=patch=>{Object.assign(draft,patch);if(draft.id)act('space-update',{id:draft.id,...patch});};
-  const back=el('button','space-back');back.type='button';back.append(icon('back'),el('span',null,t('Spaces')));back.onclick=()=>leave();
+  const back=el('button','space-back');back.type='button';back.append(icon('back'));back.title=t('Spaces');back.setAttribute('aria-label',t('Spaces'));back.onclick=()=>leave();
+  const bar=el('div','space-bar');bar.append(back,el('h2',null,existing?t('Customize space'):t('New space')));
   const name=el('input','space-name-input');name.id='space-name';name.maxLength=32;name.spellcheck=false;name.value=shownName=existing?t(existing.name):'';name.placeholder=existing?t('Space name'):nextName(spacesOf(s));name.setAttribute('aria-label',t('Space name'));name.setAttribute('translate','no');
   const preview=el('span','space-preview');
   const hero=el('div','space-hero');hero.append(preview,name);
@@ -141,7 +149,7 @@
   icons.append(...iconButtons);
   // Colours: the theme's accent, the six theme presets, then any colour (the same picker as Design studio) or a hex code.
   const swatches=el('div','space-colors');swatches.setAttribute('role','radiogroup');swatches.setAttribute('aria-label',t('Color'));
-  const options=[{value:'',label:t('Theme')},...prismPresets.map(p=>({value:'preset:'+p.name,label:p.name}))];
+  const options=[{value:'',label:t('Theme')},...prismPresets.slice(0,6).map(p=>({value:'preset:'+p.name,label:p.name}))];
   const swatchButtons=options.map(o=>{const b=el('button','space-swatch'+(o.value?'':' theme'));b.type='button';b.setAttribute('role','radio');b.title=o.label;b.setAttribute('aria-label',o.label);b.dataset.value=o.value;
    b.style.setProperty('--swatch',o.value?resolve(o.value):themeAccent());b.onclick=()=>{clearTimeout(colorTimer);pendingColor=false;save({color:o.value});markColor();};return b;});
   const custom=el('label','space-swatch custom');custom.title=t('Custom color');const picker=el('input');picker.type='color';picker.id='space-custom-color';picker.setAttribute('aria-label',t('Custom color'));custom.append(picker);
@@ -163,6 +171,44 @@
    if(document.activeElement!==hex){hex.value=shown.toUpperCase();hexBox.classList.remove('invalid');}hexDot.style.setProperty('--swatch',shown);
    refreshPreview();}
   function refreshPreview(){preview.replaceChildren(glyph(draft.icon));const c=colorOf(draft);pane.style.setProperty('--chip',c);pane.style.setProperty('--on-chip',ink(c));}
+  // Profile (0.70, profiles.cjs): the main profile, or one with its own sign-ins, cookies and site data. Several spaces
+  // can share one, so a profile is also a group of spaces. This editor is the only place profiles show: they are made,
+  // renamed and deleted here, never in the sidebar or the tab list.
+  let profiles=[...(s.settings.profiles||[])],profileMode='',profileBusy=false;
+  const profileBox=el('div','space-profiles');profileBox.setAttribute('role','radiogroup');profileBox.setAttribute('aria-label',t('Profile'));
+  const profileNote=el('p','space-profile-note'),profileTools=el('div','space-profile-tools');
+  const profileName=id=>id?profiles.find(p=>p.id===id)?.name||t('Main'):t('Main');
+  const nextProfileName=()=>{for(let n=profiles.length+1;;n++)if(!profiles.some(p=>p.name===t('Profile')+' '+n))return t('Profile')+' '+n;};
+  function pickProfile(id){if(draft.profile===id)return;save({profile:id});renderProfiles();}
+  function profileField(value,placeholder,submit){const input=el('input','space-profile-input');input.maxLength=32;input.spellcheck=false;input.value=value;input.placeholder=placeholder;input.setAttribute('aria-label',t('Profile name'));input.setAttribute('translate','no');
+   input.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();event.stopPropagation();submit(input.value.trim()||placeholder);}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();profileMode='';renderProfiles();}};
+   input.onblur=()=>{if(profileMode&&!profileBusy)setTimeout(()=>{if(profileMode&&!profileBusy&&!profileBox.contains(document.activeElement)){profileMode='';renderProfiles();}},120);};
+   requestAnimationFrame(()=>{input.focus();input.select();});return input;}
+  function renderProfiles(){const options=[{id:'',name:t('Main')},...profiles];
+   const buttons=options.map(p=>{if(profileMode==='rename'&&p.id&&p.id===draft.profile)return profileField(p.name,p.name,async v=>{profileBusy=true;try{await act('profile-rename',{id:p.id,name:v});profiles=profiles.map(x=>x.id===p.id?{...x,name:v}:x);}finally{profileBusy=false;profileMode='';renderProfiles();}});
+    const b=el('button','space-profile');b.type='button';b.dataset.profile=p.id;b.setAttribute('role','radio');b.setAttribute('aria-checked',String((draft.profile||'')===p.id));b.tabIndex=(draft.profile||'')===p.id?0:-1;b.append(el('span',null,p.id?p.name:t('Main')));b.setAttribute('translate','no');b.onclick=()=>pickProfile(p.id);
+    b.onkeydown=event=>{const list=[...profileBox.querySelectorAll('.space-profile')],i=list.indexOf(b),step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[event.key];if(!step)return;event.preventDefault();const next=list[(i+step+list.length)%list.length];next.focus();next.click();};return b;});
+   let add;
+   if(profileMode==='add')add=profileField('',nextProfileName(),async v=>{if(profileBusy)return;profileBusy=true;try{const r=await act('profile-add',{name:v});if(r?.id){profiles=[...profiles,{id:r.id,name:r.name||v}];profileMode='';save({profile:r.id});}}finally{profileBusy=false;profileMode='';renderProfiles();}});
+   else{add=el('button','space-profile-new');add.type='button';add.append(icon('plus'),el('span',null,t('New profile')));add.disabled=profiles.length>=12;if(add.disabled)add.title=t('You can have up to 12 profiles.');add.onclick=()=>{profileMode='add';renderProfiles();};}
+   profileBox.replaceChildren(...buttons,add);
+   const tabs=draft.id?tabCount(state,draft.id):0;
+   profileNote.textContent=(draft.profile?t('This space has its own sign-ins, cookies and site data.'):t('Spaces on Main share sign-ins, cookies and site data.'))+(draft.id&&tabs?' '+t('Changing it reloads this space’s tabs.'):'');
+   profileTools.replaceChildren();profileTools.classList.remove('confirm');
+   if(draft.profile&&profileMode!=='rename'){const p=profiles.find(x=>x.id===draft.profile);if(p){
+    const rename=el('button','space-profile-action',t('Rename'));rename.type='button';rename.onclick=()=>{profileMode='rename';renderProfiles();};
+    const remove=el('button','space-profile-action danger',t('Delete profile'));remove.type='button';remove.onclick=()=>confirmProfileDelete(p);
+    profileTools.append(rename,remove);}}
+   fit();}
+  function confirmProfileDelete(p){const others=spacesOf(state).filter(x=>x.profile===p.id&&x.id!==draft.id).length;profileTools.classList.add('confirm');
+   const text=el('div','space-confirm-text');text.append(el('strong',null,t('Delete “{name}”?').replace('{name}',p.name)),el('span',null,t('Its sign-ins, cookies and site data are erased.')+' '+(others?t('Its spaces go back to Main.'):t('This space goes back to Main.'))));
+   const cancel=el('button','space-cancel',t('Cancel'));cancel.type='button';cancel.onclick=()=>renderProfiles();
+   const yes=el('button','space-confirm-delete',t('Delete'));yes.type='button';yes.onclick=async()=>{yes.disabled=true;profileBusy=true;try{await act('profile-remove',{id:p.id});profiles=profiles.filter(x=>x.id!==p.id);draft.profile='';}finally{profileBusy=false;renderProfiles();}};
+   const buttons=el('div','space-confirm-buttons');buttons.append(cancel,yes);profileTools.replaceChildren(text,buttons);yes.focus();fit();}
+  // Making space (0.70, focus.cjs): one switch; time here then counts as making in Spectrum, with or without a timer.
+  const making=el('label','space-making');const makingSwitch=el('input');makingSwitch.type='checkbox';makingSwitch.setAttribute('role','switch');makingSwitch.id='space-making';makingSwitch.checked=!!draft.making;
+  const makingWords=el('span','space-making-words');makingWords.append(el('strong',null,t('Making space')),el('small',null,t('Time here counts as making in Spectrum')));making.append(makingWords,makingSwitch);
+  makingSwitch.onchange=()=>save({making:makingSwitch.checked});
   // Footer: Delete (asks right here first; never the last space), and Done or Create space.
   const foot=el('div','space-editor-foot');
   function footer(){foot.classList.remove('confirm');const parts=[];
@@ -175,14 +221,15 @@
    const buttons=el('div','space-confirm-buttons');buttons.append(cancel,yes);foot.replaceChildren(text,buttons);yes.focus();fit();}
   let busy=false;
   async function done(){if(draft.id){flushName();flushColor();act('close-tool');return;}
-   if(busy)return;busy=true;try{const r=await act('space-add',{name:name.value,icon:draft.icon,color:draft.color});if(r&&!r.error){view='list';act('close-tool');}}finally{busy=false;}}
+   if(busy)return;busy=true;try{const r=await act('space-add',{name:name.value,icon:draft.icon,color:draft.color,profile:draft.profile||'',making:!!draft.making});if(r&&!r.error){view='list';act('close-tool');}}finally{busy=false;}}
   // Back (or Esc) returns to the list, keeping what was changed; a new space is only made by Create space.
-  function leave(){flushName();flushColor();renderList();}
+  function leave(){flushName();flushColor();renderList();slide(-1);}
+  slide(1);
   pane.onkeydown=event=>{if(view!=='edit'||event.key!=='Escape')return;event.preventDefault();event.stopPropagation();if(foot.classList.contains('confirm'))foot.querySelector('.space-cancel').click();else leave();};
   const section=(title,...children)=>{const s=el('div','space-section');s.append(el('h3',null,title),...children);return s;};
-  pane.replaceChildren(back,hero,section(t('Icon'),icons),section(t('Color'),swatches,hexBox),foot);
+  pane.replaceChildren(bar,hero,section(t('Icon'),icons),section(t('Color'),swatches,hexBox),section(t('Profile'),profileBox,profileNote,profileTools),section(t('Focus'),making),foot);
   pane.style.setProperty('--on-accent',ink(getComputedStyle(document.documentElement).getPropertyValue('--accent')));
-  footer();markIcon();markColor();fit();requestAnimationFrame(()=>{name.focus();if(existing)name.select();});
+  footer();markIcon();markColor();renderProfiles();fit();requestAnimationFrame(()=>{name.focus();if(existing)name.select();});
   editorFlush=()=>{flushName();flushColor();};}
  let editorFlush=null;
  // The name a new space gets when the field is left empty (spaces.cjs nextName).

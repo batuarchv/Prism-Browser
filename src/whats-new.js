@@ -18,6 +18,6 @@
  addEventListener('keydown',e=>{if(e.key==='Escape')window.close();});
  // The sequence: logo first, then text. Reduce Motion shows everything at once.
  const reduced=data.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(!reduced&&globalThis.PrismGlass?.upgrade(mark,{intro:true,spin:.18,place:'whats-new'})){root.classList.add('sequence');setTimeout(()=>root.classList.add('revealed'),900);}
+ if(!reduced&&globalThis.PrismLive?.attach(mark,{frame:'large',light:true,drag:true,intro:true})){root.classList.add('sequence');setTimeout(()=>root.classList.add('revealed'),900);}
  else root.classList.add('revealed');
 })();

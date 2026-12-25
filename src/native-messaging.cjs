@@ -6,7 +6,9 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawn}=require('node:child_process'),{randomUUID}=require('node:crypto');
 const MAX=1024*1024;
 function searchPaths(application,{home=os.homedir(),userData}={}){const file=application+'.json',lib=path.join(home,'Library','Application Support');
- return [path.join('/Library/Google/Chrome/NativeMessagingHosts',file),...['Google/Chrome','Chromium','Microsoft Edge','BraveSoftware/Brave-Browser','Arc/User Data'].map(dir=>path.join(lib,dir,'NativeMessagingHosts',file)),...(userData?[path.join(userData,'NativeMessagingHosts',file)]:[])];}
+ // Prism's own folder comes first (0.1 Beta): Settings → Passwords puts a 1Password or Bitwarden host there that allows the
+ // extension installed in Prism, which then wins over another browser's copy.
+ return [...(userData?[path.join(userData,'NativeMessagingHosts',file)]:[]),path.join('/Library/Google/Chrome/NativeMessagingHosts',file),...['Google/Chrome','Chromium','Microsoft Edge','BraveSoftware/Brave-Browser','Arc/User Data'].map(dir=>path.join(lib,dir,'NativeMessagingHosts',file))];}
 async function findHost(application,options){if(!/^[a-z0-9_]+(\.[a-z0-9_]+)*$/i.test(String(application||'')))return null;
  for(const file of searchPaths(application,options))try{const config=JSON.parse(await fs.promises.readFile(file,'utf8'));if(config&&typeof config.path==='string'&&path.isAbsolute(config.path)&&Array.isArray(config.allowed_origins))return config;}catch{}return null;}
 // Splits a stream of length-prefixed frames into messages.

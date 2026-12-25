@@ -1,0 +1,28 @@
+<!doctype html>
+<html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'">
+<title>Colors &amp; Fonts</title><link rel="stylesheet" href="surface.css"><link rel="stylesheet" href="design-panel.css"></head>
+<body class="design">
+<header class="dp-bar">
+ <div class="dp-seg" role="tablist"><button id="dp-tab-colors" role="tab" data-tab="colors" data-i18n="Colors">Colors</button><button id="dp-tab-fonts" role="tab" data-tab="fonts" data-i18n="Fonts">Fonts</button></div>
+ <span class="dp-spacer"></span>
+ <button id="dp-close" class="glass-icon" aria-label="Close" title="Close (Esc)"></button>
+</header>
+<main id="dp-colors" class="dp-page">
+ <div class="dp-tools"><button id="dp-pick" class="glass-pill"><span class="dp-i" data-icon="drop"></span><span data-i18n="Pick Color">Pick Color</span><kbd id="dp-pick-key"></kbd></button><button id="dp-page" class="glass-pill"><span class="dp-i" data-icon="palette"></span><span data-i18n="From Page">From Page</span></button></div>
+ <section id="dp-current" hidden>
+  <div id="dp-swatch"><span id="dp-swatch-hex"></span><button id="dp-current-board" class="dp-mini" title="Add to Board" aria-label="Add to Board" hidden></button></div>
+  <div id="dp-formats"></div>
+ </section>
+ <section id="dp-palette" hidden><h3><span id="dp-palette-title" data-i18n="Palette">Palette</span><span class="dp-actions"><button id="dp-palette-save" data-i18n="Keep">Keep</button><button id="dp-palette-css">CSS</button><button id="dp-palette-ase">.ase</button><button id="dp-palette-board" data-i18n="Board" hidden>Board</button></span></h3><div id="dp-palette-row" class="dp-strip"></div><p id="dp-palette-source" class="dp-source"></p></section>
+ <section id="dp-styles" hidden><h3 data-i18n="From the page’s CSS">From the page’s CSS</h3><div id="dp-styles-row" class="dp-dots"></div></section>
+ <section id="dp-kept"><h3><span data-i18n="Kept colors">Kept colors</span><span class="dp-actions"><button id="dp-kept-ase">.ase</button></span></h3><div id="dp-kept-row" class="dp-dots"></div><p id="dp-kept-empty" class="dp-empty" data-i18n="Colors you pick are kept here.">Colors you pick are kept here.</p>
+  <div id="dp-palettes"></div></section>
+</main>
+<main id="dp-fonts" class="dp-page" hidden>
+ <div class="dp-tools"><button id="dp-inspect" class="glass-pill"><span class="dp-i" data-icon="type"></span><span data-i18n="Inspect Fonts">Inspect Fonts</span><kbd id="dp-inspect-key"></kbd></button></div>
+ <div id="dp-font-list"></div>
+ <p id="dp-fonts-empty" class="dp-empty" data-i18n="Hover text with Inspect Fonts and click to keep a font here. Its CSS is copied too.">Hover text with Inspect Fonts and click to keep a font here. Its CSS is copied too.</p>
+</main>
+<div id="dp-toast" role="status"></div>
+<script src="platform.js"></script><script src="locales.js"></script><script src="design-locales.js"></script><script src="icons.js"></script><script src="surface-ui.js"></script><script src="design-panel.js"></script>
+</body></html>

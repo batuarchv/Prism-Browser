@@ -65,7 +65,7 @@
   const order=[],byPane=new Map();for(const m of matches){if(!byPane.has(m.pane)){byPane.set(m.pane,[]);order.push(m.pane);}byPane.get(m.pane).push(m);}
   for(const pane of order){navButton(pane)?.classList.add('search-hit');const group=document.createElement('section');group.className='settings-search-group';
    const head=document.createElement('h3');const button=navButton(pane),tile=document.createElement('span');tile.className='pane-hero-tile small';if(button){tile.style.setProperty('--tile',getComputedStyle(button).getPropertyValue('--tile')||'#8e8e93');const g=button.querySelector('svg');if(g)tile.append(g.cloneNode(true));}
-   head.append(tile,document.createTextNode(byPane.get(pane)[0].paneName));group.append(head);const card=document.createElement('div');card.className='settings-search-card';
+   head.append(tile,document.createTextNode(window.prismPrefsPath?.(pane,byPane.get(pane)[0].paneName)||byPane.get(pane)[0].paneName));group.append(head);const card=document.createElement('div');card.className='settings-search-card';
    const seen=new Set();for(const match of byPane.get(pane)){const key=match.title+'\n'+match.detail;if(seen.has(key))continue;seen.add(key);
     const row=document.createElement('button');row.type='button';row.className='settings-search-result';const text=document.createElement('span');const title=document.createElement('strong');const words=match.title.split(' ');mark(title,words.length>14?words.slice(0,14).join(' ')+'…':match.title,tokens);text.append(title);
     if(match.detail&&match.detail!==match.title){const small=document.createElement('small');mark(small,match.detail.length>140?match.detail.slice(0,140)+'…':match.detail,tokens);text.append(small);}

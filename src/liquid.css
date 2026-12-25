@@ -1,0 +1,95 @@
+/* Prism 0.67 "Sıvı" (liquid.js): selection lens, space header, page light, spectral rim. Browser window only. */
+
+/* Selection lens: one glass highlight that carries the selection; the selected row itself goes clear while it is on. */
+#sidebar .sidebar-scroll{position:relative}
+.selection-lens{position:absolute;left:0;top:0;z-index:0;pointer-events:none;border-radius:var(--tab-radius,10px);opacity:0;transform-origin:50% 50%;
+ background:color-mix(in srgb,var(--ink) 9%,transparent);box-shadow:inset 0 .5px 0 rgb(255 255 255/.55),inset 0 0 0 .5px color-mix(in srgb,var(--ink) 8%,transparent);
+ transition:opacity 120ms ease-out;will-change:transform}
+:root[data-theme=dark] .selection-lens{background:color-mix(in srgb,var(--ink) 13%,transparent);box-shadow:inset 0 .5px 0 rgb(255 255 255/.12),inset 0 0 0 .5px rgb(255 255 255/.06)}
+.selection-lens.on{opacity:1}
+:root[data-lens] #sidebar .sidebar-scroll .tab.selected{background:transparent!important;box-shadow:none!important;border-color:transparent!important}
+#sidebar .sidebar-scroll .tab{position:relative;z-index:1}
+:root[data-contrast=high] .selection-lens{display:none}
+:root[data-contrast=high][data-lens] #sidebar .sidebar-scroll .tab.selected{background:var(--selected)!important}
+
+/* Space header (0.68): the names share one box beside the logo, lit from its left end in the current space's colour. */
+.space-switcher{position:relative;gap:8px;margin-bottom:6px}
+.space-box{position:relative;flex:1;min-width:0}
+.space-names{position:relative;height:30px;overflow:hidden;border-radius:10px;-webkit-app-region:no-drag;--l:0px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--l),#000 calc(100% - 40px),transparent calc(100% - 4px));mask-image:linear-gradient(90deg,transparent,#000 var(--l),#000 calc(100% - 40px),transparent calc(100% - 4px))}
+.space-names.sliding{--l:18px}
+.space-names .space-row{position:relative;display:flex;align-items:center;gap:4px;width:max-content;max-width:none}
+.space-ghost{position:absolute;left:0;top:0;pointer-events:none}
+.space-names .space-row .space-button{flex:none;max-width:170px;margin-left:0;padding:0 8px 0 10px;gap:6px;border-radius:10px;background:none}
+.space-names .space-row .space-button:hover .space-chevron{color:var(--ink);opacity:1}
+.space-names .space-row .space-name{font-size:calc(14rem/13);font-weight:650;letter-spacing:-.012em}
+.space-peek{flex:none;display:flex;align-items:center;gap:5px;height:30px;padding:0 6px;border:0;border-radius:9px;background:none;color:var(--muted);font:inherit;font-weight:500;white-space:nowrap;opacity:.7;cursor:default;transition:opacity 140ms ease-out,color 140ms ease-out}
+.space-peek svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;flex:none}
+.space-peek:hover{opacity:1;color:var(--ink)}
+.space-before{position:absolute;right:calc(100% + 4px);top:0}
+.space-frame{position:absolute;inset:0;pointer-events:none}
+.space-frame i{position:absolute;inset:0;display:block;border-radius:10px}
+.space-frame .frame-base{border:1px solid color-mix(in srgb,var(--ink) 11%,transparent);background:color-mix(in srgb,var(--ink) 4%,transparent)}
+/* The lit edge: a 1.6 px ring cut out of the lamp; nine-slice, so it fits any width. */
+.frame-ring{overflow:hidden;-webkit-mask-box-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Crect x='.8' y='.8' width='28.4' height='28.4' rx='9.2' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 13 / 13px stretch}
+.frame-halo{filter:blur(6px);opacity:.6}:root[data-theme=dark] .frame-halo{opacity:.95}
+.frame-halo .frame-ring{-webkit-mask-box-image-source:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Crect x='2' y='2' width='26' height='26' rx='8' fill='none' stroke='%23000' stroke-width='4'/%3E%3C/svg%3E")}
+.frame-fill{overflow:hidden;opacity:.16}:root[data-theme=dark] .frame-fill{opacity:.2}
+/* A lamp: almost twice as wide as the box and centred on its left end, so its colour runs out just before the right end. */
+.space-frame b{position:absolute;left:-94%;width:188%;top:-60px;bottom:-60px;background:radial-gradient(closest-side,color-mix(in oklab,var(--c) var(--pure),#fff) 0,var(--c) 26%,oklch(from var(--c) l c calc(h + 30)/.75) 56%,oklch(from var(--c) l c calc(h + 42)/0) 100%)}
+:root{--pure:94%}:root[data-theme=dark]{--pure:58%}
+
+/* Live logo (prism-live.js): the glass canvas fades in over the still image and out again when it rests. */
+.prism-live{transition:opacity 180ms ease-out}
+img[data-live=moving]{opacity:0!important;transition:opacity 60ms linear 120ms!important}
+.prism-spin{cursor:grab}.prism-spin:active{cursor:grabbing}
+
+/* Page light: the open site's theme colour, faintly, over the sidebar glass. */
+#sidebar{isolation:isolate}
+#sidebar::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--page-light,transparent);opacity:0;transition:opacity 280ms ease-out,background-color 280ms ease-out}
+:root[data-page-light] #sidebar::before{opacity:calc(var(--page-light-level,.6)*.14)}
+:root[data-theme=dark][data-page-light] #sidebar::before{opacity:calc(var(--page-light-level,.6)*.2)}
+:root[data-contrast=high] #sidebar::before,:root[data-material=solid] #sidebar::before{display:none}
+
+/* Spectral rim: one sweep of light round the edge, then gone. */
+@property --rim-turn{syntax:'<angle>';inherits:false;initial-value:0deg}
+.rim-sweep{position:relative}
+.rim-sweep::after{content:'';position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;pointer-events:none;
+ background:conic-gradient(from var(--rim-turn),transparent 0deg,#ff8fb1 24deg,#ffc46b 48deg,#7fe0b0 72deg,#6cb8ff 96deg,#9b8cff 120deg,transparent 150deg,transparent 360deg);
+ -webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+ animation:rimSweep 760ms var(--e-snap,ease-out) forwards}
+@keyframes rimSweep{0%{--rim-turn:-40deg;opacity:0}15%{opacity:1}80%{opacity:.9}100%{--rim-turn:320deg;opacity:0}}
+:root[data-motion=reduced] .rim-sweep::after{display:none}
+@media (prefers-reduced-motion:reduce){.rim-sweep::after{display:none}}
+
+/* 0.67 logo: the 3D glass pyramid is pale by nature, so the small copies get a hairline of shadow to hold their edge. */
+.space-logo,.settings-logo,.identity-logo{filter:drop-shadow(0 .5px .6px rgb(0 0 0/.28)) drop-shadow(0 0 .5px rgb(0 0 0/.18))}
+/* The start page logo is the wide render (pyramid + beam across the middle of a square canvas): a wide box that crops
+   the empty bands above and below. */
+.welcome-logo{display:block;width:156px;height:84px;object-fit:cover;margin:0 auto 4px}
+/* The start page wordmark (0.69.4): .identity-wordmark from the profile card, at start page size. The dot drops in when
+   the page shows and hops when pointed at. Transform and opacity only, nothing runs at rest. */
+.start-wordmark{width:max-content;margin:0 auto 26px;padding:0 6px;font-size:52px;line-height:1.1;font-weight:650;letter-spacing:-.047em;color:var(--ink);cursor:default;user-select:none;-webkit-user-select:none}
+/* Two boxes, so the hop ending does not play the drop again. */
+.start-wordmark-dot,.start-wordmark-dot>span{display:inline-block;color:var(--accent)}
+:root[data-start] .start-wordmark{animation:start-word 260ms var(--ease-out) both}
+:root[data-start] .start-wordmark-dot{animation:start-dot 460ms 60ms both}
+.start-wordmark:hover .start-wordmark-dot>span{animation:start-hop 420ms both}
+@keyframes start-word{from{opacity:0;transform:translateY(6px)}}
+@keyframes start-dot{0%{opacity:0;transform:translateY(-.55em);animation-timing-function:cubic-bezier(.5,0,.9,.6)}45%{opacity:1;transform:none;animation-timing-function:cubic-bezier(.2,.6,.4,1)}68%{transform:translateY(-.1em);animation-timing-function:cubic-bezier(.6,0,.8,.5)}100%{transform:none}}
+@keyframes start-hop{0%{transform:none;animation-timing-function:cubic-bezier(.2,.6,.4,1)}38%{transform:translateY(-.24em);animation-timing-function:cubic-bezier(.6,0,.8,.5)}72%{transform:none;animation-timing-function:cubic-bezier(.2,.6,.4,1)}86%{transform:translateY(-.05em);animation-timing-function:cubic-bezier(.6,0,.8,.5)}100%{transform:none}}
+:root[data-motion=reduced] :is(.start-wordmark,.start-wordmark *){animation:none!important}
+@media (prefers-reduced-motion:reduce){.start-wordmark,.start-wordmark *{animation:none!important}}
+
+/* Swiping between spaces (0.69, space-swipe.js): the tabs of this space and its neighbours side by side, moved as one
+   layer. The real list waits hidden underneath and is shown again when they come to rest. */
+.space-pager{position:absolute;left:0;right:0;z-index:2;overflow:hidden;pointer-events:none;contain:strict}
+.space-pages{position:absolute;inset:0;will-change:transform}
+.space-page{position:absolute}
+.space-page>:first-child{margin-top:0}
+.space-page .tab{position:relative;contain:layout style}
+.sidebar-scroll.paging #tabs,.sidebar-scroll.paging #tabs~*{visibility:hidden}
+.sidebar-scroll.paging:has(#tabs .tab.selected)>.selection-lens{visibility:hidden}
+:root #sidebar .space-page .tab.selected{border-color:transparent!important;background:color-mix(in srgb,var(--ink) 9%,transparent)!important;box-shadow:inset 0 .5px 0 rgb(255 255 255/.55),inset 0 0 0 .5px color-mix(in srgb,var(--ink) 8%,transparent)!important}
+:root[data-theme=dark] #sidebar .space-page .tab.selected{background:color-mix(in srgb,var(--ink) 13%,transparent)!important;box-shadow:inset 0 .5px 0 rgb(255 255 255/.12),inset 0 0 0 .5px rgb(255 255 255/.06)!important}
+.space-page.is-private{display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:38px;color:var(--muted);font-weight:500}
+.space-page.is-private svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6}

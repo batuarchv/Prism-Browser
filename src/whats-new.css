@@ -36,3 +36,5 @@ h1{font-size:22px;font-weight:700;letter-spacing:-.01em;margin:4px 0 2px}
 /* Windows and Linux (Windows build, platform.js): no glass behind the window, so the surface is solid. */
 html:not([data-platform=mac]),html:not([data-platform=mac]) body{background:#f6f6f7}
 @media (prefers-color-scheme:dark){html:not([data-platform=mac]),html:not([data-platform=mac]) body{background:#1f1f1f}}
+/* 0.68 live logo (prism-live.js) */
+.prism-live{transition:opacity 180ms ease-out}img[data-live=moving]{opacity:0;transition:opacity 60ms linear 120ms}.prism-spin{cursor:grab}.prism-spin:active{cursor:grabbing}

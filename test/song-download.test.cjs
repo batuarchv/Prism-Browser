@@ -100,11 +100,43 @@ test('sets up yt-dlp once, checks its checksum and reuses it',async()=>{
  assert.equal(s.createTools({dir,fetch,platform:'darwin',env:{PRISM_FFMPEG:'/x/ffmpeg'}}).systemFfmpeg(),'/x/ffmpeg');
 });
 
-test('Prism side: one row per save, the player bar on SoundCloud, failures shown',async()=>{
+test('Prism side: one row per save, the player bar on SoundCloud, failures shown',async t=>{
  const rows=[],notes=[];const track=o=>{const row={...o,updates:[]};rows.push(row);return {update:p=>row.updates.push(p),done:(state,p)=>Object.assign(row,p,{state})};};
+ // 0.1 Beta: ffmpeg comes from a pinned release (src/ffmpeg-pin.json, written at release time); a fixture pin lets setup reach the network here.
+ const pin=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'ffpin-')),'pin.json');fs.writeFileSync(pin,JSON.stringify({tag:'b0',sha256:{[`ffmpeg-${process.platform}-${process.arch}`]:'0'.repeat(64)}}));const oldPin=process.env.PRISM_FFMPEG_PIN;process.env.PRISM_FFMPEG_PIN=pin;
+ t.after(()=>{if(oldPin===undefined)delete process.env.PRISM_FFMPEG_PIN;else process.env.PRISM_FFMPEG_PIN=oldPin;});
  const d=s.createSongDownloader({dir:os.tmpdir(),fetch:async()=>{throw Error('offline');},folder:()=>os.tmpdir(),track,notify:m=>notes.push(m)});
  assert.equal(await d.start({url:'https://example.com/'}),null);assert.match(notes.pop(),/no song/);
  assert.equal(await d.start({url:'https://soundcloud.com/discover',playing:async()=>''}),null);assert.match(notes.pop(),/Play a track/);
  assert.equal(await d.start({url:'https://soundcloud.com/discover',title:'Stream Artist - Song | Listen online for free on SoundCloud',playing:async()=>'https://soundcloud.com/artist/song'}),null);
  assert.equal(rows[0].url,'https://soundcloud.com/artist/song');assert.equal(rows[0].name,'Artist - Song.mp3');assert.equal(rows[0].state,'interrupted');assert.match(notes.pop(),/Couldn’t save the song: offline/);
+});
+
+test('saves the page’s video as an MP4 in the best quality (0.65)',{skip:!hasFfmpeg&&'ffmpeg with LAME is not installed'},async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'song-test-')),{script}=fakeYtdlp(dir,{ext:'mp4'});
+ const result=await s.saveSong({url:'https://x.com/user/status/1',site:'web',folder:path.join(dir,'Downloads'),tools:{ytdlp:async()=>script,ffmpeg:async()=>'ffmpeg'},tmpRoot:dir,kind:'video'});
+ assert.equal(result.name,'Tester - Tone Song (Official Audio).mp4','the whole title, not the music tags');
+ const args=JSON.parse(fs.readFileSync(path.join(dir,'args.json'),'utf8'));
+ assert.deepEqual(args.slice(args.indexOf('-f'),args.indexOf('-f')+2),['-f','bv*+ba/b']);assert.ok(args.includes('--merge-output-format'));assert.ok(!args.includes('bestaudio/best'));
+ assert.equal(s.directVideo('https://cdn.example/v/clip.mp4?sig=1'),'https://cdn.example/v/clip.mp4?sig=1');
+ assert.equal(s.directVideo('https://cdn.example/v/master.m3u8'),null);assert.equal(s.directVideo('blob:https://x.com/abc'),null);
+});
+
+test('Prism side: video from any site, its own row and its own messages (0.65)',async()=>{
+ const rows=[],notes=[];const track=o=>{const row={...o};rows.push(row);return {update:()=>{},done:(state,p)=>Object.assign(row,p,{state})};};
+ const d=s.createSongDownloader({dir:os.tmpdir(),fetch:async()=>{throw Error('offline');},folder:()=>os.tmpdir(),track,notify:m=>notes.push(m)});
+ assert.equal(await d.start({url:'about:blank'},{kind:'video',any:true}),null);assert.match(notes.pop(),/no video/);
+ await d.start({url:'https://vimeo.com/123',title:'Clip'},{kind:'video',any:true});
+ assert.equal(rows[0].url,'https://vimeo.com/123');assert.equal(rows[0].name,'Clip.mp4');assert.equal(rows[0].mime,'video/mp4');assert.match(notes.pop(),/Couldn’t save the video/);
+});
+
+test('a plain <audio> file on any page is saved with the page’s title, artist and cover (0.65.1)',{skip:!hasFfmpeg&&'ffmpeg with LAME is not installed'},async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'song-test-')),{cover}=fakeYtdlp(dir,{ext:'mp3'}),tone=fs.readFileSync(path.join(dir,'tone.mp3')),pic=fs.readFileSync(cover);
+ const seen=[];const fetch=async url=>{seen.push(url);const b=url.includes('art')?pic:tone;return {ok:true,headers:new Map([['content-type',url.includes('art')?'image/jpeg':'audio/mpeg'],['content-length',String(b.length)]]),body:(async function*(){yield b;})(),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)};};
+ const result=await s.saveSong({url:'https://sb.untitled.stream/x.mp3?token=1',site:'direct',folder:path.join(dir,'Downloads'),tools:{ytdlp:async()=>{throw Error('yt-dlp is not needed');},ffmpeg:async()=>'ffmpeg'},fetch,tmpRoot:dir,
+  direct:{url:'https://sb.untitled.stream/x.mp3?token=1',title:'TINYDESKVNECK',artist:'underlyingsymptoms',cover:'https://sb.untitled.stream/art.jpg',page:'https://untitled.stream/library/track/1'}});
+ assert.equal(result.name,'underlyingsymptoms - TINYDESKVNECK.mp3');
+ const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',result.path]).toString());
+ assert.equal(probe.format.tags.title,'TINYDESKVNECK');assert.equal(probe.format.tags.artist,'underlyingsymptoms');assert.ok(probe.streams.some(x=>x.codec_type==='video'),'cover attached');
+ assert.deepEqual(seen,['https://sb.untitled.stream/x.mp3?token=1','https://sb.untitled.stream/art.jpg']);
 });

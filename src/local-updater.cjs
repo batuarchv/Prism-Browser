@@ -20,7 +20,7 @@ function createLocalUpdater({app,config,onChange=()=>{},fetch,platform=process.p
  const failure=path.join(app.getPath('userData'),'local-update-failed-version'),transaction=path.join(app.getPath('userData'),'local-update-transaction.json');
  // GitHub downloads wait here, with their signed manifest, until the next launch or "Restart and install".
  const downloads=path.join(app.getPath('userData'),'updates'),pending=path.join(downloads,'pending.json');
- function snapshot(){return {status,configured:enabled,channel:'beta',source:github?'github':'local',repository:github?.repository||null,currentVersion:app.getVersion(),version};}
+ function snapshot(){return {status,configured:enabled,channel:'beta',source:github?'github':'local',repository:github?.repository||null,currentVersion:app.getVersion(),version,displayVersion:typeof latest?.displayVersion==='string'?latest.displayVersion.slice(0,40):version};}
  async function readManifest(file){if((await fs.promises.stat(file)).size>8192)throw Error('Oversized update manifest.');return JSON.parse(await fs.promises.readFile(file,'utf8'));}
  async function downloaded(){if(!fs.existsSync(pending))return null;try{const m=verifyManifest(await readManifest(pending),config.publicKey,app.getVersion()),archive=m&&path.join(downloads,m.file);if(m&&fs.existsSync(archive)&&(await fs.promises.stat(archive)).size===m.size)return {...m,archive};}catch{}await disk.promises.rm(downloads,{recursive:true,force:true}).catch(()=>{});return null;}
  function change(s){status=s;onChange();}
@@ -61,7 +61,9 @@ function createLocalUpdater({app,config,onChange=()=>{},fetch,platform=process.p
  let watcher=null,debounce=null,lastFeedCheck=0;
  function feedCheck(){if(!enabled||!localFeed||busy||status==='ready'||status==='downloading')return;lastFeedCheck=Date.now();check({network:false}).catch(()=>{});}
  // Polls the manifest's modification time (a cheap stat every 2 s); folder events can be coalesced or dropped on macOS.
- function watchFeed(){if(!enabled||!localFeed||watcher)return;const file=path.join(localFeed,'latest.json');fs.watchFile(file,{interval:2000,persistent:false},(now,before)=>{if(now.mtimeMs!==before.mtimeMs){clearTimeout(debounce);debounce=setTimeout(feedCheck,500);debounce.unref?.();}});watcher={close:()=>fs.unwatchFile(file)};}
+ function watchFeed(){if(!enabled||!localFeed||watcher)return;const file=path.join(localFeed,'latest.json');fs.watchFile(file,{interval:2000,persistent:false},(now,before)=>{if(now.mtimeMs!==before.mtimeMs){clearTimeout(debounce);debounce=setTimeout(feedCheck,500);debounce.unref?.();}});watcher={close:()=>fs.unwatchFile(file)};
+  // fs.watchFile takes its first stat asynchronously, so a feed written in that moment is the baseline and never looks changed. One check after the first poll catches it.
+  clearTimeout(debounce);debounce=setTimeout(feedCheck,2500);debounce.unref?.();}
  function resumed(){if(Date.now()-lastFeedCheck>60000)feedCheck();}
  function schedule(automatic){clearTimeout(timer);timer=null;if(!enabled||!github||!automatic)return;const run=()=>{check().catch(()=>{}).finally(()=>{timer=setTimeout(run,6*3600000);timer.unref?.();});};timer=setTimeout(run,20000);timer.unref?.();}
  async function healthy(){try{const t=JSON.parse(await fs.promises.readFile(transaction,'utf8')),bundle=path.resolve(app.getPath('exe'),'../../..');if(t.version!==app.getVersion()||t.bundle!==bundle||path.dirname(t.root)!==path.dirname(bundle)||!path.basename(t.root).startsWith('.prism-update-'))return;await disk.promises.rm(t.root,{recursive:true,force:true});await fs.promises.unlink(transaction);await fs.promises.rm(failure,{force:true});await disk.promises.rm(downloads,{recursive:true,force:true});}catch{}}

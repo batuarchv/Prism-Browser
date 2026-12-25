@@ -84,5 +84,24 @@ static napi_value ForceClick(napi_env env,napi_callback_info info){
     if(forceCallback)napi_call_threadsafe_function(forceCallback,nullptr,napi_tsfn_nonblocking);return nil;}];
   return nullptr;}
 static napi_value ArmForceClick(napi_env env,napi_callback_info info){size_t argc=1;napi_value argv[1];napi_get_cb_info(env,info,&argc,argv,nullptr,nullptr);bool on=false;if(argc>0)napi_get_value_bool(env,argv[0],&on);forceArmed=on;return nullptr;}
-static napi_value Init(napi_env env,napi_value exports){napi_value fn;napi_create_function(env,"configure",NAPI_AUTO_LENGTH,Configure,nullptr,&fn);napi_set_named_property(env,exports,"configure",fn);napi_value popover;napi_create_function(env,"popover",NAPI_AUTO_LENGTH,Popover,nullptr,&popover);napi_set_named_property(env,exports,"popover",popover);napi_value force;napi_create_function(env,"forceClick",NAPI_AUTO_LENGTH,ForceClick,nullptr,&force);napi_set_named_property(env,exports,"forceClick",force);napi_value arm;napi_create_function(env,"armForceClick",NAPI_AUTO_LENGTH,ArmForceClick,nullptr,&arm);napi_set_named_property(env,exports,"armForceClick",arm);return exports;}
+// Trackpad phases (0.69): wheel events in the page carry no finger phase, so the sidebar's space swipe had to guess when
+// the fingers lifted. AppKit knows; only the four turning points of a scroll are reported (1 fingers down, 2 lifted,
+// 3 cancelled, 4 momentum starts, 5 momentum ends), never the scroll itself, and the event is passed on untouched.
+static id phaseMonitor=nil;static napi_threadsafe_function phaseCallback=nullptr;static __weak NSWindow* phaseWindow=nil;
+static void CallPhase(napi_env env,napi_value js,void*,void* data){if(!env||!js)return;napi_value undefined,code;napi_get_undefined(env,&undefined);napi_create_int32(env,(int32_t)reinterpret_cast<intptr_t>(data),&code);napi_call_function(env,undefined,js,1,&code,nullptr);}
+static napi_value ScrollPhase(napi_env env,napi_callback_info info){
+  size_t argc=2;napi_value argv[2];napi_get_cb_info(env,info,&argc,argv,nullptr,nullptr);
+  void* bytes=nullptr;size_t length=0;bool isBuffer=false;if(argc<2||napi_is_buffer(env,argv[0],&isBuffer)!=napi_ok||!isBuffer||napi_get_buffer_info(env,argv[0],&bytes,&length)!=napi_ok||length<sizeof(void*)){napi_throw_type_error(env,nullptr,"Expected a native window handle and a callback");return nullptr;}
+  NSView* root=(__bridge NSView*)(*reinterpret_cast<void**>(bytes));phaseWindow=root.window;
+  if(phaseCallback){napi_release_threadsafe_function(phaseCallback,napi_tsfn_abort);phaseCallback=nullptr;}
+  napi_value name;napi_create_string_utf8(env,"prism-scroll-phase",NAPI_AUTO_LENGTH,&name);
+  napi_create_threadsafe_function(env,argv[1],nullptr,name,0,1,nullptr,nullptr,nullptr,CallPhase,&phaseCallback);napi_unref_threadsafe_function(env,phaseCallback);
+  if(!phaseMonitor)phaseMonitor=[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskScrollWheel handler:^NSEvent*(NSEvent* event){
+    if(event.window!=phaseWindow||!phaseCallback)return event;
+    const NSEventPhase phase=event.phase,momentum=event.momentumPhase;intptr_t code=0;
+    if(phase&NSEventPhaseBegan)code=1;else if(phase&NSEventPhaseEnded)code=2;else if(phase&NSEventPhaseCancelled)code=3;
+    else if(momentum&NSEventPhaseBegan)code=4;else if(momentum&(NSEventPhaseEnded|NSEventPhaseCancelled))code=5;
+    if(code)napi_call_threadsafe_function(phaseCallback,reinterpret_cast<void*>(code),napi_tsfn_nonblocking);return event;}];
+  return nullptr;}
+static napi_value Init(napi_env env,napi_value exports){napi_value fn;napi_create_function(env,"configure",NAPI_AUTO_LENGTH,Configure,nullptr,&fn);napi_set_named_property(env,exports,"configure",fn);napi_value popover;napi_create_function(env,"popover",NAPI_AUTO_LENGTH,Popover,nullptr,&popover);napi_set_named_property(env,exports,"popover",popover);napi_value force;napi_create_function(env,"forceClick",NAPI_AUTO_LENGTH,ForceClick,nullptr,&force);napi_set_named_property(env,exports,"forceClick",force);napi_value arm;napi_create_function(env,"armForceClick",NAPI_AUTO_LENGTH,ArmForceClick,nullptr,&arm);napi_set_named_property(env,exports,"armForceClick",arm);napi_value phase;napi_create_function(env,"scrollPhase",NAPI_AUTO_LENGTH,ScrollPhase,nullptr,&phase);napi_set_named_property(env,exports,"scrollPhase",phase);return exports;}
 NAPI_MODULE(NODE_GYP_MODULE_NAME,Init)

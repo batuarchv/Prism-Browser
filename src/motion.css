@@ -1,0 +1,35 @@
+/* Prism 0.66 "Işık": motion tokens. Springs as CSS linear() curves (sampled from damped springs, 1 ms steps), so a
+   transition starts at full speed and settles with a hint of overshoot instead of easing in. All of them reach 90 %
+   in 116-155 ms; the rest of the curve is the settle, which nothing waits on. Closing is a short ease-in.
+   Loaded after style.css and design.css; scripts read the same tokens (window.prismMotion in ui-motion.js). */
+:root{
+ --e-snap:linear(0,0.031,0.095,0.189,0.295,0.403,0.497,0.593,0.679,0.746,0.809,0.862,0.9,0.934,0.96,0.98,0.993,1.003,1.009,1.013,1.015,1.015,1.015,1.014,1.013,1.011,1.009,1.008,1.006,1.005,1.004,1.003,1.002,1.002,1.001,1.001,1,1,1,1,1);--t-snap:388ms;
+ --e-lens:linear(0,0.026,0.087,0.173,0.27,0.382,0.483,0.579,0.666,0.743,0.81,0.866,0.912,0.949,0.978,1.001,1.016,1.026,1.032,1.035,1.035,1.034,1.032,1.028,1.025,1.021,1.017,1.014,1.011,1.009,1.006,1.004,1.003,1.002,1.001,1,0.999,0.999,0.999,0.999,1);--t-lens:444ms;
+ --e-flip:linear(0,0.03,0.093,0.184,0.286,0.38,0.48,0.564,0.648,0.72,0.777,0.83,0.873,0.905,0.933,0.954,0.971,0.983,0.992,0.998,1.003,1.005,1.007,1.007,1.008,1.007,1.007,1.006,1.005,1.004,1.004,1.003,1.003,1.002,1.002,1.001,1.001,1.001,1,1,1);--t-flip:425ms;
+ --e-morph:linear(0,0.025,0.091,0.175,0.277,0.374,0.477,0.565,0.646,0.723,0.784,0.84,0.883,0.92,0.947,0.968,0.985,0.997,1.006,1.011,1.014,1.016,1.016,1.015,1.014,1.013,1.011,1.01,1.008,1.007,1.005,1.004,1.003,1.002,1.002,1.001,1.001,1,1,1,1);--t-morph:497ms;
+ --e-close:cubic-bezier(.45,0,.85,.5);--t-close:130ms;
+ /* The older names every rule already uses now follow the springs. */
+ --ease-out:var(--e-snap);--ease-spring:var(--e-lens);--motion-fast:110ms;--motion:160ms;--motion-slow:220ms;
+ /* Shadows: three steps instead of a different shadow per element. */
+ --shadow-1:0 1px 2px rgb(0 0 0/.08),0 0 0 .5px rgb(0 0 0/.06);
+ --shadow-2:0 6px 18px rgb(0 0 0/.10),0 1px 3px rgb(0 0 0/.08),0 0 0 .5px rgb(0 0 0/.07);
+ --shadow-3:0 18px 48px rgb(0 0 0/.16),0 4px 12px rgb(0 0 0/.08),0 0 0 .5px rgb(0 0 0/.08);
+}
+:root[data-theme=dark]{
+ --shadow-1:0 1px 2px rgb(0 0 0/.3),0 0 0 .5px rgb(255 255 255/.06);
+ --shadow-2:0 6px 18px rgb(0 0 0/.34),0 1px 3px rgb(0 0 0/.24),0 0 0 .5px rgb(255 255 255/.07);
+ --shadow-3:0 18px 48px rgb(0 0 0/.44),0 4px 12px rgb(0 0 0/.24),0 0 0 .5px rgb(255 255 255/.08);
+}
+/* Press feedback answers on the first frame: the press itself has no transition, only the release springs back. */
+button:active:not(:disabled),summary:active,[role=button]:active{transition-duration:0s}
+.tab:active:not(.dragging),.favorite:active{transition-duration:0s}
+/* Reduced motion keeps short fades and no movement. */
+:root[data-motion=reduced]{--ease-out:ease-out;--ease-spring:ease-out;--e-snap:ease-out;--e-lens:ease-out;--e-flip:ease-out;--e-morph:ease-out;--t-snap:140ms;--t-lens:160ms;--t-flip:160ms;--t-morph:160ms}
+@media (prefers-reduced-motion:reduce){:root{--ease-out:ease-out;--ease-spring:ease-out;--e-snap:ease-out;--e-lens:ease-out;--e-flip:ease-out;--e-morph:ease-out;--t-snap:140ms;--t-lens:160ms;--t-flip:160ms;--t-morph:160ms}}
+/* Native Liquid Glass (macOS 26+, glass.mm) does its own adaptive tint, so Prism paints far less over it: the sidebar
+   is mostly the system glass instead of a grey wash on top of it. The Glass slider still goes all the way to solid
+   (the paint grows with the square of the slider). Frosted glass, Windows/Linux, Solid and Increase Contrast keep the
+   old paint. */
+:root[data-native-glass=liquid]:not([data-tool]):not([data-material=solid]):not([data-contrast=high]){
+ --chrome:color-mix(in srgb,var(--prism-sidebar,#e9ecf0) clamp(0%,calc(6% + var(--glass-opacity)*var(--glass-opacity)*94% - var(--glass-less)*6% + var(--glass-more)*20%),100%),transparent);
+}

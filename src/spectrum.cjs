@@ -11,6 +11,8 @@
 // with your usual day by this hour. For that each finished day leaves a small record: minutes per hour and per kind of
 // site, the longest focus and how often you switched, for every space and for all of them. No sites, pages or titles
 // are kept in it; the last 28 days are kept.
+// 0.70: focus mode. Each stretch also notes whether it was making (focus.cjs decides: a focus session or a making
+// space, on a site that is not a distraction) or browsing, so the day, its record and the week show the two apart.
 const HISTORY_DAYS=28,FLOW_GAP=120000,HOUR=3600000;
 const MIN_SEGMENT=15000,MOMENT_GAP=60000,MAX_SEGMENTS=1500,MAX_MOMENTS=240,MAX_TABS=60,CHAPTER_GAP=20*60000,MAX_HABITS=400,HABIT_FADE=.94;
 const dayKey=time=>{const d=new Date(time);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();};
@@ -35,23 +37,23 @@ const KIND_NAMES=[...KINDS.map(k=>k[0]),'web'];
 // The day at a glance from its stretches: minutes per hour, time per kind and site, site switches (within two minutes
 // of each other; in the last hour too) and the longest focus, a run of one kind of site without a pause.
 function statsOf(segments,now=Date.now()){
- const hours=Array(24).fill(0),kinds=new Map(),sites=new Map();let active=0,switches=0,recent=0,best=null,run=null,prev=null;
- for(const s of segments){const ms=s.to-s.from,k=kindOf(s.host);active+=ms;kinds.set(k,(kinds.get(k)||0)+ms);sites.set(s.host,(sites.get(s.host)||0)+ms);
+ const hours=Array(24).fill(0),kinds=new Map(),sites=new Map();let active=0,making=0,switches=0,recent=0,best=null,run=null,prev=null;
+ for(const s of segments){const ms=s.to-s.from,k=kindOf(s.host);active+=ms;if(s.mk)making+=ms;kinds.set(k,(kinds.get(k)||0)+ms);sites.set(s.host,(sites.get(s.host)||0)+ms);
   let t=s.from;while(t<s.to){const d=new Date(t),next=Math.min(s.to,new Date(d).setMinutes(60,0,0));hours[d.getHours()]+=(next-t)/60000;t=next;}
   const joined=prev&&s.from-prev.to<FLOW_GAP;if(joined&&prev.host!==s.host){switches++;if(now-s.from<HOUR)recent++;}
   if(run&&joined&&run.kind===k){run.ms+=ms;run.to=s.to;run.sites.set(s.host,(run.sites.get(s.host)||0)+ms);}else run={kind:k,from:s.from,to:s.to,ms,sites:new Map([[s.host,ms]])};
   if(!best||run.ms>best.ms)best=run;prev=s;}
  const focus=best?{kind:best.kind,from:best.from,to:best.to,ms:best.ms,host:[...best.sites].sort((a,b)=>b[1]-a[1])[0][0]}:null;
- return {active,hours:hours.map(m=>Math.round(m*10)/10),kinds:[...kinds].sort((a,b)=>b[1]-a[1]).map(([kind,ms])=>({kind,ms})),top:[...sites].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([host,ms])=>({host,ms})),switches,recentSwitches:recent,focus};}
+ return {active,making,hours:hours.map(m=>Math.round(m*10)/10),kinds:[...kinds].sort((a,b)=>b[1]-a[1]).map(([kind,ms])=>({kind,ms})),top:[...sites].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([host,ms])=>({host,ms})),switches,recentSwitches:recent,focus};}
 // What a finished day leaves behind, for all spaces ('') and for each space: minutes only, no sites.
 function dayRecord(day,segments){if(!segments.length)return null;const spaces=new Map();for(const s of segments){const k=s.space||'personal';if(!spaces.has(k))spaces.set(k,[]);spaces.get(k).push(s);}
- const pack=list=>{const st=statsOf(list,0);return {active:Math.round(st.active/60000),hours:st.hours.map(m=>Math.round(m)),kinds:Object.fromEntries(st.kinds.map(k=>[k.kind,Math.round(k.ms/60000)])),focus:st.focus?Math.round(st.focus.ms/60000):0,switches:st.switches};};
+ const pack=list=>{const st=statsOf(list,0);return {active:Math.round(st.active/60000),making:Math.round(st.making/60000),hours:st.hours.map(m=>Math.round(m)),kinds:Object.fromEntries(st.kinds.map(k=>[k.kind,Math.round(k.ms/60000)])),focus:st.focus?Math.round(st.focus.ms/60000):0,switches:st.switches};};
  const by={'':pack(segments)};for(const [k,list] of [...spaces].slice(0,12))by[k]=pack(list);return {day,by};}
 const DAY=/^\d{4}-\d{1,2}-\d{1,2}$/,num=(v,hi)=>Number.isFinite(v)?Math.max(0,Math.min(hi,Math.round(v))):0;
 function normalizeHistory(raw){if(!Array.isArray(raw))return [];const out=[];
  for(const h of raw.slice(-HISTORY_DAYS*2)){if(!h||typeof h.day!=='string'||!DAY.test(h.day)||!h.by||typeof h.by!=='object')continue;const by={};
   for(const [k,p] of Object.entries(h.by).slice(0,13)){if(k!==''&&!/^[\w-]{1,64}$/.test(k)||!p||!Array.isArray(p.hours)||p.hours.length!==24)continue;
-   by[k]={active:num(p.active,1440),hours:p.hours.map(v=>num(v,60)),kinds:Object.fromEntries(Object.entries(p.kinds||{}).filter(([kind])=>KIND_NAMES.includes(kind)).map(([kind,v])=>[kind,num(v,1440)])),focus:num(p.focus,1440),switches:num(p.switches,100000)};}
+   by[k]={active:num(p.active,1440),making:num(p.making,1440),hours:p.hours.map(v=>num(v,60)),kinds:Object.fromEntries(Object.entries(p.kinds||{}).filter(([kind])=>KIND_NAMES.includes(kind)).map(([kind,v])=>[kind,num(v,1440)])),focus:num(p.focus,1440),switches:num(p.switches,100000)};}
   if(by[''])out.push({day:h.day,by});}
  return out.filter((h,i)=>out.findIndex(x=>x.day===h.day)===i).slice(-HISTORY_DAYS);}
 const weekdayOf=day=>{const [y,m,d]=day.split('-').map(Number);return new Date(y,m-1,d).getDay();};
@@ -74,12 +76,12 @@ function notesOf(stats,typical){const out=[],min=stats.active/60000;
  return out.slice(0,3);}
 // The last seven days, today last, as minutes.
 function weekOf(history,scope,t,today){const out=[];for(let i=6;i>=0;i--){const d=new Date(t);d.setHours(12,0,0,0);d.setDate(d.getDate()-i);const key=dayKey(d.getTime());
- out.push({day:key,weekday:d.getDay(),active:i===0?Math.round(today/60000):history.find(h=>h.day===key)?.by[scope]?.active||0,today:i===0});}return out;}
+ const past=history.find(h=>h.day===key)?.by[scope];out.push({day:key,weekday:d.getDay(),active:i===0?Math.round(today.active/60000):past?.active||0,making:i===0?Math.round(today.making/60000):past?.making||0,today:i===0});}return out;}
 const blankHabits=()=>({});
 function normalizeHabits(raw){const out={};if(!raw||typeof raw!=='object')return out;for(const [host,row] of Object.entries(raw).slice(0,MAX_HABITS*2))if(host.length<=253&&/^[a-z0-9.-]+$/i.test(host)&&Array.isArray(row)&&row.length===48&&row.every(Number.isFinite))out[host]=row.map(v=>Math.max(0,Math.min(600,v)));return out;}
 function fadeHabits(habits,days){const factor=Math.pow(HABIT_FADE,Math.max(1,Math.min(60,days)));for(const host of Object.keys(habits)){const row=habits[host].map(v=>v*factor);if(row.reduce((a,b)=>a+b,0)<.5)delete habits[host];else habits[host]=row;}return habits;}
 const daysBetween=(from,to)=>{const [y,m,d]=String(from).split('-').map(Number);const start=new Date(y,m-1,d).getTime();return Number.isFinite(start)?Math.round((new Date(to).setHours(0,0,0,0)-start)/86400000):1;};
-const segmentsOf=raw=>(Array.isArray(raw?.segments)?raw.segments:[]).filter(s=>Number.isFinite(s?.from)&&Number.isFinite(s?.to)&&s.to>=s.from&&typeof s.host==='string'&&s.host.length<=253).map(s=>({from:s.from,to:s.to,host:s.host,...(typeof s.space==='string'&&/^[\w-]{1,64}$/.test(s.space)?{space:s.space}:{}),...(typeof s.title==='string'&&s.title?{title:s.title.slice(0,120)}:{})})).slice(-MAX_SEGMENTS);
+const segmentsOf=raw=>(Array.isArray(raw?.segments)?raw.segments:[]).filter(s=>Number.isFinite(s?.from)&&Number.isFinite(s?.to)&&s.to>=s.from&&typeof s.host==='string'&&s.host.length<=253).map(s=>({from:s.from,to:s.to,host:s.host,...(typeof s.space==='string'&&/^[\w-]{1,64}$/.test(s.space)?{space:s.space}:{}),...(typeof s.title==='string'&&s.title?{title:s.title.slice(0,120)}:{}),...(s.mk===true?{mk:true}:{})})).slice(-MAX_SEGMENTS);
 function normalize(raw,now){
  const day=dayKey(now);const habits=normalizeHabits(raw?.habits);let history=normalizeHistory(raw?.history);
  if(!raw||raw.day!==day){if(raw?.day&&DAY.test(raw.day)){const record=dayRecord(raw.day,segmentsOf(raw));if(record)history=[...history.filter(h=>h.day!==raw.day),record].slice(-HISTORY_DAYS);}
@@ -96,18 +98,20 @@ function chaptersOf(segments){
   const titles=[...new Set(c.parts.map(p=>p.title).filter(Boolean))].slice(0,8);
   return {from:c.from,to:c.to,active:sites.reduce((n,s)=>n+s.ms,0),kind,sites:sites.slice(0,6),titles};});
 }
-function createSpectrum({load=()=>null,save=()=>{},now=Date.now}={}){
- let data=normalize(load(),now()),open=null,focused=true,revision=0,saveTimer=null,insights=new Map();
+function createSpectrum({load=()=>null,save=()=>{},now=Date.now,making=()=>false}={}){
+ let data=normalize(load(),now()),open=null,front=null,focused=true,revision=0,saveTimer=null,insights=new Map();
  const changed=()=>{revision++;clearTimeout(saveTimer);saveTimer=setTimeout(()=>save(data),10000);saveTimer.unref?.();};
  function roll(t){if(data.day!==dayKey(t)){close(t);const previous=data.day,record=dayRecord(previous,data.segments),history=record?[...(data.history||[]).filter(h=>h.day!==previous),record].slice(-HISTORY_DAYS):data.history||[];data={day:dayKey(t),segments:[],moments:[],habits:fadeHabits(data.habits||blankHabits(),daysBetween(previous,t)),history};insights.clear();changed();}}
  // Minutes on a site go into its hour of the day, weekdays (0-23) and weekends (24-47) apart.
  function learn(seg){const habits=data.habits||(data.habits=blankHabits());if(!habits[seg.host]){const hosts=Object.keys(habits);if(hosts.length>=MAX_HABITS){const smallest=hosts.reduce((a,b)=>habits[a].reduce((x,y)=>x+y,0)<habits[b].reduce((x,y)=>x+y,0)?a:b);delete habits[smallest];}habits[seg.host]=Array(48).fill(0);}
   let t=seg.from;while(t<seg.to){const d=new Date(t),next=Math.min(seg.to,new Date(d).setMinutes(60,0,0)),slot=d.getHours()+(d.getDay()===0||d.getDay()===6?24:0);habits[seg.host][slot]=Math.min(600,habits[seg.host][slot]+(next-t)/60000);t=next;}}
  function close(t){if(!open)return;const seg={...open,to:t};open=null;if(seg.to-seg.from<MIN_SEGMENT)return;learn(seg);const last=data.segments.at(-1);
-  if(last&&last.host===seg.host&&last.space===seg.space&&seg.from-last.to<MIN_SEGMENT){last.to=seg.to;if(!last.title&&seg.title)last.title=seg.title;}else data.segments.push(seg);if(data.segments.length>MAX_SEGMENTS)data.segments.shift();changed();}
+  if(last&&last.host===seg.host&&last.space===seg.space&&!!last.mk===!!seg.mk&&seg.from-last.to<MIN_SEGMENT){last.to=seg.to;if(!last.title&&seg.title)last.title=seg.title;}else data.segments.push(seg);if(data.segments.length>MAX_SEGMENTS)data.segments.shift();changed();}
  // The page in front changed (another tab, a navigation, the window gained or lost focus).
- function presence(url,space,title=''){const t=now();roll(t);const host=focused&&space!=='private'?hostOf(url):'';if(open&&open.host===host&&open.space===space){if(!open.title&&title)open.title=String(title).slice(0,120);return;}close(t);if(host)open={from:t,host,...(space?{space}:{}),...(title?{title:String(title).slice(0,120)}:{})};}
+ function presence(url,space,title=''){const t=now();roll(t);front={url,space,title};const host=focused&&space!=='private'?hostOf(url):'',mk=!!host&&!!making(host,space);if(open&&open.host===host&&open.space===space&&!!open.mk===mk){if(!open.title&&title)open.title=String(title).slice(0,120);return;}close(t);if(host)open={from:t,host,...(space?{space}:{}),...(title?{title:String(title).slice(0,120)}:{}),...(mk?{mk:true}:{})};}
  function focus(on,url,space,title){focused=!!on;presence(on?url:'',space,title);}
+ // Focus started or ended, or a space became a making space: the stretch now in front is weighed again.
+ function recheck(){if(front)presence(front.url,front.space,front.title);}
  // The set of open tabs changed; a burst of changes within a minute is recorded once.
  function moment(tabs){const t=now();roll(t);const list=tabs.filter(x=>x.space!=='private'&&/^https?:\/\//.test(x.url||'')).slice(0,MAX_TABS).map(x=>({url:x.url,title:String(x.customTitle||x.title||'').slice(0,200),space:x.space}));
   const last=data.moments.at(-1),key=JSON.stringify(list.map(x=>x.url));if(last&&JSON.stringify(last.tabs.map(x=>x.url))===key)return;
@@ -123,14 +127,14 @@ function createSpectrum({load=()=>null,save=()=>{},now=Date.now}={}){
  function view(options={}){const t=now();roll(t);const scope=options.space||'',segments=segmentsNow(t,scope),list=chaptersOf(segments),key=scope+'#'+chapterKey(list),saved=insights.get(scope),fresh=saved&&saved.key===key;
   // Titles from an older chapter list still fit the chapters that have not changed since.
   const titles=saved?saved.titles:[];
-  return {day:data.day,now:t,segments:segments.map(({from,to,host})=>({from,to,host})),moments:data.moments.map(m=>({at:m.at,count:m.tabs.length})),
+  return {day:data.day,now:t,segments:segments.map(({from,to,host,mk})=>({from,to,host,kind:kindOf(host),...(mk?{making:true}:{})})),moments:data.moments.map(m=>({at:m.at,count:m.tabs.length})),
    chapters:list.map((c,i)=>({from:c.from,to:c.to,active:c.active,kind:c.kind,sites:c.sites,title:titles[i]||''})),summary:fresh?saved.summary:'',space:scope,insightsKey:key,insightsFresh:!!fresh,
    active:list.reduce((n,c)=>n+c.active,0),usual:options.usual===false?[]:usual(options),...glance(segments,scope,t)};}
  // 0.49: the day at a glance, your usual day by now, a few notes and the week.
  function glance(segments,scope,t){const stats=statsOf(segments,t),typical=typicalOf(data.history||[],scope,t);
-  return {glance:{hours:stats.hours,kinds:stats.kinds.slice(0,5),top:stats.top,focus:stats.focus,switches:stats.switches,typical:typical&&{soFar:Math.round(typical.soFar*60000),day:Math.round(typical.active*60000),days:typical.days,weekend:typical.weekend,hours:typical.hours}},notes:notesOf(stats,typical),week:weekOf(data.history||[],scope,t,stats.active)};}
+  return {glance:{making:stats.making,browsing:stats.active-stats.making,hours:stats.hours,kinds:stats.kinds.slice(0,5),top:stats.top,focus:stats.focus,switches:stats.switches,typical:typical&&{soFar:Math.round(typical.soFar*60000),day:Math.round(typical.active*60000),days:typical.days,weekend:typical.weekend,hours:typical.hours}},notes:notesOf(stats,typical),week:weekOf(data.history||[],scope,t,stats)};}
  function at(time,space){const list=data.moments.filter(m=>m.at<=time);const m=list.at(-1)||data.moments[0];return m?{at:m.at,tabs:m.tabs.filter(x=>!space||x.space===space)}:null;}
  function flush(){clearTimeout(saveTimer);close(now());save(data);}
- return {presence,focus,moment,view,at,flush,chapters,chapterKey,setInsights,usual,revision:()=>revision};
+ return {presence,focus,recheck,moment,view,at,flush,chapters,chapterKey,setInsights,usual,revision:()=>revision};
 }
 module.exports={createSpectrum,hostOf,dayKey,normalize,kindOf,chaptersOf,statsOf,dayRecord,typicalOf,notesOf,normalizeHistory};

@@ -22,7 +22,7 @@ const FAVORITE_SITES=[['YouTube','https://www.youtube.com/','#ff2a2a'],['Google'
 const favoritePicks=new Set();
 
 function stepHello(){return {id:'hello',next:'Get Started',draw(box){
- const logo=frEl('div',{className:'fr-logo'},frEl('img',{src:'../assets/prism-glass.png',alt:''}));logo.querySelector('img').dataset.glassLogo='';
+ const logo=frEl('div',{className:'fr-logo'},frEl('img',{src:'../assets/prism-glass-256.png',alt:''}));logo.querySelector('img').dataset.glassLogo='large';
  const words=frEl('span',{className:'fr-hello-words'});const lang=state?.settings?.language||'en';const order=[...HELLOS.filter(([l])=>l===lang),...HELLOS.filter(([l])=>l!==lang)];
  for(const [l,w] of order)words.append(frEl('span',{lang:l,textContent:w}));words.firstChild.classList.add('on');
  const title=frEl('h1',{id:'setup-title',tabIndex:-1,className:'fr-hello'},words);title.setAttribute('translate','no');title.setAttribute('aria-label',order[0][1]);
@@ -55,7 +55,7 @@ function stepLook(){return {id:'look',title:'Make it yours',sub:'Pick a look. Yo
  const modes=frEl('div',{className:'fr-modes'});modes.setAttribute('role','radiogroup');modes.setAttribute('aria-label',frT('Appearance'));
  for(const [value,label] of [['system','Auto'],['light','Light'],['dark','Dark']]){const b=frEl('button',{type:'button',className:'fr-mode'},frEl('span',{className:'fr-mini '+value},frEl('i'),frEl('b')),frEl('span',{textContent:frT(label)}));b.dataset.mode=value;b.setAttribute('role','radio');b.onclick=()=>act('set-setting',{key:'theme',value});modes.append(b);}
  const colors=frEl('div',{className:'fr-colors',id:'setup-themes'});colors.setAttribute('role','radiogroup');colors.setAttribute('aria-label',frT('Color'));
- for(const preset of prismPresets){const b=frEl('button',{type:'button',className:'fr-color theme-preset'},frEl('span',{className:'fr-swatch'}),frEl('span',{textContent:preset.name}));b.setAttribute('role','radio');b.dataset.accent=preset.light[6];b.firstChild.style.setProperty('--a',preset.light[6]);b.firstChild.style.setProperty('--b',preset.dark[6]);b.firstChild.style.setProperty('--s',preset.light[1]);
+ for(const preset of prismPresets.slice(0,6)){const b=frEl('button',{type:'button',className:'fr-color theme-preset'},frEl('span',{className:'fr-swatch'}),frEl('span',{textContent:preset.name}));b.setAttribute('role','radio');b.dataset.accent=preset.light[6];b.firstChild.style.setProperty('--a',preset.light[6]);b.firstChild.style.setProperty('--b',preset.dark[6]);b.firstChild.style.setProperty('--s',preset.light[1]);
   b.onclick=()=>act('apply-design-preset',{...presetTheme(preset),radius:state.designTheme.radius,rowHeight:state.designTheme.rowHeight});colors.append(b);}
  box.append(frEl('h2',{className:'fr-label',textContent:frT('Appearance')}),modes,frEl('h2',{className:'fr-label',textContent:frT('Color')}),colors);syncLook();}};}
 function syncLook(){if(!state)return;for(const b of setup.querySelectorAll('.fr-mode'))b.setAttribute('aria-checked',String(b.dataset.mode===state.settings.theme));const accent=String(state.designTheme?.light?.accent||'').toLowerCase();for(const b of setup.querySelectorAll('.fr-color'))b.setAttribute('aria-checked',String(b.dataset.accent===accent));}
@@ -89,7 +89,7 @@ function drawSetup(){const step=setupSteps[setupPage],content=$('setup-content')
  const body=frEl('div',{className:'fr-body'});content.append(body);mark=step.draw(body)||null;
  setup.querySelector('.setup-steps').replaceChildren(...setupSteps.map((_,i)=>{const dot=document.createElement('i');if(i===setupPage)dot.className='current';else if(i<setupPage)dot.className='done';return dot;}));
  $('setup-step').textContent=`${setupPage+1} / ${setupSteps.length}`;syncFooter();updateSetupProgress(state);window.prismGlassLogo?.apply();
- if(mark)setupGlass=window.PrismGlass?.upgrade(mark,{spin:.2,place:'welcome'})||null;$('setup-title').focus({focusVisible:false});}
+ if(mark)setupGlass=window.PrismLive?.attach(mark,{frame:'large',light:true,drag:true,intro:true})||null;$('setup-title').focus({focusVisible:false});}
 function showSetup(){if(toolMode)return act('show-welcome');if(panel)closePanel();if(suggestionsOpen)dismissSuggestions();setupShown=true;setupPage=0;arcMoved=false;favoritePicks.clear();setupSteps=buildSteps();onboardingOpen=true;setup.hidden=false;for(const el of [document.querySelector('main'),$('sidebar'),$('sidebar-resize')])el.inert=true;overlay();drawSetup();
  if(!reducedMotion())setup.querySelector('.setup-shell').animate([{opacity:0,transform:'scale(.985)'},{opacity:1,transform:'none'}],{duration:520,easing:'cubic-bezier(.2,.9,.3,1)'});}
 async function finishSetup(tour=false){if(state?.passwords?.importBusy)return;const step=setupSteps[setupPage];if(step?.leave)await step.leave();const result=await act('finish-onboarding');if(result?.error)return;setupGlass?.destroy();setupGlass=null;setup.hidden=true;onboardingOpen=false;for(const el of [document.querySelector('main'),$('sidebar'),$('sidebar-resize')])el.inert=false;overlay();

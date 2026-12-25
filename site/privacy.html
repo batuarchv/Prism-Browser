@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e8e8e7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="What Prism keeps on your Mac and every connection it makes by itself. No account, no analytics.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Prism Browser">
+  <meta property="og:url" content="https://batuarchv.github.io/Prism-Browser/privacy.html">
+  <meta property="og:title" content="Prism privacy">
+  <meta property="og:description" content="No account, no analytics. Everything Prism keeps and every connection it makes.">
+  <meta property="og:image" content="https://batuarchv.github.io/Prism-Browser/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Prism logo splitting a beam of light into a spectrum, next to the words: Prism. See the web in a new light.">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>Prism Privacy</title>
+  <link rel="icon" href="favicon.ico" sizes="48x48">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script>(() => { const r = document.documentElement, q = matchMedia("(prefers-color-scheme: dark)"); window.prismTheme = () => q.matches ? "dark" : "light"; r.dataset.theme = prismTheme(); q.addEventListener("change", () => { if (!r.classList.contains("intro")) r.dataset.theme = prismTheme(); }); })();</script>
+</head>
+<body class="notes-page privacy-page">
+  <div class="sky" aria-hidden="true">
+    <video class="sky-video" id="sky-video" muted loop playsinline preload="auto" poster="assets/video/prism-bg-poster.jpg" disablepictureinpicture disableremoteplayback tabindex="-1">
+      <source src="assets/video/prism-bg.webm" type="video/webm">
+      <source src="assets/video/prism-bg.mp4" type="video/mp4">
+    </video>
+  </div>
+  <div class="frame" aria-hidden="true"></div>
+
+  <header class="nav" id="nav">
+    <a class="brand" href="index.html" aria-label="Prism home"><b>Prism</b><span>Browser</span></a>
+    <nav aria-label="Sections">
+      <a href="index.html#window">Window</a><a href="index.html#features">Features</a><a href="releases.html">Releases</a><a data-link="repo" href="https://github.com/batuarchv/Prism-Browser">GitHub</a>
+    </nav>
+    <a class="nav-cta glass" data-link="download" href="https://github.com/batuarchv/Prism-Browser/releases/latest">Download <span aria-hidden="true">↓</span></a>
+  </header>
+
+  <main id="top">
+    <section class="notes-head">
+      <p class="slide-no tiny">Privacy</p>
+      <h1 class="title">Yours, on your Mac<i class="spec-dot"></i></h1>
+    </section>
+
+    <section class="notes privacy">
+      <article class="note glass">
+        <div class="note-body">
+          <p><em>Last updated: December 25, 2026, for Prism 0.1 Beta.</em></p>
+          <p>Prism has no account, no analytics and no telemetry. Nobody, including the people who make Prism, gets a copy of what you browse. This page lists everything Prism keeps on your Mac and every connection Prism makes by itself, apart from the sites you open.</p>
+          <h2>What stays on your Mac</h2>
+          <ul>
+          <li><strong>History, bookmarks, tabs, spaces and settings</strong> are kept in Prism's folder in <code>~/Library/Application Support/Prism</code>.</li>
+          <li><strong>Passwords, passkeys, payment cards and AI keys</strong> are encrypted with your macOS Keychain. Card security codes are never stored. Prism's passkeys are kept only on this Mac and are not synced.</li>
+          <li><strong>Spectrum</strong> keeps today's timeline. For finished days it keeps only minutes per hour and per kind of site, never sites, pages or titles.</li>
+          <li><strong>Reading List</strong> keeps the pages you save to read later, with their title and a one-line summary. Private never adds to it.</li><li><strong>Privacy Report</strong> keeps site names and tracker names for 30 days. You can reset it at any time.</li>
+          <li><strong>Private</strong> uses a separate session in memory. Its cookies, history and site data are gone when you end it, except for the sites you choose to keep signed in to.</li>
+          <li><strong>Crash reports</strong> (from 0.1 Beta on) stay on your Mac. After a crash Prism asks whether you want to send one. Nothing is sent unless you say yes, and you see the report first.</li>
+          </ul>
+          <h2>Connections Prism makes by itself</h2>
+          <div class="table-wrap"><table><thead><tr><th>What</th><th>Where it goes</th><th>When</th><th>How to turn it off</th></tr></thead><tbody><tr><td>Update check and download</td><td>GitHub (<code>github.com/batuarchv/Prism-Browser/releases</code>)</td><td>Shortly after launch, then every 6 hours</td><td>Settings → Updates → Automatic updates</td></tr><tr><td>Chromium version check</td><td>Google (<code>versionhistory.googleapis.com</code>), npm (<code>registry.npmjs.org</code>), Electron (<code>releases.electronjs.org</code>)</td><td>At launch</td><td>Settings → Updates</td></tr><tr><td>Search suggestions</td><td>Google (<code>suggestqueries.google.com</code>), with no cookies</td><td>While you type in Beam. Never in Private</td><td>Settings → Search suggestions</td></tr><tr><td>Exchange rates for Beam conversions</td><td><code>open.er-api.com</code>, or <code>api.frankfurter.dev</code> if it fails. Only the list of rates is requested, never what you typed</td><td>About twice a day</td><td>Not used offline. The rates are cached</td></tr><tr><td>Encrypted DNS</td><td>Cloudflare (<code>cloudflare-dns.com</code>) or Google (<code>dns.google</code>)</td><td>Only when "Bypass censorship" or "Private protections everywhere" is on</td><td>Turn those off</td></tr><tr><td>Site icons</td><td>The site itself (<code>/favicon.ico</code>, <code>/apple-touch-icon.png</code>)</td><td>When a site is added to Favorites or pinned</td><td>—</td></tr><tr><td>Save as MP3 / video tools</td><td>GitHub (yt-dlp, ffmpeg)</td><td>Only the first time you use it, then every few days to keep yt-dlp current</td><td>Don't use the feature</td></tr><tr><td>Password Checkup leak check</td><td>Have I Been Pwned (<code>api.pwnedpasswords.com</code>). Only the first 5 characters of each password's SHA-1 hash, never the password, the full hash or the website</td><td>Only when you press Check for leaks in Settings → Passwords</td><td>Don't press it. Weak and reused passwords are found on your Mac without it</td></tr><tr><td>Change password</td><td>The site itself (<code>/.well-known/change-password</code>)</td><td>Only when you press Change password in Password Checkup</td><td>—</td></tr><tr><td>Extensions</td><td>Chrome Web Store</td><td>Only when you install or update an extension</td><td>—</td></tr></tbody></table></div>
+          <p>Prism Shield's filter lists ship inside the app and are never downloaded at runtime.</p>
+          <h2>AI</h2>
+          <ul>
+          <li><strong>Apple Intelligence</strong> runs on your Mac. It is the default.</li>
+          <li><strong>OpenAI or Anthropic</strong> are used only if you add your own API key in Settings → AI &amp; assistants. Then only the text needed for the request you made (for example a page summary, a translation or a download name) is sent, and never anything from Private, banking or payment sites. Their own privacy policies apply to what they receive.</li>
+          </ul>
+          <h2>Importing from other browsers</h2>
+          <p>Imports read the other browser's files on your Mac only when you ask, and copy them into Prism's own encrypted storage. Nothing leaves your Mac.</p>
+          <h2>Questions</h2>
+          <p>Open an issue on <a href="https://github.com/batuarchv/Prism-Browser/issues">GitHub</a>. To report a security problem privately, see <a href="https://github.com/batuarchv/Prism-Browser/security/policy">the security policy</a>.</p>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer tiny">
+    <a href="index.html">Prism Browser</a>
+    <span><a href="privacy.html">Privacy</a> · GPL-3.0 · <a data-link="repo" href="https://github.com/batuarchv/Prism-Browser">Source</a></span>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="js/links.js"></script>
+    <script>if (!matchMedia("(prefers-reduced-motion: reduce)").matches && !navigator.connection?.saveData) document.getElementById("sky-video").play().catch(() => {});</script>
+</body>
+</html>

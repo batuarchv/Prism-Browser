@@ -5,9 +5,10 @@
  setIcon($('side-panel-close'),'close');$('side-panel-close').onclick=()=>act('side-panel-close');
  function draw(s){const sp=s.sidePanel;box.hidden=!sp;root.classList.toggle('has-side-panel',!!sp);if(!sp){current=null;return;}
   if(!dragging)root.style.setProperty('--side-panel-width',sp.width+'px');root.style.setProperty('--side-panel-top',sp.top+'px');root.style.setProperty('--side-panel-header',sp.header+'px');
-  const ext=(s.extensions||[]).find(e=>e.id===sp.id),t=window.prismLocale?.t||(k=>k);if(current===sp.id+(ext?.icon||'')+(ext?.name||''))return;current=sp.id+(ext?.icon||'')+(ext?.name||'');
-  const art=box.querySelector('.side-panel-art');art.replaceChildren();if(ext?.icon){const img=document.createElement('img');img.src=ext.icon;img.alt='';art.append(img);}else art.append(icon('extension'));
-  box.querySelector('.side-panel-title').textContent=ext?.name||t('Extension');$('side-panel-close').setAttribute('aria-label',t('Close side panel')+(ext?' · '+ext.name:''));$('side-panel-close').title=t('Close side panel');}
+  // 0.70: a web panel (web-panels.cjs) uses this header too, with its own name and mark.
+  const web=sp.kind==='web',ext=web?{name:sp.name,icon:''}:(s.extensions||[]).find(e=>e.id===sp.id),t=window.prismLocale?.t||(k=>k);if(current===(web?'web:':'')+sp.id+(ext?.icon||'')+(ext?.name||''))return;current=(web?'web:':'')+sp.id+(ext?.icon||'')+(ext?.name||'');
+  const art=box.querySelector('.side-panel-art');art.replaceChildren();if(web&&window.prismWebPanelArt)art.append(window.prismWebPanelArt({id:sp.id,name:sp.name,url:sp.url}));else if(ext?.icon){const img=document.createElement('img');img.src=ext.icon;img.alt='';art.append(img);}else art.append(icon('extension'));
+  box.querySelector('.side-panel-title').textContent=ext?.name||t('Extension');$('side-panel-close').setAttribute('aria-label',t(web?'Close panel':'Close side panel')+(ext?' · '+ext.name:''));$('side-panel-close').title=t(web?'Close panel':'Close side panel');box.setAttribute('aria-label',web?sp.name:t('Extension side panel'));}
  window.prism.onState(draw);
  // Dragging the left edge resizes live; the extension's view returns at the new width when the pointer is released.
  const widthAt=x=>Math.round(window.innerWidth-6-x);

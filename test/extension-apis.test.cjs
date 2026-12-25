@@ -55,3 +55,17 @@ test('extension shortcuts',()=>{
  assert.strictEqual(A.parseShortcut('E'),null);// a shortcut needs a modifier
  assert.ok(A.shortcutMatches(A.parseShortcut('Alt+Shift+Comma',true),{type:'keyDown',key:',',alt:true,shift:true}));
 });
+
+test('0.1 Beta: debugger attach/detach is reported and can be stopped',async()=>{
+ const Module=require('node:module'),realLoad=Module._load;Module._load=function(req,...rest){if(req==='electron')return {ipcMain:{on(){},handle(){},removeHandler(){}},BrowserWindow:function(){},shell:{},webContents:{fromId:()=>null},app:{getPath:()=>'/tmp'}};return realLoad.call(this,req,...rest);};
+ delete require.cache[require.resolve('../src/extension-apis.cjs')];const {createExtensionApis}=require('../src/extension-apis.cjs');Module._load=realLoad;const {EventEmitter}=require('node:events');
+ const handlers={};const router={apiHandler:()=>(name,fn)=>{handlers[name]=fn;}};
+ const dbg=Object.assign(new EventEmitter(),{attached:false,attach(){this.attached=true;},detach(){this.attached=false;},isAttached(){return this.attached;},sendCommand:async()=>({})});
+ const wc=Object.assign(new EventEmitter(),{id:7,debugger:dbg,getURL:()=>'https://example.com/',isDestroyed:()=>false});
+ const events=[];let apis;
+ try{apis=createExtensionApis({ses:{on(){},webRequest:{onBeforeSendHeaders(){},onHeadersReceived(){}},serviceWorkers:{},extensions:{on(){},getAllExtensions:()=>[],getExtension:()=>null}},router,store:{getTabById:id=>id===7?wc:null,tabDetailsCache:new Map()},tabsApi:{updated(){},details:w=>({id:w.id})},groups:{},onDebugger:e=>events.push(e)});}
+ catch(error){assert.fail('fake session: '+error.message);}
+ const attach=handlers['debugger.attach'];assert.ok(attach);
+ await attach({extension:{id:'ext',manifest:{permissions:['debugger']}}},{tabId:7});
+ assert.deepStrictEqual(events.at(-1),{tabId:7,extensionId:'ext',attached:true});
+ apis.stopDebugger(7);assert.deepStrictEqual(events.at(-1),{tabId:7,extensionId:'ext',attached:false});assert.strictEqual(dbg.attached,false);});

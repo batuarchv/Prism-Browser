@@ -1,0 +1,7 @@
+// The live logo (src/prism-live.js) is the same pyramid as the still one: its geometry, and the light through it.
+const test=require('node:test'),assert=require('node:assert/strict');const {project,spin,outline,crossing,sway,REST}=require('../src/prism-live.js');
+const place=p=>[(p[0]-REST.x0)/(REST.x1-REST.x0),(p[1]-REST.y0)/(REST.x1-REST.x0)],same=(a,b,e=1e-6)=>a.length===b.length&&a.every(p=>b.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<e));
+test('at rest the outline fills the still picture’s box',()=>{const o=outline(0,place),x=o.map(p=>p[0]),y=o.map(p=>p[1]);assert.ok(Math.abs(Math.min(...x))<1e-6&&Math.abs(Math.max(...x)-1)<1e-6&&Math.abs(Math.min(...y))<1e-6);});
+test('a quarter turn brings back the same picture, an eighth does not',()=>{for(const k of [1,2,3,-1])assert.ok(same(outline(0,place),outline(k*Math.PI/2,place)),'quarter '+k);assert.ok(!same(outline(0,place),outline(Math.PI/4,place),.02));});
+test('the beam enters on the left and leaves on the right at every angle',()=>{for(let a=0;a<Math.PI/2;a+=.05){const hit=crossing(outline(a,place),[-.4,.72],-.2);if(!hit)continue;assert.ok(hit[0][0]<hit[1][0],'at '+a.toFixed(2));}});
+test('the spectrum sways with the turn and comes back with the quarter',()=>{const a=sway(0),b=sway(Math.PI/2);assert.ok(Math.abs(a.mid-b.mid)<1e-6&&Math.abs(a.spread-b.spread)<1e-6);assert.equal(typeof project,'function');assert.deepEqual(spin([1,0,2],0),[1,0,2]);});

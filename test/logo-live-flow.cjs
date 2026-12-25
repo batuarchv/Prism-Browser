@@ -1,0 +1,23 @@
+// The live logo (0.68, prism-live.js) in the real window: PRISM_TEST_FLOW=logo-live-flow.cjs. Needs WebGL. Checks that
+// it moves, rests as a still picture, gives its graphics memory back, and what a frame of it costs.
+const fs=require('node:fs'),path=require('node:path');const wait=ms=>new Promise(r=>setTimeout(r,ms));
+exports.run=async({app,win,action})=>{const js=code=>win.webContents.executeJavaScript(code);const checks=[];let failed=false;const ok=(name,pass,detail)=>{console.log((pass?'ok - ':'not ok - ')+name+(pass?'':' '+JSON.stringify(detail)));checks.push(name);if(!pass)failed=true;};
+ try{
+  await js('typeof finishSetup==="function"&&finishSetup()').catch(()=>{});win.setSize(1280,800);await wait(1200);const other="[...document.querySelectorAll('.prism-live')].filter(c=>!c.previousElementSibling?.classList.contains('welcome-logo')).length";// the test pointer may rest on the start page
+  await js('PrismLive.shared.soft=true;PrismLive.shared.failed=false;1');
+  await js(`document.querySelector('.welcome-logo')?.getBoundingClientRect().width`);
+  const boot=await js(`({gl:!!PrismLive.shared.gl,n:${other}})`);ok('nothing is drawn over a logo at rest',!boot.n,boot);
+  const turn=await js(`(async()=>{const began=prismSpaceLogo.turn(1),img=document.querySelector('.space-logo');await new Promise(r=>setTimeout(r,250));const mid={began,live:!!img.parentElement.querySelector('.prism-live'),hidden:getComputedStyle(img).opacity,yaw:prismSpaceLogo.stats().yaw};
+   const t0=performance.now();while(prismSpaceLogo.moving&&performance.now()-t0<9000)await new Promise(r=>setTimeout(r,50));await new Promise(r=>setTimeout(r,400));return {...mid,took:Math.round(performance.now()-t0),after:{live:!!img.parentElement.querySelector('.prism-live'),opacity:getComputedStyle(img).opacity,...prismSpaceLogo.stats()}};})()`);
+  ok('the sidebar logo turns in live glass and rests as the still picture',turn.began&&turn.live&&turn.yaw>0&&!turn.after.live&&turn.after.opacity==='1'&&turn.after.yaw===0,turn);
+  const swipe=await js(`(async()=>{prismSpaceStrip.track(-130,260);await new Promise(r=>setTimeout(r,500));const y=prismSpaceLogo.stats().yaw;prismSpaceStrip.release();await new Promise(r=>setTimeout(r,2500));return {y,after:prismSpaceLogo.stats().yaw};})()`);
+  ok('it follows a swipe and comes back',Math.abs(swipe.y)>.2&&Math.abs(swipe.after)<.02,swipe);
+  const cost=await js(`(()=>{const out={};for(const [k,size,frame,light] of [['sidebar',24,'small',0],['start',156,'large',1]]){const v=PrismLive.view(size,frame,2);const t=performance.now();for(let i=0;i<20;i++)PrismLive.paint(v,i*.1,0,light);v.ctx.getImageData(0,0,1,1);out[k]=+((performance.now()-t)/20).toFixed(2);}return out;})()`);console.log('LOGO FRAME ms (software graphics)',JSON.stringify(cost));
+  const start=await js(`(async()=>{const img=document.querySelector('.welcome-logo');if(!img?.offsetParent)return null;const r=img.getBoundingClientRect(),ev=(t,x)=>img.dispatchEvent(new PointerEvent(t,{pointerId:1,button:0,bubbles:true,clientX:x,clientY:r.top+20}));img.setPointerCapture=()=>{};ev('pointerdown',r.left+80);ev('pointerup',r.left+80);await new Promise(r=>setTimeout(r,1500));const l=[...PrismLive.logos].find(x=>x.img===img);const off=l.stats();ev('pointerdown',r.left+80);ev('pointermove',r.left+110);await new Promise(r=>setTimeout(r,60));const spun=l.stats();ev('pointerup',r.left+110);l.light(true);await new Promise(r=>setTimeout(r,3500));return {off,spun,end:l.stats()};})()`);
+  ok('on the start page a click switches the light and a drag spins it',!!start&&start.off.light===false&&start.off.glow<.1&&Math.abs(start.spun.yaw)>.1&&start.end.light,start);
+  if(process.env.PRISM_SHOT){await js(`(()=>{const l=[...PrismLive.logos].find(x=>x.img.classList.contains('welcome-logo'));l.follow(.42);})()`);await wait(700);fs.writeFileSync(path.join(__dirname,'../reports',process.env.PRISM_SHOT+'.png'),(await win.webContents.capturePage()).toPNG());await js(`[...PrismLive.logos].forEach(l=>l.follow(null))`);}
+  await wait(3000);await js(`new Promise(r=>setTimeout(r,12500))`);const gone=await js(`({gl:!!PrismLive.shared.gl,n:${other}})`);ok('graphics memory is given back 12 s after the last move',!gone.gl&&!gone.n,gone);
+  const again=await js(`prismSpaceLogo.turn(-1)`);ok('and it starts again on the next move',again,again);
+  await action('set-setting',{key:'reduceMotion',value:true});await wait(300);ok('Reduce motion keeps it still',await js(`prismSpaceLogo.turn(1)===false`));await action('set-setting',{key:'reduceMotion',value:false});
+ }catch(e){ok('flow ran',false,e.stack);}
+ console.log(JSON.stringify({passed:!failed,checks:checks.length}));app.exit(failed?1:0);};

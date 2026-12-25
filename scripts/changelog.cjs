@@ -4,7 +4,7 @@
 // "## New / Improved / Fixed / Install notes" become "###" sections) and placed above the newest entry.
 const fs=require('node:fs'),path=require('node:path');
 function sectionFrom(version,release){const lines=String(release).replace(/<!--[\s\S]*?-->/g,'').split('\n');
- const title=(lines.find(l=>/^#\s/.test(l))||'').replace(/^#\s+Prism\s+[\d.]+\s*(?:[·—-]\s*)?/,'').trim();
+ const title=(lines.find(l=>/^#\s/.test(l))||'').replace(/^#\s+Prism\s+[\d.]+(?:\s+Beta)?\s*(?:[·—-]\s*)?/,'').trim();
  const body=[];let keep=false;for(const line of lines){const sub=line.match(/^##\s+(.+)$/);if(sub){keep=true;body.push('### '+sub[1].trim());continue;}if(keep)body.push(line);}
  const text=body.join('\n').replace(/\n{3,}/g,'\n\n').trim();if(!/^- /m.test(text))return null;
  return `## ${version}${title?' — '+title:''}\n\n${text}\n`;}

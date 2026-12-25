@@ -1,0 +1,187 @@
+/* Spectrum 0.69 (spectrum-ui.js): the day as real spectral light. Each kind of activity has its own hue; these two
+   values set how light and how strong those hues are per theme, so every part of Spectrum stays in one family. */
+:root{--sp-l:.70;--sp-c:.135;--sp-spring:linear(0,.21 6%,.62 14%,.89 23%,1.02 33%,1.04 42%,1.01 58%,1);--sp-out:cubic-bezier(.2,.8,.2,1)}
+:root[data-theme=dark]{--sp-l:.76;--sp-c:.125}
+.sp-mark{flex:none;width:14px;height:14px;border-radius:50%;background:conic-gradient(from 200deg,oklch(var(--sp-l) var(--sp-c) 22),oklch(var(--sp-l) var(--sp-c) 76),oklch(var(--sp-l) var(--sp-c) 152),oklch(var(--sp-l) var(--sp-c) 226),oklch(var(--sp-l) var(--sp-c) 304),oklch(var(--sp-l) var(--sp-c) 22));box-shadow:inset 0 0 0 .5px #0002,inset 0 1px 1.5px #fff8}
+
+/* ── The band in the sidebar ── */
+#spectrum{position:relative;margin:0 8px 6px}
+#spectrum[hidden]{display:none}
+.sp-strip{position:relative;height:16px;cursor:default;outline:none;-webkit-app-region:no-drag}
+.sp-track,.sp-glow{position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background-repeat:no-repeat}
+/* At rest a 3 px ribbon: scaled, so lifting it on hover is a transform and never relayouts the sidebar. */
+.sp-track{transform:scaleY(.5);transition:transform .32s var(--sp-spring);box-shadow:inset 0 .5px 0 #fff6}
+.sp-glow{filter:blur(5px) saturate(1.3);opacity:.35;transform:scaleY(.8);transition:opacity .25s var(--sp-out)}
+:root[data-theme=dark] .sp-glow{opacity:.5}
+.sp-break{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center}
+.sp-break:before{content:'';width:2px;height:2px;border-radius:50%;background:color-mix(in srgb,var(--ink) 32%,transparent)}
+/* Now: a small bright bead at the end of the light while you are here. */
+.sp-now{position:absolute;right:-1px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px #0002,0 0 6px 1px color-mix(in srgb,var(--accent) 60%,#fff);pointer-events:none}
+:root[data-theme=dark] .sp-now{background:#fff;box-shadow:0 0 8px 1px #fff9}
+.sp-now[hidden]{display:none}
+#spectrum.hover .sp-track,.sp-strip:focus-visible .sp-track{transform:none}
+#spectrum.hover .sp-glow,.sp-strip:focus-visible .sp-glow{opacity:.6}
+.sp-strip:focus-visible .sp-track{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent)}
+.sp-cursor{position:absolute;left:-1px;top:1px;bottom:1px;width:2px;border-radius:1px;background:var(--ink);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--raised,#fff) 80%,transparent);opacity:0;transition:opacity .12s;pointer-events:none}
+#spectrum.hover .sp-cursor{opacity:.75}
+
+/* The glance: a glass capsule over the band, kept inside the sidebar (web pages cover anything beyond it). */
+.sp-glance{position:absolute;bottom:calc(100% + 4px);left:clamp(0px,calc(var(--x,50%) - 106px),calc(100% - 212px));z-index:31;width:212px;box-sizing:border-box;padding:8px 10px 8px;border-radius:14px;
+ background:color-mix(in srgb,var(--raised) 82%,transparent);box-shadow:0 10px 28px #00000026,0 1px 2px #0000001a,inset 0 0 0 .5px color-mix(in srgb,var(--ink) 12%,transparent),inset 0 1px 0 #ffffff59;-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);pointer-events:none;animation:spGlance .2s var(--sp-out)}
+@keyframes spGlance{from{opacity:0;transform:translateY(3px) scale(.97)}to{opacity:1;transform:none}}
+.sp-glance[hidden]{display:none}
+.sp-glance-head{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11.5px}
+.sp-glance-dot{flex:none;width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 .5px #0002}
+.sp-glance-dot.away{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 35%,transparent)}
+.sp-glance-head strong{font-weight:650;font-variant-numeric:tabular-nums}
+.sp-glance-head small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;font-size:11px}
+.sp-glance-tabs{display:flex;align-items:center;gap:3px;margin-top:7px}
+.sp-glance-tabs[hidden]{display:none}
+.sp-glance-tabs .tab-icon,.sp-chapter-icons .tab-icon,.sp-chip .tab-icon{transform:scale(.8);margin:-2px}
+.sp-glance-tabs small{font-size:10px;color:var(--muted);margin-left:2px}
+.sp-glance-foot{margin-top:7px;padding-top:6px;border-top:.5px solid color-mix(in srgb,var(--ink) 10%,transparent);font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── The panel (Prism's glass popover, quick-spectrum) ── */
+#preferences[data-mode=spectrum] .prefs-heading,#preferences[data-mode=spectrum] #quick-manage{display:none}
+#preferences[data-mode=spectrum] #prefs-content{padding:0;overflow:auto}
+.sp-panel{display:flex;flex-direction:column;gap:12px;padding:14px 14px 9px;color:var(--ink);font-size:12px}
+.sp-panel[hidden]{display:none}
+.sp-panel>*{animation:spRise .36s var(--sp-spring) both}
+.sp-panel>:nth-child(2){animation-delay:15ms}.sp-panel>:nth-child(3){animation-delay:25ms}.sp-panel>:nth-child(4){animation-delay:35ms}.sp-panel>:nth-child(5){animation-delay:45ms}.sp-panel>:nth-child(n+6){animation-delay:55ms}
+@keyframes spRise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.sp-head{display:flex;align-items:center;gap:8px;min-height:24px}
+.sp-day{flex:1;min-width:0;font-size:12px;font-weight:600;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* A two-way glass switch, like the segmented controls in Settings. */
+.sp-scope{flex:none;display:flex;padding:2px;border-radius:999px;background:color-mix(in srgb,var(--ink) 7%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--ink) 6%,transparent)}
+#preferences #prefs-content .sp-panel .sp-scope button{min-height:0;height:20px;padding:0 9px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:11px;font-weight:600;transition:background .2s var(--sp-out),color .2s}
+#preferences #prefs-content .sp-panel .sp-scope button[aria-checked=true]{background:var(--raised,#fff);color:var(--ink);box-shadow:0 1px 3px #0000001f,inset 0 0 0 .5px color-mix(in srgb,var(--ink) 8%,transparent)}
+:root[data-theme=dark] #preferences #prefs-content .sp-panel .sp-scope button[aria-checked=true]{background:color-mix(in srgb,#fff 16%,transparent)}
+.sp-hero{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:-4px}
+.sp-total{font-size:30px;font-weight:700;letter-spacing:-.8px;line-height:1.05;font-variant-numeric:tabular-nums}
+.sp-pace{height:22px;display:inline-flex;align-items:center;padding:0 9px;border-radius:999px;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--muted);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.sp-pace.up{color:oklch(calc(var(--sp-l) - .16) var(--sp-c) 152);background:oklch(var(--sp-l) var(--sp-c) 152 / .16)}
+.sp-pace.down{color:oklch(calc(var(--sp-l) - .14) var(--sp-c) 52);background:oklch(var(--sp-l) var(--sp-c) 52 / .16)}
+:root[data-theme=dark] .sp-pace.up{color:oklch(.84 .12 152)}:root[data-theme=dark] .sp-pace.down{color:oklch(.86 .11 60)}
+.sp-pace[hidden]{display:none}
+.sp-summary{margin:-8px 0 0;font-size:12.5px;line-height:1.4;color:var(--muted)}
+.sp-summary.ai{color:var(--ink)}
+.sp-summary:empty{display:none}
+
+/* The day's light: 24 hours, each lit in the colours of what it went to. */
+.sp-hours{position:relative;padding:10px 10px 21px;border-radius:14px;background:color-mix(in srgb,var(--ink) 4%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--ink) 6%,transparent)}
+.sp-hour-bars{display:grid;grid-template-columns:repeat(24,1fr);align-items:end;gap:3px;height:42px}
+.sp-hour{position:relative;display:block;height:100%}
+.sp-hour:before,.sp-hour:after{content:'';position:absolute;left:0;right:0;bottom:0;border-radius:3px}
+.sp-hour:before{height:max(3px,calc(var(--u,0)*100%));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 13%,transparent);border-radius:3px}
+.sp-hour.empty:before{left:calc(50% - 1.5px);right:auto;width:3px;height:3px;box-shadow:none;background:color-mix(in srgb,var(--ink) 16%,transparent);border-radius:50%}
+.sp-hour:not(.empty):after{height:max(3px,calc(var(--h,0)*100%));background:var(--fill,color-mix(in srgb,var(--ink) 30%,transparent));box-shadow:0 2px 8px -2px color-mix(in srgb,var(--ink) 25%,transparent),inset 0 .5px 0 #fff7;transform-origin:bottom;animation:spGrow .5s var(--sp-spring) both}
+.sp-hour.now:not(.empty):after{box-shadow:0 0 10px -1px oklch(var(--sp-l) var(--sp-c) 254 / .6),inset 0 .5px 0 #fff9}
+.sp-hour.now:before{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 24%,transparent)}
+@keyframes spGrow{from{transform:scaleY(0)}to{transform:none}}
+.sp-hour-axis{position:absolute;left:10px;right:10px;bottom:6px;height:12px;font-size:9.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sp-hour-axis span{position:absolute;top:0;white-space:nowrap}
+
+/* What the time went to. */
+.sp-mix{display:grid;gap:9px}.sp-mix[hidden]{display:none}
+.sp-mix-bar{display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden}
+.sp-mix-bar i{display:block;min-width:4px;box-shadow:inset 0 .5px 0 #fff7}
+.sp-mix-bar i:first-child{border-radius:4px 0 0 4px}.sp-mix-bar i:last-child{border-radius:0 4px 4px 0}
+.sp-mix-legend{display:grid;grid-template-columns:1fr 1fr;gap:5px 16px}
+.sp-mix-item{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:baseline;column-gap:6px;font-size:12px}
+.sp-mix-item>i{width:8px;height:8px;border-radius:50%;align-self:center}
+.sp-mix-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-mix-item small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sp-mix-item .sp-mix-share{display:none}
+
+/* Notes: one line each with a small lit mark. */
+.sp-notes{display:flex;flex-direction:column;gap:0;margin:-2px 0}.sp-notes[hidden]{display:none}
+.sp-note{display:grid;grid-template-columns:24px 1fr;align-items:center;gap:10px;padding:5px 2px}
+.sp-note-mark{--tone:oklch(var(--sp-l) var(--sp-c) 254);display:grid;place-items:center;width:24px;height:24px;border-radius:7px;font-size:12px;font-weight:700;color:oklch(calc(var(--sp-l) - .2) var(--sp-c) 254);background:color-mix(in srgb,var(--tone) 22%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--tone) 40%,transparent)}
+.sp-note.focus .sp-note-mark,.sp-note.kind .sp-note-mark{color:color-mix(in oklab,var(--tone) 55%,#000)}
+.sp-note.pace.up .sp-note-mark{--tone:oklch(var(--sp-l) var(--sp-c) 152);color:oklch(calc(var(--sp-l) - .2) var(--sp-c) 152)}
+.sp-note.pace.down .sp-note-mark,.sp-note.switching .sp-note-mark{--tone:oklch(var(--sp-l) var(--sp-c) 52);color:oklch(calc(var(--sp-l) - .2) var(--sp-c) 52)}
+.sp-note.peak .sp-note-mark{--tone:oklch(var(--sp-l) var(--sp-c) 304);color:oklch(calc(var(--sp-l) - .2) var(--sp-c) 304)}
+:root[data-theme=dark] .sp-note .sp-note-mark{color:color-mix(in oklab,var(--tone) 70%,#fff)}
+.sp-note-text{display:flex;flex-direction:column;gap:1px;min-width:0;padding-top:1px}
+.sp-note-text strong{font-size:12.5px;font-weight:600;line-height:1.3}
+.sp-note-text small{font-size:11px;line-height:1.35;color:var(--muted)}
+
+.sp-section{display:flex;flex-direction:column;gap:6px}.sp-section[hidden]{display:none}
+.sp-label{font-size:11px;font-weight:650;color:var(--muted);letter-spacing:.1px}
+
+/* Chapters on a timeline: a lit rail per chapter, joined into one line. */
+.sp-chapters{display:flex;flex-direction:column}
+.sp-chapter{position:relative;border-radius:12px}
+.sp-chapter.chosen{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+#preferences #prefs-content .sp-panel .sp-chapter-row{display:grid;grid-template-columns:4px minmax(0,1fr) auto;align-items:center;gap:11px;width:100%;min-height:40px;padding:4px 9px 4px 8px;border:0;border-radius:12px;background:transparent;color:var(--ink);text-align:left}
+#preferences #prefs-content .sp-panel .sp-chapter-row:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.sp-rail{align-self:stretch;width:4px;border-radius:2px;background:var(--rail);box-shadow:0 0 8px -1px var(--tone)}
+.sp-chapter-words{display:flex;flex-direction:column;gap:1px;min-width:0}
+.sp-chapter-words strong{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-chapter-words small,.sp-chapter-time{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-chapter-time{font-weight:550}
+.sp-chapter-tabs{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 9px 9px 23px;animation:spRise .28s var(--sp-spring) both}
+.sp-chapter-icons{display:flex;gap:3px;min-width:0;overflow:hidden}
+#preferences #prefs-content .sp-panel .sp-restore{flex:none;min-height:0;height:26px;padding:0 12px;border:0;border-radius:999px;font-size:11.5px;font-weight:600;color:#fff;background:color-mix(in srgb,var(--accent) 86%,#000);box-shadow:inset 0 .5px 0 #fff5,0 2px 6px -2px color-mix(in srgb,var(--accent) 70%,transparent)}
+#preferences #prefs-content .sp-panel .sp-restore:hover{filter:brightness(1.07)}
+#preferences #prefs-content .sp-panel .sp-restore:active,#preferences #prefs-content .sp-panel .sp-chip:active,#preferences #prefs-content .sp-panel .sp-chapter-row:active{transform:scale(.98)}
+
+.sp-chips{display:flex;flex-wrap:wrap;gap:5px}
+#preferences #prefs-content .sp-panel .sp-chip{display:inline-flex;align-items:center;gap:4px;min-height:0;height:26px;padding:0 10px 0 5px;border:0;border-radius:999px;font-size:11.5px;color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--ink) 6%,transparent)}
+#preferences #prefs-content .sp-panel .sp-chip:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+
+/* The week: seven columns, your average as a faint line, today lit with the whole spectrum. */
+.sp-week-head{display:flex;align-items:baseline;justify-content:space-between}
+.sp-week-head small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sp-week-bars{position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:46px;align-items:end}
+.sp-week-bars:before{content:'';position:absolute;left:0;right:0;bottom:calc(14px + var(--avg,0)*(100% - 14px));border-top:1px dashed color-mix(in srgb,var(--ink) 18%,transparent);pointer-events:none}
+.sp-day-col{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;gap:3px;height:100%}
+.sp-day-col i{display:block;align-self:center;width:100%;max-width:20px;height:max(3px,calc(var(--h,0)*(100% - 14px)));border-radius:5px;background:color-mix(in srgb,var(--ink) 14%,transparent);transform-origin:bottom;animation:spGrow .5s var(--sp-spring) both}
+.sp-day-col.today i{background:linear-gradient(0deg,oklch(var(--sp-l) var(--sp-c) 22),oklch(var(--sp-l) var(--sp-c) 76) 25%,oklch(var(--sp-l) var(--sp-c) 152) 50%,oklch(var(--sp-l) var(--sp-c) 226) 75%,oklch(var(--sp-l) var(--sp-c) 304));box-shadow:0 0 10px -2px oklch(var(--sp-l) var(--sp-c) 254 / .55),inset 0 .5px 0 #fff8}
+.sp-day-col small{height:11px;font-size:9.5px;line-height:11px;text-align:center;color:var(--muted)}
+.sp-day-col.today small{color:var(--ink);font-weight:650}
+
+@media(prefers-reduced-motion:reduce){.sp-panel>*,.sp-hour:after,.sp-day-col i,.sp-glance,.sp-chapter-tabs{animation:none}.sp-track{transition:none}}
+[data-motion=reduced] :is(.sp-panel>*,.sp-hour:after,.sp-day-col i,.sp-glance,.sp-chapter-tabs){animation:none}[data-motion=reduced] .sp-track{transition:none}
+/* 0.70 focus. On the band: a soft white light runs over the spectrum from the left as the session passes, with a slow
+   breathing bead at its edge. Under the light the band keeps its colours, so the day still reads. */
+.sp-focus{position:absolute;left:0;top:50%;height:6px;margin-top:-3px;width:calc(var(--focus,0)*100%);border-radius:3px;pointer-events:none;opacity:0;background:linear-gradient(90deg,#fff0,#fffc 70%,#fff);mix-blend-mode:plus-lighter;transform:scaleY(.5);transition:opacity .4s var(--sp-out),transform .32s var(--sp-spring),width 1.2s var(--sp-out)}
+.sp-focus:after{content:'';position:absolute;right:-3px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#fff;box-shadow:0 0 8px 2px color-mix(in srgb,var(--accent) 55%,#fff);transform:scaleY(2);animation:spBreathe 4s ease-in-out infinite}
+#spectrum.focusing .sp-focus{opacity:1}
+#spectrum.focusing .sp-track:empty:not([style*=gradient]){background:color-mix(in srgb,var(--ink) 10%,transparent)}
+#spectrum.focusing.hover .sp-focus{transform:none}
+:root:not([data-theme=dark]) .sp-focus{mix-blend-mode:normal;background:linear-gradient(90deg,#fff0,#fffa 70%,#fff)}
+@keyframes spBreathe{0%,100%{opacity:.75}50%{opacity:1;box-shadow:0 0 12px 3px color-mix(in srgb,var(--accent) 55%,#fff)}}
+/* In the panel: one quiet row (Focus · time left, or 25/50/90) and today's making against browsing. */
+.sp-focusbox{position:relative;display:grid;gap:10px;padding:10px 10px 10px 12px;border-radius:14px;background:color-mix(in srgb,var(--ink) 4.5%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--ink) 7%,transparent);overflow:hidden}
+.sp-focusbox.on:before{content:'';position:absolute;left:0;top:0;bottom:0;width:calc(var(--focus,0)*100%);background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 4%,transparent),color-mix(in srgb,var(--accent) 14%,transparent));pointer-events:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);transition:width 1.2s var(--sp-out)}
+.sp-focus-row{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px}
+.sp-focus-mark{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,#fff 0 2px,transparent 2.5px),radial-gradient(circle,transparent 0 5.5px,color-mix(in srgb,var(--ink) 30%,transparent) 6px 7px,transparent 7.5px);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 18%,transparent)}
+.sp-focusbox.on .sp-focus-mark{background:radial-gradient(circle,#fff 0 2px,transparent 2.5px),conic-gradient(var(--accent) calc(var(--focus,0)*360deg),color-mix(in srgb,var(--ink) 12%,transparent) 0);-webkit-mask:radial-gradient(circle,#000 0 2.5px,transparent 3px 7.5px,#000 8px);mask:radial-gradient(circle,#000 0 2.5px,transparent 3px 7.5px,#000 8px);box-shadow:none}
+.sp-focus-words{display:grid;min-width:0}
+.sp-focus-words strong{font-size:12.5px;font-weight:650;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-focus-words small{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-focus-actions{display:flex;gap:4px}
+#preferences #prefs-content .sp-panel .sp-focus-chip{height:24px;padding:0 9px;font-weight:600;font-variant-numeric:tabular-nums}
+#preferences #prefs-content .sp-panel .sp-focus-chip.end{color:var(--muted)}
+.sp-make{position:relative;display:grid;gap:7px}.sp-make[hidden]{display:none}
+.sp-make-bar{display:flex;gap:2px;height:6px;border-radius:3px;overflow:hidden}
+.sp-make-bar i{display:block;min-width:3px;transition:flex-grow .5s var(--sp-out)}
+.sp-make-bar .mk,.sp-make-item.mk>i{background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 60%,#fff));box-shadow:inset 0 .5px 0 #fff8}
+.sp-make-bar .br,.sp-make-item.br>i{background:color-mix(in srgb,var(--ink) 16%,transparent)}
+.sp-make-legend{display:flex;gap:16px}
+.sp-make-item{display:inline-grid;grid-template-columns:8px auto auto;align-items:baseline;column-gap:6px;font-size:12px}
+.sp-make-item>i{width:8px;height:8px;border-radius:50%;align-self:center}
+.sp-make-item small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+/* The week: each day's making is the lit lower part of its bar. */
+.sp-day-col i{position:relative;overflow:hidden}
+.sp-day-col i b{position:absolute;left:0;right:0;bottom:0;height:calc(var(--m,0)*100%);background:color-mix(in srgb,var(--accent) 70%,#fff);box-shadow:inset 0 .5px 0 #fff9}
+.sp-day-col.today i b{background:#fff8;mix-blend-mode:plus-lighter}
+@media(prefers-reduced-motion:reduce){.sp-focus:after{animation:none}.sp-focus,.sp-focusbox.on:before{transition:none}}
+[data-motion=reduced] .sp-focus:after{animation:none}[data-motion=reduced] :is(.sp-focus,.sp-focusbox.on:before){transition:none}
+/* The space editor's Making space switch (spaces-ui.js), in the editor's row style. */
+.space-making{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--ink) 4.5%,transparent);cursor:default}
+.space-making-words{display:grid;gap:1px;min-width:0}
+.space-making-words strong{font-size:12.5px;font-weight:600}
+.space-making-words small{font-size:11px;color:var(--muted)}
+.space-making input[role=switch]{flex:none}

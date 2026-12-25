@@ -1,0 +1,36 @@
+# Prism 0.1 Beta · The public beta
+<!-- date: 2026-12-25 -->
+
+**Download:** `Prism-0.70.0.dmg`: open it and drag Prism into Applications. Installed copies update automatically. (Build 0.70.0.)
+
+Prism leaves alpha. This is the first public beta, with everything from the last months and a set of new tools for people who make things. New tools stay out of the way: they open from the right-click menu, Beam, the menus or a shortcut, never as new buttons in the toolbar.
+
+## New
+- **Translate this page.** On a page in another language, click the translate button in the address field or press ⌥⌘T. Apple translates on your Mac, nothing is sent, and it works in Private too. Right-click the button to always translate a language or never translate a site.
+- **Profiles for spaces.** Give a space its own sign-ins, cookies and site data, for example a work and a personal Google account side by side. Choose it in New space or Customize space; several spaces can share a profile.
+- **Password Checkup.** Settings → Passwords finds reused and weak passwords, and on request checks them against known leaks without ever sending a password (only the first 5 characters of its fingerprint).
+- **Reading List.** Save a page for later with ⇧⌘D, its right-click menu or Beam. It waits above Archived in the sidebar with its site and reading time.
+- **Boards and References.** A free canvas per space for images, links, colours, fonts and notes (⌥⌘B, or right-click → Add Image to Board). Every saved picture keeps its source, artist, licence and a credit line ready to copy, and your Mac labels it so you can search by what's in it. Export a board as PNG, PDF or a single web page, or share it as a link.
+- **Design tools.** Pick Color (⌃⌘C), Inspect Fonts (⌃⌘T), colours from a page or image with .ase export, All Images on This Page (⌥⇧⌘N), Send Image To Figma, Photoshop, Pixelmator Pro, Affinity Photo, Blender or Procreate, a mockup overlay with rulers and grid, and Device Preview for phone, tablet and desktop. All in right-click → Design Tools, View → Design Tools and Beam.
+- **Focus.** A timed stretch for making things (⌥⌘F, or "focus 50" in Beam). Spectrum shows making and browsing apart, and a space can be marked as a Making space.
+- **Find Tempo and Key.** The BPM, key and Camelot number of the song a tab is playing, worked out on your Mac while it keeps playing (Beam "bpm", right-click or the View menu).
+- **Full-page screenshots and page notes.** ⇧⌘S captures the whole page; ⇧⌘E opens a note for the page you're on, saved as you type, with a small mark in the address field.
+- **Web panels.** Dock WhatsApp, Spotify, Calendar or any site next to your tabs from the sidebar's right-click menu → Web Panels. Nothing loads until you open one.
+- **Your own keyboard shortcuts.** Settings → General → Keyboard: click a command and press the new keys. A key that's taken moves, and reset puts everything back.
+- **Memory per tab.** A tab's right-click menu shows how much memory it uses, and Settings → System lists the heaviest tabs with a Sleep button.
+- **Smarter Apple Intelligence.** Organize tabs groups them by topic, new groups get a name for what they share, Summarize and Translate selection work without an API key, and downloads are named from what is inside the file. Apple Intelligence also answers sooner.
+- **Works with your Mac.** Control Prism from AppleScript and Shortcuts, open prism:// links from other apps, and (Experimental) sync bookmarks and open tabs between your Macs through iCloud Drive.
+- **Report a Problem.** Help → Report a Problem… opens a GitHub report with your Prism and macOS versions and recent errors already filled in. It never includes the sites you visit, and you can read and change everything before you send it.
+- **If Prism ever quits unexpectedly,** it says so the next time it opens and offers to report it, with the crash file ready in Finder. Nothing is sent unless you choose to.
+- **You always know when an extension controls a tab.** When an extension such as Claude takes control of a page, Prism tells you once, and the tab's right-click menu has a Stop item.
+- **Export your passwords.** Settings → Passwords → Export passwords saves a CSV that Chrome, Safari and password managers can import, after Touch ID.
+
+## Improved
+- Save as MP3 now downloads one fixed, checksum-verified build of ffmpeg instead of whatever was published last.
+- Video and music saving is listed under Settings → Downloads → Experimental, where it can be turned off.
+- Passkeys say plainly that they are kept on this Mac only.
+- A privacy page lists every connection Prism makes by itself: https://github.com/batuarchv/Prism-Browser/blob/main/PRIVACY.md
+- Restart to update works even when Prism was opened from somewhere other than Applications.
+
+## Install notes
+Apple Silicon (arm64) only.

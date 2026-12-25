@@ -11,7 +11,7 @@ const {digest,verifyManifest,feedDirectory}=require('../src/local-updater.cjs'),
  const envelope=JSON.parse(fs.readFileSync(manifestFile,'utf8')),m=verifyManifest(envelope,config.publicKey,'0.0.0');
  if(!m||m.version!==version||m.file!==file||fs.statSync(archive).size!==m.size||await digest(archive)!==m.sha256)throw Error('Signed manifest does not match the archive for '+version+'.');
  const dmg=path.resolve(__dirname,'../..',`Prism-${version}.dmg`),extra=fs.existsSync(dmg)?[dmg]:[];
- const tag='v'+version,title='Prism '+version,body=fs.existsSync(notes)?fs.readFileSync(notes,'utf8'):title;
+ const tag='v'+version,title='Prism '+(require('../package.json').displayVersion||version),body=fs.existsSync(notes)?fs.readFileSync(notes,'utf8'):title;
  const staging=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'prism-github-release-')),manifestCopy=path.join(staging,'latest.json');fs.writeFileSync(manifestCopy,JSON.stringify(envelope));
  try{
   let gh=null;try{execFileSync('gh',['auth','status'],{stdio:'ignore'});gh='gh';}catch{}

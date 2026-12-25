@@ -39,7 +39,7 @@ function createSidePanels({ses,onInput,window,settings,saveSettings,emit,layout,
  function refresh(){sync();layout();emit();}
  // Reserved width for main.cjs's layout() and the panel's bounds inside the page area.
  function reserve(){return current?(resizing??state.width(current.extensionId))+GAP:0;}
- let top=44;
+ let top=52;
  function place(area,visible){top=area.y;if(!current)return;const width=resizing??state.width(current.extensionId),view=current.view;
   const bounds={x:area.x+area.width+GAP,y:area.y+HEADER,width,height:Math.max(1,area.height-HEADER)},key=JSON.stringify(bounds),show=visible&&resizing===null;
   if(view._prismBounds!==key){view.setBounds(bounds);view._prismBounds=key;}if(view._prismVisible!==show){view.setVisible(show);view._prismVisible=show;}}

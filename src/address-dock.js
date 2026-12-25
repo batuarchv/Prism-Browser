@@ -2,16 +2,16 @@
 // sidebar, so their handlers and state stay as they are: back, forward and reload beside the window buttons and the
 // address field where New tab was. The page tools (protection, bookmark, passwords, keep awake, extensions, split)
 // move behind the Settings button at the foot of the sidebar (0.32.1): it opens a small glass menu with those tools
-// as live tiles and Settings at the bottom. Switching modes shows the tools flying down to it once. The page then
+// and Settings at the bottom (0.69: named rows with their shortcut, not bare icons). Switching modes shows the tools flying down to it once. The page then
 // reaches the top of the window (main.cjs toolbarTop()). A collapsed sidebar puts everything back in the toolbar.
 (()=>{if(toolMode)return;
  const header=document.querySelector('main>header'),root=document.documentElement,t=key=>window.prismLocale?.t?.(key)||key;
  const dock=cls=>{const el=document.createElement('div');el.className='toolbar-dock '+cls;return el;};
  const nav=dock('dock-nav'),field=dock('dock-address'),tools=dock('dock-tools');tools.setAttribute('role','group');tools.setAttribute('aria-label','Page tools');
- // The Settings menu: page tools as tiles, then Settings itself.
+ // The Settings menu: the site it is about, the page tools, then Settings itself.
  const menu=document.createElement('div');menu.id='tools-menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Page tools');
- const settingsRow=document.createElement('button');settingsRow.type='button';settingsRow.className='tools-settings';settingsRow.append(icon('settings'),Object.assign(document.createElement('span'),{textContent:'Settings'}),Object.assign(document.createElement('kbd'),{textContent:'⌘ ,'}));
- menu.append(tools,Object.assign(document.createElement('div'),{className:'tools-separator'}),settingsRow);
+ const settingsRow=document.createElement('button');settingsRow.type='button';settingsRow.className='tools-settings';settingsRow.append(icon('settings'),Object.assign(document.createElement('span'),{textContent:'Settings'}),Object.assign(document.createElement('kbd'),{textContent:'⌘,'}));
+ const site=Object.assign(document.createElement('div'),{className:'tools-site'});site.setAttribute('aria-hidden','true');menu.append(site,tools,Object.assign(document.createElement('div'),{className:'tools-separator'}),settingsRow);
  const gear=$('settings');gear.closest('.sidebar-bottom').append(menu);
  let order=[],placed=false,ready=false;
  function toSidebar(){order=[...header.children];const from=[...header.children].filter(el=>!el.matches('.nav,#sidebar-toggle,#address-form')&&el.matches('button')&&el.getClientRects().length).map(el=>({el,rect:el.getBoundingClientRect()}));
@@ -29,15 +29,24 @@
   setTimeout(()=>{gear.classList.add('tools-arrived');setTimeout(()=>gear.classList.remove('tools-arrived'),1400);},still?0:900+from.length*55-200);
   const note=document.createElement('div');note.className='tools-note';note.setAttribute('role','status');note.textContent=t('Page tools are in Settings now');gear.closest('.sidebar-bottom').append(note);
   setTimeout(()=>note.classList.add('leaving'),still?3200:4200);setTimeout(()=>note.remove(),still?3500:4600);}
- function openMenu(){menu.hidden=false;gear.setAttribute('aria-expanded','true');gear.classList.add('selected');settingsRow.querySelector('span').textContent=t('Settings');menu.querySelector('button:not([disabled])')?.focus({focusVisible:false});}
- function closeMenu(focus=true){if(menu.hidden)return;menu.hidden=true;gear.setAttribute('aria-expanded','false');gear.classList.remove('selected');if(focus)gear.focus({focusVisible:false});}
+ // The tools are the toolbar's own icon buttons; in the menu each shows its name and, at the end, its shortcut (style.css).
+ const NAMES={'blocker-shield':'Prism Shield','bookmark-current':'Add bookmark','fill-password':'Fill password',protect:'Keep awake',extensions:'Extensions','workspace-tools':'Split view'};
+ function nameTools(){const s=typeof state==='undefined'?null:state;let where='';try{const u=new URL(activeURL());if(/^https?:$/.test(u.protocol))where=u.hostname.replace(/^www\./,'');}catch{}site.textContent=where;site.hidden=!where;
+  for(const b of tools.children){const name=NAMES[b.id];if(!name)continue;const on=b.id==='bookmark-current'&&b.classList.contains('is-bookmarked');b.dataset.name=t(on?'Bookmarked':name);
+   const n=b.id==='blocker-shield'&&s?.blocking?.active?s.blocking.blocked:0;b.dataset.end=b.id==='blocker-shield'?(n?t('{n} blocked').replace('{n}',n):''):b.title.match(/\(([^()]{2,5})\)$/)?.[1]||'';}}
+ let closing=null;
+ function openMenu(){closing?.cancel();closing=null;nameTools();menu.hidden=false;gear.setAttribute('aria-expanded','true');gear.classList.add('selected');settingsRow.querySelector('span').textContent=t('Settings');menu.querySelector('button:not([disabled])')?.focus({focusVisible:false});}
+ function closeMenu(focus=true){if(menu.hidden)return;if(closing)return;gear.setAttribute('aria-expanded','false');gear.classList.remove('selected');if(focus)gear.focus({focusVisible:false});
+  if(document.documentElement.dataset.motion==='reduced'||document.hidden){menu.hidden=true;return;}
+  const leave=closing=menu.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(4px) scale(.94)'}],{duration:110,easing:window.prismMotion?.close||'ease-in',fill:'forwards'});leave.finished.then(()=>{if(closing!==leave)return;closing=null;menu.hidden=true;leave.cancel();},()=>{});}
  // In this mode the Settings button opens the menu instead of Settings; it runs before the button's own handler.
- gear.parentElement.addEventListener('click',e=>{if(!placed||!e.target.closest('#settings'))return;e.stopPropagation();e.preventDefault();menu.hidden?openMenu():closeMenu();},true);
- settingsRow.onclick=()=>{closeMenu(false);openPanel('appearance');};
+ gear.parentElement.addEventListener('click',e=>{if(!placed||!e.target.closest('#settings'))return;e.stopPropagation();e.preventDefault();menu.hidden||closing?openMenu():closeMenu();},true);
+ settingsRow.onclick=()=>{closeMenu(false);openPanel('general');};
  // Tools that open something close the menu; bookmark and keep awake stay so you can see them change.
  tools.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!['bookmark-current','protect'].includes(b.id))setTimeout(()=>closeMenu(false),0);});
  document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!e.target.closest('#settings'))closeMenu(false);});
- menu.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeMenu();}});
+ menu.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeMenu();return;}if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+  const rows=[...menu.querySelectorAll('button:not(:disabled)')].filter(b=>b.getClientRects().length),i=rows.indexOf(document.activeElement);e.preventDefault();rows[(i+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length]?.focus();});
  window.addEventListener('blur',()=>closeMenu(false));
  // The narrow field shows the site; the full address comes back while you edit it. With Simple addresses (0.35,
  // Settings → Appearance) the field shows only the site's name, above the page too.
@@ -49,6 +58,6 @@
  $('address').addEventListener('blur',()=>setTimeout(show,0));
  // Right-click in the address field (0.37): Paste and Go first, then the usual editing commands.
  $('address').addEventListener('contextmenu',e=>{e.preventDefault();$('address').focus();act('address-menu');});
- window.prism.onState(s=>{const want=s.settings.compactMode||s.settings.addressBar==='sidebar'&&!s.settings.sidebarCollapsed;if(want!==placed){if(suggestionsOpen)dismissSuggestions();if(want)toSidebar();else toToolbar();}root.dataset.address=placed?'sidebar':'top';show();ready=true;});
+ window.prism.onState(s=>{const want=s.settings.compactMode||s.settings.addressBar==='sidebar'&&!s.settings.sidebarCollapsed;if(want!==placed){if(suggestionsOpen)dismissSuggestions();if(want)toSidebar();else toToolbar();}root.dataset.address=placed?'sidebar':'top';show();if(!menu.hidden&&!closing)nameTools();ready=true;});
  window.addressInSidebar=()=>placed;
 })();

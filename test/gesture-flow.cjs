@@ -64,16 +64,16 @@ exports.run=async({win,action,snapshot,makeTab,selectTab,settings,setNaturalScro
   for(const row of snapshot().tabs.filter(x=>x.url?.endsWith('/draft'))){selectTab(row.id);const draft=require('electron').webContents.fromId(snapshot().activeWebContentsId);draft?.reload();await delay(600);}
   await win.webContents.executeJavaScript(`document.getElementById('close-all-tabs').click()`);
   await eventually(()=>open().length===0,'Close all tabs closed the unpinned tabs');
-  // The new tab left behind shows only the live glass logo, the wordmark under it and the bar (0.39): no past sites.
+  // The new tab left behind shows only the pyramid, the prism. wordmark (0.69.4) and the bar (0.39): no past sites.
   assert.equal(await win.webContents.executeJavaScript(`!!document.getElementById('home-closed')`),false,'no recently closed list on the new tab');
   await win.webContents.executeJavaScript(`typeof closePanel==='function'&&panel?closePanel():null`);await delay(400);
-  const home=await win.webContents.executeJavaScript(`(()=>{const logo=document.querySelector('.welcome-logo').getBoundingClientRect(),word=document.querySelector('.welcome-wordmark').getBoundingClientRect(),page=document.getElementById('welcome').getBoundingClientRect();return {wordBelow:word.top>=logo.bottom-1,centred:Math.abs((logo.left+logo.right)/2-(page.left+page.right)/2)<2,shown:getComputedStyle(document.getElementById('welcome')).visibility==='visible'&&getComputedStyle(document.getElementById('welcome')).display!=='none',live:!!document.querySelector('#welcome canvas.glass-logo')}})()`);
-  assert.deepEqual(home,{wordBelow:true,centred:true,shown:true,live:true});
+  const home=await win.webContents.executeJavaScript(`(()=>{const mark=document.querySelector('.start-wordmark'),word=mark.getBoundingClientRect(),welcome=document.getElementById('welcome'),page=welcome.getBoundingClientRect(),dot=mark.querySelector('.start-wordmark-dot'),probe=document.createElement('i');probe.style.color='var(--accent)';mark.append(probe);const accent=getComputedStyle(probe).color;probe.remove();return {text:mark.textContent,centred:Math.abs((word.left+word.right)/2-(page.left+page.right)/2)<2,shown:getComputedStyle(welcome).visibility==='visible'&&getComputedStyle(welcome).display!=='none',start:document.documentElement.hasAttribute('data-start'),accentDot:getComputedStyle(dot).color===accent,logoAbove:(()=>{const i=document.querySelector('.welcome-logo'),r=i.getBoundingClientRect();return /prism-glass/.test(i.currentSrc||i.src)&&i.complete&&i.naturalWidth>0&&r.bottom<=word.top+1&&Math.abs((r.left+r.right)/2-(page.left+page.right)/2)<2;})()}})()`);
+  assert.deepEqual(home,{text:'prism.',centred:true,shown:true,start:true,accentDot:true,logoAbove:true});
   {await delay(1200);const dir=require('node:path').resolve(__dirname,'../reports/'+require('../package.json').version);require('node:fs').mkdirSync(dir,{recursive:true});require('node:fs').writeFileSync(require('node:path').join(dir,'new-tab.png'),(await win.webContents.capturePage()).toPNG());}
   await action('reopen');await eventually(()=>open().length===1,'a closed tab reopens');
   for(let i=1;i<urls.length;i++)await action('reopen');
   await eventually(()=>JSON.stringify(open().map(x=>x.url).sort())===JSON.stringify(urls),'⇧⌘T brought them back');
-  return ['two-finger swipe back/forward','swipe respects horizontal scrollers and the setting','swipe over an iframe, with natural scrolling off, no double back','sidebar swipe switches spaces (also when the window cannot animate)','close all tabs with reopen','new tab: centred logo, wordmark and bar only'];
+  return ['two-finger swipe back/forward','swipe respects horizontal scrollers and the setting','swipe over an iframe, with natural scrolling off, no double back','sidebar swipe switches spaces (also when the window cannot animate)','close all tabs with reopen','new tab: centred pyramid, wordmark and bar only'];
  }finally{server.close();}
 };
 // Run alone (PRISM_TEST_FLOW=gesture-flow.cjs), the flow reports and quits; repeat it to check for flakiness.

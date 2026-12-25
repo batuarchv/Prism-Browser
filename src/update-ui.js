@@ -13,6 +13,6 @@
  window.prism.onState(s=>{const t=window.prismLocale?.t||(k=>k),state=PrismUpdateFlow.indicator(s.updates),key=state.kind+(state.version||'')+s.settings.language;if(key===last)return;last=key;
   button.dataset.kind=state.kind;button.hidden=state.kind==='none';
   if(state.kind==='downloading'){label.textContent='';button.title=t('Downloading update');button.setAttribute('aria-label',button.title);}
-  if(state.kind==='ready'){label.textContent=t('Restart');button.title=t('Restart to Update')+' · Prism '+state.version;button.setAttribute('aria-label',button.title);}
+  if(state.kind==='ready'){label.textContent=t('Restart');button.title=t('Restart to Update')+' · Prism '+(s.updates?.displayVersion||state.version);button.setAttribute('aria-label',button.title);}
  });
 })();

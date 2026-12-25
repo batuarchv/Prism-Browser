@@ -1,0 +1,35 @@
+{
+  "fill-specializations" : [
+    {
+      "value" : {
+        "linear-gradient" : ["srgb:1.00000,1.00000,1.00000,1.00000", "srgb:0.90600,0.92500,0.96500,1.00000"],
+        "orientation" : { "start" : { "x" : 0.5, "y" : 0 }, "stop" : { "x" : 0.5, "y" : 1 } }
+      }
+    },
+    {
+      "appearance" : "dark",
+      "value" : {
+        "linear-gradient" : ["srgb:0.14900,0.16500,0.22000,1.00000", "srgb:0.05000,0.05500,0.08000,1.00000"],
+        "orientation" : { "start" : { "x" : 0.5, "y" : 0 }, "stop" : { "x" : 0.5, "y" : 1 } }
+      }
+    }
+  ],
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "glass" : false,
+          "image-name-specializations" : [
+            { "value" : "pyramid-light.png" },
+            { "appearance" : "dark", "value" : "pyramid-dark.png" }
+          ],
+          "name" : "pyramid",
+          "position" : { "scale" : 0.8, "translation-in-points" : [0, 0] }
+        }
+      ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "translucency" : { "enabled" : false, "value" : 0.5 }
+    }
+  ],
+  "supported-platforms" : { "squares" : ["macOS"] }
+}
