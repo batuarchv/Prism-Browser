@@ -8,7 +8,7 @@
 
   <p>
     <a href="https://github.com/batuarchv/Prism-Browser/releases/latest"><b>Download Prism 0.1 Beta for Mac</b></a>
-    &nbsp;·&nbsp; <a href="https://batuarchv.github.io/Prism-Browser/">Website</a>
+    &nbsp;·&nbsp; <a href="https://prism.crashoutent.com/">Website</a>
     &nbsp;·&nbsp; <a href="CHANGELOG.md">What's new</a>
     &nbsp;·&nbsp; <a href="#build-it-with-us">Build it with us</a>
   </p>
@@ -169,7 +169,7 @@ npm run package                # build Prism.app into dist/
 | `scripts/` | Packaging, signing, release and asset scripts |
 | `assets/` | The logo, app icons and Prism Shield's filter lists |
 | `docs/readme/` | The pictures on this page |
-| `site/` | The [project website](https://batuarchv.github.io/Prism-Browser/), deployed by GitHub Pages |
+| `site/` | The [project website](https://prism.crashoutent.com/), deployed by GitHub Pages |
 | `vendor-source/` | Source archives for modified third-party components |
 
 </details>
