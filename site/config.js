@@ -8,7 +8,9 @@ window.PrismSite = {
   install: "https://github.com/batuarchv/Prism-Browser#install",
   ideas: "https://github.com/batuarchv/Prism-Browser/issues/new/choose",
   contribute: "https://github.com/batuarchv/Prism-Browser#build-it-with-us",
-  // The film. Leave null to hide "Watch the film"; set to a video path (e.g. "assets/video/prism-film.mp4") to show it.
+  // The film: the full one behind "Watch the film", and a small silent copy for the film slide. While film is null both
+  // stay hidden. Files: assets/video/prism-film.mp4, prism-film-loop.mp4, prism-film-poster.jpg.
   film: null,
+  filmLoop: null,
   filmPoster: null
 };
