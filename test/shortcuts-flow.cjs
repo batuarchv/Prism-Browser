@@ -44,7 +44,7 @@ exports.run=async({app,win,action,makeTab,selectTab,snapshot,tabs,settings,toolW
    win.focus();click(id);await until(()=>!toolWindows.visible(),id+' closes on the second press');await delay(300);}
   checks.push('Settings, Downloads and History close on a second press');
   win.focus();click('beam');await until(()=>commandBar()?.visible(),'Beam opens');await delay(400);click('beam');await until(()=>!commandBar()?.visible(),'Beam closes');checks.push('Beam closes on a second press');
-  const t0=tabs.find(t=>t.id===snapshot().activeId&&t.view);if(t0){win.focus();click('inspect');await until(()=>inspector.isOpen(),'inspector opens');click('inspect');await until(()=>!inspector.isOpen(),'inspector closes');checks.push('inspector closes on a second press');}
+  const t0=tabs.find(t=>t.id===snapshot().activeId&&t.view);if(t0){win.focus();click('inspect');await until(()=>inspector.isOpen(),'inspector opens');await delay(400);click('inspect');await until(()=>!inspector.isOpen(),'inspector closes');checks.push('inspector closes on a second press');}
   // Boards: the key opens the board; pressed with the board in front it closes, with the browser in front it comes forward.
   if(moodboard()){click('board');const bw=await until(()=>moodboard().isOpen()&&moodboard().window()?.isVisible()&&moodboard().window(),'board opens');await delay(600);
    win.focus();await delay(300);if(!bw.isFocused()){click('board');await delay(400);assert.ok(moodboard().isOpen(),'board stays when it was behind');}
