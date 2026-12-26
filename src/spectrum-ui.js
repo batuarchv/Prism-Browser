@@ -104,6 +104,9 @@
   +'<div class="sp-section sp-usual" hidden><div class="sp-label"></div><div class="sp-chips"></div></div>'
   +'<div class="sp-section sp-week" hidden><div class="sp-week-head"><span class="sp-label"></span><small></small></div><div class="sp-week-bars"></div></div>';
  const $p=sel=>pane.querySelector(sel);
+ // Soft edges instead of a scrollbar: the top fades once you've scrolled down, the bottom while there's more below.
+ const edges=()=>{if(pane.hidden)return;const top=Math.min(16,content.scrollTop),below=Math.min(16,content.scrollHeight-content.clientHeight-content.scrollTop);content.style.setProperty('--fade-top',Math.max(0,top).toFixed(1)+'px');content.style.setProperty('--fade-bottom',Math.max(0,below).toFixed(1)+'px');};
+ content.addEventListener('scroll',edges,{passive:true});new ResizeObserver(edges).observe(pane);
  let all=false,view=null,chosen=null,open=false,fetching=false,revision=null,focusKey='',focusTimer=null,focusNow=null;const moments=new Map();
  const lower=text=>text.toLocaleLowerCase(language);
  const hourName=h=>{const d=new Date();d.setHours(h,0,0,0);return new Intl.DateTimeFormat(language,{hour:'numeric'}).format(d);};
