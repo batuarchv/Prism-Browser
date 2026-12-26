@@ -10,17 +10,16 @@ body.command{
  --b-light:var(--page-light,transparent);--b-level:var(--page-light-level,.6);
  padding:0;position:relative;isolation:isolate}
 :root[data-theme=dark] body.command{
- --b-edge:rgba(255,255,255,.14);--b-line:rgba(255,255,255,.09);--b-sel:rgba(255,255,255,.11);--b-hv:rgba(255,255,255,.05);--b-card:rgba(255,255,255,.05);
- --b-fill:rgba(40,40,44,.97);--b-dim:rgba(18,18,22,.12)}
+ --b-edge:rgba(255,255,255,.17);--b-line:rgba(255,255,255,.09);--b-sel:rgba(255,255,255,.11);--b-hv:rgba(255,255,255,.05);--b-card:rgba(255,255,255,.05);
+ --b-fill:rgba(40,40,44,.97)}
 
 /* The veil adds almost nothing over the glass: a faint wash of the page's colour and a hairline edge. Without real
    glass (Solid, Reduce Transparency, older macOS) it is the capsule's own rounded fill. */
 #beam-veil{position:fixed;inset:0;z-index:-1;border-radius:var(--b-radius);pointer-events:none;
  background:radial-gradient(80% 140% at 0% 0%,color-mix(in oklab,var(--b-light) calc(var(--b-level)*16%),transparent),transparent 70%);
- box-shadow:inset 0 0 0 .5px var(--b-edge)}
+ box-shadow:inset 0 .5px 0 var(--b-edge),inset 0 0 0 .5px var(--b-edge)}
 :root:not([data-glass]) #beam-veil{background:radial-gradient(80% 140% at 0% 0%,color-mix(in oklab,var(--b-light) calc(var(--b-level)*12%),transparent),transparent 70%),var(--b-fill)}
 
-:root[data-theme=dark][data-glass] #beam-veil{background:radial-gradient(80% 140% at 0% 0%,color-mix(in oklab,var(--b-light) calc(var(--b-level)*16%),transparent),transparent 70%),var(--b-dim)}
 
 /* The field fills the capsule. */
 body.command .command-field{position:relative;height:56px;margin:0;padding:0 22px 0 19px;gap:12px;background:none;box-shadow:none}
@@ -33,18 +32,20 @@ body.command #command-input::placeholder{opacity:.6}
 body.command #command-list{max-height:460px;padding:6px 8px 8px;border-top:0}
 body.command .command-field::after{content:'';position:absolute;left:18px;right:18px;bottom:0;height:.5px;background:var(--b-line);opacity:0}
 body.command:is(.has-results,.has-answer) .command-field::after{opacity:1}
-body.command .command-row{height:46px;padding:0 12px;border-radius:var(--b-row);gap:12px}
+/* One-line rows (searches, actions) are shorter than rows with an address under the title. */
+body.command .command-row{height:auto;min-height:38px;padding:4px 12px;border-radius:var(--b-row);gap:12px}
+body.command .command-row:has(small){min-height:46px}
 body.command .command-row:not([aria-selected=true]):hover{background:var(--b-hv)}
 body.command .command-row[aria-selected=true]{background:var(--b-sel);color:inherit;box-shadow:none}
 body.command .command-row[aria-selected=true] small,body.command .command-row[aria-selected=true] .command-hint{color:var(--muted)}
 body.command .has-hit-pill .command-row[aria-selected=true]{background:transparent}
 body.command .has-hit-pill:not(:has(>.hit-pill.on)) .command-row[aria-selected=true]{background:var(--b-sel)}
 body.command .hit-pill{border-radius:var(--b-row);background:var(--b-sel);box-shadow:none}
-body.command .command-icon,body.command .command-row[aria-selected=true] .command-icon{width:24px;height:24px;border-radius:6px;background:none}
-body.command .command-icon img{width:20px;height:20px;border-radius:5px}
-body.command .command-icon .icon{width:18px;height:18px;color:var(--muted)}
-body.command .command-text strong{font-size:14px;font-weight:500}
-body.command .command-text small{font-size:12px}
+body.command .command-icon,body.command .command-row[aria-selected=true] .command-icon{width:22px;height:22px;border-radius:6px;background:none}
+body.command .command-icon img{width:18px;height:18px;border-radius:4px}
+body.command .command-icon .icon{width:17px;height:17px;color:var(--muted)}
+body.command .command-text strong{font-size:13.5px;font-weight:500}
+body.command .command-text small{font-size:11.5px}
 body.command .command-hint{opacity:0}
 body.command .command-row[aria-selected=true] .command-hint,body.command .command-row:hover .command-hint{opacity:1}
 body.command .command-row[aria-selected=true] .command-hint::after{content:'↩';margin-left:6px;font-size:11px;opacity:.7}

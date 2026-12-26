@@ -34,7 +34,7 @@
  let pending=null;async function query(){const gen=++request,q=input.value;const ask=surface.ask('query',q);pending=ask;const rows=await ask;if(pending===ask)pending=null;if(gen!==request)return;draw(rows);suggest(gen,q);}
  // Google's suggestions (0.39) join under the top results once they arrive, without moving what you have selected.
  let suggestTimer;function suggest(gen,q){clearTimeout(suggestTimer);if(q.trim().length<2)return;suggestTimer=setTimeout(async()=>{const rows=await surface.ask('suggest',q).catch(()=>null);if(gen!==request||!rows?.length)return;
-  const typed=q.trim().toLowerCase(),have=new Set(items.map(i=>String(i.title).toLowerCase())),extra=rows.filter(r=>r.title.toLowerCase()!==typed&&!have.has(r.title.toLowerCase())).slice(0,5);if(!extra.length)return;
+  const typed=q.trim().toLowerCase(),have=new Set(items.map(i=>String(i.title).toLowerCase())),extra=rows.filter(r=>r.title.toLowerCase()!==typed&&!have.has(r.title.toLowerCase())).slice(0,3);if(!extra.length)return;
   const chosen=items[index]?.id,lead=i=>i.completion||i.kind==='site'||i.kind==='go'||i.kind==='ai'||i.kind==='convert'||i.kind==='calc',head=items.filter(lead),rest=items.filter(i=>!lead(i));draw([...head,...rest.slice(0,3),...extra,...rest.slice(3,6)]);const keep=items.findIndex(i=>i.id===chosen);if(keep>0)select(keep);},80);}
  // Ask Claude or Apple Intelligence (0.37/0.38): Beam stays open while the assistant either runs the right item (Beam then closes) or answers here.
  const answer=$('command-answer');let asking=0,shown='',settle;
