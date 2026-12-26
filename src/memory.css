@@ -8,3 +8,7 @@
 .memory-group .memory-remove:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
 .memory-group .memory-add,.memory-group .memory-edit{gap:8px}
 .memory-group .memory-add input,.memory-group .memory-edit input{flex:1;min-width:0}
+/* Tab clean-up (0.71): tabs Prism offers to close are quieter until you decide. */
+#tabs [data-cleanup]{opacity:.5;transition:opacity .2s ease}
+#tabs [data-cleanup]:hover{opacity:.85}
+@media (prefers-reduced-motion:reduce){#tabs [data-cleanup]{transition:none}}
