@@ -31,7 +31,7 @@ Prism leaves alpha. This is the first public beta, with everything from the last
 ## Improved
 - Calmer screens. Setup, Settings, Discover Prism, tips and Spectrum say less: repeated settings, explanations and leftover test controls are gone, and buttons with nothing to act on stay hidden.
 - The sidebar's boxes share the same left and right edge at every width, the back, forward and reload buttons stay at its right edge, and + next to Open tabs always shows.
-- Letting go of the sidebar's edge always ends the resize, and favorites glide to their new places one after the other as the sidebar gets wider or narrower.
+- Letting go of the sidebar's edge always ends the resize and leaves no lines behind, the page stays sharp and steady while you drag, and favorites glide to their new places one after the other as the sidebar gets wider or narrower.
 - A site's colour now runs out softly from the sidebar into the frame round the page, with no line between them.
 - Settings → System → Memory balance shows which choice is on.
 - Save as MP3 now downloads one fixed, checksum-verified build of ffmpeg instead of whatever was published last.

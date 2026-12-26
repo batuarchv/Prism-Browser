@@ -22,23 +22,31 @@ exports.run=async({app,win,action,makeTab,selectTab,snapshot,library,settings})=
   // Real mouse input on the edge.
   await action('set-setting',{key:'sidebarWidth',value:300});await wait(500);wc.debugger.attach('1.3');
   const mouse=(type,x,buttons=1)=>wc.debugger.sendCommand('Input.dispatchMouseEvent',{type,x,y:430,button:type==='mouseMoved'&&!buttons?'none':'left',buttons,clickCount:type==='mouseMoved'?0:1});
-  const look=()=>js(`({w:document.getElementById('sidebar').offsetWidth,on:document.body.classList.contains('resizing'),picture:!document.getElementById('resize-preview').hidden,cursor:getComputedStyle(document.body).cursor})`);
+  const look=()=>js(`({w:document.getElementById('sidebar').offsetWidth,on:document.body.classList.contains('resizing'),picture:!document.getElementById('resize-preview').hidden,focus:document.activeElement?.id==='sidebar-resize',line:getComputedStyle(document.getElementById('sidebar-resize')).backgroundImage!=='none',cursor:getComputedStyle(document.body).cursor})`);
   await mouse('mouseMoved',300,0);await mouse('mousePressed',300);await mouse('mouseReleased',300,0);await wait(150);const click=await look();ok('a click on the edge changes nothing',click.w===300&&!click.on&&!click.picture,click);
   await mouse('mousePressed',300);for(const x of [310,330,350,360])await mouse('mouseMoved',x);await wait(300);const during=await look();ok('the edge follows the pointer',during.on&&during.w===360,during);
+  const view=()=>{const t=wc.getOwnerBrowserWindow().contentView.children.find(v=>/\?c=1d9bf0/.test(v.webContents?.getURL?.()||''));return {shown:t.getVisible(),x:t.getBounds().x};},cover=view();
+  const sharp=await js(`(()=>{const i=document.querySelector('#resize-preview img'),b=i?.getBoundingClientRect();return i&&{w:b.width,left:b.left,ratio:i.naturalWidth/b.width,dpr:devicePixelRatio,strip:document.getElementById('resize-preview').style.backgroundColor};})()`);
+  ok('the page is replaced by a sharp picture of its real size, on the edge',!cover.shown&&during.picture&&sharp&&Math.abs(sharp.ratio-sharp.dpr)<.02&&sharp.left===360&&sharp.w===win.getContentSize()[0]-300-6&&/29, 15\d, 240/.test(sharp.strip),{cover,sharp});
   await mouse('mouseReleased',360,0);const after=await look();for(const x of [380,410])await mouse('mouseMoved',x,0);await wait(400);const rest=await look();
-  ok('letting go ends the drag at once',!after.on&&rest.w===360&&!rest.on&&!rest.picture&&settings.sidebarWidth===360,{after,rest,saved:settings.sidebarWidth});
+  ok('letting go ends the drag at once',!after.on&&rest.w===360&&!rest.on&&!rest.picture&&settings.sidebarWidth===360&&view().shown&&view().x===360,{after,rest,saved:settings.sidebarWidth,view:view()});
+  ok('no line or focus ring stays behind',!after.line&&!rest.line&&!rest.focus&&!after.focus,{after,rest});
   // The release is lost (over a page or outside the window): the next move without a button ends the drag.
   await mouse('mousePressed',360);await mouse('mouseMoved',330);await mouse('mouseMoved',320);await wait(120);await mouse('mouseMoved',410,0);await mouse('mouseMoved',415,0);await wait(400);const lost=await look();
   ok('a lost release never leaves the edge stuck to the pointer',lost.w===320&&!lost.on&&!lost.picture&&settings.sidebarWidth===320,{lost,saved:settings.sidebarWidth});await mouse('mouseReleased',415,0);
   // A quick flick, over before the picture of the page is ready.
   await Promise.all([mouse('mousePressed',320),mouse('mouseMoved',300),mouse('mouseReleased',300,0)]);await wait(600);const flick=await look();ok('a quick flick ends too, with the page back',!flick.on&&!flick.picture&&flick.w===300,flick);
+  // In a split both pages stay and move along.
+  await action('split-start',{id:ids['e60023'],mode:'vertical'});await wait(600);const panes=()=>win.contentView.children.filter(v=>/\?c=/.test(v.webContents?.getURL?.()||'')&&v.getVisible()).map(v=>v.getBounds().x).sort((a,b)=>a-b);
+  await mouse('mouseMoved',300,0);await mouse('mousePressed',300);await mouse('mouseMoved',320);await mouse('mouseMoved',340);await wait(350);const pair=panes();await mouse('mouseReleased',340,0);await wait(300);ok('a split stays live while the edge moves',pair.length===2&&pair[0]===340,pair);
+  await action('split-end');await action('set-setting',{key:'sidebarWidth',value:300});await wait(400);
   await mouse('mouseMoved',100,0);
   // Favorites glide one after the other.
   const glide=await js(`(async()=>{const g=document.getElementById('favorites'),t=[...g.children],r=()=>t.map(e=>{const b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top)];}),raf=()=>new Promise(q=>requestAnimationFrame(()=>requestAnimationFrame(q))),tabs=document.getElementById('tabs');
    document.documentElement.style.setProperty('--sidebar-width','290px');await raf();const a=r(),n=getComputedStyle(g).gridTemplateColumns.split(' ').length,ty=tabs.getBoundingClientRect().top;document.documentElement.style.setProperty('--sidebar-width','232px');await raf();const b=r(),m=getComputedStyle(g).gridTemplateColumns.split(' ').length,delays=t.map(e=>e.getAnimations().find(x=>x.effect.getKeyframes()[0].translate)?.effect.getTiming().delay??null),ty2=tabs.getBoundingClientRect().top;
    await new Promise(q=>setTimeout(q,900));return {n,m,count:t.length,jump:Math.max(...a.map((p,i)=>Math.hypot(p[0]-b[i][0],p[1]-b[i][1]))),delays,tabs:ty2-ty,end:r(),tabsEnd:tabs.getBoundingClientRect().top-ty,left:document.getAnimations().filter(x=>g.contains(x.effect?.target)).length};})()`);
   const waits=glide.delays.filter(d=>d!==null);
-  ok('favorites start from where they were, leave one after the other, and the list below goes with them',glide.n!==glide.m&&glide.jump<=25&&waits.length>=3&&waits.every((d,i)=>!i||d>waits[i-1])&&Math.abs(glide.tabs)<=14&&glide.left===0,glide);
+  ok('favorites start from where they were, leave one after the other, and the list below goes with them',glide.n!==glide.m&&glide.jump<=25&&waits.length>=3&&new Set(waits).size===waits.length&&Math.min(...waits)===glide.delays[glide.n-1]&&Math.abs(glide.tabs)<=14&&glide.left===0,glide);
   await js(`document.documentElement.style.setProperty('--sidebar-width',state.settings.sidebarWidth+'px')`);await wait(700);
   // No line where the sidebar meets the frame round the page, whatever the site's colour.
   for(const theme of ['dark','light']){await action('set-setting',{key:'theme',value:theme});await wait(300);await js(`delete document.documentElement.dataset.material;0`);
