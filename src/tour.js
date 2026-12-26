@@ -4,18 +4,18 @@
 (() => {
  if(typeof toolMode!=='undefined'&&toolMode)return;
  const t=key=>window.prismLocale?.t?.(key)||key;
- // [target selector or '' for the page, title, text, shortcut keys]
+ // [target selector or '' for the page, title, text, keys: shortcut ids (shown as the person's own key) or labels]
  const steps=[
-  ['#address-form','Address bar','Type an address or a search. On an article, Reader shows just the story.',['⌘ L','⇧⌘ R']],
+  ['#address-form','Address bar','Type an address or a search. On an article, Reader shows just the story.',['address','reader']],
   ['#protocol','Site controls and Prism Shield','See what Prism Shield blocked on this site, and set its permissions, zoom and more.',[]],
-  ['#new','Beam','Open a page, find any tab, setting or action, or type a sum to get the answer.',['⌘ T']],
+  ['#new','New tab and Beam','A new tab opens a fresh page. Beam finds any tab, setting or action, or answers a sum.',['new-tab','beam']],
   ['#favorites','Favorites','Your everyday sites, one click away. Drag a tab here to add it.',[]],
-  ['#tabs','Tabs','Idle tabs sleep to save memory. Tidy tabs archives the ones you haven’t used in half an hour, and Undo brings them back.',['⌥⌘ K','⌘ Z']],
+  ['#tabs','Tabs','Idle tabs sleep to save memory. Tidy tabs archives the ones you haven’t used in half an hour, and Undo brings them back.',['tidy','⌘ Z']],
   ['#space-picker','Spaces','Keep work and life apart, each with its own tabs and colors. Swipe with two fingers in the sidebar to switch.',['⌃ 1–9']],
-  ['','Lens','Shift-click a link to peek at it without leaving the page. Keep open turns it into a small quick browser, and ⌥⌘N opens a new one.',['⇧ click','⌥⌘ N']],
+  ['','Lens','Shift-click a link to peek at it without leaving the page. Keep open turns it into a small quick browser, and ⌥⌘N opens a new one.',['⇧ click','lens-window']],
   ['#extensions','Extensions','Add Chrome extensions and reach them here.',[]],
-  ['#downloads','Downloads','Files you download appear here. Drag one straight into another app.',['⌘ J']],
-  ['#settings','Settings','Make Prism yours. To keep a site in the Dock as its own app, choose File → Add to Dock. Help → Show Me Around brings this tour back.',['⌘ ,']],
+  ['#downloads','Downloads','Files you download appear here. Drag one straight into another app.',['downloads']],
+  ['#settings','Settings','Make Prism yours. To keep a site in the Dock as its own app, choose File → Add to Dock. Help → Show Me Around brings this tour back.',['settings']],
   // The last card hands over to Discover Prism, the page with what only Prism does (discover.cjs).
   ['','There’s more','A few things only Prism does, in one place.',[]]];
  const layer=document.createElement('div');layer.id='tour';layer.hidden=true;layer.setAttribute('role','dialog');layer.setAttribute('aria-modal','true');layer.setAttribute('aria-labelledby','tour-title');
@@ -35,7 +35,8 @@
   Object.assign(card.style,{left:Math.round(x)+'px',top:Math.round(y)+'px'});}
  function draw(){const [,title,text,keys]=shown[index];layer.querySelector('.tour-count').textContent=t('{n} of {total}').replace('{n}',index+1).replace('{total}',shown.length);
   layer.querySelector('#tour-title').textContent=t(title);layer.querySelector('.tour-text').textContent=t(text);
-  layer.querySelector('.tour-keys').replaceChildren(...keys.map(k=>Object.assign(document.createElement('kbd'),{textContent:k})));
+  const mac=document.documentElement.dataset.platform!=='win'&&document.documentElement.dataset.platform!=='linux',label=k=>window.prismShortcutKeys?.label(typeof state!=='undefined'?state?.settings?.shortcuts:undefined,k,mac)??k;
+  layer.querySelector('.tour-keys').replaceChildren(...keys.map(label).filter(Boolean).map(k=>Object.assign(document.createElement('kbd'),{textContent:k})));
   layer.querySelector('.tour-back').hidden=index===0;layer.querySelector('.tour-skip').hidden=index===shown.length-1;layer.querySelector('.tour-next').textContent=t(index===shown.length-1?(shown[index][1]==='There’s more'?'Discover Prism':'Done'):'Next');
   card.classList.remove('arrive');void card.offsetWidth;card.classList.add('arrive');place();layer.querySelector('.tour-next').focus({focusVisible:false});}
  function start(){if(typeof onboardingOpen!=='undefined'&&onboardingOpen)return;if(typeof panel!=='undefined'&&panel&&typeof closePanel==='function')closePanel();if(typeof suggestionsOpen!=='undefined'&&suggestionsOpen&&typeof dismissSuggestions==='function')dismissSuggestions();

@@ -1,6 +1,6 @@
-// Save image (0.65, ⇧⌘N): pick a picture on the page and save its biggest version to Downloads.
+// Save image (0.65, ⇧⌘I since 0.1 Beta): pick a picture on the page and save its biggest version to Downloads.
 // The page keeps scrolling as usual while a blue frame follows the picture under the pointer (or, before the pointer
-// moves, the one in the middle of the window). Click or Return saves it, Esc or ⇧⌘N again stops.
+// moves, the one in the middle of the window). Click or Return saves it, Esc or the same key again stops.
 // How: PICKER runs in an isolated world (page scripts can't see or block it) and answers with every address the
 // picture is known by: srcset/<picture> sources, lazy-load attributes, a link around it that points to an image file,
 // a CSS background or a video poster. upgrades() adds the larger versions well-known image hosts serve from the same

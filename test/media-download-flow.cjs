@@ -1,4 +1,4 @@
-// 0.65: ⇧⌘M asks Video or MP3, ⇧⌘N picks a picture and saves its biggest version (PRISM_TEST_FLOW=media-download-flow.cjs).
+// 0.65: ⇧⌘M asks Video or MP3, ⇧⌘I (⇧⌘N before 0.1 Beta) picks a picture and saves its biggest version (PRISM_TEST_FLOW=media-download-flow.cjs).
 const http=require('node:http'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(check,ms=8000){const end=Date.now()+ms;while(!await check()){if(Date.now()>end)return false;await delay(40);}return true;}
 exports.run=async({app,win,makeTab})=>{const {Menu,dialog,nativeImage}=require('electron');
@@ -13,12 +13,12 @@ exports.run=async({app,win,makeTab})=>{const {Menu,dialog,nativeImage}=require('
  const item=label=>{const find=items=>{for(const i of items){if(i.label===label)return i;if(i.submenu){const f=find(i.submenu.items);if(f)return f;}}return null;};return find(Menu.getApplicationMenu().items);};
  const showBox=dialog.showMessageBox;let asked=null;
  try{try{await win.webContents.executeJavaScript('typeof finishSetup==="function"&&finishSetup()');}catch{}await win.webContents.executeJavaScript("window.prism.action('set-setting',{key:'saveMedia',value:true})");// 0.1 Beta: Experimental, off by default
-  const pickItem=item('Save Image…'),mediaItem=item('Download Video or MP3…');assert(pickItem&&pickItem.accelerator==='CmdOrCtrl+Shift+N','Save Image… is on ⇧⌘N');assert(mediaItem&&mediaItem.accelerator==='CmdOrCtrl+Shift+M','Download Video or MP3… is on ⇧⌘M');
+  const pickItem=item('Save Image…'),mediaItem=item('Download Video or MP3…');assert(pickItem&&pickItem.accelerator==='CmdOrCtrl+Shift+I','Save Image… is on ⇧⌘I');assert(mediaItem&&mediaItem.accelerator==='CmdOrCtrl+Shift+M','Download Video or MP3… is on ⇧⌘M');
   const tab=makeTab(base+'/');await until(()=>tab.view&&!tab.loading);await delay(800);const wc=tab.view.webContents;
   const picking=()=>wc.executeJavaScript('!!document.querySelector("prism-image-pick")');
   const downloads=[];wc.session.on('will-download',(e,d)=>{downloads.push(d.getURL());e.preventDefault();});
-  // ⇧⌘N twice stops; Esc stops.
-  pickItem.click();assert(await until(picking),'picker shown');pickItem.click();assert(await until(async()=>!await picking()),'⇧⌘N again stops');
+  // ⇧⌘I twice stops; Esc stops.
+  pickItem.click();assert(await until(picking),'picker shown');pickItem.click();assert(await until(async()=>!await picking()),'⇧⌘I again stops');
   pickItem.click();assert(await until(picking));wc.focus();wc.sendInputEvent({type:'keyDown',keyCode:'Escape'});assert(await until(async()=>!await picking()),'Esc stops');console.log('ok - ⇧⌘N toggles, Esc stops');
   // Pointing frames the picture; a click saves the biggest version and the page doesn't follow the link.
   pickItem.click();assert(await until(picking));const r=await wc.executeJavaScript('(()=>{const b=document.getElementById("a").getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()');
