@@ -5,6 +5,11 @@
 // page into a Lens window (also ⌥⌘N, and links from other apps when that is chosen in Settings): a small glass window
 // that stays when you click elsewhere, moves and resizes, remembers where it was, and can become a tab at any time.
 // Only one Lens over the page exists at a time; Lens windows can be several. Each is destroyed when it closes.
+// Mission Control (0.70.1, batu): every Lens is a window of its own, so the three-finger swipe up (Mission Control) or
+// down (App Exposé) shows it beside the browser instead of hiding it. The Lens over the page used to be a macOS child
+// window of the browser, and macOS leaves child windows out of Mission Control; it now follows the browser window by
+// itself and closes when the browser window is clicked, minimised or hidden, as before. Only over a browser in full
+// screen does it stay a child window, so it opens in the browser's full-screen space and not on the desktop.
 // Reader (0.63.1) opens in Lens too: the page is then Prism's own book view (reader.cjs) instead of a web page, the bar
 // shows the article's title, and Open as tab opens the article's address as a normal tab.
 const HEADER=46,INSET=8;
@@ -23,22 +28,23 @@ function display(url){try{const u=new URL(url);if(!/^https?:$/.test(u.protocol))
 function createPeek({BrowserWindow,WebContentsView,screen,parent,pageArea,webPreferences,configure,openTab,surfaces,reduceMotion,dark,language=()=>'en',normalize=v=>v,cleanLink=v=>v,copy=()=>{},glass=()=>{},savedBounds=()=>null,saveBounds=()=>{}}){
  let current=null;const windows=new Set();
  const all=()=>[...(current?[current]:[]),...windows];
+ function name(l,title){const text=String(title||'').slice(0,200)||'Lens';if(l.win.getTitle()!==text)l.win.setTitle(text);}
  function state(l){if(!l||l.win.isDestroyed())return;const wc=l.view.webContents;if(wc.isDestroyed())return;
-  if(l.content){const c=l.content;let host='';try{host=new URL(c.url).hostname.replace(/^www\./,'');}catch{}surfaces.send(l.win.webContents,{kind:l.kind,reader:true,title:c.title||host,host,url:c.url,display:c.title||host,icon:c.icon||'',loading:false,canBack:false,canForward:false,secure:c.url.startsWith('https:'),blank:false,dark:dark(),language:language()});return;}
+  if(l.content){const c=l.content;let host='';try{host=new URL(c.url).hostname.replace(/^www\./,'');}catch{}name(l,c.title||host);surfaces.send(l.win.webContents,{kind:l.kind,reader:true,title:c.title||host,host,url:c.url,display:c.title||host,icon:c.icon||'',loading:false,canBack:false,canForward:false,secure:c.url.startsWith('https:'),blank:false,dark:dark(),language:language()});return;}
   const url=wc.getURL();let host='';try{host=new URL(url).hostname.replace(/^www\./,'');}catch{}
-  const blank=!/^https?:/.test(url);
+  const blank=!/^https?:/.test(url);name(l,blank?'':wc.getTitle()||host);
   surfaces.send(l.win.webContents,{kind:l.kind,title:blank?'':wc.getTitle()||host,host,url:blank?'':url,display:blank?'':display(url),icon:l.icon||'',loading:wc.isLoading(),canBack:wc.navigationHistory.canGoBack(),canForward:wc.navigationHistory.canGoForward(),secure:url.startsWith('https:'),blank,dark:dark(),language:language()});}
  function place(l){if(!l||l.win.isDestroyed())return;const [w,h]=l.win.getContentSize();l.view.setBounds({x:INSET,y:HEADER,width:Math.max(1,w-INSET*2),height:Math.max(1,h-HEADER-INSET)});}
- function close(l=current){if(!l)return;if(l===current)current=null;windows.delete(l);if(l.content&&!l.closed){l.closed=true;try{l.content.closed?.();}catch{}}if(l.kind==='window'&&!l.win.isDestroyed())saveBounds(l.win.getBounds());if(!l.win.isDestroyed())l.win.destroy();if(!l.view.webContents.isDestroyed())l.view.webContents.close();}
+ function close(l=current){if(!l)return;if(l===current)current=null;l.unbind?.();l.unbind=null;windows.delete(l);if(l.content&&!l.closed){l.closed=true;try{l.content.closed?.();}catch{}}if(l.kind==='window'&&!l.win.isDestroyed())saveBounds(l.win.getBounds());if(!l.win.isDestroyed())l.win.destroy();if(!l.view.webContents.isDestroyed())l.view.webContents.close();}
  function promote(l=current){if(!l)return;const url=l.content?l.content.url:l.view.webContents.getURL(),space=l.space;close(l);if(/^https?:/.test(url))openTab(url,space);}
  function go(l,input){const url=normalize(String(input||'').trim());if(!url)return;l.hidden=false;l.view.setVisible(true);l.view.webContents.loadURL(url).catch(()=>{});l.view.webContents.focus();}
  // Lifts the Lens over the page into a Lens window: same page, same history, now its own window.
- function detach(l=current){if(!l||l.kind==='window'||l.win.isDestroyed())return null;current=null;l.kind='window';windows.add(l);
-  try{l.win.setParentWindow(null);}catch{}l.win.setMovable(true);l.win.setResizable(true);l.win.setMinimizable(true);l.win.setSkipTaskbar(false);
+ function detach(l=current){if(!l||l.kind==='window'||l.win.isDestroyed())return null;current=null;l.kind='window';windows.add(l);l.unbind?.();l.unbind=null;
+  try{l.win.setParentWindow(null);}catch{}try{l.win.setHiddenInMissionControl?.(false);}catch{}l.win.setMovable(true);l.win.setResizable(true);l.win.setMinimizable(true);l.win.setSkipTaskbar(false);
   const work=screen.getDisplayMatching(l.win.getBounds()).workArea,to=windowBounds(work,savedBounds(),windows.size-1);l.win.setBounds(to,!reduceMotion());setTimeout(()=>place(l),220);state(l);l.win.focus();return l;}
  function make(kind,space,bounds,url,content=null){
   const owner=parent();
-  const win=new BrowserWindow({...(kind==='peek'&&owner?{parent:owner}:{}),...bounds,show:false,frame:false,...require('./window-look.cjs').windowLook(),vibrancy:'popover',visualEffectState:'active',roundedCorners:true,hasShadow:true,resizable:kind==='window',movable:kind==='window',minimizable:kind==='window',maximizable:false,fullscreenable:false,skipTaskbar:kind==='peek',minWidth:360,minHeight:300,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});
+  const win=new BrowserWindow({...(kind==='peek'&&owner&&!owner.isDestroyed()&&owner.isFullScreen()?{parent:owner}:{}),...bounds,show:false,frame:false,...require('./window-look.cjs').windowLook(),vibrancy:'popover',visualEffectState:'active',roundedCorners:true,hasShadow:true,resizable:kind==='window',movable:kind==='window',minimizable:kind==='window',maximizable:false,fullscreenable:false,skipTaskbar:false,hiddenInMissionControl:false,minWidth:360,minHeight:300,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});
   const view=content?content.view:new WebContentsView({webPreferences:webPreferences(space)});view.setBorderRadius(10);if(!content)view.setBackgroundColor('#ffffff');win.contentView.addChildView(view);
   const l={kind,win,view,space,icon:'',content};place(l);glass(win);
   surfaces.register(win.webContents,{command:(name,value)=>{if(!all().includes(l))return;const nav=view.webContents.navigationHistory;
@@ -49,6 +55,8 @@ function createPeek({BrowserWindow,WebContentsView,screen,parent,pageArea,webPre
    else if(name==='go'&&typeof value==='string'&&value.length<8192)go(l,value);
    else if(name==='copy'){const url=content?content.url:view.webContents.getURL();if(/^https?:/.test(url))copy(cleanLink(url)||url);}
    else if(name==='ready')state(l);}});
+  // Mission Control and the Window menu show the page's title, not the bar's own "Lens".
+  win.webContents.on('page-title-updated',event=>event.preventDefault());
   const wc=view.webContents;if(!content){configure(wc,space);
   wc.setWindowOpenHandler(({url})=>{if(/^https?:\/\//i.test(url))openTab(url,space);return {action:'deny'};});}
   for(const event of ['did-start-loading','did-stop-loading','page-title-updated','did-navigate','did-navigate-in-page'])wc.on(event,()=>state(l));
@@ -71,12 +79,22 @@ function createPeek({BrowserWindow,WebContentsView,screen,parent,pageArea,webPre
   win.loadFile(surfaces.page('peek.html')).catch(()=>{});
   if(content){}else if(url)wc.loadURL(url).catch(()=>{});else{l.hidden=true;view.setVisible(false);}
   return l;}
+ // The Lens over the page is not a child window (see the top), so it does what a child window did by itself: it moves
+ // with the browser window, and it goes when the browser window is clicked (the same as a click on the page),
+ // minimised or hidden. Coming back to Prism with ⌘Tab, the Dock or Mission Control's Lens thumbnail keeps it.
+ function bind(l,owner){l.opened=Date.now();const gone=()=>{if(current===l&&l.kind==='peek')close(l);},
+   // A focus that lands while the Lens is still opening (the click that opened it, or a tab Prism just focused) is not
+   // a click on the browser window.
+   focus=()=>{if(current===l&&l.kind==='peek'&&Date.now()-l.opened>700&&!l.win.isDestroyed()&&!l.win.isFocused())close(l);},
+   moved=()=>{if(current===l&&l.kind==='peek'&&!l.win.getParentWindow())follow();};
+  const events={focus,move:moved,minimize:gone,hide:gone,closed:gone};for(const [event,handler] of Object.entries(events))owner.on(event,handler);
+  l.unbind=()=>{if(owner.isDestroyed())return;for(const [event,handler] of Object.entries(events))owner.removeListener(event,handler);};}
  // Lens over the page.
  function open(url,space,content=null){
   if(!/^https?:\/\//i.test(url))return false;const owner=parent();if(!owner||owner.isDestroyed())return false;
   if(!content&&current&&!current.content&&current.space===space){current.view.webContents.loadURL(url).catch(()=>{});current.win.focus();return true;}close();
   const area=pageArea();if(!area)return false;const bounds=peekBounds(owner.getContentBounds(),area),still=reduceMotion();
-  const l=current=make('peek',space,bounds,url,content),{win,view}=l;
+  const l=current=make('peek',space,bounds,url,content),{win,view}=l;bind(l,owner);
   win.once('ready-to-show',()=>{if(current!==l)return;if(still){win.show();return;}
    // A short native zoom from slightly smaller, the way macOS opens a popover window.
    const from={x:bounds.x+Math.round(bounds.width*.03),y:bounds.y+Math.round(bounds.height*.03),width:Math.round(bounds.width*.94),height:Math.round(bounds.height*.94)};win.setBounds(from);win.showInactive();win.setBounds(bounds,true);setTimeout(()=>{if(current===l&&!win.isDestroyed()){place(l);win.focus();view.webContents.focus();}},180);});
