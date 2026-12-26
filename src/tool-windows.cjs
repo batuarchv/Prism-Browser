@@ -52,6 +52,6 @@ function createToolWindows({WebContentsView,BrowserWindow=null,parent,snapshot,o
   await current.loaded;if(record!==current||gen!==sequence)return;current.ready=true;publish();layout();current.view.webContents.send('open-panel',section);if(section!=='quick-gmail')current.view.webContents.focus();
  }
  function trusted(event){return record&&event.sender===record.view.webContents&&event.senderFrame===record.view.webContents.mainFrame&&event.senderFrame.url===record.url?record:null;}
- return {open,prewarm,release(){if(!record?.visible)destroy();},publish,trusted,closeAll,destroy,layout,visible:()=>!!record?.visible,section:()=>record?.section,size(section){if(record){record.section=section;layout();}},fit(height){if(record&&Number.isFinite(height)){record.height=Math.max(90,Math.min(640,Math.round(height)));record.fitFor=record.section;layout();}},get:()=>record?.view};
+ return {open,prewarm,release(){if(!record?.visible)destroy();},publish,trusted,closeAll,destroy,layout,visible:()=>!!record?.visible,section:()=>record?.section,host:()=>record?.host||null,size(section){if(record){record.section=section;layout();}},fit(height){if(record&&Number.isFinite(height)){record.height=Math.max(90,Math.min(640,Math.round(height)));record.fitFor=record.section;layout();}},get:()=>record?.view};
 }
 module.exports={createToolWindows,panelSize,anchoredBelow};

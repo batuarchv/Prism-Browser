@@ -77,6 +77,6 @@ function createDevicePreview({BrowserWindow,WebContentsView,screen,surfaces,pare
   win.on('resize',()=>place(p));win.once('closed',()=>{if(current===p)close();});
   win.once('ready-to-show',()=>{if(current!==p)return;place(p);win.show();});
   win.loadFile(surfaces.page('device-preview.html')).catch(()=>{});place(p);return true;}
- return {open,close,closeAll:close,isOpen:()=>!!current};
+ return {open,close,closeAll:close,isOpen:()=>!!current,focused:()=>!!current&&!current.win.isDestroyed()&&current.win.isFocused()};
 }
 module.exports={createDevicePreview,layout,windowBounds,DEVICES,HEADER,LABEL};

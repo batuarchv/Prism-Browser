@@ -1,15 +1,15 @@
-// 0.1 Beta in the real app: default keys as in Safari and Chrome (⌘T new tab, ⇧⌘N Private, ⌘K Beam, ⌘1–⌘9 and ⌃Tab
-// between tabs), the hidden ⌘N, keys pressed inside a page, and a key the person chose keeping its place.
+// 0.1 Beta in the real app: default keys (⌘T Beam, ⌘K new tab, ⇧⌘N Private, ⌘1–⌘9 and ⌃Tab between tabs), the hidden
+// ⌘N, keys pressed inside a page, a key the person chose keeping its place, and keys that close what they opened.
 // PRISM_TEST_FLOW=shortcuts-flow.cjs
 const assert=require('node:assert/strict'),http=require('node:http');
 const {Menu}=require('electron');const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(check,what,ms=10000){const end=Date.now()+ms;for(;;){const v=await check();if(v)return v;if(Date.now()>end)throw Error('timeout: '+what);await delay(60);}}
-exports.run=async({app,win,action,makeTab,selectTab,snapshot,tabs,settings})=>{
+exports.run=async({app,win,action,makeTab,selectTab,snapshot,tabs,settings,toolWindows,commandBar,inspector,moodboard,designTools})=>{
  const mac=process.platform==='darwin',cmd=mac?'meta':'control',checks=[];
  const server=http.createServer((q,res)=>{res.setHeader('Content-Type','text/html');res.end('<title>Page '+q.url.slice(1)+'</title><body>'+q.url+'</body>');});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
  try{const menu=Menu.getApplicationMenu(),item=id=>menu.getMenuItemById(id);
-  for(const [id,key] of [['new-tab','CmdOrCtrl+T'],['private-tab','CmdOrCtrl+Shift+N'],['beam','CmdOrCtrl+K'],['save-image','CmdOrCtrl+Shift+I'],['save-media','CmdOrCtrl+Shift+M'],['downloads','CmdOrCtrl+Alt+L'],['clear-view','CmdOrCtrl+Shift+L'],['next-tab','Control+Tab'],['previous-tab','Control+Shift+Tab']])assert.equal(item(id)?.accelerator,key,id);
+  for(const [id,key] of [['new-tab','CmdOrCtrl+K'],['private-tab','CmdOrCtrl+Shift+N'],['beam','CmdOrCtrl+T'],['save-image','CmdOrCtrl+Shift+I'],['save-media','CmdOrCtrl+Shift+M'],['downloads','CmdOrCtrl+Alt+L'],['clear-view','CmdOrCtrl+Shift+L'],['next-tab','Control+Tab'],['previous-tab','Control+Shift+Tab']])assert.equal(item(id)?.accelerator,key,id);
   const all=[];const walk=m=>{for(const i of m.items){all.push(i);if(i.submenu)walk(i.submenu);}};walk(menu);
   assert.ok(all.some(i=>i.accelerator==='CmdOrCtrl+N'&&!i.visible),'hidden ⌘N');assert.ok(all.some(i=>i.accelerator==='CmdOrCtrl+9'&&!i.visible),'hidden ⌘9');
   const winMenu=menu.items.find(i=>i.role==='windowmenu'||i.label==='Window');assert.ok(winMenu?.submenu.items.some(i=>i.role==='minimize'),'Window menu keeps Minimize');
@@ -31,11 +31,28 @@ exports.run=async({app,win,action,makeTab,selectTab,snapshot,tabs,settings})=>{
   await action('space','personal');
   // The sidebar's New tab button shows the person's key.
   const kbd=()=>win.webContents.executeJavaScript(`document.querySelector('#new kbd')?.textContent`);
-  await until(async()=>(await kbd())===(mac?'⌘T':'Ctrl+T'),'New tab chip shows the key');
-  // A key the person chose stays theirs: New tab gives up ⌘T instead of sharing it.
-  await action('shortcut-set',{id:'tidy',accelerator:'CmdOrCtrl+T'});
-  assert.equal(Menu.getApplicationMenu().getMenuItemById('tidy').accelerator,'CmdOrCtrl+T');assert.equal(Menu.getApplicationMenu().getMenuItemById('new-tab').accelerator??'','');
+  await until(async()=>(await kbd())===(mac?'⌘K':'Ctrl+K'),'New tab chip shows the key');
+  // A key the person chose stays theirs: New tab gives up ⌘K instead of sharing it.
+  await action('shortcut-set',{id:'tidy',accelerator:'CmdOrCtrl+K'});
+  assert.equal(Menu.getApplicationMenu().getMenuItemById('tidy').accelerator,'CmdOrCtrl+K');assert.equal(Menu.getApplicationMenu().getMenuItemById('new-tab').accelerator??'','');
   await until(async()=>(await kbd())==='','chip hides when New tab has no key');
-  await action('shortcuts-reset');assert.equal(Menu.getApplicationMenu().getMenuItemById('new-tab').accelerator,'CmdOrCtrl+T');checks.push('own key wins, reset restores');
+  await action('shortcuts-reset');assert.equal(Menu.getApplicationMenu().getMenuItemById('new-tab').accelerator,'CmdOrCtrl+K');checks.push('own key wins, reset restores');
+  // Keys that open something close it when pressed again (the menu item is what the key runs).
+  const m=()=>Menu.getApplicationMenu(),click=id=>m().getMenuItemById(id).click();
+  for(const [id,shown] of [['settings',s=>s&&!s.startsWith('quick-')&&s!=='history'],['downloads',s=>s==='downloads'||s==='quick-downloads'],['history',s=>s==='history']]){
+   click(id);await until(()=>toolWindows.visible()&&shown(String(toolWindows.section())),id+' opens');await delay(500);
+   win.focus();click(id);await until(()=>!toolWindows.visible(),id+' closes on the second press');await delay(300);}
+  checks.push('Settings, Downloads and History close on a second press');
+  win.focus();click('beam');await until(()=>commandBar()?.visible(),'Beam opens');await delay(400);click('beam');await until(()=>!commandBar()?.visible(),'Beam closes');checks.push('Beam closes on a second press');
+  const t0=tabs.find(t=>t.id===snapshot().activeId&&t.view);if(t0){win.focus();click('inspect');await until(()=>inspector.isOpen(),'inspector opens');click('inspect');await until(()=>!inspector.isOpen(),'inspector closes');checks.push('inspector closes on a second press');}
+  // Boards: the key opens the board; pressed with the board in front it closes, with the browser in front it comes forward.
+  if(moodboard()){click('board');const bw=await until(()=>moodboard().isOpen()&&moodboard().window()?.isVisible()&&moodboard().window(),'board opens');await delay(600);
+   win.focus();await delay(300);if(!bw.isFocused()){click('board');await delay(400);assert.ok(moodboard().isOpen(),'board stays when it was behind');}
+   bw.focus();await until(()=>bw.isFocused(),'board in front');click('board');await until(()=>!moodboard().isOpen()||bw.isDestroyed(),'board closes on a second press');checks.push('Board closes on a second press');}
+  // Colors & Fonts: View → Design Tools → Colors & Fonts… toggles its panel.
+  const kit=()=>{let found=null;const walk=mm=>{for(const i of mm.items){if(i.label==='Colors & Fonts…'&&i.accelerator!==undefined)found=found||i;if(i.submenu)walk(i.submenu);}};walk(m());return found;};
+  const {BrowserWindow}=require('electron');const before=BrowserWindow.getAllWindows().length;
+  if(kit()){kit().click();await until(()=>BrowserWindow.getAllWindows().filter(w=>w.isVisible()).length>before-1&&BrowserWindow.getAllWindows().length>before,'Colors & Fonts opens');await delay(500);
+   kit().click();await until(()=>BrowserWindow.getAllWindows().length===before,'Colors & Fonts closes');checks.push('Colors & Fonts closes on a second press');}
   console.log(JSON.stringify({passed:true,checks}));app.exit(0);
  }catch(error){console.error(error);console.log(JSON.stringify({passed:false,checks,error:error.message}));app.exit(1);}finally{server.close();}};

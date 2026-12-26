@@ -2,15 +2,16 @@
 // rebind, their default keys, and the helpers both sides need: main.cjs builds the menu and matches keys pressed in
 // pages with it, the Settings pane turns a key press into an accelerator and shows it as ⌘⇧K. Saved as
 // settings.shortcuts = {commandId: accelerator, or '' for no shortcut}; only changed commands are stored.
-// Defaults (0.1 Beta) follow Safari and Chrome on the Mac, so the keys people already know do what they expect: ⌘T new
-// tab, ⇧⌘N private, ⌘1–⌘9 and ⌃Tab between tabs, ⌥⌘L downloads, ⇧⌘L hide the sidebar. Prism's own features sit on keys
-// those browsers leave free: ⌘K Beam (the usual key for a command bar), ⇧⌘I save image, ⇧⌘M save video or MP3.
+// Defaults (0.1 Beta) follow Safari and Chrome on the Mac where people expect them: ⇧⌘N private, ⌘1–⌘9 and ⌃Tab between
+// tabs, ⌥⌘L downloads, ⇧⌘L hide the sidebar. ⌘T is Beam and ⌘K a blank new tab (batu's choice: Beam is how Prism opens
+// pages; ⌘N opens a blank tab too). Prism's own features sit on free keys: ⇧⌘I save image, ⇧⌘M save video or MP3.
+// A command that opens a panel or window closes it when its key is pressed again (main.cjs).
 (function(root){
 const COMMANDS=[
  // [id, label (as in the menu), menu, default accelerator]
- ['new-tab','New tab','File','CmdOrCtrl+T'],
+ ['new-tab','New tab','File','CmdOrCtrl+K'],
  ['private-tab','New Private Tab','File','CmdOrCtrl+Shift+N'],
- ['beam','Beam','View','CmdOrCtrl+K'],
+ ['beam','Beam','View','CmdOrCtrl+T'],
  ['lens-window','New Lens Window','File','CmdOrCtrl+Alt+N'],
  ['board','Open Board','File','CmdOrCtrl+Alt+B'],
  ['close-tab','Close tab','File','CmdOrCtrl+W'],
@@ -71,7 +72,7 @@ function normalizeAccel(accel){const p=parse(accel);if(!p)return '';const out=MO
  // A shortcut needs ⌘ or ⌃, unless it is a function key: a bare letter would fire while typing in a page.
  if(!p.mods.has('CmdOrCtrl')&&!p.mods.has('Control')&&!/^F\d+$/.test(p.key))return '';return [...out,p.key].join('+');}
 function normalize(saved){const out={};if(!saved||typeof saved!=='object')return out;for(const [id,v] of Object.entries(saved)){const c=byId.get(id);if(!c||typeof v!=='string')continue;const a=v===''?'':normalizeAccel(v);if(v!==''&&!a)continue;if(a&&RESERVED.includes(a))continue;if(a!==c.key)out[id]=a;}
- // A key the person chose wins over a default that came later (0.1 Beta moved ⌘T, ⌘K, ⇧⌘N…): the command whose new
+ // A key the person chose wins over a default that came later (0.1 Beta moved ⇧⌘N, ⌘J, ⌥⌘S…): the command whose new
  // default is that key starts with none, so two commands never share one and nobody's own key stops working.
  const own=new Set(Object.values(out).filter(Boolean));for(const c of COMMANDS)if(!Object.prototype.hasOwnProperty.call(out,c.id)&&c.key&&own.has(c.key))out[c.id]='';
  return out;}

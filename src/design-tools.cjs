@@ -132,7 +132,8 @@ function createDesignTools(o){
  let preview=null;
  function devicePreview(t=activeTab()){if(!t?.view||!web(t.view.webContents.getURL()))return note(label('Open a page first.'));
   preview??=require('./device-preview.cjs').createDevicePreview({BrowserWindow,WebContentsView:o.WebContentsView,screen,surfaces,parent,webPreferences:o.webPreferences,configure:o.configure,openTab:o.openTab,dark,language,reduceMotion,glass});
-  preview.open(t.view.webContents.getURL(),t.space);}
+  // Its key again closes it when it is in front; behind another window, the key brings it forward with this tab's page.
+  if(preview.focused?.()){preview.close();return;}preview.open(t.view.webContents.getURL(),t.space);}
 
  // ── Colors & Fonts panel ────────────────────────────────────────────────────────────────────────────────────────
  let panel=null,tab='colors';
@@ -142,6 +143,8 @@ function createDesignTools(o){
  kit.onChange(update);
  function place(){const owner=parent();if(!owner||owner.isDestroyed())return {x:80,y:80,width:332,height:600};const b=owner.getContentBounds(),work=screen.getDisplayMatching(b).workArea;
   const height=Math.min(640,b.height-90,work.height-40);return {x:Math.round(b.x+b.width-332-18),y:Math.round(b.y+62),width:332,height:Math.max(360,height)};}
+ // The menu item and its key open the panel or, when it is showing, close it.
+ function togglePanel(){if(panel&&!panel.isDestroyed()&&panel.isVisible()){panel.close();return;}openPanel();}
  function openPanel(which){if(which)tab=which;if(panel&&!panel.isDestroyed()){update();panel.showInactive();return;}
   const owner=parent();
   panel=new BrowserWindow({...place(),parent:owner||undefined,show:false,frame:false,...require('./window-look.cjs').windowLook(),vibrancy:'popover',visualEffectState:'active',roundedCorners:true,hasShadow:true,resizable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});
@@ -181,7 +184,7 @@ function createDesignTools(o){
  function appMenu(){return {label:'Design Tools',submenu:[
   {label:'Pick Color',...key('pick-color'),click:()=>pickColor()},{label:'Inspect Fonts',...key('inspect-fonts'),click:()=>inspectFonts()},
   {label:'Colors from This Page',click:()=>pagePalette()},{type:'separator'},{label:'All Images on This Page…',...key('all-images'),click:()=>allImages()},
-  {label:'Mockup Overlay',...key('mockup'),click:()=>mockup()},{label:'Device Preview',...key('device-preview'),click:()=>devicePreview()},{type:'separator'},{label:'Colors & Fonts…',...key('design-kit'),click:()=>openPanel()}]};}
+  {label:'Mockup Overlay',...key('mockup'),click:()=>mockup()},{label:'Device Preview',...key('device-preview'),click:()=>devicePreview()},{type:'separator'},{label:'Colors & Fonts…',...key('design-kit'),click:()=>togglePanel()}]};}
  // Beam rows: [id, title, icon, keywords (English + Turkish), run]. Only when a page is open, except the panel.
  function beamActions(page){return [
   ...(page?[['pick-color','Pick a color on this page','brush','color color eyedropper picker hex rgb oklch renk seçici damlalık',()=>pickColor()],
