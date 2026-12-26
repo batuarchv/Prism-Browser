@@ -209,11 +209,32 @@ if(process.isMainFrame)require('electron').webFrame.executeJavaScript(`(()=>{for
 // Private and says so with off:true).
 if(process.isMainFrame&&/^https?:$/.test(location.protocol)){let held=false,off=false,board='',host=null,layer=null,hover=null,hoverEl=null,lensTimer=0,lensFits=new Set(),raf=0,cursor=null,lastPoint=null;
  const big=(r)=>r.width>=90&&r.height>=70;
- const srcOf=el=>{if(el instanceof HTMLImageElement)return el.currentSrc||el.src||'';const bg=getComputedStyle(el).backgroundImage;const m=/url\((['"]?)(.*?)\1\)/.exec(bg||'');if(!m)return '';try{return new URL(m[2],location.href).href;}catch{return '';}};
- function pictureAt(x,y){for(const el of document.elementsFromPoint(x,y)){if(host&&(el===host||host.contains(el)))continue;if(el.isContentEditable||/^(INPUT|TEXTAREA|SELECT|BUTTON|VIDEO|IFRAME)$/.test(el.tagName))return null;
-   if(el instanceof HTMLImageElement){const r=el.getBoundingClientRect();if(big(r)&&srcOf(el))return el;continue;}
-   if(el instanceof SVGElement||el===document.body||el===document.documentElement)continue;const r=el.getBoundingClientRect();if(big(r)&&r.width<innerWidth*.98&&srcOf(el)&&!/gradient\(/.test(getComputedStyle(el).backgroundImage))return el;}
-  return null;}
+ const inside=(r,x,y)=>x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
+ const bgOf=el=>{const bg=getComputedStyle(el).backgroundImage;if(!bg||bg==='none'||/gradient\(/.test(bg))return '';const m=/url\((['"]?)(.*?)\1\)/.exec(bg);if(!m)return '';try{return new URL(m[2],location.href).href;}catch{return '';}};
+ // The picture's address. A lazy picture can still be showing a tiny placeholder: then its real address wins.
+ const srcOf=el=>{if(el instanceof HTMLImageElement){const cur=el.currentSrc||el.src||'';if(!/^data:/.test(cur)||cur.length>600)return cur;
+   const set=(el.getAttribute('srcset')||el.dataset.srcset||'').split(',').map(x=>x.trim().split(/\s+/)[0]).filter(Boolean).pop();const real=el.dataset.src||el.dataset.original||el.dataset.lazySrc||set;
+   if(real)try{return new URL(real,location.href).href;}catch{}return cur;}
+  if(el instanceof HTMLVideoElement)return el.poster||(el.readyState>=2?'frame:':'');if(el instanceof HTMLCanvasElement)return 'frame:';return bgOf(el);};
+ const seen=el=>{const st=getComputedStyle(el);return st.visibility!=='hidden'&&st.display!=='none'&&+st.opacity>.05;};
+ // The picture under the pointer. Image grids often lay a link, a hover overlay or a whole-tile button over the
+ // picture, and Cosmos-style tiles turn the picture's own pointer events off, so the browser's hit test never names
+ // it. So besides what is under the pointer, the tiles under it are searched for a picture that covers the point;
+ // the smallest one wins (the tile's own picture, not a page-wide backdrop).
+ function pictureAt(x,y){const stack=document.elementsFromPoint(x,y).filter(el=>!(host&&(el===host||host.contains(el))));const top=stack[0];
+  if(!top||top.isContentEditable||/^(INPUT|TEXTAREA|SELECT|IFRAME|EMBED|OBJECT)$/.test(top.tagName))return null;
+  const found=new Set(),add=el=>{if(found.has(el))return;const r=el.getBoundingClientRect();if(!big(r)||!inside(r,x,y)||r.width>=innerWidth*.98&&r.height>=innerHeight*.9)return;if(!seen(el)||!srcOf(el))return;found.add(el);};
+  for(const el of stack){if(el===document.body||el===document.documentElement)break;if(el instanceof SVGElement)continue;add(el);}
+  const hasMedia=()=>[...found].some(el=>/^(IMG|VIDEO|CANVAS)$/.test(el.tagName));
+  for(const el of stack.slice(0,10)){if(hasMedia()||el===document.body||el===document.documentElement)break;let n=0;for(const c of el.querySelectorAll('img,video,canvas')){if(++n>150)break;add(c);}}
+  const media=[...found].filter(el=>/^(IMG|VIDEO|CANVAS)$/.test(el.tagName)),pool=media.length?media:[...found];
+  let best=null,area=Infinity;for(const el of pool){const r=el.getBoundingClientRect(),a=r.width*r.height;if(a<area){best=el;area=a;}}return best;}
+ // What gets sent: an address main can fetch, or the picture itself as a data: URL when it only lives in the page
+ // (blob: pictures, a video's current frame, a canvas). Frames are kept under 2048 px and as JPEG.
+ async function sourceFor(el){let src=srcOf(el);if(/^blob:/.test(src)){try{const b=await (await fetch(src)).blob();if(/^image\//.test(b.type)&&b.size<3*1024*1024)return await new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(String(f.result));f.onerror=()=>ok('');f.readAsDataURL(b);});}catch{}src='frame:';}
+  if(src!=='frame:')return src;
+  try{const w=el.videoWidth||el.naturalWidth||el.width,h=el.videoHeight||el.naturalHeight||el.height;if(!w||!h)return '';const s=Math.min(1,2048/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);
+   c.getContext('2d').drawImage(el,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.9);}catch{return '';}}
  function ensure(){if(host&&host.isConnected)return;host=document.createElement('prism-catch');host.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:2147483647;contain:strict;';const shadow=host.attachShadow({mode:'closed'});
   shadow.innerHTML=`<style>
   :host{all:initial}
@@ -242,11 +263,14 @@ if(process.isMainFrame&&/^https?:$/.test(location.protocol)){let held=false,off=
  addEventListener('keyup',e=>{if(e.key==='Alt')clear();},true);
  addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
  addEventListener('pointermove',e=>{lastPoint={x:e.clientX,y:e.clientY};if(!held)return;if(!e.altKey){clear();return;}const el=pictureAt(e.clientX,e.clientY);showHover(el);document.documentElement.style.cursor=el?'copy':cursor||'';},{capture:true,passive:true});
- // The catch itself: the page never sees this click (so a picture inside a link doesn't download or open).
- const swallow=e=>{if(!e.isTrusted||!e.altKey||e.button!==0||e.metaKey||e.ctrlKey||off)return false;const el=pictureAt(e.clientX,e.clientY);if(!el)return false;e.preventDefault();e.stopImmediatePropagation();return el;};
- for(const type of ['pointerdown','mousedown','pointerup','mouseup'])addEventListener(type,swallow,true);
- addEventListener('click',async e=>{const el=swallow(e);if(!el)return;ensure();const d=ringFor(el,'hover on');layer.append(d);chipText(d,'…');
-  let r=null;try{r=await ipcRenderer.invoke('prism-catch',{src:srcOf(el),x:Math.round(e.clientX),y:Math.round(e.clientY)});}catch{}
+ // The catch itself: the page never sees this press or click (so a picture inside a link doesn't download or open, and a
+ // tile doesn't open its own viewer). The picture found at the press is kept, in case the page swaps its hover layer.
+ let pressed=null;
+ const swallow=e=>{if(!e.isTrusted||!e.altKey||e.button!==0||e.metaKey||e.ctrlKey||off)return false;const el=pictureAt(e.clientX,e.clientY)||(e.type!=='pointerdown'&&pressed?.isConnected?pressed:null);if(!el)return false;
+  if(e.type==='pointerdown')pressed=el;e.preventDefault();e.stopImmediatePropagation();return el;};
+ for(const type of ['pointerdown','mousedown','pointerup','mouseup','auxclick','dragstart'])addEventListener(type,swallow,true);
+ addEventListener('click',async e=>{const el=swallow(e);pressed=null;if(!el)return;ensure();const d=ringFor(el,'hover on');layer.append(d);chipText(d,'…');
+  const src=await sourceFor(el);let r=null;if(src)try{r=await ipcRenderer.invoke('prism-catch',{src,x:Math.round(e.clientX),y:Math.round(e.clientY)});}catch{}
   if(!r){d.remove();return;}chipText(d,r.board||'✓');d.classList.add('caught');setTimeout(()=>d.remove(),900);},true);}
 // Gmail preview (0.69): the Gmail tab reports what its inbox list shows, so hovering the Gmail favorite answers at once,
 // also while this tab is hidden or asleep (a hidden tab used to leave the preview empty on the Mac). It reads only the
