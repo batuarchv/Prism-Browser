@@ -25,7 +25,7 @@ function createDesignTools(o){
  const L=list=>Object.fromEntries(Object.entries(list).map(([k,v])=>[k,label(v)]));
  const note=message=>feedback('note',{message});
  // Keys come from shortcut-keys.js (people can change them in Settings → General → Keyboard).
- const key=id=>{const a=shortcut(id);return a?{id,accelerator:a}:{id};};
+ const key=id=>{const a=shortcut(id);return a?{accelerator:a}:{};};
  const exec=(wc,world,code)=>wc.executeJavaScriptInIsolatedWorld(world,[{code}],true);
  // PRISM_DESIGN_DEBUG=1 prints what the page tools answer (flow tests).
  const debug=(...a)=>{if(process.env.PRISM_DESIGN_DEBUG==='1')console.log('[design]',...a.map(v=>typeof v==='string'?v:JSON.stringify(v instanceof Error?String(v):v)));};
