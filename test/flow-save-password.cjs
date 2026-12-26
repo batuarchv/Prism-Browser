@@ -13,6 +13,7 @@ exports.run=async({app,win,makeTab,action,snapshot,settings,savePrompt})=>{
   '/step1':page(`<form onsubmit="event.preventDefault();location.href='/step2'"><input id=u type=email autocomplete=username><button id=go>Next</button></form>`),
   '/step2':page(`<form onsubmit="event.preventDefault();location.href='/home'"><input id=p type=password autocomplete=current-password><button id=go>Continue</button></form>`),
   '/wrong':page(`<form onsubmit="event.preventDefault();document.title='Wrong password'"><input id=u autocomplete=username><input id=p type=password><button id=go>Sign in</button></form>`),
+  '/captcha':page(`<form id=f onsubmit="event.preventDefault();document.title='Captcha';setTimeout(()=>{f.remove();history.pushState(null,'','/channels/me');document.title='Signed in'},9000)"><input id=u name=email type=text autocomplete=off><input id=p type=password><button id=go>Log In</button></form>`),
   '/home':page('<h1>Signed in</h1>')};
  const server=https.createServer({key:fs.readFileSync(key),cert:fs.readFileSync(cert)},(req,res)=>{res.setHeader('Content-Type','text/html');res.end(pages[req.url.split('?')[0]]||pages['/home']);});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`https://127.0.0.1:${server.address().port}`;
@@ -57,6 +58,10 @@ exports.run=async({app,win,makeTab,action,snapshot,settings,savePrompt})=>{
   // 3. A wrong password keeps the form on screen: no offer.
   tab=await open('/wrong');wc=tab.view.webContents;await type(wc,'#u','ada');await type(wc,'#p','wrong-pass');await click(wc,'#go');await wait(9000);
   ok(!savePrompt().visible(),'a sign-in that stays on the form is not offered');
+  // 4. A captcha after Log In (Discord): the page signs in by itself 9 s later and is still offered.
+  tab=await open('/captcha');wc=tab.view.webContents;await type(wc,'#u','discord@example.com');await type(wc,'#p','fixture-pass-5');await click(wc,'#go');await wait(7500);
+  ok(!savePrompt().visible(),'nothing is offered while the captcha is up');
+  ok(await until(()=>savePrompt().visible(),6000),'a sign-in that finishes after a captcha is offered');await wait(400);st=await promptState();ok(st.user==='discord@example.com','with the username from the form');
   console.log('FLOW SAVE-PASSWORD OK');server.close();app.exit(0);
  }catch(error){console.error(error);server.close();app.exit(1);}
 };

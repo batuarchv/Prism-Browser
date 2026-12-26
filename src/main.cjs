@@ -511,6 +511,10 @@ function pageWebPreferences(isPrivate,kept=false,tabSpace=null){return {session:
 // own cookies, sign-ins and site data. Spaces on the main profile keep 'persist:prism', as before. Extensions stay in
 // the main profile: tabs in another profile run without them (electron-chrome-extensions is set up for one session).
 const profileSessions=new Map();
+// Sign-ins live in cookies and local storage, which Chromium writes to disk a few seconds late. Prism can end with
+// app.exit (installing an update, or the quit timeout), which skips that, so every lasting session is written first.
+function flushSessions(){const list=[session.fromPartition(browserPartition),...profileSessions.values(),keptPrivate].filter(Boolean);
+ return Promise.allSettled(list.flatMap(ses=>[ses.cookies.flushStore(),Promise.resolve().then(()=>ses.flushStorageData())]));}
 const spaceProfile=tabSpace=>{const id=profilesLib.profileOf(settings.spaces,tabSpace);return id&&settings.profiles?.some(p=>p.id===id)?id:'';};
 const mainProfileTab=t=>t.space!=='private'&&!spaceProfile(t.space);
 function spaceSession(tabSpace){const id=spaceProfile(tabSpace);if(!id)return session.fromPartition(browserPartition);
@@ -593,6 +597,13 @@ async function loadNormal(t,view){
  catch(error){if(t.view===view&&!wc.isDestroyed()&&!netError(error))t.error=error.message;}
  finally{if(t.view===view&&view.webContents&&!wc.isDestroyed()){t.restoring=false;captureNavigation(t);persist();emit();}}
 }
+// A tab closes the way a browser closes it, running the page's beforeunload and unload handlers. Discord keeps its
+// sign-in only in memory while it is open and writes it back to local storage on beforeunload, so a plain close (sleep,
+// closing the tab) signed it out every time. A page that asks to stay is not asked: sleep already skips unsaved input.
+function closePage(wc){if(!wc||wc.isDestroyed())return Promise.resolve();return new Promise(resolve=>{wc.once('destroyed',resolve);wc.on('will-prevent-unload',event=>event.preventDefault());
+ try{wc.close({waitForBeforeUnload:true});}catch{wc.close();}setTimeout(()=>{if(!wc.isDestroyed())wc.close();resolve();},2000).unref?.();});}
+// Quitting closes every page at once, so the same handlers get a beforeunload of their own first.
+function beforeQuit(){return Promise.all(tabs.filter(t=>t.view&&!t.view.webContents.isDestroyed()).map(t=>t.view.webContents.executeJavaScript("dispatchEvent(new Event('beforeunload'));0",true).catch(()=>{})));}
 function dispose(t) {
   if(inspector?.owner()===t.view?.webContents)inspector.close();
   if(htmlFullscreen===t.view?.webContents)exitPageFullscreen();
@@ -601,7 +612,7 @@ function dispose(t) {
   const view=t.view; if (!view) return;media?.forget(t.id);
   t.view=null; t.loading=false; t.audible=false;
   win?.contentView.removeChildView(view);
-  if (!view.webContents.isDestroyed()) {if(t.space!=='private'){sidePanels?.forgetTab(view.webContents.id);if(view.inExtensions)extensionApi?.removeTab(view.webContents);}if(t.hung){t.hung=false;try{view.webContents.forcefullyCrashRenderer();}catch{}}view.webContents.close();}
+  if (!view.webContents.isDestroyed()) {if(t.space!=='private'){sidePanels?.forgetTab(view.webContents.id);if(view.inExtensions)extensionApi?.removeTab(view.webContents);}if(t.hung){t.hung=false;try{view.webContents.forcefullyCrashRenderer();}catch{}view.webContents.close();}else closePage(view.webContents);}
 }
 // Smart group names (0.70): a new group of tabs from different sites gets a name from what they share, from Apple
 // Intelligence on this Mac, unless it was renamed meanwhile. Same-site groups keep the site's name.
@@ -1807,9 +1818,11 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
    const frame=event.senderFrame,url=frame.url;let origin;try{origin=new URL(url).origin;}catch{return;}
    if(!value?.username&&t.loginUsername?.origin===origin&&Date.now()-t.loginUsername.at<5*60*1000)value={...value,username:t.loginUsername.username};
    const wc=event.sender,started=Date.now(),seq=(t.loginSeq=(t.loginSeq||0)+1);
+   // The offer waits until the password field is gone. Discord and others put a captcha or a code step over the form,
+   // and the sign-in finishes on its own after it, so the field is watched for two minutes, not just a few seconds.
    const check=async()=>{if(t.loginSeq!==seq||wc.isDestroyed())return;let still=false;
     try{still=frame.isDestroyed()||frame.url!==url?false:await frame.executeJavaScript(`[...document.querySelectorAll('input[type=password]')].some(e=>e.value&&e.getClientRects().length)`);}catch{still=false;}
-    if(t.loginSeq!==seq)return;if(still){if(Date.now()-started<7000)setTimeout(check,700);return;}
+    if(t.loginSeq!==seq)return;if(still){const waited=Date.now()-started;if(waited<120000)setTimeout(check,waited<7000?700:1500);return;}
     if(t.id===activeId)passwords.offer(t,value,url).catch(()=>{});};
    setTimeout(check,900);});
   // Chrome Web Store extensions update themselves (0.44; checked when Prism becomes active, at most every 3 hours), so
@@ -1918,7 +1931,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
     saveFrame(true);if(closingApproved||smoke)return;event.preventDefault();if(closingWindow)return;closingWindow=true;try{
     const dirty=(await Promise.all(tabs.filter(t=>t.view).map(t=>pageState(t.view.webContents)))).some(s=>s?.dirty);
     if(dirty||services.hasActiveDownloads()||privateServices.hasActiveDownloads()){const answer=await dialog.showMessageBox(win,{type:'question',message:'Close Prism?',detail:dirty?'Some tabs contain unsaved input. Closing will discard it.':'Downloads are still running. Closing will interrupt them.',buttons:['Keep browsing','Close Prism'],defaultId:0,cancelId:0});if(answer.response!==1){restartRequested=false;installUpdateRequested=false;return;}}
-    for(const t of tabs)captureNavigation(t);await within(Promise.all(tabs.map(t=>captureScroll(t))),1500);persist();sessionStore.flush();flushLibrary();await within(Promise.allSettled([...secureFiles.values()].map(store=>store.flush())),2500);if(installUpdateRequested&&localUpdater?.snapshot().configured){if(await localUpdater.install()){services.close();privateServices.close();await privateNetwork.close().catch(()=>{});await normalNetwork?.close().catch(()=>{});app.exit(0);return;}installUpdateRequested=false;emit();return;}closingApproved=true;setTimeout(()=>app.exit(0),8000).unref?.();services.close();privateServices.close();await within(Promise.all([privateNetwork.close(),normalNetwork?.close()]),2500);if(installUpdateRequested){updater.install();return;}if(restartRequested)app.relaunch();win.close();
+    for(const t of tabs)captureNavigation(t);await within(Promise.all(tabs.map(t=>captureScroll(t))),1500);persist();sessionStore.flush();flushLibrary();await within(Promise.allSettled([...secureFiles.values()].map(store=>store.flush())),2500);await within(beforeQuit(),1500);await within(flushSessions(),2000);if(installUpdateRequested&&localUpdater?.snapshot().configured){if(await localUpdater.install()){services.close();privateServices.close();await privateNetwork.close().catch(()=>{});await normalNetwork?.close().catch(()=>{});app.exit(0);return;}installUpdateRequested=false;emit();return;}closingApproved=true;setTimeout(()=>app.exit(0),8000).unref?.();services.close();privateServices.close();await within(Promise.all([privateNetwork.close(),normalNetwork?.close()]),2500);if(installUpdateRequested){updater.install();return;}if(restartRequested)app.relaunch();win.close();
     }finally{closingWindow=false;}
   });
   win.on('closed',()=>{quitting=true;spectrum.flush();pip?.end('close').catch(()=>{});autofill?.destroy();updater?.close();toolWindows.destroy(); clearInterval(timer);sessionStore.close();flushLibrary();for(const t of tabs)if(t.view&&!t.view.webContents.isDestroyed())t.view.webContents.close();win=null;app.quit();setTimeout(()=>app.exit(0),5000).unref?.();});
