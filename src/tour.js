@@ -8,14 +8,17 @@
  const steps=[
   ['#address-form','Address bar','Type an address or a search. On an article, Reader shows just the story.',['address','reader']],
   ['#protocol','Site controls and Prism Shield','See what Prism Shield blocked on this site, and set its permissions, zoom and more.',[]],
-  ['#new','New tab and Beam','A new tab opens a fresh page. Beam finds any tab, setting or action, or answers a sum.',['new-tab','beam']],
+  ['.space-switcher','Spaces','Work and life apart, each with its own tabs, colours and sign-ins. Swipe with two fingers in the sidebar to switch.',['⌃ 1–9']],
   ['#favorites','Favorites','Your everyday sites, one click away. Drag a tab here to add it.',[]],
-  ['#tabs','Tabs','Idle tabs sleep to save memory. Tidy tabs archives the ones you haven’t used in half an hour, and Undo brings them back.',['tidy','⌘ Z']],
-  ['#space-picker','Spaces','Keep work and life apart, each with its own tabs and colors. Swipe with two fingers in the sidebar to switch.',['⌃ 1–9']],
-  ['','Lens','Shift-click a link to peek at it without leaving the page. Keep open turns it into a small quick browser, and ⌥⌘N opens a new one.',['⇧ click','lens-window']],
+  ['#section-new-tab','New tab and Beam','Beam opens a page, finds any tab or setting, does sums and converts money.',['new-tab','beam']],
+  ['#tabs','Tabs','Idle tabs sleep to save memory. Tidy puts the quiet ones away, and Undo brings them back.',['tidy','⌘ Z']],
+  ['','Lens','Shift-click a link to peek at it without leaving the page. Keep open turns it into a small quick browser.',['⇧ click','lens-window']],
+  ['','Keep what you find','Save a song or video from YouTube and SoundCloud, or the biggest version of any image.',['save-media','save-image']],
+  ['','Boards','Right-click an image → Add to Board. Each space has its own moodboard, with every source kept.',['board']],
+  ['#spectrum','Spectrum','Your day as a band of light. Click it to see where the time went; Focus keeps you making.',['focus']],
   ['#extensions','Extensions','Add Chrome extensions and reach them here.',[]],
   ['#downloads','Downloads','Files you download appear here. Drag one straight into another app.',['downloads']],
-  ['#settings','Settings','Make Prism yours. To keep a site in the Dock as its own app, choose File → Add to Dock. Help → Show Me Around brings this tour back.',['settings']],
+  ['#settings','Settings','Make Prism yours. Help → Show Me Around brings this tour back.',['settings']],
   // The last card hands over to Discover Prism, the page with what only Prism does (discover.cjs).
   ['','There’s more','A few things only Prism does, in one place.',[]]];
  const layer=document.createElement('div');layer.id='tour';layer.hidden=true;layer.setAttribute('role','dialog');layer.setAttribute('aria-modal','true');layer.setAttribute('aria-labelledby','tour-title');
@@ -24,10 +27,15 @@
  const spot=layer.querySelector('.tour-spot'),card=layer.querySelector('.tour-card');let index=0,shown=[];
  const visible=sel=>{if(!sel)return true;const el=document.querySelector(sel);if(!el||el.closest('[hidden]'))return false;const r=el.getBoundingClientRect();return r.width>4&&r.height>4&&r.right>0&&r.bottom>0&&r.left<innerWidth&&r.top<innerHeight;};
  function place(){const [sel]=shown[index];const el=sel&&document.querySelector(sel);const pad=6;
-  if(!el){spot.classList.add('page');const main=document.querySelector('main')?.getBoundingClientRect()||{left:0,top:0,width:innerWidth,height:innerHeight};Object.assign(spot.style,{left:main.left+40+'px',top:main.top+60+'px',width:Math.max(0,main.width-80)+'px',height:Math.max(0,main.height-120)+'px'});
+  if(!el){spot.classList.add('page');spot.style.borderRadius='';const main=document.querySelector('main')?.getBoundingClientRect()||{left:0,top:0,width:innerWidth,height:innerHeight};Object.assign(spot.style,{left:main.left+40+'px',top:main.top+60+'px',width:Math.max(0,main.width-80)+'px',height:Math.max(0,main.height-120)+'px'});
    const w=card.offsetWidth,h=card.offsetHeight;Object.assign(card.style,{left:Math.round(main.left+(main.width-w)/2)+'px',top:Math.round(main.top+(main.height-h)/2)+'px'});return;}
-  spot.classList.remove('page');const r=el.getBoundingClientRect(),box={left:r.left-pad,top:r.top-pad,width:r.width+pad*2,height:Math.min(r.height+pad*2,innerHeight-r.top-12)};
-  Object.assign(spot.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
+  // The ring sits the same distance from the control on every side, on whole pixels, with the control's own corner
+  // radius. Near a window edge it comes in closer on all sides rather than being cut off at one (the download button
+  // at the foot of the sidebar used to sit low in a ring clipped at the bottom).
+  spot.classList.remove('page');const r=el.getBoundingClientRect(),ring=Math.max(2,Math.min(pad,r.top-2,r.left-2,innerWidth-r.right-2,innerHeight-r.bottom-2));
+  const left=Math.round(r.left-ring),top=Math.round(r.top-ring),box={left,top,width:Math.round(r.right+ring)-left,height:Math.round(r.bottom+ring)-top};
+  const own=parseFloat(getComputedStyle(el).borderTopLeftRadius)||0;
+  Object.assign(spot.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px',borderRadius:Math.round(Math.min(box.height/2,Math.max(10,own+ring)))+'px'});
   // Controls in the sidebar get the card on their right; toolbar controls get it underneath.
   const w=card.offsetWidth,h=card.offsetHeight,gap=14,side=document.getElementById('sidebar')?.contains(el)&&box.left+box.width+gap+w<innerWidth-12;
   let x=side?box.left+box.width+gap:box.left+box.width/2-w/2,y=side?box.top+Math.min(box.height,80)/2-h/2+10:box.top+box.height+gap;

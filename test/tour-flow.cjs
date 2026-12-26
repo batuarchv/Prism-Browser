@@ -9,11 +9,13 @@ exports.run=async({app,win,snapshot,settings,action,makeTab,selectTab})=>{const 
   assert.equal(await js("document.getElementById('setup-skip').hidden"),true,'All set is the last step');await shot('welcome-done');
   await js("document.getElementById('setup-tour').click()");await delay(400);assert.equal(snapshot().settings.onboardingComplete,true);
   assert.equal(await js('window.prismTour.isOpen()'),true,'Show Me Around starts the tour');const steps=await js('window.prismTour.steps()');console.log('tour steps',steps.join(' | '));
-  assert.ok(steps.length>=6&&steps[0]==='#address-form'&&steps.includes('Lens'),'steps');
+  assert.ok(steps.length>=6&&steps[0]==='#address-form'&&steps.includes('Lens')&&steps.includes('.space-switcher')&&steps.includes('Boards'),'steps');
   const box=sel=>js(`(()=>{const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height};})()`);
   for(let i=0;i<steps.length;i++){await delay(500);await shot('tour-'+(i+1));const card=await box('#tour .tour-card'),win2=await js('({w:innerWidth,h:innerHeight})');
    assert.ok(card.x>=0&&card.y>=0&&card.x+card.w<=win2.w+1&&card.y+card.h<=win2.h+1,'card on screen at step '+(i+1)+': '+JSON.stringify(card));
-   if(steps[i].startsWith('#')){const spot=await box('#tour .tour-spot'),el=await box(steps[i]);assert.ok(Math.abs(spot.x-(el.x-6))<2&&Math.abs(spot.y-(el.y-6))<2,'spotlight on '+steps[i]+': '+JSON.stringify({spot,el}));}
+   // The ring keeps the same gap (2–6 px) on all four sides, also at the window's edge (0.1 Beta fix: Downloads sat low).
+   if(/^[#.]/.test(steps[i])){const spot=await box('#tour .tour-spot'),el=await box(steps[i]);const sides=[el.x-spot.x,spot.x+spot.w-(el.x+el.w),el.y-spot.y,spot.y+spot.h-(el.y+el.h)];
+    assert.ok(Math.max(...sides)-Math.min(...sides)<1.5&&Math.min(...sides)>=1.5&&Math.max(...sides)<=6.5,'even ring around '+steps[i]+': '+JSON.stringify({spot,el,sides}));}
    assert.equal(await js("document.querySelector('#tour .tour-count').textContent"),(i+1)+' of '+steps.length);
    if(i===1){await js("document.getElementById('tour').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))");assert.equal(await js("document.querySelector('#tour .tour-count').textContent"),'1 of '+steps.length,'← goes back');await js("document.getElementById('tour').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))");}
    if(i<steps.length-1)await js("document.querySelector('#tour .tour-next').click()");}

@@ -238,6 +238,83 @@
 "pt": "Algumas coisas que só o Prism faz, num só lugar.",
 "fr": "Quelques choses que seul Prism fait, réunies.",
 "uk": "Кілька речей, які вміє лише Prism, в одному місці."
+},
+"Work and life apart, each with its own tabs, colours and sign-ins. Swipe with two fingers in the sidebar to switch.": {
+"tr": "İş ve hayat ayrı; her birinin kendi sekmeleri, renkleri ve oturumları var. Geçmek için sidebar'da iki parmakla kaydır.",
+"es": "Trabajo y vida por separado, cada uno con sus pestañas, colores y sesiones. Desliza con dos dedos en la barra lateral para cambiar.",
+"pt": "Trabalho e vida à parte, cada um com os seus separadores, cores e sessões. Deslize com dois dedos na barra lateral para mudar.",
+"fr": "Travail et vie séparés, chacun avec ses onglets, couleurs et connexions. Balayez à deux doigts dans la barre latérale pour changer.",
+"uk": "Робота й життя окремо, кожне зі своїми вкладками, кольорами та входами. Проведіть двома пальцями на бічній панелі, щоб перемкнути."
+},
+"Beam opens a page, finds any tab or setting, does sums and converts money.": {
+"tr": "Işın bir sayfa açar, her sekmeyi ya da ayarı bulur, hesap yapar ve para birimi çevirir.",
+"es": "Beam abre una página, encuentra cualquier pestaña o ajuste, hace cuentas y convierte monedas.",
+"pt": "O Beam abre uma página, encontra qualquer separador ou definição, faz contas e converte moedas.",
+"fr": "Beam ouvre une page, trouve n’importe quel onglet ou réglage, calcule et convertit les devises.",
+"uk": "Beam відкриває сторінку, знаходить будь-яку вкладку чи налаштування, рахує й конвертує валюти."
+},
+"Idle tabs sleep to save memory. Tidy puts the quiet ones away, and Undo brings them back.": {
+"tr": "Boştaki sekmeler bellek için uyur. Topla sessiz olanları kaldırır, Geri Al geri getirir.",
+"es": "Las pestañas inactivas duermen para ahorrar memoria. Ordenar guarda las que no usas y Deshacer las devuelve.",
+"pt": "Os separadores inativos dormem para poupar memória. Arrumar guarda os que não usa e Desfazer traz de volta.",
+"fr": "Les onglets inactifs dorment pour économiser la mémoire. Ranger met les calmes de côté, Annuler les ramène.",
+"uk": "Неактивні вкладки сплять, щоб заощадити пам’ять. Прибрати ховає тихі, а Скасувати повертає їх."
+},
+"Shift-click a link to peek at it without leaving the page. Keep open turns it into a small quick browser.": {
+"tr": "Sayfadan ayrılmadan göz atmak için bir bağlantıya Shift ile tıkla. Açık Tut, onu küçük, hızlı bir tarayıcıya çevirir.",
+"es": "Haz Mayús-clic en un enlace para echarle un vistazo sin salir. Mantener abierto lo convierte en un pequeño navegador rápido.",
+"pt": "Shift-clique num link para o espreitar sem sair da página. Manter aberto transforma-o num pequeno navegador rápido.",
+"fr": "Maj-clic sur un lien pour y jeter un œil sans quitter la page. Garder ouvert en fait un petit navigateur rapide.",
+"uk": "Shift-клік по посиланню, щоб зазирнути, не покидаючи сторінку. «Залишити відкритим» робить із нього маленький швидкий браузер."
+},
+"Keep what you find": {
+"tr": "Bulduğunu sakla",
+"es": "Guarda lo que encuentres",
+"pt": "Guarde o que encontrar",
+"fr": "Gardez ce que vous trouvez",
+"uk": "Зберігайте знайдене"
+},
+"Save a song or video from YouTube and SoundCloud, or the biggest version of any image.": {
+"tr": "YouTube ve SoundCloud'dan şarkı ya da video, ya da herhangi bir görselin en büyük hâlini kaydet.",
+"es": "Guarda una canción o un vídeo de YouTube y SoundCloud, o la versión más grande de cualquier imagen.",
+"pt": "Guarde uma música ou vídeo do YouTube e SoundCloud, ou a maior versão de qualquer imagem.",
+"fr": "Enregistrez une chanson ou une vidéo de YouTube et SoundCloud, ou la plus grande version d’une image.",
+"uk": "Зберігайте пісню чи відео з YouTube і SoundCloud або найбільшу версію будь-якого зображення."
+},
+"Boards": {
+"tr": "Panolar",
+"es": "Tableros",
+"pt": "Quadros",
+"fr": "Tableaux",
+"uk": "Дошки"
+},
+"Right-click an image → Add to Board. Each space has its own moodboard, with every source kept.": {
+"tr": "Bir görsele sağ tıkla → Panoya Ekle. Her alanın kendi panosu var, her kaynağıyla birlikte.",
+"es": "Clic derecho en una imagen → Añadir al tablero. Cada espacio tiene su tablero, con cada fuente guardada.",
+"pt": "Clique direito numa imagem → Adicionar ao quadro. Cada espaço tem o seu quadro, com todas as fontes guardadas.",
+"fr": "Clic droit sur une image → Ajouter au tableau. Chaque espace a son tableau d’inspiration, sources comprises.",
+"uk": "Клацніть правою кнопкою на зображенні → Додати на дошку. Кожен простір має власну дошку з усіма джерелами."
+},
+"Spectrum": {
+"tr": "Spectrum",
+"es": "Spectrum",
+"pt": "Spectrum",
+"fr": "Spectrum",
+"uk": "Spectrum"
+},
+"Your day as a band of light. Click it to see where the time went; Focus keeps you making.": {
+"tr": "Günün bir ışık şeridi olarak. Zamanın nereye gittiğini görmek için tıkla; Odak, üretmeye devam ettirir.",
+"es": "Tu día como una franja de luz. Haz clic para ver adónde fue el tiempo; Focus te mantiene creando.",
+"pt": "O seu dia como uma faixa de luz. Clique para ver para onde foi o tempo; o Foco mantém-no a criar.",
+"fr": "Votre journée en bande de lumière. Cliquez pour voir où est passé le temps ; Focus vous garde dans la création.",
+"uk": "Ваш день як смуга світла. Клацніть, щоб побачити, куди пішов час; Фокус тримає у творенні."
+},
+"Make Prism yours. Help → Show Me Around brings this tour back.": {
+"tr": "Prism'i kendine göre ayarla. Yardım → Bana Etrafı Göster bu turu geri getirir.",
+"es": "Haz Prism a tu manera. Ayuda → Hacer un recorrido lo vuelve a abrir.",
+"pt": "Torne o Prism seu. Ajuda → Fazer um tour trá-lo de volta.",
+"fr": "Faites de Prism le vôtre. Aide → Faire le tour relance cette visite.",
+"uk": "Зробіть Prism своїм. Довідка → Показати, що де поверне цей тур."
 }
 };
 const catalog=globalThis.PrismLanguages?.catalog||(typeof module!=='undefined'&&typeof require==='function'?require('./locales.js').catalog:null);if(!catalog)return;for(const [key,value] of Object.entries(add))if(!catalog[key])catalog[key]=value;
