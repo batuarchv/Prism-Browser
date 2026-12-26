@@ -86,13 +86,20 @@ function assign(saved,id,accel){if(!byId.has(id))return normalize(saved);const n
 // Back to the default; a command that had taken that key gives it up, as with assign.
 function reset(saved,id){if(!id)return {};const next={...(saved||{})},c=byId.get(id);delete next[id];if(c?.key)for(const [other,v] of Object.entries(next))if(v===c.key)next[other]='';return normalize(next);}
 // A key press (KeyboardEvent or Electron's before-input-event) as an accelerator, on this platform.
-// Punctuation follows the character the layout types, not the key's place (0.1 Beta): on a Turkish Q keyboard the key
-// marked "," sits where US keyboards have "\\", and the key in the US comma's place types "ö". macOS menus match the
-// character, so pages must too, or ⌘, would open Settings from the menu but ⌘ö would from a page. Letters and digits
-// keep using the key's place (⌥ turns R into ®). Shifted US symbols count as their key (⇧⌘} is ⇧⌘]).
+// Punctuation follows the character the layout types, as macOS menus do (0.1 Beta): on a Turkish Q keyboard the key
+// marked "," sits where US keyboards have "\\", so ⌘, must be read from the character, not the key's place. A key that
+// types a letter of its own (ğ, ü, ö on Turkish Q) counts as the US key in its place, the way macOS falls back for menu
+// keys, so ⌘ğ ⌘ü go back and forward and ⇧⌘ğ ⇧⌘ü change tabs without ⌥. Letters and digits keep the key's place (⌥
+// turns R into ®). Shifted US symbols count as their key (⇧⌘} is ⇧⌘]).
 const PUNCT=new Set(['[',']',',','.','/',';',"'",'`','-','=','\\']),SHIFTED={'{':'[','}':']','<':',','>':'.','?':'/',':':';','"':"'",'~':'`','_':'-','+':'=','|':'\\'};
-function keyOfEvent(e){const placed=keyOfCode(e.code),typed=String(e.key||'');if(typed.length!==1)return placed;const ch=PUNCT.has(typed)?typed:(e.shiftKey??e.shift)&&SHIFTED[typed]||'';
- if(ch)return ch;if(PUNCT.has(placed)&&!/^[a-z0-9]$/i.test(typed))return /[\p{L}\p{N}]/u.test(typed)?'':placed;return placed;}
+// True when a key typed a letter of its own where US keyboards have punctuation (ğ on Turkish Q, ü on German): no page or
+// text field means ⌘ğ, so Prism can take it for the US key's command even where pages normally go first.
+function layoutFallback(e){const placed=keyOfCode(e.code),typed=String(e.key||'');return typed.length===1&&PUNCT.has(placed)&&!PUNCT.has(typed)&&!SHIFTED[typed]&&/\p{L}/u.test(typed)&&!/^[a-z]$/i.test(typed);}
+function keyOfEvent(e){const placed=keyOfCode(e.code),typed=String(e.key||'');if(typed.length!==1)return placed;
+ const ch=PUNCT.has(typed)?typed:(e.shiftKey??e.shift)&&SHIFTED[typed]||'';if(ch)return ch;
+ // Latin letters are the letter on the key (⌘Z is ⌘Z on German and French keyboards, where Z and Y or A and Q swap places).
+ // ⌥ makes symbols (⌥R is ®) and other scripts type their own letters: those keep the key's place, as macOS does.
+ return /^[a-z]$/i.test(typed)&&/^[A-Z]$/.test(placed)?typed.toUpperCase():placed;}
 function fromEvent(e,mac=true){const key=keyOfEvent(e);if(!key)return '';const meta=e.metaKey??e.meta,ctrl=e.ctrlKey??e.control,alt=e.altKey??e.alt,shift=e.shiftKey??e.shift;const mods=[];
  if(mac?meta:ctrl)mods.push('CmdOrCtrl');if(mac&&ctrl)mods.push('Control');if(alt)mods.push('Alt');if(shift)mods.push('Shift');return normalizeAccel([...mods,key].join('+'));}
 // Which command a key press in a page means, among the commands given (ids), or null.
@@ -100,12 +107,22 @@ function fromEvent(e,mac=true){const key=keyOfEvent(e);if(!key)return '';const m
 function onPlatform(accel,mac){return mac||!accel||/(^|\+)CmdOrCtrl\+/.test(accel)?accel:accel.replace(/(^|\+)Control\+/,'$1CmdOrCtrl+');}
 function match(saved,input,ids,mac=true){const a=fromEvent(input,mac);if(!a)return null;for(const id of ids)if(onPlatform(accelerator(saved,id),mac)===a)return id;return null;}
 // ⌘⇧K as macOS writes it (and Ctrl+Shift+K elsewhere).
-function display(accel,mac=true){const p=parse(accel);if(!p)return '';const names={Up:'↑',Down:'↓',Left:'←',Right:'→',Return:'↩',Tab:'⇥',Backspace:'⌫',Delete:'⌦',Space:'Space',Plus:'+'};const key=names[p.key]||p.key;
+// The keyboard's own layout (code → character, from navigator.keyboard.getLayoutMap()), so a key is shown as it is printed
+// on this keyboard: ⌘[ is ⌘Ğ on Turkish Q and ⌘Ü on German, where "[" needs ⌥. Punctuation the layout types directly
+// (⌘, everywhere) is shown as is. Set again whenever the layout changes; without one, US names are shown.
+let layout=null;const US_CODE=Object.fromEntries(Object.entries(CODES).filter(([,v])=>PUNCT.has(v)).map(([c,v])=>[v,c]));
+function setLayout(map){layout=map&&typeof map==='object'?Object.fromEntries(Object.entries(map).filter(([k,v])=>typeof k==='string'&&typeof v==='string'&&v.length===1)):null;return !!layout;}
+function printed(key){if(!layout||!PUNCT.has(key))return key;const chars=new Set(Object.values(layout));if(chars.has(key))return key;const own=layout[US_CODE[key]];return own&&/\p{L}/u.test(own)&&!/^[a-z]$/i.test(own)?own.toLocaleUpperCase('tr'):key;}
+function display(accel,mac=true){const p=parse(accel);if(!p)return '';const names={Up:'↑',Down:'↓',Left:'←',Right:'→',Return:'↩',Tab:'⇥',Backspace:'⌫',Delete:'⌦',Space:'Space',Plus:'+'};const key=names[p.key]||printed(p.key);
  if(mac)return (p.mods.has('Control')?'⌃':'')+(p.mods.has('Alt')?'⌥':'')+(p.mods.has('Shift')?'⇧':'')+(p.mods.has('CmdOrCtrl')?'⌘':'')+key;
  return [...(p.mods.has('CmdOrCtrl')||p.mods.has('Control')?['Ctrl']:[]),...(p.mods.has('Alt')?['Alt']:[]),...(p.mods.has('Shift')?['Shift']:[]),key].join('+');}
 // What a key chip shows: a command id becomes the person's key for it ('' if they cleared it), anything else (⇧ click,
 // ⌃ 1–9) is shown as written.
 function label(saved,k,mac=true){return byId.has(k)?display(accelerator(saved,k),mac):k;}
-const api={COMMANDS,RESERVED,TAB_ALIASES,label,keyOfEvent,normalize,normalizeAccel,accelerator,current,conflict,assign,reset,fromEvent,match,display,keyOfCode};
-if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.prismShortcutKeys=api;
+const api={COMMANDS,RESERVED,TAB_ALIASES,label,keyOfEvent,layoutFallback,setLayout,normalize,normalizeAccel,accelerator,current,conflict,assign,reset,fromEvent,match,display,keyOfCode};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else{root.prismShortcutKeys=api;
+ // In a window: read the keyboard's layout now and whenever Prism comes forward (the layout may have changed meanwhile),
+ // and tell the page to redraw key chips when it did.
+ const read=()=>root.navigator?.keyboard?.getLayoutMap?.().then(m=>{const next=JSON.stringify([...m]);if(next===read.last)return;read.last=next;setLayout(Object.fromEntries(m));root.dispatchEvent?.(new Event('prism-keyboard-layout'));}).catch(()=>{});
+ read();root.addEventListener?.('focus',read);root.navigator?.keyboard?.addEventListener?.('layoutchange',read);}
 })(globalThis);
