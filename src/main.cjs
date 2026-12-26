@@ -706,13 +706,16 @@ async function pickImage(t=tabs.find(x=>x.id===activeId)){
  if(!found||wc.isDestroyed()){feedback('note',{message:menuLabel('Couldn’t save this picture.')});return;}
  try{wc.downloadURL(found.url,{headers:{Referer:referrer}});}catch{wc.downloadURL(found.url);}}
 app.once('will-quit',()=>songDownloader?.cancelAll());
-// Right-click → Add to Board / Save to References (0.70). The picture is fetched with the tab's own session and the page
-// is read for its credit (credit-scan.cjs) while the menu's tab is still on it; a short note says where it went.
-function boardMenu(t,wc,params){const point={x:params.x,y:params.y},page=wc.getURL(),done=message=>feedback('note',{message}),fail=e=>feedback('note',{message:e?.message||'Couldn’t add this.'});
- return {image:()=>{feedback('note',{message:'Adding to the board…'});moodboard.add({kind:'image',url:params.srcURL,pageURL:page},{board:t.space,wc,point}).then(()=>done('Added to the board. ⌥⌘B opens it.'),fail);},
-  keep:()=>moodboard.importImage({url:params.srcURL,page,wc,point,space:t.space}).then(r=>done(r.existed?'Already in References.':'Saved to References.'),fail),
-  link:(url,title)=>moodboard.add({kind:'link',url,title},{board:t.space}).then(()=>done('Added to the board. ⌥⌘B opens it.'),fail),
-  note:text=>moodboard.add({kind:'note',text},{board:t.space}).then(()=>done('Added to the board. ⌥⌘B opens it.'),fail)};}
+// Right-click → Save Image to Board (0.70; boards as collections 0.71). The picture is fetched with the tab's own
+// session and the page is read for its credit (credit-scan.cjs) while the menu's tab is still on it; a short note
+// says where it went. "Everything Only" keeps it in the library without a board.
+function boardMenu(t,wc,params){const point={x:params.x,y:params.y},page=wc.getURL(),fail=e=>feedback('note',{message:e?.message||'Couldn’t add this.'});
+ const saved=r=>feedback('note',{message:r.board==='library'?menuLabel('Saved to Everything.'):menuLabel(r.existed?'Already on {board}.':'Saved to {board}.').replace('{board}',named(r.name))});
+ const named=n=>n==='Untitled'?menuLabel('Untitled'):n||'';
+ return {boards:moodboard.menuBoards().map(b=>({...b,name:named(b.name)})),
+  save:id=>{feedback('note',{message:menuLabel('Saving…')});moodboard.catchImage({url:params.srcURL,page,wc,point,board:id}).then(saved,fail);},
+  link:(url,title)=>moodboard.add({kind:'link',url,title}).then(saved,fail),
+  note:text=>moodboard.add({kind:'note',text}).then(saved,fail)};}
 // Command bar (0.32, command-bar.cjs, ⌘K): what it can find and do. Private shows only its own tabs and actions.
 // Runs a feature by its menu item id (so it does exactly what the menu does) or else by its Beam action id. Used by
 // Discover Prism's Try buttons and by tips. Only ids listed in discover.cjs / TIP_COMMANDS get here.
@@ -1734,6 +1737,13 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   // Link clicks (for Peek from pinned tabs) and Shift-click to Peek, reported by page-preload.cjs from a tab's top frame.
   const linkSender=(event,url)=>{const t=tabs.find(t=>t.view?.webContents===event.sender);return t&&event.senderFrame===event.sender.mainFrame&&typeof url==='string'&&/^https?:\/\//i.test(url)&&url.length<8192?t:null;};
   ipcMain.on('prism-link',(event,url)=>{const t=linkSender(event,url);if(t)t.linkClick={url,at:Date.now()};});
+  // ⌥-click a picture to catch it onto the board being collected for, and the ⌥ lens that marks pictures with the same
+  // vibe (0.71, page-preload.cjs). Top frames of ordinary tabs only; never Private or a Stay-signed-in Private tab.
+  const catchTab=event=>{const t=tabs.find(t=>t.view?.webContents===event.sender);return t&&t.space!=='private'&&!t.kept&&event.senderFrame===event.sender.mainFrame&&moodboard?t:null;};
+  ipcMain.handle('prism-catch',async(event,v)=>{const t=catchTab(event);const src=typeof v?.src==='string'&&/^(https?:|data:image\/)/.test(v.src)&&v.src.length<4*1024*1024?v.src:'';if(!t||!src)return null;
+   try{const r=await moodboard.catchImage({url:src,page:event.sender.getURL(),wc:event.sender,point:{x:+v.x||0,y:+v.y||0}});return {board:r.name,existed:!!r.existed};}
+   catch(e){feedback('note',{message:e?.message||menuLabel('Couldn’t save this picture.')});return null;}});
+  ipcMain.handle('prism-lens',async(event,v)=>{const t=catchTab(event);if(!t)return {off:true,fits:[]};if(!Array.isArray(v?.srcs))return {fits:[]};try{return await moodboard.lens({srcs:v.srcs.filter(x=>typeof x==='string').slice(0,24),wc:event.sender});}catch{return {fits:[]};}});
   ipcMain.on('prism-peek',(event,url)=>{const t=linkSender(event,url);if(t&&(t.id===activeId||split?.ids.includes(t.id)))peek?.open(url,t.space);});readSystemSwipe();app.on('did-become-active',readSystemSwipe);
   ipcMain.handle('prism-share',(event,value)=>{const t=tabs.find(t=>t.view?.webContents===event.sender);if(!t||t.id!==activeId||event.senderFrame!==event.sender.mainFrame||!value||typeof value!=='object')return false;
    const text=v=>typeof v==='string'?v.slice(0,5000):'';let url='';try{if(value.url){const u=new URL(value.url);if(!['http:','https:','mailto:'].includes(u.protocol))return false;url=u.href;}}catch{return false;}
@@ -1835,9 +1845,12 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
    thumb:buf=>{try{const img=nativeImage.createFromBuffer(buf);if(img.isEmpty())return null;const {width,height}=img.getSize(),k=Math.min(1,640/Math.max(width,height));return img.resize({width:Math.max(1,Math.round(width*k)),quality:'good'}).toJPEG(82);}catch{return null;}},
    analyze:(ref,file)=>vision?.add(ref.id,file)});
   vision=require('./vision.cjs').createVision({helper:app.isPackaged?path.join(process.resourcesPath,'prism-vision'):path.join(__dirname,'native','prism-vision'),
-   onResult:(id,r)=>{try{references.update(id,{labels:r.labels.map(l=>({t:String(l.t||''),c:+l.c||0})),text:r.text,vision:'vision'},{analysis:true});if(r.print)references.setFeatures(id,r.print);moodboard?.analysed(id);}catch{}}});
+   onResult:(id,r)=>{try{references.update(id,{labels:r.labels.map(l=>({t:String(l.t||''),c:+l.c||0})),text:r.text,vision:'vision',...(Number.isFinite(r.aesthetic)?{aesthetic:r.aesthetic}:{}),utility:!!r.utility,...(r.focus?{focus:r.focus}:{})},{analysis:true});if(r.print)references.setFeatures(id,r.print);moodboard?.analysed(id);}catch{}}});
   githubShare=require('./github-share.cjs').createGitHubShare({file:path.join(app.getPath('userData'),'github-share.enc'),safeStorage});
-  moodboard=require('./moodboard.cjs').createMoodboard({dir:path.join(app.getPath('userData'),'Moodboards'),BrowserWindow,dialog,clipboard,shell,screen,surfaces,references,vision,share:githubShare,ai,image:nativeImage,isMac,
+  // 0.71: groups, fits and vibes for boards (inspo.cjs), all on this Mac.
+  const inspo=require('./inspo.cjs').createInspo({references,ai,image:nativeImage,language:()=>ai?.languageName?.()||'English',members:id=>moodboard?.members(id)||[],boards:()=>moodboard?.boards().filter(b=>!b.ready)||[],log:m=>console.error(m)});
+  moodboard=require('./moodboard.cjs').createMoodboard({dir:path.join(app.getPath('userData'),'Moodboards'),BrowserWindow,dialog,clipboard,shell,screen,surfaces,references,vision,share:githubShare,ai,image:nativeImage,isMac,inspo,
+   tabs:()=>tabs.filter(t=>t.view&&!t.view.webContents.isDestroyed()&&t.space!=='private'&&!t.kept&&/^https?:/.test(t.url||'')).map(t=>({id:t.id,wc:t.view.webContents,url:t.url,title:t.title})),
    windowLook:o=>require('./window-look.cjs').windowLook(o),glass:host=>surfaceGlass(host,12),
    look:()=>({dark:nativeTheme.shouldUseDarkColors,language:settings.language,reduceMotion:!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion,accent:accent()}),
    spaces:()=>settings.spaces,currentSpace:()=>space,openTab:(url,tabSpace)=>{makeTab(url,true,tabSpace&&tabSpace!=='private'&&settings.spaces.some(s=>s.id===tabSpace)?tabSpace:space);if(win&&!win.isDestroyed()){win.show();win.focus();}},

@@ -192,6 +192,52 @@ if(process.isMainFrame)require('electron').webFrame.executeJavaScript(`(()=>{for
 {const mine=e=>e.isTrusted&&e.altKey&&(e.type==='contextmenu'||e.button===2||(e.button===0&&e.ctrlKey));
  const pass=e=>{if(mine(e))e.stopImmediatePropagation();};
  for(const type of ['contextmenu','pointerdown','pointerup','mousedown','mouseup','auxclick'])window.addEventListener(type,pass,true);}
+// Catch (0.71): hold ⌥ (Option) over a picture and it gets a thin ring with the board it would go to; ⌥-click saves it
+// there with its credit (moodboard.cjs), and a small chip says so. Holding ⌥ a moment also turns on the vibe lens:
+// pictures on the screen that fit that board get a soft spectrum ring (inspo.cjs decides, on this Mac). Nothing is
+// drawn or sent until ⌥ is held, and it all goes when ⌥ is let go. Top frames of ordinary tabs only (main refuses
+// Private and says so with off:true).
+if(process.isMainFrame&&/^https?:$/.test(location.protocol)){let held=false,off=false,board='',host=null,layer=null,hover=null,hoverEl=null,lensTimer=0,lensFits=new Set(),raf=0,cursor=null,lastPoint=null;
+ const big=(r)=>r.width>=90&&r.height>=70;
+ const srcOf=el=>{if(el instanceof HTMLImageElement)return el.currentSrc||el.src||'';const bg=getComputedStyle(el).backgroundImage;const m=/url\((['"]?)(.*?)\1\)/.exec(bg||'');if(!m)return '';try{return new URL(m[2],location.href).href;}catch{return '';}};
+ function pictureAt(x,y){for(const el of document.elementsFromPoint(x,y)){if(host&&(el===host||host.contains(el)))continue;if(el.isContentEditable||/^(INPUT|TEXTAREA|SELECT|BUTTON|VIDEO|IFRAME)$/.test(el.tagName))return null;
+   if(el instanceof HTMLImageElement){const r=el.getBoundingClientRect();if(big(r)&&srcOf(el))return el;continue;}
+   if(el instanceof SVGElement||el===document.body||el===document.documentElement)continue;const r=el.getBoundingClientRect();if(big(r)&&r.width<innerWidth*.98&&srcOf(el)&&!/gradient\(/.test(getComputedStyle(el).backgroundImage))return el;}
+  return null;}
+ function ensure(){if(host&&host.isConnected)return;host=document.createElement('prism-catch');host.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:2147483647;contain:strict;';const shadow=host.attachShadow({mode:'closed'});
+  shadow.innerHTML=`<style>
+  :host{all:initial}
+  .r{position:fixed;box-sizing:border-box;border-radius:10px;pointer-events:none;transition:opacity .16s ease,transform .16s cubic-bezier(.2,.8,.2,1);opacity:0}
+  .r.on{opacity:1}
+  .hover{box-shadow:0 0 0 2px rgba(255,255,255,.95),0 0 0 3px rgba(0,0,0,.18),0 10px 28px rgba(0,0,0,.18)}
+  .fit{padding:2px;background:conic-gradient(from 210deg,#ff6b6b,#ffb86b,#ffe66b,#7bf1a8,#6bc8ff,#9b8cff,#ff6bd6,#ff6b6b);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;filter:saturate(.9)}
+  .chip{position:absolute;top:8px;right:8px;max-width:calc(100% - 16px);display:flex;align-items:center;gap:6px;padding:5px 10px 5px 8px;border-radius:999px;background:rgba(20,20,22,.78);color:#fff;font:600 12px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);box-shadow:0 4px 14px rgba(0,0,0,.2)}
+  .chip i{width:14px;height:14px;flex:none;border-radius:50%;background:conic-gradient(from 210deg,#ff6b6b,#ffe66b,#7bf1a8,#6bc8ff,#ff6bd6,#ff6b6b)}
+  .caught{animation:caught .62s cubic-bezier(.2,.8,.2,1) forwards}
+  @keyframes caught{0%{transform:scale(1)}18%{transform:scale(.97)}100%{transform:scale(1);opacity:0}}
+  @media (prefers-reduced-motion:reduce){.r{transition:none}.caught{animation:none;opacity:0}}
+  </style><div id="l"></div>`;layer=shadow.getElementById('l');(document.documentElement||document.body).append(host);}
+ function ringFor(el,cls){const r=el.getBoundingClientRect(),d=document.createElement('div');d.className='r '+cls;Object.assign(d.style,{left:r.left-3+'px',top:r.top-3+'px',width:r.width+6+'px',height:r.height+6+'px'});return d;}
+ function place(d,el){const r=el.getBoundingClientRect();Object.assign(d.style,{left:r.left-3+'px',top:r.top-3+'px',width:r.width+6+'px',height:r.height+6+'px'});}
+ function chipText(d,text){let c=d.querySelector('.chip');if(!c){c=document.createElement('span');c.className='chip';c.append(document.createElement('i'),document.createElement('b'));d.append(c);}c.lastChild.textContent=text;}
+ function showHover(el){if(hoverEl===el)return;hoverEl=el;hover?.remove();hover=null;if(!el)return;ensure();hover=ringFor(el,'hover');if(board)chipText(hover,board);layer.append(hover);requestAnimationFrame(()=>hover?.classList.add('on'));}
+ const fitRings=new Map();
+ function follow(){raf=0;if(!held)return;if(hover&&hoverEl)place(hover,hoverEl);for(const [el,d] of fitRings)if(el.isConnected)place(d,el);else{d.remove();fitRings.delete(el);}raf=requestAnimationFrame(follow);}
+ async function lens(){if(!held||off)return;const imgs=[...document.images].filter(i=>{const r=i.getBoundingClientRect();return big(r)&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth&&srcOf(i);}).slice(0,24);
+  let res=null;try{res=await ipcRenderer.invoke('prism-lens',{srcs:imgs.map(srcOf)});}catch{}if(!held)return;if(res?.off){off=true;clear();return;}board=res?.board||board;if(hover&&board)chipText(hover,board);
+  lensFits=new Set((res?.fits||[]).map(f=>f.src));ensure();for(const i of imgs){if(!lensFits.has(srcOf(i))||fitRings.has(i))continue;const d=ringFor(i,'fit');layer.append(d);fitRings.set(i,d);requestAnimationFrame(()=>d.classList.add('on'));}}
+ function start(){if(held||off)return;held=true;cursor=document.documentElement.style.cursor;lensTimer=setTimeout(lens,320);if(!raf)raf=requestAnimationFrame(follow);if(lastPoint)showHover(pictureAt(lastPoint.x,lastPoint.y));}
+ function clear(){held=false;clearTimeout(lensTimer);if(raf)cancelAnimationFrame(raf);raf=0;hoverEl=null;hover=null;fitRings.clear();if(layer)layer.replaceChildren();if(cursor!==null){document.documentElement.style.cursor=cursor;cursor=null;}}
+ addEventListener('keydown',e=>{if(!e.isTrusted)return;if(e.key==='Alt'&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey)start();else if(held)clear();},true);
+ addEventListener('keyup',e=>{if(e.key==='Alt')clear();},true);
+ addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
+ addEventListener('pointermove',e=>{lastPoint={x:e.clientX,y:e.clientY};if(!held)return;if(!e.altKey){clear();return;}const el=pictureAt(e.clientX,e.clientY);showHover(el);document.documentElement.style.cursor=el?'copy':cursor||'';},{capture:true,passive:true});
+ // The catch itself: the page never sees this click (so a picture inside a link doesn't download or open).
+ const swallow=e=>{if(!e.isTrusted||!e.altKey||e.button!==0||e.metaKey||e.ctrlKey||off)return false;const el=pictureAt(e.clientX,e.clientY);if(!el)return false;e.preventDefault();e.stopImmediatePropagation();return el;};
+ for(const type of ['pointerdown','mousedown','pointerup','mouseup'])addEventListener(type,swallow,true);
+ addEventListener('click',async e=>{const el=swallow(e);if(!el)return;ensure();const d=ringFor(el,'hover on');layer.append(d);chipText(d,'…');
+  let r=null;try{r=await ipcRenderer.invoke('prism-catch',{src:srcOf(el),x:Math.round(e.clientX),y:Math.round(e.clientY)});}catch{}
+  if(!r){d.remove();return;}chipText(d,r.board||'✓');d.classList.add('caught');setTimeout(()=>d.remove(),900);},true);}
 // Gmail preview (0.69): the Gmail tab reports what its inbox list shows, so hovering the Gmail favorite answers at once,
 // also while this tab is hidden or asleep (a hidden tab used to leave the preview empty on the Mac). It reads only the
 // page's own list, at most about once a second after it changes, and never polls the network. Reading a message in the

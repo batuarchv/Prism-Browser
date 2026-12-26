@@ -1,19 +1,20 @@
-// Board window (0.70, moodboard.cjs). A free canvas: drop pictures, links, colours and notes, move them, size them,
-// and keep the References drawer beside it. Everything is drawn here; the browser keeps the board on disk, brings
+// Board window (0.70, moodboard.cjs; grid, Everything and vibes since 0.71 in board-grid.js). Each board shows as a
+// calm grid or as a free canvas: drop pictures, links, colours and notes, move them, size them, and keep the References
+// drawer beside it. Everything is drawn here; the browser keeps the board on disk, brings
 // pictures into References with their credit, and saves exports. Commands go out through surface-preload.cjs only.
 (()=>{
 const $=id=>document.getElementById(id),root=document.documentElement;
 const canvas=$('mb-canvas'),world=$('mb-world'),guides=$('mb-guides'),marquee=$('mb-marquee');
-let look={language:'en'},board=null,boards=[],items=[],view={x:0,y:0,zoom:1},shareOn=false;
+let look={language:'en'},board=null,boards=[],items=[],view={x:0,y:0,zoom:1},shareOn=false,shape='grid',inspoOn=false,grid=null,lastSize={w:1100,h:700};
 const sel=new Set(),nodes=new Map(),imgs=new Map(),refs=new Map(),asked=new Set();
 const t=k=>globalThis.PrismLanguages?PrismLanguages.translate(look.language||'en',k):k;
 const fmt=(k,v)=>t(k).replace(/\{(\w+)\}/g,(_,n)=>v[n]);
 const uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 const NOTE_TINTS=['#fff4b8','#ffd9d0','#d9f2dc','#d6e8ff','#eadcff','#f2f2f2'];
-for(const [id,name] of [['mb-add','plus'],['mb-arrange','sort'],['mb-refs','image'],['mb-export','external'],['mb-switch-chev','chevron'],['mb-search-icon','search'],['mb-back','back'],['mb-reveal','folder'],['mb-open-source','globe'],['mb-remove','trash'],['mb-copy-icon','copy'],['mb-copy-more','chevron']])$(id).append(icon(name));
+for(const [id,name] of [['mb-add','plus'],['mb-arrange','sort'],['mb-refs','image'],['mb-export','external'],['mb-switch-chev','chevron'],['mb-search-icon','search'],['mb-back','back'],['mb-reveal','folder'],['mb-open-source','globe'],['mb-remove','trash'],['mb-copy-icon','copy'],['mb-copy-more','chevron'],['mb-gsearch-icon','search'],['mb-vibe','sparkles'],['mb-to-grid','masonry'],['mb-to-canvas','freeform'],['mb-light-prev','back'],['mb-light-next','forward'],['mb-light-close','close']])$(id).append(icon(name));
 
 // ---- view: board coordinates ↔ canvas pixels ----
-const size=()=>({w:canvas.clientWidth,h:canvas.clientHeight});
+const size=()=>{if(canvas.clientWidth)lastSize={w:canvas.clientWidth,h:canvas.clientHeight};return lastSize;};
 const toBoard=(px,py)=>{const r=canvas.getBoundingClientRect();return {x:view.x+(px-r.left)/view.zoom,y:view.y+(py-r.top)/view.zoom};};
 function applyView(){world.style.transform=`translate(${(-view.x*view.zoom).toFixed(2)}px,${(-view.y*view.zoom).toFixed(2)}px) scale(${view.zoom})`;world.style.setProperty('--z',view.zoom);
  const g=24*view.zoom;canvas.style.setProperty('--grid',g+'px');canvas.style.setProperty('--gx',(-view.x*view.zoom%g)+'px');canvas.style.setProperty('--gy',(-view.y*view.zoom%g)+'px');
@@ -54,10 +55,15 @@ function snapshot(){past.push(JSON.stringify(items));if(past.length>80)past.shif
 function undo(){if(!past.length)return;future.push(JSON.stringify(items));items=JSON.parse(past.pop());sel.clear();render();changed();}
 function redo(){if(!future.length)return;past.push(JSON.stringify(items));items=JSON.parse(future.pop());sel.clear();render();changed();}
 let saveTimer=0;
-function changed(content=true){if(!board)return;clearTimeout(saveTimer);saveTimer=setTimeout(()=>{const {w,h}=size();surface.send('save',{space:board.space,items,view:{...view,w,h}});},content?300:700);}
+function changed(content=true){if(!board)return;clearTimeout(saveTimer);saveTimer=setTimeout(()=>{const {w,h}=size();surface.send('save',{id:board.id,items,view:{...view,w,h}});},content?300:700);if(content&&grid?.isOpen())gridSoon();}
+let gridTimer=0;const gridSoon=()=>{clearTimeout(gridTimer);gridTimer=setTimeout(()=>grid.refresh(),60);};
+// A free spot for a card added while the canvas isn't showing (from the grid): the middle of the last view, then
+// outwards until nothing overlaps (like moodboard.cjs placeNew).
+function freeSpot(w,h){const {w:W,h:H}=size(),cx=view.x+W/2/view.zoom,cy=view.y+H/2/view.zoom,gap=16,step=40;const hits=(x,y)=>items.some(i=>x<i.x+i.w+gap&&x+w+gap>i.x&&y<i.y+i.h+gap&&y+h+gap>i.y);
+ for(let r=0;r<40;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const x=Math.round(cx-w/2+dx*step),y=Math.round(cy-h/2+dy*step);if(!hits(x,y))return {x,y};}return {x:Math.round(cx-w/2),y:Math.round(cy-h/2)};}
 function add(list,{at=null,select=true}={}){if(!list.length)return;snapshot();const fresh=new Set();let z=topZ();
  const {w,h}=size(),c=at||{x:view.x+w/2/view.zoom,y:view.y+h/2/view.zoom};let dx=0;
- for(const raw of list){const i={id:uid(),z:++z,at:Date.now(),...raw};if(!Number.isFinite(i.x)){i.x=Math.round(c.x-i.w/2+dx);i.y=Math.round(c.y-i.h/2+dx);dx+=24;}items.push(i);fresh.add(i.id);}
+ for(const raw of list){const i={id:uid(),z:++z,at:Date.now(),...raw};if(!Number.isFinite(i.x)){if(canvas.hidden&&!at){const p=freeSpot(i.w,i.h);i.x=p.x;i.y=p.y;}else{i.x=Math.round(c.x-i.w/2+dx);i.y=Math.round(c.y-i.h/2+dx);dx+=24;}}items.push(i);fresh.add(i.id);}
  if(select){sel.clear();for(const id of fresh)sel.add(id);}render(fresh);changed();images();}
 function sizeFor(kind,extra={}){if(kind==='image'){const w=+extra.width||0,h=+extra.height||0;if(w>0&&h>0){const s=Math.min(320/w,320/h,1.5);return {w:Math.max(80,Math.round(w*s)),h:Math.max(60,Math.round(h*s))};}return {w:280,h:210};}
  return {link:{w:260,h:88},color:{w:132,h:168},palette:{w:Math.min(560,64*Math.max(2,(extra.colors||[]).length)),h:132},font:{w:320,h:150},note:{w:220,h:150}}[kind];}
@@ -138,7 +144,11 @@ canvas.addEventListener('contextmenu',e=>{e.preventDefault();const el=e.target.c
 // ---- keys ----
 function duplicate(){const list=[...sel].map(byId).filter(Boolean);if(!list.length)return;snapshot();let z=topZ();const fresh=new Set();sel.clear();for(const i of list){const c={...JSON.parse(JSON.stringify(i)),id:uid(),x:i.x+24,y:i.y+24,z:++z};items.push(c);sel.add(c.id);fresh.add(c.id);}render(fresh);changed();}
 function remove(){if(!sel.size)return;snapshot();items=items.filter(i=>!sel.has(i.id));sel.clear();render();changed();}
-document.addEventListener('keydown',e=>{if(e.key===' '&&!editing()){spaceDown=true;canvas.classList.add('space');}
+document.addEventListener('keydown',e=>{
+ // The grid has its own keys; ⌘Z/⇧⌘Z and ⌘W work in both.
+ if(canvas.hidden){if(!sheet.hidden||!menu.hidden)return;if(grid.key(e)){e.preventDefault();return;}const k=e.key.toLowerCase(),cmd=e.metaKey||e.ctrlKey;if(e.target.closest?.('input,textarea,select'))return;
+  if(cmd&&k==='z'&&!e.shiftKey){lastUndoKey=performance.now();undo();e.preventDefault();}else if(cmd&&(k==='z'&&e.shiftKey||k==='y')){redo();e.preventDefault();}else if(cmd&&k==='w'){surface.send('close');e.preventDefault();}return;}
+ if(e.key===' '&&!editing()){spaceDown=true;canvas.classList.add('space');}
  if(editing()&&!(e.metaKey&&e.key.toLowerCase()==='w'))return;const k=e.key.toLowerCase(),cmd=e.metaKey||e.ctrlKey;let done=true;
  if(cmd&&k==='z'&&!e.shiftKey){lastUndoKey=performance.now();undo();}else if(cmd&&(k==='z'&&e.shiftKey||k==='y'))redo();
  else if(cmd&&k==='a'){for(const i of items)sel.add(i.id);render();}else if(cmd&&k==='d')duplicate();
@@ -195,7 +205,32 @@ let pendingColor=null,pendingFiles=null;
 $('mb-color').addEventListener('change',e=>{const hex=normHex(e.target.value);if(!hex)return;const s=sizeFor('color'),at=pendingColor;add([{kind:'color',hex,...s,...(at?{x:Math.round(at.x-s.w/2),y:Math.round(at.y-s.h/2)}:{})}]);});
 $('mb-file').addEventListener('change',e=>{addFiles(e.target.files,pendingFiles);e.target.value='';});
 $('mb-add').onclick=e=>showMenu(under(e.currentTarget),addEntries(),e.currentTarget);
-$('mb-switch').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();showMenu({x:r.left,y:r.bottom+6},boards.map(b=>({label:b.name,raw:true,dot:b.color||'var(--accent)',on:b.id===board?.space,run:()=>{if(b.id!==board?.space)surface.send('board',b.id);}})),e.currentTarget);};
+// The switcher: Everything, then the boards (most recent first), then New / Rename / Delete.
+const boardName=b=>b?.name==='Untitled'?t('Untitled'):b?.name||t('Board');
+$('mb-switch').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),all=grid.isOpen()&&grid.mode()==='all';
+ showMenu({x:r.left,y:r.bottom+6},[{label:'Everything',icon:'archive',on:all,run:()=>showAll()},'hr',...boards.map(b=>({label:boardName(b)+(b.count?'  '+b.count:''),raw:true,dot:b.color||'var(--accent)',on:!all&&b.id===board?.id,run:()=>{if(b.id!==board?.id)surface.send('board',b.id);else if(all)setShape(shape,{force:true});}})),
+  'hr',{label:'New Board',icon:'plus',run:()=>surface.ask('board-new',{})},...(!all&&board&&!boards.find(b=>b.id===board.id)?.ready?[{label:'Rename Board…',icon:'edit',run:()=>renameBoard()},{label:'Delete Board…',icon:'trash',run:deleteBoard}]:[])],e.currentTarget);};
+function renameBoard(guess=''){const input=el('input',{value:board.name==='Untitled'?guess||'':board.name,placeholder:t('Board name'),spellcheck:false,className:'mb-input'});const go=async()=>{const name=input.value.trim();sheet.hidden=true;if(name)await surface.ask('board-rename',{id:board.id,name});};
+ input.addEventListener('keydown',e=>{if(e.key==='Enter')go();if(e.key==='Escape')sheet.hidden=true;e.stopPropagation();});sheetOf([el('h3',{},t('Rename Board')),input,el('div',{className:'mb-row'},btn('Cancel',()=>{sheet.hidden=true;}),btn('Rename',go,true))]);setTimeout(()=>input.select(),30);}
+function deleteBoard(){sheetOf([el('h3',{},fmt('Delete “{board}”?',{board:boardName(board)})),el('p',{},t('Its pictures stay in Everything.')),el('div',{className:'mb-row'},btn('Cancel',()=>{sheet.hidden=true;}),btn('Delete',async()=>{sheet.hidden=true;await surface.ask('board-delete',{id:board.id});},true))]);}
+// Grid or canvas, and Everything.
+function header(){if(!board)return;$('mb-name').textContent=boardName(board);document.title=fmt('{name} Board',{name:boardName(board)});$('mb-dot').style.background=board.color||'var(--accent)';}
+function setShape(next,{save=false,force=false}={}){const was=shape;shape=next;header();const g=next==='grid';canvas.hidden=g;$('mb-to-grid').setAttribute('aria-checked',String(g));$('mb-to-canvas').setAttribute('aria-checked',String(!g));
+ document.body.dataset.shape=next;document.body.dataset.scope='board';if(g){closeDrawer();grid.show('board');}else{grid.hide();applyView();render();if(board&&items.length&&!visible())fit(false);canvas.focus({preventScroll:true});}
+ if(save&&(was!==next||force))surface.send('view',next);}
+function showAll(){document.body.dataset.scope='all';document.body.dataset.shape='grid';canvas.hidden=true;closeDrawer();grid.show('all');document.title=t('Everything');$('mb-name').textContent=t('Everything');$('mb-dot').style.background='var(--muted)';}
+$('mb-to-grid').onclick=()=>setShape('grid',{save:true});$('mb-to-canvas').onclick=()=>setShape('canvas',{save:true});
+$('mb-vibe').onclick=e=>{const all=grid.isOpen()&&grid.mode()==='all';showMenu(under(e.currentTarget),all?[{label:'Suggest Groups',icon:'sparkles',run:()=>grid.show('all')}]:[{label:'Find This Vibe on Open Tabs',icon:'search',run:()=>{if(shape!=='grid')setShape('grid',{save:true});grid.scan();}},{label:'Arrange by Vibe',icon:'sort',run:arrangeByVibe}],e.currentTarget);};
+// Arrange by vibe: like goes with like. Each group Prism sees becomes an island in tidy columns, islands side by side.
+async function arrangeByVibe(){if(shape!=='canvas')setShape('canvas',{save:true});const res=await surface.ask('vibe-order');if(!res?.groups?.length){toast(t('Add a few more pictures first.'));return;}snapshot();
+ const byRef=new Map(items.filter(i=>i.kind==='image').map(i=>[i.ref,i]));const placed=new Set();const islands=[...res.groups.map(g=>g.ids),items.filter(i=>i.kind==='image'&&!res.groups.some(g=>g.ids.includes(i.ref))).map(i=>i.ref)].filter(x=>x.length);
+ const b=bounds()||{x:0,y:0},gap=16,colW=200,islandGap=96;let x0=b.x,rowY=b.y,rowH=0,maxW=Math.max(1800,size().w/view.zoom*1.4);
+ for(const ids of islands){const list=ids.map(id=>byRef.get(id)).filter(Boolean);if(!list.length)continue;const cols=Math.max(1,Math.min(4,Math.round(Math.sqrt(list.length)))),hs=new Array(cols).fill(0),w=cols*colW+(cols-1)*gap;
+  if(x0>b.x&&x0+w>b.x+maxW){x0=b.x;rowY+=rowH+islandGap;rowH=0;}
+  for(const i of list){const c=hs.indexOf(Math.min(...hs));const s=colW/i.w;i.w=colW;i.h=Math.round(i.h*s);i.x=x0+c*(colW+gap);i.y=rowY+hs[c];hs[c]+=i.h+gap;placed.add(i.id);}
+  rowH=Math.max(rowH,Math.max(...hs));x0+=w+islandGap;}
+ const rest=items.filter(i=>!placed.has(i.id));let rx=b.x;const ry=rowY+rowH+islandGap;for(const i of rest){i.x=rx;i.y=ry;rx+=i.w+gap;}
+ render();changed();fit();}
 $('mb-zoom').onclick=()=>fit();
 // Arrange: the selection (or the whole board) in tidy columns, widest pictures first, like a masonry wall.
 $('mb-arrange').onclick=()=>{const list=(sel.size?[...sel].map(byId):items).filter(Boolean);if(list.length<2)return;snapshot();const b=bounds(list),gap=16,colW=240;const cols=Math.max(2,Math.min(8,Math.round(Math.sqrt(list.length*1.4))));const hs=new Array(cols).fill(0);
@@ -292,10 +327,15 @@ $('mb-preview').addEventListener('dragstart',e=>{if(!current)return;e.preventDef
 // ---- state from the browser ----
 function setLook(s){look={...look,...s};applySurfaceTheme(look);if(/^#[0-9a-f]{6}$/i.test(s.accent||''))root.style.setProperty('--accent',s.accent);for(const n of document.querySelectorAll('[data-i18n]'))n.textContent=t(n.dataset.i18n);}
 surface.on(s=>{if(!s)return;
- if(s.type==='board'){setLook(s);const same=board&&board.space===s.board.space;board=s.board;boards=s.boards||[];shareOn=!!s.share?.available;
-  $('mb-name').textContent=board.name||t('Board');document.title=fmt('{name} Board',{name:board.name||''});const color=boards.find(b=>b.id===board.space)?.color;$('mb-dot').style.background=color||'var(--accent)';
-  if(!same){items=board.items||[];past=[];future=[];sel.clear();const {w,h}=size();view={x:board.view.x,y:board.view.y,zoom:board.view.zoom};if(!board.updated)view={x:-w/2,y:-h/2,zoom:1};for(const el2 of nodes.values())el2.remove();nodes.clear();applyView();render();images();if(board.updated&&items.length&&!visible())fit(false);}
+ if(s.type==='board'){setLook(s);const same=board&&board.id===s.board.id;board=s.board;boards=s.boards||[];shareOn=!!s.share?.available;inspoOn=!!s.inspo;$('mb-vibe').hidden=!inspoOn;
+  $('mb-name').textContent=boardName(board);document.title=fmt('{name} Board',{name:boardName(board)});const color=board.color||boards.find(b=>b.id===board.id)?.color;$('mb-dot').style.background=color||'var(--accent)';
+  if(!same){items=board.items||[];past=[];future=[];sel.clear();const {w,h}=size();view={x:board.view.x,y:board.view.y,zoom:board.view.zoom};if(!board.updated)view={x:-w/2,y:-h/2,zoom:1};for(const el2 of nodes.values())el2.remove();nodes.clear();applyView();render();images();if(board.updated&&items.length&&!visible())fit(false);
+   setShape(board.view==='canvas'?'canvas':'grid');grid.refresh({board:true});}
   if(!drawer.hidden)loadRefs();return;}
+ if(s.type==='boards'){boards=s.boards||[];if(s.renamed&&board?.id===s.renamed.id){board.name=s.renamed.name;if(document.body.dataset.scope!=='all'){$('mb-name').textContent=boardName(board);document.title=fmt('{name} Board',{name:boardName(board)});if(grid.isOpen())$('mb-gtitle').textContent=boardName(board);}}return;}
+ if(s.type==='added-many'){for(const r of s.refs||[])if(r)refs.set(r.id,r);snapshot();for(const i of s.items||[])items.push(i);render(new Set((s.items||[]).map(i=>i.id)));changed();images();return;}
+ if(s.type==='scan-progress'){grid.progress(s.done,s.total);return;}
+ if(s.type==='library'){grid.refreshAll();return;}
  if(s.type==='added'){if(s.ref)refs.set(s.ref.id,s.ref);const i=s.item;snapshot();items.push(i);render(new Set([i.id]));changed();images();if(!drawer.hidden&&$('mb-detail').hidden)loadRefs();
   const {w,h}=size();if(i.x<view.x||i.y<view.y||i.x+i.w>view.x+w/view.zoom||i.y+i.h>view.y+h/view.zoom)fit();return;}
  if(s.type==='ref'){refs.set(s.ref.id,s.ref);if(current?.id===s.ref.id)showDetail(s.ref.id);return;}
@@ -306,5 +346,19 @@ surface.on(s=>{if(!s)return;
  if(s.type==='share-error'){sheet.hidden=true;toast(t(s.message||'GitHub sign-in didn’t finish. Try again.'));}});
 function visible(){const {w,h}=size();return items.some(i=>i.x<view.x+w/view.zoom&&i.x+i.w>view.x&&i.y<view.y+h/view.zoom&&i.y+i.h>view.y);}
 addEventListener('resize',()=>{applyView();changed(false);});
+// Grid drop: onto a board it's like the canvas; onto Everything a picture is only kept (no board).
+const gv=$('mb-gridview');let gDepth=0;
+gv.addEventListener('dragenter',e=>{e.preventDefault();gDepth++;gv.classList.add('dropping');});gv.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';});
+gv.addEventListener('dragleave',()=>{if(--gDepth<=0){gDepth=0;gv.classList.remove('dropping');}});
+gv.addEventListener('drop',async e=>{e.preventDefault();gDepth=0;gv.classList.remove('dropping');const dt=e.dataTransfer;if(grid.mode()!=='all'){addTransfer(dt,null);return;}
+ if(dt.files?.length){for(const f of [...dt.files].filter(f=>/^image\//.test(f.type)).slice(0,40))await surface.ask('drop',{name:f.name},new Uint8Array(await f.arrayBuffer()));}
+ else{const html=dt.getData('text/html'),img=html&&/<img[^>]+src=["']([^"']+)["']/i.exec(html),uri=(dt.getData('text/uri-list')||'').split('\n').find(l=>l&&!l.startsWith('#'))||'';const url=img?.[1]?.replace(/&amp;/g,'&')||uri;if(url){toast(t('Adding picture…'));await surface.ask('drop',{url});}}
+ grid.refreshAll();});
+grid=BoardGrid({$,t,fmt,el,surface,toast,showMenu,under,refs,imgs,thumbs,showDetail,copyCredit,build,
+ items:()=>items,board:()=>board,boards:()=>boards,
+ removeItems(ids){const gone=new Set(ids);snapshot();items=items.filter(i=>!gone.has(i.id));sel.clear();render();changed();},
+ async removeRef(id,done){const r=await surface.ask('ref-remove',{id});if(r?.used){sheetOf([el('h3',{},t('Remove this picture?')),el('p',{},t('It is on a board. Removing it from References also takes it off every board.')),el('div',{className:'mb-row'},btn('Cancel',()=>{sheet.hidden=true;}),btn('Remove',async()=>{sheet.hidden=true;await surface.ask('ref-remove',{id,force:true});if(items.some(i=>i.ref===id)){items=items.filter(i=>i.ref!==id);render();}imgs.delete(id);done();},true))]);return;}imgs.delete(id);done();},
+ rename:guess=>renameBoard(guess),
+ editInCanvas(id){setShape('canvas',{save:true});sel.clear();sel.add(id);render();const i=byId(id);if(i){view.x=i.x-size().w/2/view.zoom+i.w/2;view.y=i.y-size().h/2/view.zoom+i.h/2;applyView();}editNote(id);}});
 applyView();surface.send('ready');
 })();
