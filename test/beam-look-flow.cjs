@@ -14,7 +14,7 @@ exports.run=async({app,commandBar,makeTab,selectTab,settings,win})=>{const {Brow
   const b=w.getBounds();commandBar().hide();await wait(250);
   const png=require('node:child_process').execFileSync('import',['-window','root','-crop',`${b.width}x600+${b.x}+${b.y}`,'png:-'],{maxBuffer:64e6});
   await commandBar().open();const back='data:image/png;base64,'+png.toString('base64');
-  await w.webContents.insertCSS(`html{background:url("${back}") 0 0/100% auto!important}html::before{content:'';position:fixed;inset:0;backdrop-filter:blur(28px) saturate(1.6);z-index:-2;border-radius:16px}body{background:transparent!important}`);
+  await w.webContents.insertCSS(`html{background:url("${back}") 0 0/100% auto!important}html::before{content:'';position:fixed;inset:0;backdrop-filter:blur(28px) saturate(1.6);z-index:-2;border-radius:28px}body{background:transparent!important}`);
   await w.webContents.executeJavaScript(`document.documentElement.dataset.glass='';1`);
   await setup(w);const img=await w.webContents.capturePage();fs.writeFileSync(path.join(dir,name+'.png'),img.toPNG());}
  const type=(w,v)=>w.webContents.executeJavaScript(`(()=>{const i=document.getElementById('command-input');i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('input'));return 1})()`).then(()=>wait(700));

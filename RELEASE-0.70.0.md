@@ -26,7 +26,7 @@ Prism leaves alpha. This is the first public beta, with everything from the last
 - **If Prism ever quits unexpectedly,** it says so the next time it opens and offers to report it, with the crash file ready in Finder. Nothing is sent unless you choose to.
 - **You always know when an extension controls a tab.** When an extension such as Claude takes control of a page, Prism tells you once, and the tab's right-click menu has a Stop item.
 - **Choose your search engine.** Settings → General → Search engine: Google, DuckDuckGo, Bing, Brave Search, Ecosia, Startpage, Kagi, Perplexity or Yandex. Typed searches, Beam, its suggestions and right-click → Search … for all follow it.
-- **A new Beam.** Beam (⌘T) now sits on real Liquid Glass with the page's own colour shining through, like the sidebar, instead of a flat dark box. The field is a raised glass capsule and the chosen result gets the same lens as the selected tab. When you ask Apple Intelligence, light runs through Beam like through a prism, and the answer appears word by word as it is written instead of all at once at the end.
+- **A new Beam.** Beam (⌘T) is now a single capsule of light Liquid Glass, like Spotlight, instead of a flat dark box. It opens as just the field and grows as you type; ↓ on an empty field shows recent tabs and pages. Results are plain icons and text with a soft highlight. When you ask Apple Intelligence, a thin line of spectrum runs under the field, and the answer appears word by word as it is written instead of all at once at the end. Beam also opens faster than before.
 - **Export your passwords.** Settings → Passwords → Export passwords saves a CSV that Chrome, Safari and password managers can import, after Touch ID.
 
 ## Improved

@@ -3,7 +3,8 @@
 // window (native material and shadow). Since 0.51 it is loaded a few seconds after launch and whenever the window
 // comes forward, and stays loaded for 10 minutes after closing (0.40 had 20 s, which made most presses wait for a
 // fresh renderer), so it appears at once; then its renderer ends.
-const WIDTH=640,KEEP_WARM_MS=10*60*1000,MAX=9;
+// 0.70.2: Beam is a Spotlight-like capsule: FIELD tall with nothing typed, RADIUS round (half the field) at every size.
+const WIDTH=640,FIELD=56,RADIUS=28,KEEP_WARM_MS=10*60*1000,MAX=9;
 // Text is compared folded (0.51): lower case, accents dropped and Turkish dotless ı/İ read as i, so "istanbul",
 // "İstanbul" and "Istanbul" are the same word, as are "cafe" and "café". Folded strings are cached because the same
 // titles come back on every keystroke.
@@ -114,20 +115,21 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
  let current=null,idle=null,generation=0,shown=new Map(),asked=0;
  // Rows are ranked here; only the shown rows get their site icons (finish), and the row you run is remembered (pick).
  function results(value){asked++;const q=value.slice(0,300),rows=finish(rank(q,entries(q),MAX,Date.now(),picks()));shown=new Map(rows.map(r=>[r.id,keyOf(r)]));return rows;}
- function bounds(height){const owner=parent(),b=owner.getContentBounds(),width=Math.min(WIDTH,b.width-48);return {x:Math.round(b.x+(b.width-width)/2),y:Math.round(b.y+Math.max(40,b.height*.16)),width,height:Math.round(Math.max(60,Math.min(height,b.height-80)))};}
+ function bounds(height){const owner=parent(),b=owner.getContentBounds(),width=Math.min(WIDTH,b.width-48);return {x:Math.round(b.x+(b.width-width)/2),y:Math.round(b.y+Math.max(40,b.height*.16)),width,height:Math.round(Math.max(FIELD,Math.min(height,b.height-80)))};}
+ // The capsule's shape is drawn by the glass (no system corner mask), so the shadow is worked out again after a resize.
+ function place(win,height){const next=bounds(height),now=win.getBounds?.();if(now&&now.x===next.x&&now.y===next.y&&now.width===next.width&&now.height===next.height)return;win.setBounds(next);if(process.platform==='darwin'){try{win.invalidateShadow?.();}catch{}setTimeout(()=>{try{if(!win.isDestroyed())win.invalidateShadow?.();}catch{}},60);}}
  function destroy(){clearTimeout(idle);const c=current;current=null;if(c&&!c.win.isDestroyed())c.win.destroy();}
  function hide(){if(!current||current.win.isDestroyed())return;asked++;current.visible=false;current.win.hide();surfaces.send(current.win.webContents,{type:'reset'});clearTimeout(idle);idle=setTimeout(destroy,KEEP_WARM_MS);idle.unref?.();}
  function create(){
-  const win=new BrowserWindow({parent:parent(),...bounds(64),show:false,frame:false,...require('./window-look.cjs').windowLook(),visualEffectState:'active',roundedCorners:true,hasShadow:true,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});
-  // 0.50: Beam sits on the same native Liquid Glass as Lens and the popovers, so the Settings slider tints it too.
-  // 0.70.1: no vibrancy under the glass. Electron puts its popover material into the window first and the Liquid Glass
-  // view goes below it, so the flat popover material covered the glass: in dark mode Beam was a plain black box. The
-  // popover material is used only when there is no glass (older macOS, Solid, Reduce Transparency).
+  const win=new BrowserWindow({parent:parent(),...bounds(FIELD),show:false,frame:false,...require('./window-look.cjs').windowLook(),visualEffectState:'active',roundedCorners:process.platform!=='darwin',hasShadow:true,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});
+  // 0.50: Beam sits on native Liquid Glass. 0.70.1: no vibrancy under it (Electron's popover material covered the glass).
+  // 0.70.2: no system corner mask either: the glass draws the capsule (RADIUS), and without glass (older macOS, Solid,
+  // Reduce Transparency) the page paints a rounded fill of its own (beam.css), so the shape is the same everywhere.
   const record={win,visible:false,ready:null,glass:false};current=record;decorate(win.webContents);let made='none';try{made=glass(win)||'none';}catch{}
-  record.glass=/^Native/.test(made);if(!record.glass&&process.platform==='darwin')try{win.setVibrancy('popover');}catch{}
+  record.glass=/^Native/.test(made);
   surfaces.register(win.webContents,{
    ask:(name,value)=>name==='query'&&typeof value==='string'?results(value):name==='ai'&&typeof value==='string'&&ask?askNow(record,value.slice(0,2000)):name==='suggest'&&typeof value==='string'&&suggest?suggest(value.slice(0,300)):null,
-   command:(name,value)=>{if(current!==record)return;if(name==='close')hide();else if(name==='size'&&Number.isFinite(value?.height)&&record.visible){const owner=parent();if(owner&&!owner.isDestroyed())win.setBounds(bounds(value.height));}
+   command:(name,value)=>{if(current!==record)return;if(name==='close')hide();else if(name==='size'&&Number.isFinite(value?.height)&&record.visible){const owner=parent();if(owner&&!owner.isDestroyed())place(win,value.height);}
     else if(name==='image'&&value instanceof Uint8Array&&image){hide();Promise.resolve().then(()=>image(value)).catch(()=>{});}
     else if(name==='run'&&value&&typeof value.id==='string'){hide();const key=shown.get(value.id),kind=value.id.split(':')[0];if(key&&String(value.query||'').trim()&&!['go','ai','calc','convert','suggest'].includes(kind))try{pick(String(value.query).slice(0,300),key);}catch{}Promise.resolve().then(()=>run(value.id,{query:String(value.query||'').slice(0,8192),alt:!!value.alt})).catch(()=>{});}}
   });
@@ -141,7 +143,7 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
   const owner=parent();if(!owner||owner.isDestroyed())return;const gen=++generation;clearTimeout(idle);
   if(current?.visible){hide();return;}
   const record=current&&!current.win.isDestroyed()?current:create();await record.ready;if(gen!==generation||current!==record)return;
-  record.visible=true;record.win.setBounds(bounds(64));surfaces.send(record.win.webContents,{type:'open',query:initial,glass:record.glass,...look()});record.win.show();record.win.focus();record.win.webContents.focus();
+  record.visible=true;place(record.win,FIELD);surfaces.send(record.win.webContents,{type:'open',query:initial,glass:record.glass,...look()});record.win.show();record.win.focus();record.win.webContents.focus();
  }
  // The assistant's answer comes in pieces as it is written (0.70.1); each piece replaces the text so far. Pieces of an
  // answer you have moved on from (typed again, closed Beam) are dropped.
@@ -163,4 +165,4 @@ function calc(input){let q=String(input||'').trim().replace(/[×x]/g,'*').replac
  const mul=()=>{let v=pow();for(;;){const c=peek();if(c==='*'){i++;v*=pow();}else if(c==='/'){i++;v/=pow();}else if(c==='%'){i++;v%=pow();}else return v;}};
  const add=()=>{let v=mul();for(;;){const c=peek();if(c==='+'){i++;v+=mul();}else if(c==='-'){i++;v-=mul();}else return v;}};
  try{const v=add();if(peek()!==undefined||!Number.isFinite(v))return null;return String(Math.abs(v)<1e15?+v.toPrecision(12):v);}catch{return null;}}
-module.exports={createCommandBar,rank,score,frecency,completion,calc,remember,learned,keyOf,words};
+module.exports={RADIUS,FIELD,createCommandBar,rank,score,frecency,completion,calc,remember,learned,keyOf,words};
