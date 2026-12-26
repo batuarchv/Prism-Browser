@@ -52,7 +52,7 @@ Prism is an open-source browser built on Chromium (through Electron) and made to
 - **Gmail at a glance**: point at a Gmail favorite to read your latest mail in place, without marking it read.
 - **Passwords that fill themselves** from an encrypted vault in your macOS Keychain, a glass panel that offers to save new logins, and **AutoFill** for cards and addresses. Security codes are never stored.
 - **Passkeys** approved with Touch ID, plus sign-in with the passkeys on your iPhone or Android phone by scanning a QR code.
-- **Bring everything over in one click** from Chrome, Arc, Safari, Brave or Edge: bookmarks, passwords and history. Moving from Arc brings every Arc profile at once.
+- **Bring everything over in one click** from Chrome, Arc, Safari, Brave or Edge: bookmarks, passwords and history.
 - **Prism Shield** blocks ads and trackers with uBlock Origin and EasyList filters, YouTube included, and keeps a Privacy Report of what it stopped.
 - **Netflix, Spotify, Apple Music and Disney+ play**, and Google Meet, Zoom, Teams and Discord get your camera, microphone and screen when you allow it.
 - **Private that remembers only what you choose**: turn on *Stay signed in* for one site, like Discord, and everything else is still erased.
@@ -71,53 +71,47 @@ Prism speaks English, Türkçe, Español, Português, Français and Україн
 
 ## A closer look
 
-Real screenshots of Prism 0.1 Beta on macOS, with made-up demo sites.
+Real screenshots of Prism 0.1 Beta on macOS.
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/readme/beam-convert.jpg" alt="Beam converting 120 US dollars to Turkish lira as you type">
-      <br><sub><b>Beam</b> converts as you type</sub>
+      <img src="docs/readme/beam.jpg" alt="Beam over leica-camera.com, turning 549 US dollars into euros as it is typed">
+      <br><sub><b>Beam</b> answers as you type</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/readme/spectrum.jpg" alt="Spectrum popover above the sidebar band, showing today by kind of activity">
+      <img src="docs/readme/spectrum.jpg" alt="Spectrum open above the sidebar on teenage.engineering: the hours of the day and what filled them">
       <br><sub><b>Spectrum</b> shows your day</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/readme/password-picker.jpg" alt="Saved-account picker under a sign-in form">
-      <br><sub><b>Passwords</b> fill themselves</sub>
+      <img src="docs/readme/spaces.jpg" alt="The spaces menu over apple.com: Everyday and Studio, each with its own tabs">
+      <br><sub><b>Spaces</b>, a room for each part of the day</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/readme/privacy-report.jpg" alt="Settings, Privacy: the Prism Shield Privacy Report">
-      <br><sub><b>Prism Shield</b> and its Privacy Report</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/readme/spaces-menu.jpg" alt="Spaces menu listing Personal, Work, Studio and Private with their open sites">
-      <br><sub><b>Spaces</b> at a glance</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/readme/settings-look.jpg" alt="Settings, Look: theme presets, accent colours and the Liquid Glass slider">
-      <br><sub><b>Look</b>: themes and glass</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/readme/image-picker.jpg" alt="Save Image picker outlining a picture on a gallery page">
-      <br><sub><b>Save the biggest image</b> (⇧⌘I)</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/readme/site-popover.jpg" alt="Site popover with camera, microphone, zoom, cookies and cache">
+      <img src="docs/readme/shield.jpg" alt="The site menu on YouTube: connection, camera, microphone, cookies and Erase elements">
       <br><sub><b>Site settings</b> under the lock</sub>
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
-      <img src="docs/readme/downloads.jpg" width="50%" alt="Downloads popover with files in progress">
-      <br><sub><b>Downloads</b> light up as they go</sub>
+    <td width="50%" align="center">
+      <img src="docs/readme/pick-color.jpg" alt="Pick Color on apple.com: a loupe over the headphones with the colour under it">
+      <br><sub><b>Pick Color</b> from any page (⌃⌘C)</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/readme/inspect-fonts.jpg" alt="Inspect Fonts on teenage.engineering: the typeface, size and line height of the title">
+      <br><sub><b>Inspect Fonts</b> with a hover (⌃⌘T)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/readme/save-image.jpg" alt="Save Image on cosmos.so: a frame around the picture that a click will save">
+      <br><sub><b>Save the biggest image</b> (⇧⌘I)</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/readme/top-bar.jpg" alt="Prism with the address bar above the page, on cosmos.so">
+      <br><sub><b>Address bar</b> above the page, if you prefer</sub>
     </td>
   </tr>
 </table>
