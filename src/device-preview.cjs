@@ -65,7 +65,7 @@ function createDevicePreview({BrowserWindow,WebContentsView,screen,surfaces,pare
   if(current&&!current.win.isDestroyed()){current.url=url;current.space=space;for(const d of current.devices)d.view?.webContents.loadURL(url).catch(()=>{});current.win.focus();return true;}
   const owner=parent(),work=screen.getDisplayMatching(owner&&!owner.isDestroyed()?owner.getBounds():screen.getPrimaryDisplay().bounds).workArea;
   const win=new BrowserWindow({...windowBounds(work),show:false,frame:false,...require('./window-look.cjs').windowLook(),vibrancy:'under-window',visualEffectState:'active',roundedCorners:true,hasShadow:true,resizable:true,minimizable:true,maximizable:true,fullscreenable:true,minWidth:720,minHeight:480,title:'Device Preview',webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});
-  const p=current={win,url,space,sync:true,devices:DEVICES.map(d=>({...d})),frames:[],scale:1};glass(win);
+  const p=current={win,url,space,sync:true,devices:DEVICES.map(d=>({...d})),frames:[],scale:1};glass(win);require('./window-look.cjs').clearCanvas(win);
   surfaces.register(win.webContents,{command:(name,value)=>{if(current!==p)return;const d=p.devices.find(x=>x.id===value);
    if(name==='ready')state(p);else if(name==='close')close();else if(name==='sync'){p.sync=!p.sync;state(p);}
    else if(name==='reload')for(const x of p.devices)x.view?.webContents.reload();

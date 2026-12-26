@@ -35,6 +35,7 @@ All notable changes to Prism, newest first. Downloads are on the [Releases page]
 - Letting go of the sidebar's edge always ends the resize and leaves no lines behind, the page stays sharp and steady while you drag, and favorites glide to their new places one after the other as the sidebar gets wider or narrower.
 - A site's colour now runs out softly from the sidebar into the frame round the page, with no line between them.
 - Every window, panel and popover now has the same rounded corner as macOS gives its own windows, and the page inside follows it with a softer curve. The thin dark line past the corners of popovers, Beam and Lens is gone.
+- In dark mode, Lens, the save-password panel, the design tools, Device Preview, boards and What's New show their glass instead of a solid black background, the same fix as Beam.
 - Spectrum's top and bottom edges blur while there is more to scroll to, and popovers close with a click anywhere outside them.
 - Settings → System → Memory balance shows which choice is on.
 - Save as MP3 now downloads one fixed, checksum-verified build of ffmpeg instead of whatever was published last.

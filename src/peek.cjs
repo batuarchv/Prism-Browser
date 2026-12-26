@@ -46,7 +46,7 @@ function createPeek({BrowserWindow,WebContentsView,screen,parent,pageArea,webPre
   const owner=parent();
   const win=new BrowserWindow({...(kind==='peek'&&owner&&!owner.isDestroyed()&&owner.isFullScreen()?{parent:owner}:{}),...bounds,show:false,frame:false,...require('./window-look.cjs').windowLook(),vibrancy:'popover',visualEffectState:'active',roundedCorners:true,hasShadow:true,resizable:kind==='window',movable:kind==='window',minimizable:kind==='window',maximizable:false,fullscreenable:false,skipTaskbar:false,hiddenInMissionControl:false,minWidth:360,minHeight:300,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});
   const view=content?content.view:new WebContentsView({webPreferences:webPreferences(space)});view.setBorderRadius(require('./corners.cjs').corners.page);if(!content)view.setBackgroundColor('#ffffff');win.contentView.addChildView(view);
-  const l={kind,win,view,space,icon:'',content};place(l);glass(win);
+  const l={kind,win,view,space,icon:'',content};place(l);glass(win);require('./window-look.cjs').clearCanvas(win);
   surfaces.register(win.webContents,{command:(name,value)=>{if(!all().includes(l))return;const nav=view.webContents.navigationHistory;
    if(name==='close')close(l);else if(name==='tab')promote(l);else if(name==='detach')detach(l);
    else if(content&&name!=='copy'&&name!=='ready'){}
