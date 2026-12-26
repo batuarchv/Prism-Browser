@@ -44,6 +44,7 @@ test('release builds turn the run-as-Node fuses off and Prism no longer needs th
  const pack=fs.readFileSync(path.join(root,'scripts/package.cjs'),'utf8');
  for(const fuse of ['RunAsNode','EnableNodeOptionsEnvironmentVariable','EnableNodeCliInspectArguments'])assert.ok(pack.includes('FuseV1Options.'+fuse),fuse);
  assert.ok(require('../package.json').devDependencies['@electron/fuses']);
+ for(const fuse of ['EnableCookieEncryption','EnableEmbeddedAsarIntegrityValidation','OnlyLoadAppFromAsar','GrantFileProtocolExtraPrivileges','LoadBrowserProcessSpecificV8Snapshot'])assert.ok(pack.includes('FuseV1Options.'+fuse),fuse+': castLabs EVS signs only its fixed fuse set');
  for(const file of fs.readdirSync(path.join(root,'src')).filter(f=>/\.(c?js)$/.test(f)))
   assert.ok(!/ELECTRON_RUN_AS_NODE:\s*'1'/.test(fs.readFileSync(path.join(root,'src',file),'utf8')),file+' runs Prism as Node');
  assert.ok(!fs.existsSync(path.join(root,'src/zapret-runner.cjs')));

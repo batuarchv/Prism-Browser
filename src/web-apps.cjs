@@ -12,6 +12,12 @@ const xml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'
 const safeName=name=>String(name||'Web App').replace(/[\/:\\\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,60)||'Web App';
 // The host bundle (Prism.app, or Electron.app while developing) and its launcher binary.
 function host(execPath=process.execPath){const contents=path.resolve(execPath,'..','..');return {bundle:path.dirname(contents),contents,exe:path.basename(execPath),execPath};}
+// 0.1 Beta turns on Electron's asar integrity fuse: the executable checks app.asar against ElectronAsarIntegrity in its
+// own Info.plist and refuses to start without it. A web app is a clone of Prism, so it carries the host's current hash
+// (it changes with every Prism update, so an existing web app's old one is replaced too).
+function withAsarIntegrity(text,hostBundle){const block=/<key>ElectronAsarIntegrity<\/key>\s*<dict>[\s\S]*?<\/dict>\s*<\/dict>/;
+ let host='';try{host=(fs.readFileSync(path.join(hostBundle,'Contents','Info.plist'),'utf8').match(block)||[''])[0];}catch{}
+ text=text.replace(block,'');return host?text.replace(/<\/dict>\s*<\/plist>\s*$/,host+'\n</dict></plist>\n'):text;}
 function plist({exe,id,name,url,hostBundle,data,version}){const entries={CFBundleDevelopmentRegion:'en',CFBundleExecutable:exe,CFBundleIdentifier:'local.prism.webapp.'+id,CFBundleInfoDictionaryVersion:'6.0',CFBundleName:exe,CFBundleDisplayName:name,CFBundleIconFile:'icon.icns',CFBundlePackageType:'APPL',CFBundleShortVersionString:version,CFBundleVersion:version,LSMinimumSystemVersion:'12.0',NSPrincipalClass:'AtomApplication',NSHighResolutionCapable:true,NSSupportsAutomaticGraphicsSwitching:true,
   NSCameraUsageDescription:name+' can use your camera when you allow it.',NSMicrophoneUsageDescription:name+' can use your microphone when you allow it.',PrismWebAppID:id,PrismWebAppName:name,PrismWebAppURL:url,PrismHostApp:hostBundle,...(data?{PrismWebAppData:data}:{})};
  const value=v=>v===true?'<true/>':v===false?'<false/>':`<string>${xml(v)}</string>`;
@@ -32,7 +38,7 @@ function createWebApps({dir=path.join(os.homedir(),'Applications'),data=null,ver
   if(appPath){fs.rmSync(path.join(res,'app'),{recursive:true,force:true});fs.mkdirSync(path.join(res,'app'));
    fs.writeFileSync(path.join(res,'app','package.json'),JSON.stringify({name:'prism-web-app',version,main:'index.cjs'}));fs.writeFileSync(path.join(res,'app','index.cjs'),'require('+JSON.stringify(path.join(appPath,'src','main.cjs'))+');\n');}
   fs.rmSync(path.join(c,'_CodeSignature'),{recursive:true,force:true});
-  fs.writeFileSync(path.join(c,'Info.plist'),plistText);fs.writeFileSync(path.join(c,'PkgInfo'),'APPL????');
+  fs.writeFileSync(path.join(c,'Info.plist'),withAsarIntegrity(plistText,h.bundle));fs.writeFileSync(path.join(c,'PkgInfo'),'APPL????');
   if(icns)fs.writeFileSync(path.join(res,'icon.icns'),icns);else if(png)await writeIcon(png,path.join(res,'icon.icns'));
   fs.writeFileSync(path.join(c,marker),JSON.stringify({launcher:stamp(h.execPath),host:h.bundle}));
   // codesign refuses Finder info and other extended attributes, which a copy can carry.
