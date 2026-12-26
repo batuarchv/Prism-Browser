@@ -26,7 +26,7 @@ function createWebPanels({ses,window,settings,saveSettings,emit,layout,openTab=(
  const persist=()=>{settings.webPanels=normalizePanels(settings.webPanels);saveSettings();};
  function drop(id){timers.clearTimeout(unload.get(id));unload.delete(id);const view=views.get(id);if(!view)return;views.delete(id);try{window()?.contentView.removeChildView(view);}catch{}if(!view.webContents.isDestroyed())view.webContents.close();}
  function viewFor(p){let view=views.get(p.id);if(view)return view;
-  view=new View({webPreferences:{session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,allowRunningInsecureContent:false}});view.setBorderRadius(10);view.setVisible(false);view._prismVisible=false;views.set(p.id,view);window().contentView.addChildView(view);
+  view=new View({webPreferences:{session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,allowRunningInsecureContent:false}});view.setBorderRadius(require('./corners.cjs').corners.page);view.setVisible(false);view._prismVisible=false;views.set(p.id,view);window().contentView.addChildView(view);
   const wc=view.webContents;
   // Links that open a new window go to a tab; the panel keeps its own site.
   wc.setWindowOpenHandler(({url})=>{if(webURL(url))openTab(url);return {action:'deny'};});

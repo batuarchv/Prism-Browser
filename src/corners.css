@@ -1,0 +1,3 @@
+/* The corners of every window-like surface (see corners.cjs): --window-radius is the corner macOS gives a window, and
+   --page-radius the corner of what lies 6 px inside one, so both curves share a centre. */
+:root{--window-radius:16px;--page-radius:10px;--pop-radius:var(--window-radius)}

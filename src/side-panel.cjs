@@ -19,7 +19,7 @@ function createSidePanels({ses,onInput,window,settings,saveSettings,emit,layout,
   let view=views.get(r.key);
   if(!view){// Preloads also run in the panel's subframes (still sandboxed, no Node): Claude's panel is claude.ai in an iframe,
    // which needs Prism's externally_connectable bridge (external-messaging-preload.cjs) to reach its extension.
-   view=new WebContentsView({webPreferences:{session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInSubFrames:true,webSecurity:true,allowRunningInsecureContent:false}});view.setBorderRadius(10);view.setVisible(false);views.set(r.key,view);window().contentView.addChildView(view);
+   view=new WebContentsView({webPreferences:{session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInSubFrames:true,webSecurity:true,allowRunningInsecureContent:false}});view.setBorderRadius(require('./corners.cjs').corners.page);view.setVisible(false);views.set(r.key,view);window().contentView.addChildView(view);
    const wc=view.webContents;
    // Links from the panel open as tabs; the panel itself never leaves its extension.
    wc.setWindowOpenHandler(({url})=>{if(/^https?:\/\//i.test(url))openTab?.(url);return {action:'deny'};});

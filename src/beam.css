@@ -4,7 +4,7 @@
    sparkle and fans out into the spectrum along the field's edge; once the answer arrives the colours settle into one
    hairline and fade. Only transform and opacity move, nothing runs when nothing is happening. */
 body.command{
- --b-radius:24px;--b-veil:rgba(250,250,253,.46);--b-top:rgba(255,255,255,.5);--b-edge:rgba(255,255,255,.7);--b-edge2:rgba(0,0,0,.08);
+ --b-radius:var(--window-radius,16px);--b-veil:rgba(250,250,253,.46);--b-top:rgba(255,255,255,.5);--b-edge:rgba(255,255,255,.7);--b-edge2:rgba(0,0,0,.08);
  --b-cap:rgba(255,255,255,.66);--b-hi:rgba(255,255,255,.95);--b-lo:rgba(0,0,0,.1);--b-sh:rgba(30,30,60,.16);
  --b-lens:rgba(255,255,255,.78);--b-hv:rgba(0,0,0,.04);--b-tile:rgba(0,0,0,.05);
  --b-spectrum:#ff5f6d,#ffb347,#ffe66d,#6ee7a8,#4fc3f7,#7c8cff,#c77dff,#ff5f6d;
@@ -26,24 +26,24 @@ body.command{
 :root:not([data-glass]) #beam-veil{background:radial-gradient(90% 120% at 0% 0%,color-mix(in oklab,var(--b-light) calc(var(--b-level)*22%),transparent),transparent 70%)}
 
 /* The field: a raised glass capsule, like the address field and the selected tab. */
-body.command .command-field{position:relative;height:52px;margin:8px 8px 0;padding:0 14px 0 12px;gap:10px;border-radius:16px;background:var(--b-cap);
+body.command .command-field{position:relative;height:52px;margin:6px 6px 0;padding:0 14px 0 11px;gap:10px;border-radius:var(--page-radius,10px);background:var(--b-cap);
  box-shadow:inset 0 .5px 0 var(--b-hi),inset 0 -.5px 0 var(--b-lo),0 1px 2px var(--b-sh),0 10px 24px -14px var(--b-sh)}
-body.command:not(.has-results):not(.has-answer) .command-field{margin-bottom:8px}
+body.command:not(.has-results):not(.has-answer) .command-field{margin-bottom:6px}
 body.command #command-glyph{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;flex:none;color:var(--muted)}
 body.command #command-glyph .icon{width:19px;height:19px;stroke-width:1.9}
 body.command #command-input{font-size:18px;font-weight:420}
 body.command .command-field kbd{background:var(--b-tile);box-shadow:none;border-radius:6px}
 
 /* Rows: plain text on glass; the chosen one sits on the raised lens. */
-body.command #command-list{max-height:468px;padding:6px 8px 8px;border-top:0}
-body.command .command-row{height:44px;padding:0 10px;border-radius:12px;gap:11px}
+body.command #command-list{max-height:468px;padding:6px 6px 6px;border-top:0}
+body.command .command-row{height:44px;padding:0 11px;border-radius:var(--page-radius,10px);gap:11px}
 body.command .command-row:not([aria-selected=true]):hover{background:var(--b-hv)}
 body.command .command-row[aria-selected=true],body.command .command-row[aria-selected=true] small,body.command .command-row[aria-selected=true] .command-hint{color:inherit}
 body.command .command-row[aria-selected=true] small,body.command .command-row[aria-selected=true] .command-hint{color:var(--muted)}
 body.command .command-row[aria-selected=true]{background:var(--b-lens);box-shadow:inset 0 .5px 0 var(--b-hi),inset 0 -.5px 0 var(--b-lo),0 1px 2px var(--b-sh),0 8px 18px -10px var(--b-sh)}
 body.command .has-hit-pill .command-row[aria-selected=true]{background:transparent;box-shadow:none}
 body.command .has-hit-pill:not(:has(>.hit-pill.on)) .command-row[aria-selected=true]{background:var(--b-lens);box-shadow:inset 0 .5px 0 var(--b-hi),inset 0 -.5px 0 var(--b-lo),0 1px 2px var(--b-sh)}
-body.command .hit-pill{border-radius:12px;background:var(--b-lens);box-shadow:inset 0 .5px 0 var(--b-hi),inset 0 -.5px 0 var(--b-lo),0 1px 2px var(--b-sh),0 8px 18px -10px var(--b-sh)}
+body.command .hit-pill{border-radius:var(--page-radius,10px);background:var(--b-lens);box-shadow:inset 0 .5px 0 var(--b-hi),inset 0 -.5px 0 var(--b-lo),0 1px 2px var(--b-sh),0 8px 18px -10px var(--b-sh)}
 body.command .command-icon{width:28px;height:28px;border-radius:8px;background:var(--b-tile)}
 body.command .command-row[aria-selected=true] .command-icon{background:var(--b-tile)}
 body.command .command-hint{opacity:0;transition:opacity .1s}
@@ -59,7 +59,7 @@ body.command .command-row.ai strong{font-weight:560}
 /* Apple Intelligence thinking: the field's edge carries the spectrum, turning slowly (a rotating layer under a ring
    mask: compositor only), and a dispersion line fans out from the sparkle under the field. */
 #beam-light{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .22s ease}
-#beam-light .ring{position:absolute;inset:-1px;border-radius:17px;padding:1.5px;overflow:hidden;
+#beam-light .ring{position:absolute;inset:-1px;border-radius:calc(var(--page-radius,10px) + 1px);padding:1.5px;overflow:hidden;
  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 #beam-light .ring::before{content:'';position:absolute;left:50%;top:50%;width:760px;height:760px;margin:-380px 0 0 -380px;
  background:conic-gradient(from 0deg,var(--b-spectrum));will-change:transform}
@@ -78,7 +78,7 @@ body.answered #beam-light{opacity:0;transition:opacity .6s ease .15s}
 body.thinking #command-glyph{color:var(--ink)}
 
 /* The answer: a quiet card that grows as the words arrive, headed by who answered. */
-body.command #command-answer{margin:8px 8px 8px;padding:12px 14px 13px;border-radius:14px;font-size:13.5px;line-height:1.5;background:var(--b-cap);
+body.command #command-answer{margin:6px;padding:12px 14px 13px;border-radius:var(--page-radius,10px);font-size:13.5px;line-height:1.5;background:var(--b-cap);
  box-shadow:inset 0 .5px 0 var(--b-hi),inset 0 -.5px 0 var(--b-lo)}
 body.command #command-answer .command-answer-label{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:11.5px;font-weight:600;letter-spacing:0}
 body.command #command-answer .command-answer-label .prism-spark{width:14px;height:14px}

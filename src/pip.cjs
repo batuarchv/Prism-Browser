@@ -42,8 +42,8 @@ function createPip({BrowserWindow,WebContentsView,screen,parent,surfaces,detach,
   const ratio=video.width&&video.height?video.width/video.height:16/9,owner=parent(),display=screen.getDisplayMatching(owner&&!owner.isDestroyed()?owner.getBounds():{x:0,y:0,width:1,height:1}),bounds=startBounds(ratio,display.workArea,savedPlace());
   const win=new BrowserWindow({...bounds,show:false,frame:false,...require('./window-look.cjs').windowLook({video:true}),roundedCorners:true,hasShadow:true,alwaysOnTop:true,resizable:true,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,acceptFirstMouse:true,minWidth:200,minHeight:Math.round(200/ratio),title:'Picture in Picture',...(process.platform==='darwin'?{type:'panel'}:{}),webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
   win.setAlwaysOnTop(true,'floating');win.setVisibleOnAllWorkspaces?.(true,{visibleOnFullScreen:true});win.setAspectRatio(ratio);
-  const controls=new WebContentsView({webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});controls.setBackgroundColor('#00000000');controls.setBorderRadius(12);
-  detach(tab);tab.pip=true;tab.view.setBorderRadius(12);win.contentView.addChildView(tab.view);win.contentView.addChildView(controls);
+  const controls=new WebContentsView({webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});controls.setBackgroundColor('#00000000');controls.setBorderRadius(require('./corners.cjs').corners.window);
+  detach(tab);tab.pip=true;tab.view.setBorderRadius(require('./corners.cjs').corners.window);win.contentView.addChildView(tab.view);win.contentView.addChildView(controls);
   const c={tab,win,controls,cssKey,timer:null,status:{playing:video.playing,time:0,duration:0,title:tab.customTitle||tab.title||'',reduceMotion:reduceMotion(),language:language()},drag:null};current=c;place();
   surfaces.register(controls.webContents,{command:(name,value)=>{if(current!==c)return;
    if(name==='return'||name==='close')end(name);

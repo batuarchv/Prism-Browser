@@ -40,7 +40,7 @@ body.loading #peek-icon{animation:peekPulse 1s ease-in-out infinite alternate}
 .command-field kbd{font:500 10.5px -apple-system,sans-serif;color:var(--muted);padding:2px 6px;border-radius:5px;box-shadow:inset 0 0 0 .5px var(--line)}
 #command-list{max-height:460px;overflow:auto;padding:6px;border-top:.5px solid var(--line);scrollbar-width:none}
 #command-list[hidden]{display:none}
-.command-row{display:flex;align-items:center;gap:12px;height:46px;padding:0 12px;border-radius:18px;cursor:default}
+.command-row{display:flex;align-items:center;gap:12px;height:46px;padding:0 12px;border-radius:var(--page-radius);cursor:default}
 .command-row[aria-selected=true]{background:color-mix(in srgb,var(--accent) 88%,transparent);color:#fff}
 .command-row[aria-selected=true] small,.command-row[aria-selected=true] .command-hint{color:#ffffffd0}
 .command-icon{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;flex-shrink:0;background:var(--hover);overflow:hidden}
@@ -60,7 +60,7 @@ body.enter .command-field,body.enter #command-list{animation:commandIn .18s cubi
 .pip>*{transition:opacity .22s ease}
 .pip .pip-scrim,.pip .pip-top,.pip .pip-center,.pip .pip-bottom{opacity:0}
 .pip.show .pip-scrim,.pip.show .pip-top,.pip.show .pip-center,.pip.show .pip-bottom{opacity:1}
-.pip-scrim{position:fixed;inset:0;background:linear-gradient(180deg,#0000008c,#00000014 34%,#00000014 62%,#0000009e);border-radius:12px}
+.pip-scrim{position:fixed;inset:0;background:linear-gradient(180deg,#0000008c,#00000014 34%,#00000014 62%,#0000009e);border-radius:var(--window-radius)}
 .pip-top{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:6px}
 .pip-spacer{flex:1}
 .pip-center{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:22px;pointer-events:none}
@@ -91,14 +91,14 @@ body.enter .command-field,body.enter #command-list{animation:commandIn .18s cubi
 #command-answer{margin:0 12px 10px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.45;white-space:pre-wrap;user-select:text;background:color-mix(in srgb,currentColor 6%,transparent);max-height:260px;overflow:auto}
 #command-answer.thinking{color:color-mix(in srgb,currentColor 55%,transparent)}
 /* Beam's selected row: one accent highlight that glides between rows (0.47, hitbox.js). */
-.hit-pill{position:absolute;left:0;top:0;z-index:0;border-radius:18px;background:color-mix(in srgb,var(--accent) 88%,transparent);opacity:0;pointer-events:none;transition:opacity 90ms linear,scale 120ms cubic-bezier(.2,.8,.2,1)}
+.hit-pill{position:absolute;left:0;top:0;z-index:0;border-radius:var(--page-radius);background:color-mix(in srgb,var(--accent) 88%,transparent);opacity:0;pointer-events:none;transition:opacity 90ms linear,scale 120ms cubic-bezier(.2,.8,.2,1)}
 .hit-pill.on{opacity:1}.hit-pill.pressed{scale:.985}
 .has-hit-pill .command-row{position:relative;z-index:1}
 .has-hit-pill .command-row[aria-selected=true]{background:transparent}
 /* PiP tucked at the screen edge (0.47): the video dims behind a glass sliver with a chevron; click it to bring it back. */
 .pip-stash{display:none}
 .pip[data-stashed] .pip-stash{display:grid;place-items:center;position:fixed;top:0;bottom:0;width:22px;background:#1c1c1ecc;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#fff;font:600 15px/1 -apple-system,sans-serif}
-.pip[data-stashed=right] .pip-stash{left:0;border-radius:12px 0 0 12px}.pip[data-stashed=left] .pip-stash{right:0;border-radius:0 12px 12px 0}
+.pip[data-stashed=right] .pip-stash{left:0;border-radius:var(--window-radius) 0 0 var(--window-radius)}.pip[data-stashed=left] .pip-stash{right:0;border-radius:0 var(--window-radius) var(--window-radius) 0}
 .pip[data-stashed=right] .pip-stash::after{content:'‹'}.pip[data-stashed=left] .pip-stash::after{content:'›'}
 .pip[data-stashed] .pip-scrim,.pip[data-stashed] .pip-top,.pip[data-stashed] .pip-center,.pip[data-stashed] .pip-bottom{opacity:0!important;pointer-events:none}
 

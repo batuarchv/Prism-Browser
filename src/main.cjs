@@ -250,9 +250,8 @@ let panelGlass=false;
 // its sidebar, the popover panels and Lens. glass.node turns it into the glass style and tint (see glass.mm) and the
 // pages follow --glass-tint. Moving the slider re-tints every open surface at once; hosts leave the set when closed.
 const glassHosts=new Map();
-// One corner for every floating panel (0.69.3): popovers, Settings, Beam and Save password. It follows the rows inside:
-// 18-20 px rounds, 6 px from the edge. The same number is --pop-radius in style.css, surface.css and password-save.css.
-const POP_RADIUS=24;
+// One corner for the window, every floating panel and the page inside: the system's own (corners.cjs, corners.css).
+const {corners,followSystem}=require('./corners.cjs');followSystem(app);
 function surfaceGlass(host,radius,again=()=>surfaceGlass(host,radius)){if(!host||host.isDestroyed?.())return 'none';if(!glassHosts.has(host)){glassHosts.set(host,again);host.once?.('closed',()=>glassHosts.delete(host));}
  if(!isMac)return 'none';const solid=accessibility().reduceTransparency||settings.material==='solid';
  try{const result=require('./native/glass.node').configure(host.getNativeWindowHandle(),solid?'solid':'regular',accent(),radius,settings.liquidGlass);return solid?'none':result;}catch{return 'none';}}
@@ -262,10 +261,10 @@ const frostedHosts=new WeakSet();
 function panelSection(host,section){const frosted=!section.startsWith('quick-');if(frosted===frostedHosts.has(host))return;if(frosted)frostedHosts.add(host);else frostedHosts.delete(host);panelHost(host,true);}
 function panelHost(host,again){let result='none';
  if(frostedHosts.has(host)&&!accessibility().reduceTransparency&&settings.material!=='solid'){glassHosts.set(host,()=>panelHost(host,true));
-  try{result=require('./native/glass.node').configure(host.getNativeWindowHandle(),'frosted',accent(),POP_RADIUS,settings.liquidGlass);}catch{}
+  try{result=require('./native/glass.node').configure(host.getNativeWindowHandle(),'frosted',accent(),corners.window,settings.liquidGlass);}catch{}
   if(smoke&&process.env.PRISM_TEST_PANEL_GLASS)result='Native frosted glass';const on=/^Native/.test(result);if(on!==panelGlass){panelGlass=on;toolWindows?.publish();}toolWindows?.publish();return;}
  if(!again)try{const kind=require('./native/glass.node').popover?.(host.getNativeWindowHandle());if(smoke)console.log('popover window: '+kind);}catch{}
- result=surfaceGlass(host,POP_RADIUS,()=>panelHost(host,true));glassHosts.set(host,()=>panelHost(host,true));
+ result=surfaceGlass(host,corners.window,()=>panelHost(host,true));glassHosts.set(host,()=>panelHost(host,true));
  // Test runs on other systems can pretend the glass is there to check the translucent styles.
  if(smoke&&process.env.PRISM_TEST_PANEL_GLASS)result='Native Liquid Glass';
  const on=/^Native/.test(result);if(on!==panelGlass){panelGlass=on;toolWindows?.publish();}}
@@ -293,7 +292,7 @@ function watchPower(){if(smoke&&process.env.PRISM_TEST_POWER!=='real')return;try
 function applyAppearance(){
   if(nativeTheme.themeSource!==settings.theme)nativeTheme.themeSource=settings.theme;
   if(!win||win.isDestroyed())return;
-  if(!isMac){glass='Solid';titleBarColors();}else try{glass=require('./native/glass.node').configure(win.getNativeWindowHandle(),accessibility().reduceTransparency?'solid':settings.material,accent(),settings.radius,settings.liquidGlass);}catch{glass='Native frosted glass';win.setVibrancy(accessibility().reduceTransparency?'under-window':'sidebar');}
+  if(!isMac){glass='Solid';titleBarColors();}else try{glass=require('./native/glass.node').configure(win.getNativeWindowHandle(),accessibility().reduceTransparency?'solid':settings.material,accent(),corners.window,settings.liquidGlass);}catch{glass='Native frosted glass';win.setVibrancy(accessibility().reduceTransparency?'under-window':'sidebar');}
   for(const [host,again] of glassHosts)if(host.isDestroyed())glassHosts.delete(host);else again();
   moodboard?.restyle();
 }
@@ -372,7 +371,7 @@ function layout() {
  const area={x:left,y:top+bar+extra,width:Math.max(1,w-left-6-panelWidth-(inspectorWidth?inspectorWidth+8:0)),height:Math.max(1,h-top-6-bar-extra)};pageArea=area;if(savePrompt?.visible())savePrompt.place();
  const pair=split?splitBounds(area,split.mode,split.ratio):null;
  const buttons=!(settings.compactMode&&!compactReveal);if(win._prismButtons!==buttons){win.setWindowButtonVisibility?.(buttons);win._prismButtons=buttons;}
- for(const t of tabs)if(t.view&&!t.pip){const full=htmlFullscreen===t.view.webContents;const visible=!overlay&&!resizeCover&&(htmlFullscreen?full:split?split.ids.includes(t.id):t.id===activeId);const bounds=full?{x:0,y:0,width:w,height:h}:pair&&split.ids.includes(t.id)?pair[split.ids.indexOf(t.id)]:area;const radius=full?0:10;if(t.view._prismRadius!==radius){t.view.setBorderRadius(radius);t.view._prismRadius=radius;}const key=JSON.stringify(bounds);if(visible&&t.view._prismBounds!==key){t.view.setBounds(bounds);t.view._prismBounds=key;}if(t.view._prismVisible!==visible){showTabView(t.view,visible);t.view._prismVisible=visible;}}
+ for(const t of tabs)if(t.view&&!t.pip){const full=htmlFullscreen===t.view.webContents;const visible=!overlay&&!resizeCover&&(htmlFullscreen?full:split?split.ids.includes(t.id):t.id===activeId);const bounds=full?{x:0,y:0,width:w,height:h}:pair&&split.ids.includes(t.id)?pair[split.ids.indexOf(t.id)]:area;const radius=full?0:corners.page;if(t.view._prismRadius!==radius){t.view.setBorderRadius(radius);t.view._prismRadius=radius;}const key=JSON.stringify(bounds);if(visible&&t.view._prismBounds!==key){t.view.setBounds(bounds);t.view._prismBounds=key;}if(t.view._prismVisible!==visible){showTabView(t.view,visible);t.view._prismVisible=visible;}}
  sidePanels?.place(area,!overlay&&!htmlFullscreen&&space!=='private');webPanels?.place(area,!sidePanels?.snapshot()&&!overlay&&!htmlFullscreen&&space!=='private');reader?.place(area,!overlay&&!resizeCover&&!htmlFullscreen&&!split,activeId);peek?.follow();
  inspector?.layout({x:w-inspectorWidth-6,y:top+bar,width:Math.max(1,inspectorWidth),height:Math.max(1,h-top-6-bar)},!overlay&&!resizeCover&&!htmlFullscreen);
 }
@@ -548,7 +547,7 @@ function attach(t) {
   if (t.view || !t.url) return;
   const isPrivate=t.space==='private',kept=isPrivate&&privateKeep.keeps(t.url);t.kept=kept;
   const view = new WebContentsView({webPreferences:pageWebPreferences(isPrivate,kept,t.space)});
-  view.setBorderRadius(10);t.view = view; win.contentView.addChildView(view); layout();
+  view.setBorderRadius(corners.page);t.view = view; win.contentView.addChildView(view); layout();
   const wc = view.webContents;blocker?.attach(wc,isPrivate);if(!isPrivate){if(mainProfileTab(t)&&extensionApi){extensionApi.addTab(wc,win);view.inExtensions=true;}devices?.attachBluetooth(wc);}wc.setZoomFactor(settings.pageZoom);applyPinch(wc);
   if(isPrivate)wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');else if(settings.privacyEverywhere)wc.setWebRTCIPHandlingPolicy('default_public_interface_only');
   wc.setWindowOpenHandler(({url,disposition}) => {if(disposition==='new-window'&&(/^https?:\/\//i.test(url)||url==='about:blank'||url===''))return {action:'allow',overrideBrowserWindowOptions:{autoHideMenuBar:true,backgroundColor:'#ffffff',fullscreenable:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,allowRunningInsecureContent:false}}};if(disposition!=='background-tab'&&peekLink(t,url))return {action:'deny'};if (/^https?:\/\//i.test(url)){if(disposition==='background-tab')openInBackground(url,t);else makeTab(url,true,t.space);} else openExternalLink(wc,url,isPrivate); return {action:'deny'};});
@@ -1787,7 +1786,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   require('./ai-locales.js');translator=require('./page-translate.cjs').createPageTranslator({ai,settings,saveSettings,emit,activeTab:()=>tabs.find(t=>t.id===activeId),
    openSettings:where=>where==='languages'?shell.openExternal('x-apple.systempreferences:com.apple.Localization-Settings.extension').catch(()=>{}):(win.webContents.send('open-panel','ai'))});
   app.on('will-quit',()=>ai?.stop?.());
-  savePrompt=require('./password-save.cjs').createSavePrompt({BrowserWindow,ipcMain,parent:()=>win,area:()=>pageArea,glass:host=>{try{require('./native/glass.node').popover?.(host.getNativeWindowHandle());}catch{}return surfaceGlass(host,POP_RADIUS);}});
+  savePrompt=require('./password-save.cjs').createSavePrompt({BrowserWindow,ipcMain,parent:()=>win,area:()=>pageArea,glass:host=>{try{require('./native/glass.node').popover?.(host.getNativeWindowHandle());}catch{}return surfaceGlass(host,corners.window);}});
   passwords=createPasswords({ask:details=>savePrompt.ask({...details,reduceMotion:settings.reduceMotion||false,labels:Object.fromEntries(Object.entries({save:'Save password?',update:'Update password?',username:'Username',password:'Password',never:'Never for This Site',later:'Not Now',saveButton:'Save',updateButton:'Update',note:'Encrypted on this Mac with Keychain',saved:'Password saved',updated:'Password updated',show:'Show password'}).map(([k,v])=>[k,menuLabel(v)]))}),never:origin=>{settings.neverSavePasswords=[...new Set([...(settings.neverSavePasswords||[]),origin])].slice(-500);saveSettings();emit();},app,window:()=>win,settings,readVault,writeVault:entries=>saveEncrypted(vaultFile,entries),importVault:next=>commitWithUndo({...importStore('passwords'),next}),activeTab:()=>tabs.find(t=>t.id===activeId),emit,customPicker:true,confirm:confirmOwner,openApple:async()=>{if(smoke)return;const error=await shell.openPath('/System/Applications/Passwords.app');if(error)throw Error(error);},trash:file=>shell.trashItem(file),fetch:smoke&&process.env.PRISM_TEST_HIBP?require('../test/hibp-stub.cjs'):(url,options)=>require('electron').net.fetch(url,options)});
   pageAssistant=require('./page-assistant.cjs').createPageAssistant({activeTab:()=>tabs.find(t=>t.id===activeId),isPrivate:()=>space==='private',getKey:()=>ai.pageKey(),getProvider:()=>ai.provider(),local:{summarize:input=>ai.summarize(input),translate:input=>ai.translate(input)}});
   // Web Share from the active tab's main frame: re-validated here, then shown in the native macOS share menu.
@@ -1896,14 +1895,14 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   // After an update the launcher copied into each web app is copied again, so they keep starting.
   if(!smoke)setTimeout(()=>webApps.refresh().catch(()=>{}),8000).unref?.();
   beamContext=require('./beam-context.cjs').createBeamContext({tabs:()=>tabs.filter(t=>inSpace(t,space)),activeTab:()=>tabs.find(t=>t.id===activeId),isPrivate:t=>t.space==='private',allowed:()=>settings.beamReadsTabs!==false&&space!=='private'});if(!smoke||process.env.PRISM_TEST_BEAM_CONTEXT==='1')beamContext.start();
-  commandBar=require('./command-bar.cjs').createCommandBar({BrowserWindow,parent:()=>win,surfaces,glass:host=>surfaceGlass(host,POP_RADIUS),entries:commandEntries,finish:commandImages,picks:()=>space==='private'||settings.privacyEverywhere?null:library.beamPicks||null,pick:(query,key)=>{if(space==='private'||settings.privacyEverywhere)return;library.beamPicks=require('./command-bar.cjs').remember(library.beamPicks,query,key);saveLibrary();},run:commandRun,suggest:searchSuggestions,decorate:editMenu,ask:beamAsk,image:bytes=>action('image-search',{bytes}),look:()=>({...(ai?.prewarm?.(),beamContext?.warm?.(),{}),...beamLook(),dark:nativeTheme.shouldUseDarkColors,language:settings.language,reduceMotion:!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion})});
+  commandBar=require('./command-bar.cjs').createCommandBar({BrowserWindow,parent:()=>win,surfaces,glass:host=>surfaceGlass(host,corners.window),entries:commandEntries,finish:commandImages,picks:()=>space==='private'||settings.privacyEverywhere?null:library.beamPicks||null,pick:(query,key)=>{if(space==='private'||settings.privacyEverywhere)return;library.beamPicks=require('./command-bar.cjs').remember(library.beamPicks,query,key);saveLibrary();},run:commandRun,suggest:searchSuggestions,decorate:editMenu,ask:beamAsk,image:bytes=>action('image-search',{bytes}),look:()=>({...(ai?.prewarm?.(),beamContext?.warm?.(),{}),...beamLook(),dark:nativeTheme.shouldUseDarkColors,language:settings.language,reduceMotion:!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion})});
   setTimeout(beamPrewarm,4000).unref?.();setTimeout(settingsPrewarm,8000).unref?.();
   media=require('./media.cjs').createMedia({tabs:()=>tabs,visibleIds:()=>split?split.ids:[activeId],emit});
   pip=require('./pip.cjs').createPip({BrowserWindow,WebContentsView,screen,parent:()=>win,surfaces,language:()=>settings.language,savedPlace:()=>settings.pipPlace,savePlace:place=>{settings.pipPlace=place;saveSettings();},onChange:()=>{layout();emit();},reduceMotion:()=>!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion,
    detach:t=>{win.contentView.removeChildView(t.view);t.view.setVisible(true);t.view._prismVisible=null;t.view._prismBounds=null;t.view._prismRadius=null;},
    attachBack:(t,show)=>{if(!win||win.isDestroyed()||!t.view)return;win.contentView.addChildView(t.view);t.view._prismVisible=null;t.view._prismBounds=null;t.view._prismRadius=null;if(show&&tabs.includes(t))selectTab(t.id);else layout();}});
   peek=require('./peek.cjs').createPeek({BrowserWindow,WebContentsView,parent:()=>win,pageArea:()=>pageArea,webPreferences:tabSpace=>pageWebPreferences(tabSpace==='private',false,tabSpace),surfaces,openTab:(url,tabSpace)=>{makeTab(url,true,tabSpace);if(win&&!win.isDestroyed()){win.show();win.focus();}},screen,normalize:normalizeAddress,cleanLink:url=>require('./blocker.cjs').cleanLink(url),copy:text=>{clipboard.writeText(text);feedback('link-copied');},
-   glass:host=>{surfaceGlass(host,12);},
+   glass:host=>{surfaceGlass(host,corners.window);},
    savedBounds:()=>{try{return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'),'lens-window.json'),'utf8'));}catch{return null;}},saveBounds:b=>{try{fs.writeFileSync(path.join(app.getPath('userData'),'lens-window.json'),JSON.stringify(b));}catch{}},
    configure:(wc,tabSpace)=>{const isPrivate=tabSpace==='private';blocker?.attach(wc,isPrivate);wc.setZoomFactor(settings.pageZoom);applyPinch(wc);if(isPrivate)wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');},
    reduceMotion:()=>!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion,dark:()=>nativeTheme.shouldUseDarkColors,language:()=>settings.language});
@@ -1912,7 +1911,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
    activeTab:()=>tabs.find(x=>x.id===activeId),feedback,label:menuLabel,shortcut:id=>shortcutKeys.accelerator(settings.shortcuts,id),downloadsFolder:()=>settings.downloadDirectory||app.getPath('downloads'),userData:app.getPath('userData'),
    run:(file,args)=>require('node:util').promisify(require('node:child_process').execFile)(file==='open'||file==='xattr'||file==='plutil'?'/usr/bin/'+file:file,args,{timeout:20000}).then(r=>r.stdout),
    webPreferences:tabSpace=>pageWebPreferences(tabSpace==='private'),configure:(wc,tabSpace)=>{const isPrivate=tabSpace==='private';blocker?.attach(wc,isPrivate);if(isPrivate)wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');},
-   openTab:(url,tabSpace)=>{makeTab(url,true,tabSpace);if(win&&!win.isDestroyed()){win.show();win.focus();}},glass:host=>{surfaceGlass(host,12);},downloadMedia:t=>downloadMedia(t),
+   openTab:(url,tabSpace)=>{makeTab(url,true,tabSpace);if(win&&!win.isDestroyed()){win.show();win.focus();}},glass:host=>{surfaceGlass(host,corners.window);},downloadMedia:t=>downloadMedia(t),
    board:()=>typeof moodboard!=='undefined'?moodboard:null,
    reduceMotion:()=>!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion,dark:()=>nativeTheme.shouldUseDarkColors,language:()=>settings.language});
   app.once('will-quit',()=>designTools?.flush());
@@ -1927,7 +1926,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   const inspo=require('./inspo.cjs').createInspo({references,ai,image:nativeImage,language:()=>ai?.languageName?.()||'English',members:id=>moodboard?.members(id)||[],boards:()=>moodboard?.boards().filter(b=>!b.ready)||[],log:m=>console.error(m)});
   moodboard=require('./moodboard.cjs').createMoodboard({dir:path.join(app.getPath('userData'),'Moodboards'),BrowserWindow,dialog,clipboard,shell,screen,surfaces,references,vision,share:githubShare,ai,image:nativeImage,isMac,inspo,
    tabs:()=>tabs.filter(t=>t.view&&!t.view.webContents.isDestroyed()&&t.space!=='private'&&!t.kept&&/^https?:/.test(t.url||'')).map(t=>({id:t.id,wc:t.view.webContents,url:t.url,title:t.title})),
-   windowLook:o=>require('./window-look.cjs').windowLook(o),glass:host=>surfaceGlass(host,12),
+   windowLook:o=>require('./window-look.cjs').windowLook(o),glass:host=>surfaceGlass(host,corners.window),
    look:()=>({dark:nativeTheme.shouldUseDarkColors,language:settings.language,reduceMotion:!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion,accent:accent()}),
    spaces:()=>settings.spaces,currentSpace:()=>space,openTab:(url,tabSpace)=>{makeTab(url,true,tabSpace&&tabSpace!=='private'&&settings.spaces.some(s=>s.id===tabSpace)?tabSpace:space);if(win&&!win.isDestroyed()){win.show();win.focus();}},
    savedBounds:()=>{try{return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'),'board-window.json'),'utf8'));}catch{return null;}},saveBounds:b=>{try{fs.writeFileSync(path.join(app.getPath('userData'),'board-window.json'),JSON.stringify(b));}catch{}},
