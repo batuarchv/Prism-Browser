@@ -5,8 +5,9 @@
  if(!tool){
   // The site icon: a lock on HTTPS pages, the search glyph elsewhere; it opens the popover for web pages only.
   const button=$('protocol');if(!button)return;let key='';
-  window.prism.onState(s=>{const active=s.tabs.find(x=>x.id===s.activeId),url=active?.url||'',web=/^https?:/.test(url),next=[web,url.startsWith('https:'),s.settings.language].join('|');if(next===key)return;key=next;
-   button.disabled=!web;button.replaceChildren(web&&url.startsWith('https:')?icon('lock'):icon('search'));button.title=web?t('Site settings'):'';button.setAttribute('aria-label',t('Site settings'));});
+  window.prism.onState(s=>{const active=s.tabs.find(x=>x.id===s.activeId),url=active?.url||'',web=/^https?:/.test(url),failed=!!active?.failed,next=[web,url.startsWith('https:'),failed,s.settings.language].join('|');if(next===key)return;key=next;
+   // A page that couldn't be reached shows a globe, not the lock: nothing secure was loaded.
+   button.disabled=!web;button.replaceChildren(web&&failed?icon('globe'):web&&url.startsWith('https:')?icon('lock'):icon('search'));button.title=web?t('Site settings'):'';button.setAttribute('aria-label',t('Site settings'));});
   button.onclick=()=>{if(!button.disabled)openPanel('quick-site');};
   return;}
  const pane=document.querySelector('[data-pane=site]');if(!pane)return;
