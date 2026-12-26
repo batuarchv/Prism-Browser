@@ -2,11 +2,6 @@
    open below it in the same glass, split by a hairline. No tiles, no raised boxes: plain icons and text on glass, and
    the chosen row on a soft pill. Apple Intelligence is the only colour: the sparkle, and while it thinks a thin line of
    spectrum under the field. Motion is transform and opacity only, under 160 ms, and nothing runs while Beam is still. */
-/* Found on batu's Mac (beam-glass-diag-flow, 2026-12-26): with the system in dark mode, surface.css's
-   color-scheme:light dark made Chromium paint its dark canvas (#121212) behind the transparent page, so Beam's whole
-   window was opaque black and the Liquid Glass under it never showed. The same window with a light colour scheme is
-   transparent. Beam's colours come from data-theme, not the colour scheme, so dark mode still looks dark. */
-:root{color-scheme:only light}
 body.command{
  --b-radius:28px;--b-row:14px;
  --b-edge:rgba(255,255,255,.55);--b-line:rgba(0,0,0,.08);--b-sel:rgba(0,0,0,.065);--b-hv:rgba(0,0,0,.035);--b-card:rgba(0,0,0,.035);

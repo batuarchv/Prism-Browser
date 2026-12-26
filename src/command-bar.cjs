@@ -149,7 +149,12 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
   win.on('blur',()=>setTimeout(()=>{if(current===record&&record.visible&&!win.isDestroyed()&&!win.isFocused())hide();},0));
   // Beam shares a process with Prism's other pages (0.64); if it dies, the window goes and the next ⌘T makes a new one.
   win.webContents.on('render-process-gone',()=>{if(current===record)current=null;if(!win.isDestroyed())win.destroy();});
-  record.ready=win.loadFile(surfaces.page('command-bar.html')).catch(()=>{});
+  // Found on batu's Mac (beam-glass-diag-flow, 2026-12-26): the transparent backgroundColor given at creation did not
+  // keep Chromium from painting an opaque canvas behind Beam's page (#121212 in dark mode, light grey with a light
+  // colour scheme), so the window was black and the glass under it never showed. Set after the page loads, on the
+  // window and its content view, as the popovers' view gets it, the canvas stays clear.
+  const clear=()=>{if(process.platform!=='darwin'||win.isDestroyed())return;try{win.setBackgroundColor('#00000000');}catch{}try{win.contentView?.setBackgroundColor?.('#00000000');}catch{}};
+  record.ready=win.loadFile(surfaces.page('command-bar.html')).then(clear).catch(()=>{});
   return record;
  }
  async function open(initial=''){
