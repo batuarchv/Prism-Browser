@@ -111,18 +111,22 @@ function rank(query,entries,max=MAX,now=Date.now(),picks=null){
  return out;
 }
 function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decorate=()=>{},ask=null,image=null,suggest=null,glass=()=>{},picks=()=>null,pick=()=>{},finish=rows=>rows}){
- let current=null,idle=null,generation=0,shown=new Map();
+ let current=null,idle=null,generation=0,shown=new Map(),asked=0;
  // Rows are ranked here; only the shown rows get their site icons (finish), and the row you run is remembered (pick).
- function results(value){const q=value.slice(0,300),rows=finish(rank(q,entries(q),MAX,Date.now(),picks()));shown=new Map(rows.map(r=>[r.id,keyOf(r)]));return rows;}
+ function results(value){asked++;const q=value.slice(0,300),rows=finish(rank(q,entries(q),MAX,Date.now(),picks()));shown=new Map(rows.map(r=>[r.id,keyOf(r)]));return rows;}
  function bounds(height){const owner=parent(),b=owner.getContentBounds(),width=Math.min(WIDTH,b.width-48);return {x:Math.round(b.x+(b.width-width)/2),y:Math.round(b.y+Math.max(40,b.height*.16)),width,height:Math.round(Math.max(60,Math.min(height,b.height-80)))};}
  function destroy(){clearTimeout(idle);const c=current;current=null;if(c&&!c.win.isDestroyed())c.win.destroy();}
- function hide(){if(!current||current.win.isDestroyed())return;current.visible=false;current.win.hide();surfaces.send(current.win.webContents,{type:'reset'});clearTimeout(idle);idle=setTimeout(destroy,KEEP_WARM_MS);idle.unref?.();}
+ function hide(){if(!current||current.win.isDestroyed())return;asked++;current.visible=false;current.win.hide();surfaces.send(current.win.webContents,{type:'reset'});clearTimeout(idle);idle=setTimeout(destroy,KEEP_WARM_MS);idle.unref?.();}
  function create(){
-  const win=new BrowserWindow({parent:parent(),...bounds(64),show:false,frame:false,...require('./window-look.cjs').windowLook(),vibrancy:'popover',visualEffectState:'active',roundedCorners:true,hasShadow:true,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});
+  const win=new BrowserWindow({parent:parent(),...bounds(64),show:false,frame:false,...require('./window-look.cjs').windowLook(),visualEffectState:'active',roundedCorners:true,hasShadow:true,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});
   // 0.50: Beam sits on the same native Liquid Glass as Lens and the popovers, so the Settings slider tints it too.
-  const record={win,visible:false,ready:null};current=record;decorate(win.webContents);try{glass(win);}catch{}
+  // 0.70.1: no vibrancy under the glass. Electron puts its popover material into the window first and the Liquid Glass
+  // view goes below it, so the flat popover material covered the glass: in dark mode Beam was a plain black box. The
+  // popover material is used only when there is no glass (older macOS, Solid, Reduce Transparency).
+  const record={win,visible:false,ready:null,glass:false};current=record;decorate(win.webContents);let made='none';try{made=glass(win)||'none';}catch{}
+  record.glass=/^Native/.test(made);if(!record.glass&&process.platform==='darwin')try{win.setVibrancy('popover');}catch{}
   surfaces.register(win.webContents,{
-   ask:(name,value)=>name==='query'&&typeof value==='string'?results(value):name==='ai'&&typeof value==='string'&&ask?ask(value.slice(0,2000)):name==='suggest'&&typeof value==='string'&&suggest?suggest(value.slice(0,300)):null,
+   ask:(name,value)=>name==='query'&&typeof value==='string'?results(value):name==='ai'&&typeof value==='string'&&ask?askNow(record,value.slice(0,2000)):name==='suggest'&&typeof value==='string'&&suggest?suggest(value.slice(0,300)):null,
    command:(name,value)=>{if(current!==record)return;if(name==='close')hide();else if(name==='size'&&Number.isFinite(value?.height)&&record.visible){const owner=parent();if(owner&&!owner.isDestroyed())win.setBounds(bounds(value.height));}
     else if(name==='image'&&value instanceof Uint8Array&&image){hide();Promise.resolve().then(()=>image(value)).catch(()=>{});}
     else if(name==='run'&&value&&typeof value.id==='string'){hide();const key=shown.get(value.id),kind=value.id.split(':')[0];if(key&&String(value.query||'').trim()&&!['go','ai','calc','convert','suggest'].includes(kind))try{pick(String(value.query).slice(0,300),key);}catch{}Promise.resolve().then(()=>run(value.id,{query:String(value.query||'').slice(0,8192),alt:!!value.alt})).catch(()=>{});}}
@@ -137,8 +141,11 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
   const owner=parent();if(!owner||owner.isDestroyed())return;const gen=++generation;clearTimeout(idle);
   if(current?.visible){hide();return;}
   const record=current&&!current.win.isDestroyed()?current:create();await record.ready;if(gen!==generation||current!==record)return;
-  record.visible=true;record.win.setBounds(bounds(64));surfaces.send(record.win.webContents,{type:'open',query:initial,...look()});record.win.show();record.win.focus();record.win.webContents.focus();
+  record.visible=true;record.win.setBounds(bounds(64));surfaces.send(record.win.webContents,{type:'open',query:initial,glass:record.glass,...look()});record.win.show();record.win.focus();record.win.webContents.focus();
  }
+ // The assistant's answer comes in pieces as it is written (0.70.1); each piece replaces the text so far. Pieces of an
+ // answer you have moved on from (typed again, closed Beam) are dropped.
+ function askNow(record,value){const mine=++asked;return ask(value,piece=>{if(mine!==asked||current!==record||!record.visible||record.win.isDestroyed())return;const text=String(piece?.answer||'');if(text)surfaces.send(record.win.webContents,{type:'answer-partial',text:text.slice(0,4000)});});}
  // Load ahead of time (launch, window focus) so the next ⌘T shows Beam at once.
  function prewarm(){const owner=parent();if(current||!owner||owner.isDestroyed())return;create();clearTimeout(idle);idle=setTimeout(destroy,KEEP_WARM_MS);idle.unref?.();}
  // Fresh exchange rates arrived (0.55): the page asks again for what is typed, so a currency row updates in place.

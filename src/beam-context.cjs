@@ -33,12 +33,15 @@ function createBeamContext({tabs,activeTab,isPrivate=()=>false,allowed=()=>true,
    pages.delete(t.id);pages.set(t.id,row);while(pages.size>MAX_PAGES)pages.delete(pages.keys().next().value);return row;}catch{return have||null;}}
  function start(){if(timer)return;timer=setInterval(()=>{const t=activeTab();if(t)capture(t).catch(()=>{});},interval);timer.unref?.();}
  function stop(){clearInterval(timer);timer=null;}
+ // Beam opened (0.70.1): read the visible tab now, while you type, so asking does not wait for it.
+ function warm(){const t=activeTab();if(t)capture(t).catch(()=>{});}
  function forget(id){if(id===undefined)pages.clear();else pages.delete(id);}
  // Sources for a question: the tabs that match it (with their text), the active tab when the question is about "this
  // page", and history pages that match. Smaller for the on-device model.
  async function gather(query,{history=[],small=false}={}){
   if(!allowed())return {sources:[],terms:[]};
-  const terms=words(query),front=activeTab();if(front&&!isPrivate(front))await capture(front,true).catch(()=>null);
+  // The visible tab was read when Beam opened (warm); it is read again only if that was more than 20 s ago.
+  const terms=words(query),front=activeTab();if(front&&!isPrivate(front)){const have=pages.get(front.id);await capture(front,!have||Date.now()-have.at>20000).catch(()=>null);}
   const open=tabs().filter(t=>t.url&&!isPrivate(t)),seen=new Set(),sources=[];
   const textLimit=small?1100:3500,maxTabs=small?3:6,maxHistory=small?4:10;
   const rows=open.map(t=>{const p=pages.get(t.id),text=p&&p.url===t.url?p.text:'';return {t,p:p&&p.url===t.url?p:null,s:score(terms,{title:t.customTitle||t.title,url:t.url,text})+(t===front?1:0)};});
@@ -51,7 +54,7 @@ function createBeamContext({tabs,activeTab,isPrivate=()=>false,allowed=()=>true,
   const past=history.filter(h=>h.url&&!seen.has(h.url)&&readable(h.url)).map(h=>({h,s:score(terms,{title:h.title,url:h.url})})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s||(b.h.visitedAt||0)-(a.h.visitedAt||0)).slice(0,maxHistory);
   for(const {h} of past){seen.add(h.url);sources.push({id:'history:'+h.url,kind:'history',title:String(h.title||h.url).slice(0,200),url:h.url,...(h.visitedAt?{visited:new Date(h.visitedAt).toISOString().slice(0,16).replace('T',' ')}:{}),...(h.visits>1?{visits:h.visits}:{})});}
   return {sources,terms,aboutThis};}
- return {capture,start,stop,forget,gather,pages};
+ return {capture,start,stop,forget,gather,warm,pages};
 }
 // A question, as opposed to a command like "open github" or "new tab".
 const QUESTION=/^(what|who|whom|whose|when|where|why|how|which|is|are|was|were|can|could|do|does|did|should|will|would|find|show me|tell me|summari[sz]e|compare|list|ne|neydi|nedir|nasıl|nasil|neden|niye|kim|nerede|kaç|kac|hangi|hangisi|özetle|ozetle|karşılaştır|karsilastir|bul|anlat|söyle|soyle)(?=[\s?.,!]|$)|\?\s*$|(^|\s)(özetle|ozetle|summari[sz]e|neydi|nedir|ne kadar|nerede|hangisi|kaç para|kac para)(?=[\s?.,!]|$)|\s(mi|mı|mu|mü|miydi|mıydı|muydu|müydü)\s*\??\s*$/i;
