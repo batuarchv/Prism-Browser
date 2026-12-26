@@ -35,19 +35,24 @@ const popupWindows=new Set();let lastEmit=0;
   const permissions=[...(manifest.permissions||[]),...(manifest.host_permissions||[]),...(manifest.content_scripts||[]).flatMap(x=>x.matches||[])];
   const answer=await dialog.showMessageBox(window(),{type:'question',message:`Add ${name}?`,detail:'Requested access:\n'+([...new Set(permissions)].join('\n').slice(0,3000)||'No permissions declared')+'\n\nSome Chrome APIs are not available in Prism. Native messaging may let this extension communicate with installed desktop applications. Apple Passwords could not connect to its native helper in this Prism build.',buttons:['Cancel','Add extension'],defaultId:0,cancelId:0});return answer.response===1;
  }
- // activeTab (0.44): in Chrome, clicking an extension's button, its right-click item or its shortcut lets it read and
- // change the page you are on. Electron has no such per-click grant, so extensions built on it (Save to Cosmos, Google
- // Translate, clippers, readers) failed with "Cannot access contents of the page". Prism gives an extension that asks for
- // activeTab access to pages instead: its manifest copy in Prism's own folder gains <all_urls> and it is loaded again.
- const ACTIVE_TAB_MARK='prism_active_tab_hosts';
- function grantActiveTab(extension){try{const m=extension.manifest||{},perms=Array.isArray(m.permissions)?m.permissions:[],hosts=m.manifest_version===3?(Array.isArray(m.host_permissions)?m.host_permissions:[]):perms;
-  if(!perms.includes('activeTab')||m[ACTIVE_TAB_MARK]||hosts.some(h=>h==='<all_urls>'||h==='*://*/*'))return false;const own=[path.join(app.getPath('userData'),'store-extensions'),path.join(app.getPath('userData'),'extensions')].some(dir=>extension.path.startsWith(dir+path.sep));if(!own)return false;
-  const file=path.join(extension.path,'manifest.json'),raw=JSON.parse(fs.readFileSync(file,'utf8'));raw[ACTIVE_TAB_MARK]=true;
-  if(raw.manifest_version===3)raw.host_permissions=[...new Set([...(raw.host_permissions||[]),'<all_urls>'])];else raw.permissions=[...new Set([...(raw.permissions||[]),'<all_urls>'])];
-  fs.writeFileSync(file,JSON.stringify(raw,null,1));return true;}catch{return false;}}
- const regranting=new Set();
- ses.extensions.on('extension-loaded',(_event,extension)=>{if(regranting.has(extension.id)||!grantActiveTab(extension))return;regranting.add(extension.id);
-  setTimeout(async()=>{try{if(ses.extensions.getExtension(extension.id)){ses.extensions.removeExtension(extension.id);await ses.extensions.loadExtension(extension.path,{allowFileAccess:false});}}catch{}finally{regranting.delete(extension.id);}},0);});
+ // activeTab (extension-site-access.cjs): Electron can only give such an extension every page, so Prism asks first.
+ const siteAccess=require('./extension-site-access.cjs');
+ const ownCopy=extension=>[path.join(app.getPath('userData'),'store-extensions'),path.join(app.getPath('userData'),'extensions')].some(dir=>extension.path.startsWith(dir+path.sep));
+ const activeTabNeed=(extension,decision)=>siteAccess.need(extension.manifest,{own:ownCopy(extension),decision});
+ async function askAllSites(extension){if(smoke)return process.env.PRISM_TEST_ALL_SITES==='deny'?'deny':'allow';const name=String(extension.name||'This extension').slice(0,80);
+  const options={type:'question',message:`Let “${name}” read and change every website?`,
+   detail:`It asks to work on the page you’re on when you click it. Chrome limits that to the one page; Prism can’t yet, so allowing it gives “${name}” access to every site you visit, at any time.\n\nIf you don’t allow it, it stays installed but may not work on pages. Removing and adding it again asks again.`,
+   buttons:['Don’t Allow','Allow on Every Site'],defaultId:0,cancelId:0};
+  const parent=window();const answer=parent&&!parent.isDestroyed()?await dialog.showMessageBox(parent,options):await dialog.showMessageBox(options);return answer.response===1?'allow':'deny';}
+ const regranting=new Set();let asking=Promise.resolve();
+ ses.extensions.on('extension-loaded',(_event,extension)=>{if(regranting.has(extension.id))return;settings.extensionSiteAccess||={};
+  if(!activeTabNeed(extension,settings.extensionSiteAccess[extension.id]))return;regranting.add(extension.id);
+  // One question at a time; the answer is kept, so an update or a restart never asks again.
+  asking=asking.then(async()=>{try{let decision=settings.extensionSiteAccess[extension.id];
+    if(!decision){decision=await askAllSites(extension);settings.extensionSiteAccess[extension.id]=decision;saveSettings();}
+    const need=activeTabNeed(extension,decision);if(!need||(need==='grant'&&decision!=='allow'))return;
+    if(siteAccess.writeHosts(extension.path,need==='grant')&&ses.extensions.getExtension(extension.id)){ses.extensions.removeExtension(extension.id);await ses.extensions.loadExtension(extension.path,{allowFileAccess:false});}}
+   catch{}finally{regranting.delete(extension.id);}});});
  ses.extensions.on('extension-loaded',(_event,extension)=>{const store=path.join(app.getPath('userData'),'store-extensions')+path.sep;if(extension.path.startsWith(store)){const existing=settings.extensions.find(e=>e.id===extension.id);const record={id:extension.id,path:extension.path,source:'Chrome Web Store',name:extension.name,version:extension.version,enabled:true,error:''};if(existing)Object.assign(existing,record);else settings.extensions.push(record);saveSettings();emit();}});
  async function installExtension(directory,review=true){
   const manifestFile=path.join(directory,'manifest.json');if(!fs.existsSync(manifestFile)||fs.statSync(manifestFile).size>1024*1024)throw Error('Choose an unpacked extension folder containing manifest.json.');
@@ -68,7 +73,7 @@ const popupWindows=new Set();let lastEmit=0;
  async function extensionAction(command,id,anchor){
   if(command==='add'){const result=await dialog.showOpenDialog(window(),{title:'Choose an unpacked Chrome extension',properties:['openDirectory']});if(!result.canceled)await installExtension(result.filePaths[0]);return;}
   const record=settings.extensions.find(e=>e.id===id);if(!record)return;
-  if(command==='remove'){if(ses.extensions.getExtension(id))ses.extensions.removeExtension(id);if(record.source==='Chrome Web Store'&&/^[a-p]{32}$/.test(id)){const dir=path.join(app.getPath('userData'),'store-extensions',id);if(fs.existsSync(dir)){const archive=path.join(app.getPath('userData'),'removed-extensions');fs.mkdirSync(archive,{recursive:true});fs.renameSync(dir,path.join(archive,id+'-'+Date.now()));}}settings.extensions=settings.extensions.filter(e=>e!==record);saveSettings();emit();return;}
+  if(command==='remove'){if(ses.extensions.getExtension(id))ses.extensions.removeExtension(id);if(settings.extensionSiteAccess)delete settings.extensionSiteAccess[id];if(record.source==='Chrome Web Store'&&/^[a-p]{32}$/.test(id)){const dir=path.join(app.getPath('userData'),'store-extensions',id);if(fs.existsSync(dir)){const archive=path.join(app.getPath('userData'),'removed-extensions');fs.mkdirSync(archive,{recursive:true});fs.renameSync(dir,path.join(archive,id+'-'+Date.now()));}}settings.extensions=settings.extensions.filter(e=>e!==record);saveSettings();emit();return;}
   if(command==='toggle'){if(record.enabled){ses.extensions.removeExtension(id);record.enabled=false;}else await loadExtension(record);saveSettings();emit();return;}
   if(command==='reload'){if(ses.extensions.getExtension(id))ses.extensions.removeExtension(id);await loadExtension(record);saveSettings();emit();return;}
   if(command==='popup'||command==='options'){

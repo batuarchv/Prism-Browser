@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Hardened-runtime entitlements for "Prism Helper (Plugin).app" only (scripts/sign-mac.cjs). Chromium loads the Widevine
+     CDM in this helper; the CDM is signed by Google, not by Prism's team, so library validation must be off here or
+     Spotify, Netflix and other DRM sites can't play in a Developer ID build. These are the entitlements
+     @electron/osx-sign gives this helper by default (entitlements/default.darwin.plugin.plist); the app and its other
+     helpers keep library validation on. -->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key><true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+  <key>com.apple.security.cs.disable-library-validation</key><true/>
+</dict>
+</plist>

@@ -4,7 +4,7 @@
 //   xcrun notarytool store-credentials prism-notary --apple-id <email> --team-id <TEAMID> --password <app-specific password>
 // PRISM_NOTARY_PROFILE picks another profile name. Check the setup with: node scripts/sign-mac.cjs --check
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url'),{createRequire}=require('node:module'),{execFileSync}=require('node:child_process');
-const entitlements=path.join(__dirname,'mac/entitlements.plist'),profile=process.env.PRISM_NOTARY_PROFILE||'prism-notary';
+const entitlements=path.join(__dirname,'mac/entitlements.plist'),pluginEntitlements=path.join(__dirname,'mac/entitlements-plugin.plist'),profile=process.env.PRISM_NOTARY_PROFILE||'prism-notary';
 const run=(exe,args)=>execFileSync(exe,args,{stdio:'inherit'});
 // Both helpers ship with @electron/packager; pnpm keeps them out of the top-level node_modules.
 const load=name=>import(pathToFileURL(createRequire(path.join(fs.realpathSync(path.join(__dirname,'../node_modules/@electron/packager')),'package.json')).resolve(name)).href);
@@ -19,12 +19,17 @@ function identity(){
 // notarizes and staples the app. Fails the release rather than shipping a signed but un-notarized build.
 async function signApp(bundle,name){
  const {sign}=await load('@electron/osx-sign'),{notarize}=await load('@electron/notarize');
- await sign({app:bundle,identity:name,platform:'darwin',optionsForFile:()=>({hardenedRuntime:true,entitlements})});
+ await sign({app:bundle,identity:name,platform:'darwin',optionsForFile:file=>({hardenedRuntime:true,entitlements:entitlementsFor(file)})});
  run('/usr/bin/codesign',['--verify','--deep','--strict',bundle]);
  console.log('Notarizing Prism.app (usually a few minutes)…');
  await notarize({appPath:bundle,keychainProfile:profile});
  run('/usr/sbin/spctl',['--assess','--type','execute','--verbose',bundle]);
 }
+
+// 0.1 Beta: Widevine runs in the Plugin helper, which needs library validation off to load Google's CDM (see
+// mac/entitlements-plugin.plist). Before, every file got mac/entitlements.plist, which has no such entitlement.
+// The helper bundle and everything in it (its executable carries the entitlements), as @electron/osx-sign itself decides.
+function entitlementsFor(file){return String(file).includes('Helper (Plugin).app')?pluginEntitlements:entitlements;}
 
 function signDmg(dmg,name){
  run('/usr/bin/codesign',['--force','--timestamp','--sign',name,dmg]);
@@ -34,7 +39,7 @@ function signDmg(dmg,name){
  run('/usr/sbin/spctl',['--assess','--type','open','--context','context:primary-signature','--verbose',dmg]);
 }
 
-module.exports={identity,signApp,signDmg};
+module.exports={identity,signApp,signDmg,entitlementsFor};
 
 if(require.main===module&&process.argv.includes('--check')){
  const name=identity();

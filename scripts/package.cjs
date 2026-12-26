@@ -44,5 +44,20 @@ require('./prepare-extensions.cjs');
   // Prism-current.icon (0.69.1) becomes Assets.car: macOS 26+ picks the light, dark, tinted or clear icon from it. The .icns is for older macOS.
   const result=await packager({dir:stage,name:'Prism',platform:'darwin',arch:'arm64',electronVersion,out:process.env.PRISM_PACKAGE_OUT||path.join(root,'dist'),overwrite:true,prune:false,extraResource:[path.join(root,'src/native/prism-ai'),path.join(root,'src/native/prism-cable'),path.join(root,'src/native/tpws'),...(fs.existsSync(vision)?[vision]:[]),path.join(notices,'ELECTRON-LICENSE'),path.join(notices,'LICENSES.chromium.html'),path.join(root,'src/native/ZAPRET-LICENSE'),path.join(root,'assets/Prism.sdef')],icon:[path.join(root,'assets','Prism-current.icon'),path.join(root,'assets','Prism-current.icns')],appBundleId:'local.prism.browser',protocols:[{name:'Web links',schemes:['http','https']},{name:'Prism assistant actions',schemes:['prism']}],extendInfo:{NSBluetoothAlwaysUsageDescription:'Prism uses Bluetooth to sign in with passkeys from your phone, and for Bluetooth devices you let sites use.',NSCameraUsageDescription:'Sites you allow can use your camera.',NSMicrophoneUsageDescription:'Sites you allow can use your microphone.',NSLocationWhenInUseUsageDescription:'Sites you allow can request your location.',NSAppleEventsUsageDescription:'Prism reads your own card from Contacts when you choose Add My Card from Contacts.',NSContactsUsageDescription:'Prism reads your own card from Contacts when you choose Add My Card from Contacts.',NSAppleScriptEnabled:true,OSAScriptingDefinition:'Prism.sdef',NSUserActivityTypes:['NSUserActivityTypeBrowsingWeb']},...(electronZipDir?{electronZipDir}:{})});
   console.log(result.join('\n'));
+  // Electron fuses (0.1 Beta), before the VMP and Apple signatures (release-local.cjs signs after this). With these on,
+  // anyone could start Prism.app as plain Node (ELECTRON_RUN_AS_NODE), or hand it code through NODE_OPTIONS or
+  // --inspect, and that code would run with everything macOS has granted Prism: camera, microphone, Full Disk Access
+  // (Safari import) and the Keychain key of the password vault. Prism no longer uses any of them itself: tpws is a
+  // plain child process (private-network.cjs) and yt-dlp runs YouTube's code with Deno or Node (song-download.cjs).
+  for(const dir of result)await lockFuses(path.join(dir,'Prism.app'));
   }finally{fs.rmSync(stage,{recursive:true,force:true});fs.rmSync(scratch,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exit(1);});
+async function lockFuses(app){
+  let fuses;try{fuses=await import('@electron/fuses');}catch{throw Error('@electron/fuses is missing: run npm install, then build again.');}
+  const {flipFuses,getCurrentFuseWire,FuseVersion,FuseV1Options,FuseState}=fuses;
+  const off=[FuseV1Options.RunAsNode,FuseV1Options.EnableNodeOptionsEnvironmentVariable,FuseV1Options.EnableNodeCliInspectArguments];
+  await flipFuses(app,{version:FuseVersion.V1,resetAdHocDarwinSignature:process.platform==='darwin',...Object.fromEntries(off.map(f=>[f,false]))});
+  const wire=await getCurrentFuseWire(app);const open=off.filter(f=>wire[f]!==FuseState.DISABLE);
+  if(open.length)throw Error('Electron fuses are still on: '+open.map(f=>FuseV1Options[f]).join(', '));
+  console.log('Electron fuses off: '+off.map(f=>FuseV1Options[f]).join(', '));
+}

@@ -1,4 +1,4 @@
-const {fork}=require('node:child_process');
+const {spawn,execFileSync}=require('node:child_process');
 const fs=require('node:fs');
 const path=require('node:path');
 const net=require('node:net');
@@ -13,16 +13,28 @@ function probe(port){return new Promise(resolve=>{const socket=net.connect(port,
 // "SOCKS" in a PAC script is SOCKS4, so Chromium still resolves names itself over encrypted DNS.
 function pacScript(port,hosts){const list=JSON.stringify([...new Set(hosts)].filter(h=>/^[a-z0-9.-]+$/i.test(h)));
  return 'data:application/x-ns-proxy-autoconfig;base64,'+Buffer.from(`var L=${list};function FindProxyForURL(u,h){h=h.toLowerCase();for(var i=0;i<L.length;i++){var d=L[i];if(h===d||dnsDomainIs(h,'.'+d))return 'SOCKS 127.0.0.1:${port}';}return 'DIRECT';}`).toString('base64');}
+// tpws runs as Prism's own child (0.1 Beta). It used to be started through a small Node script that ran Prism itself as
+// plain Node (ELECTRON_RUN_AS_NODE), which needs Electron's RunAsNode fuse on; release builds switch that fuse off. That
+// script also stopped tpws if Prism crashed. Now the helper's process id is written to pidFile, and a helper left over
+// from a crash (still tpws at the same path) is stopped before the next one starts.
+function reapStale(pidFile,run=execFileSync){if(!pidFile)return false;let saved;try{saved=JSON.parse(fs.readFileSync(pidFile,'utf8'));}catch{return false;}
+ try{fs.unlinkSync(pidFile);}catch{}
+ const pid=Number(saved?.pid);if(!Number.isInteger(pid)||pid<2||typeof saved?.exe!=='string')return false;
+ try{process.kill(pid,0);}catch{return false;}
+ let command='';try{command=String(run('/bin/ps',['-p',String(pid),'-o','comm='],{encoding:'utf8',timeout:2000})).trim();}catch{return false;}
+ // macOS ps prints the path the helper was started with; elsewhere only its name.
+ if(command!==saved.exe&&path.basename(command)!==path.basename(saved.exe))return false;try{process.kill(pid,'SIGTERM');return true;}catch{return false;}}
 // Private uses one instance that holds every request until the bypass is up and blocks them if it fails. Normal spaces
 // (0.39) use another with gate:false and direct:true: requests are never held, route() can narrow the bypass to chosen
 // sites, and a failure falls back to the normal connection instead of blocking.
 class PrivateNetwork {
- constructor({session,changed=()=>{},filter=()=>false,helper='/opt/zapret/tpws/tpws',secureDns=()=>{},gate=true,direct=false,route=()=>null,label='Private'}){this.session=session;this.changed=changed;this.helper=helper;this.secureDns=secureDns;this.direct=direct;this.route=route;this.label=label;this.port=0;this.startPromise=null;this.state={mode:'zapret',status:'idle',profile:'standard',message:'Bypass censorship starts automatically when you open a Private site.'};this.runner=null;this.busy=false;this.generation=0;
+ constructor({session,changed=()=>{},filter=()=>false,helper='/opt/zapret/tpws/tpws',secureDns=()=>{},gate=true,direct=false,route=()=>null,label='Private',pidFile=null}){this.session=session;this.pidFile=pidFile;this.changed=changed;this.helper=helper;this.secureDns=secureDns;this.direct=direct;this.route=route;this.label=label;this.port=0;this.startPromise=null;this.state={mode:'zapret',status:'idle',profile:'standard',message:'Bypass censorship starts automatically when you open a Private site.'};this.runner=null;this.busy=false;this.generation=0;
   if(gate)session.webRequest.onBeforeRequest((_details,callback)=>{const verdict=filter(_details);if(verdict===true||verdict?.cancel||verdict?.redirectURL){if(verdict?.delay){setTimeout(()=>callback({cancel:true}),verdict.delay).unref?.();return;}callback(verdict===true?{cancel:true}:verdict);return;}this.ensureStarted().then(()=>callback({cancel:this.state.mode!=='direct'&&this.state.status!=='active'}),()=>callback({cancel:true}));});
  }
  async ensureStarted(){if(this.startPromise)return this.startPromise;if(this.state.status==='idle'){this.startPromise=this.setMode(this.helper&&fs.existsSync(this.helper)?'zapret':'direct',this.state.profile).finally(()=>{this.startPromise=null;});return this.startPromise;}if(this.state.mode!=='direct'&&this.state.status!=='active')throw Error(this.state.message||'Private requests are blocked.');}
  snapshot(){return {...this.state,available:fs.existsSync(this.helper),busy:this.busy};}
- async stopHelper(){const runner=this.runner;this.runner=null;if(!runner)return;await new Promise(resolve=>{const timer=setTimeout(()=>{runner.kill();resolve();},2500);runner.once('exit',()=>{clearTimeout(timer);resolve();});if(runner.connected)runner.send({stop:true});else runner.kill();});}
+ async stopHelper(){const runner=this.runner;this.runner=null;if(!runner)return;await new Promise(resolve=>{if(runner.exitCode!==null||runner.signalCode!==null){resolve();return;}const timer=setTimeout(()=>{try{runner.kill('SIGKILL');}catch{}resolve();},1500);runner.once('exit',()=>{clearTimeout(timer);resolve();});try{runner.kill('SIGTERM');}catch{clearTimeout(timer);resolve();}});this.forgetPid(runner);}
+ forgetPid(runner){if(!this.pidFile)return;try{if(JSON.parse(fs.readFileSync(this.pidFile,'utf8')).pid===runner.pid)fs.unlinkSync(this.pidFile);}catch{}}
  async setMode(mode,profile='standard'){
   if(this.busy)throw Error('Wait for the current network change.');
   if(!['direct','zapret','stopped'].includes(mode))throw Error('Unknown private network mode.');
@@ -38,11 +50,12 @@ class PrivateNetwork {
    if(mode==='stopped'){this.state={mode,status:'stopped',profile,message:'Private network stopped. Choose Direct or start the bypass to continue.'};return;}
    const real=fs.realpathSync(this.helper),stat=fs.statSync(real);fs.accessSync(real,fs.constants.X_OK);
    if(!stat.isFile()||(stat.mode&0o022))throw Error('The bypass helper must not be writable by other users.');
-   const runner=fork(path.join(__dirname,'zapret-runner.cjs'),[],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},stdio:['ignore','ignore','ignore','ipc']});this.runner=runner;
-   runner.once('error',()=>this.failed(generation,'The bypass helper could not start.'));
-   runner.on('message',m=>{if(m?.error)this.failed(generation,'The bypass helper could not start. Check the installed tpws version.');});
-   runner.once('exit',()=>{if(this.runner===runner){this.runner=null;this.failed(generation,'The bypass helper stopped. Private requests are blocked until you restart it or choose Direct.');}});
-   runner.send({executable:real,args:helperArgs(port,profile)});
+   reapStale(this.pidFile);
+   // No shell, configuration file, launch daemon, sudo, firewall or system DNS changes.
+   const runner=spawn(real,helperArgs(port,profile),{stdio:'ignore',shell:false});this.runner=runner;
+   runner.once('error',()=>{if(this.runner===runner)this.runner=null;this.failed(generation,'The bypass helper could not start. Check the installed tpws version.');});
+   runner.once('exit',()=>{this.forgetPid(runner);if(this.runner===runner){this.runner=null;this.failed(generation,'The bypass helper stopped. Private requests are blocked until you restart it or choose Direct.');}});
+   if(this.pidFile&&runner.pid)try{fs.mkdirSync(path.dirname(this.pidFile),{recursive:true});fs.writeFileSync(this.pidFile,JSON.stringify({pid:runner.pid,exe:real}),{mode:0o600});}catch{}
    const deadline=Date.now()+5000;let ready=false;
    while(Date.now()<deadline&&this.runner===runner&&this.state.status==='starting'){if(await probe(port)){ready=true;break;}await new Promise(r=>setTimeout(r,100));}
    if(!ready)throw Error('The bypass helper did not become ready. Private requests remain blocked.');
@@ -57,4 +70,4 @@ class PrivateNetwork {
  failed(generation,message){if(generation!==this.generation)return;this.secureDns(false);if(this.direct)this.session.setProxy({mode:'direct'}).catch(()=>{});this.state={...this.state,status:'error',message};this.session.closeAllConnections().catch(()=>{});this.changed();}
  async close(){if(this.startPromise)await this.startPromise.catch(()=>{});++this.generation;this.state={...this.state,mode:'stopped',status:'stopped'};await this.session.closeAllConnections();await this.stopHelper();this.secureDns(false);}
 }
-module.exports={PrivateNetwork,helperArgs,pacScript};
+module.exports={PrivateNetwork,helperArgs,pacScript,reapStale};
