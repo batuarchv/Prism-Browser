@@ -19,3 +19,15 @@ test('a normal quit is not reported; a missing quit is offered once',async()=>{
  const u=new URL(g.opened[0]);assert.strictEqual(u.searchParams.get('os'),'macOS 27.0 · '+os.arch());assert.match(u.searchParams.get('extra'),/Page process gone: crashed \(exit 11\)/);assert.doesNotMatch(g.opened[0],/bank/);
  assert.strictEqual(await r.offerAfterCrash({}),false);});
 test('Report a Problem opens GitHub only after Continue',async()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'beta-'));const f=fakes();const r=createBetaReport({app:f.app,dir,pkg,electron:f.electron,platformVersion:()=>'macOS 27.0'});f.setAnswer(1);await r.reportProblem({});assert.strictEqual(f.opened.length,0);f.setAnswer(0);await r.reportProblem({});assert.match(f.opened[0],/^https:\/\/github\.com\/batuarchv\/Prism-Browser\/issues\/new\?template=bug_report\.yml/);});
+
+test('an update ends with app.exit(0): not reported as a crash, and What\'s New does not wait',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'beta-report-exit-'));try{
+ let f=fakes(),exited=null;f.app.exit=code=>{exited=code;};let r=createBetaReport({app:f.app,dir,pkg,electron:f.electron,platformVersion:()=>'macOS 27.0'});r.start();
+ f.app.exit(0);assert.strictEqual(exited,0);
+ f=fakes();r=createBetaReport({app:f.app,dir,pkg,electron:f.electron,platformVersion:()=>'macOS 27.0'});r.start();
+ assert.strictEqual(r.crashedLastTime,null);assert.strictEqual(await r.offerAfterCrash({}),false);await r.afterCrashOffer();
+ // a real crash: What's New waits for the answer
+ f=fakes();r=createBetaReport({app:f.app,dir,pkg,electron:f.electron,platformVersion:()=>'macOS 27.0'});r.start();f.setAnswer(1);
+ let after=false;const waited=r.afterCrashOffer().then(()=>{after=true;});await new Promise(s=>setTimeout(s,5));assert.strictEqual(after,false,'waits while the crash question is pending');
+ await r.offerAfterCrash({});await waited;assert.strictEqual(after,true);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}});
