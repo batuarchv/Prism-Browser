@@ -19,6 +19,7 @@ function issueURL(repository,fields){
  while(u.href.length>ISSUE_URL_MAX&&u.searchParams.get('extra')){const lines=u.searchParams.get('extra').split('\n');if(lines.length<=3){u.searchParams.delete('extra');break;}lines.splice(2,1);u.searchParams.set('extra',lines.join('\n'));}
  return u.href;}
 function createBetaReport({app,dir,pkg,repository='batuarchv/Prism-Browser',electron=require('electron'),platformVersion=macOSVersion}){
+ let offered,waiting=false;const offerDone=new Promise(resolve=>{offered=resolve;});
  const marker=path.join(dir,'running.json'),logFile=path.join(dir,'problem-log.json');let log=[],crashedLastTime=null;
  function read(){try{log=JSON.parse(fs.readFileSync(logFile,'utf8')).filter(x=>x&&typeof x.text==='string').slice(-MAX_LOG);}catch{log=[];}}
  function write(){try{fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(logFile,JSON.stringify(log),{mode:0o600});}catch{}}
@@ -28,9 +29,13 @@ function createBetaReport({app,dir,pkg,repository='batuarchv/Prism-Browser',elec
   try{electron.crashReporter.start({uploadToServer:false,compress:true,productName:'Prism',ignoreSystemCrashHandler:false});}catch(error){console.warn('[Prism] crash reporter: '+error.message);}
   read();
   try{const last=JSON.parse(fs.readFileSync(marker,'utf8'));if(last?.version)crashedLastTime={version:last.version,started:last.started};}catch{}
+  waiting=!!crashedLastTime;
   if(crashedLastTime)note('Previous session ended unexpectedly (started '+crashedLastTime.started+', version '+crashedLastTime.version+')');
   try{fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(marker,JSON.stringify({version:pkg.version,started:new Date().toISOString(),pid:process.pid}),{mode:0o600});}catch{}
-  app.on('will-quit',()=>{try{fs.rmSync(marker,{force:true});}catch{}});
+  const ended=()=>{try{fs.rmSync(marker,{force:true});}catch{}};app.on('will-quit',ended);
+  // Installing an update (and the quit timeout) ends Prism with app.exit(0), which skips will-quit, so every update
+  // used to leave the marker behind and the next launch claimed Prism had quit unexpectedly. A code-0 exit is a quit.
+  if(typeof app.exit==='function'){const exit=app.exit.bind(app);app.exit=(code=0)=>{if(!code)ended();exit(code);};}
   app.on('render-process-gone',(_e,_wc,d)=>{if(d?.reason&&d.reason!=='clean-exit')note('Page process gone: '+d.reason+' (exit '+d.exitCode+')');});
   app.on('child-process-gone',(_e,d)=>{if(d?.reason&&d.reason!=='clean-exit')note((d.type||'helper')+' process gone: '+d.reason+(d.name?' ('+d.name+')':'')+' exit '+d.exitCode);});
   process.on('uncaughtExceptionMonitor',error=>note('Error: '+(error?.message||error)));
@@ -44,12 +49,15 @@ function createBetaReport({app,dir,pkg,repository='batuarchv/Prism-Browser',elec
   const r=await electron.dialog.showMessageBox(parent,{type:'info',buttons:['Continue on GitHub','Cancel'],defaultId:0,cancelId:1,message:'Report a problem',detail:'GitHub opens with your Prism version, macOS version and a short list of recent errors filled in. It never includes the sites you visit. You can read and change everything before you send it.'});
   if(r.response===0)await open(reportURL());}
  // Once per unexpected quit, after the window is up.
- async function offerAfterCrash(parent){
+ async function offerAfterCrash(parent){try{return await askAfterCrash(parent);}finally{waiting=false;offered();}}
+ async function askAfterCrash(parent){
   if(!crashedLastTime)return false;const seen=crashedLastTime;crashedLastTime=null;
-  const dump=newestDump(),buttons=dump?['Report…','Show Crash File','Not Now']:['Report…','Not Now'];
+  const recent=newestDump(),dump=recent&&recent.t>=Date.parse(seen.started)-1000?recent:null,buttons=dump?['Report…','Show Crash File','Not Now']:['Report…','Not Now'];
   const r=await electron.dialog.showMessageBox(parent,{type:'warning',buttons,defaultId:0,cancelId:buttons.length-1,message:'Prism quit unexpectedly',detail:'Telling us helps fix it. Nothing is sent unless you choose Report, and you see the report on GitHub before sending it. Your tabs are back as you left them.'});
   if(r.response===0){if(dump)electron.shell.showItemInFolder(dump.f);await open(reportURL({crash:true}));}
   else if(dump&&r.response===1)electron.shell.showItemInFolder(dump.f);
   return seen;}
- return {start,note,reportProblem,offerAfterCrash,reportURL,get crashedLastTime(){return crashedLastTime;}};}
+ // The next launch dialog (What's New) waits until the crash question has been answered, so they never stack.
+ function afterCrashOffer(){return waiting?offerDone:Promise.resolve();}
+ return {start,note,reportProblem,offerAfterCrash,afterCrashOffer,reportURL,get crashedLastTime(){return crashedLastTime;}};}
 module.exports={createBetaReport,scrub,issueURL,versionLine,displayVersion};

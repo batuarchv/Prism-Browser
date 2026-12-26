@@ -449,7 +449,7 @@ function showWhatsNew(){
 function checkWhatsNew(){
  const decision=require('./update-flow.js').whatsNew({current:require('../package.json').version,seen:settings.whatsNewSeen,onboarded:settings.onboardingComplete});
  if(decision.record){settings.whatsNewSeen=decision.record;saveSettings();}
- if(decision.show&&!smoke)setTimeout(()=>{if(win&&!win.isDestroyed())showWhatsNew();},900);
+ if(decision.show&&!smoke)setTimeout(()=>betaReport.afterCrashOffer().then(()=>{if(win&&!win.isDestroyed())showWhatsNew();}),900);
 }
 function queueFavoriteThumbnail(t){if(t&&!power.saving&&t.space!=='private'&&settings.favoriteStyle==='cards'&&library.bookmarks.some(b=>b.favorite&&b.url===t.url))setImmediate(()=>services?.thumbnail(t));}
 let externalLinks=null;const externalLinkHooks={prompt:p=>externalPrompt(p),open:url=>smoke?Promise.resolve():shell.openExternal(url,{activate:true})};
