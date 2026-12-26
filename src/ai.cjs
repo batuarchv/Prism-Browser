@@ -86,6 +86,13 @@ function createAI({app,safeStorage,settings,emit,downloads,saveDownloads,isPriva
  // Picture search for moodboards (0.70): the words of a search turned into English labels Apple Vision knows.
  async function visionLabels(query){available();if(settings.aiProvider!=='local')throw Error('Apple Intelligence reads picture searches.');needLocal();
   const result=await runLocal({query:String(query||'').slice(0,300)},false,['--vision-query']);return {labels:Array.isArray(result?.labels)?result.labels.map(x=>String(x).toLowerCase().trim()).filter(Boolean).slice(0,8):[]};}
+ // Boards (0.71): names and three mood words for groups of saved pictures, from what Vision saw (never the pictures).
+ // groups: [{key,labels,colors,mood,count}] → [{key,name,words}]. Apple Intelligence only, so it works offline and in
+ // every language Prism speaks.
+ async function boardNames(groups){available();if(settings.aiProvider!=='local')throw Error('Apple Intelligence names boards.');needLocal();
+  const list=(Array.isArray(groups)?groups:[]).slice(0,9).map(g=>({key:String(g.key||'').slice(0,80),labels:(g.labels||[]).slice(0,6).map(String),colors:(g.colors||[]).slice(0,3).map(String),mood:(g.mood||[]).slice(0,4).map(String),count:g.count|0,words:(g.text||'').slice(0,120)}));
+  const result=await runLocal({groups:list,language:languageName()},false,['--board-names'],{timeout:30000});
+  return (Array.isArray(result?.groups)?result.groups:[]).map(x=>({key:String(x.key||''),name:String(x.name||'').replace(/["“”]/g,'').trim().slice(0,40),words:(Array.isArray(x.words)?x.words:[]).map(w=>String(w).toLowerCase().trim()).filter(Boolean).slice(0,3)})).filter(x=>x.key&&x.name);}
  // Translation (0.70): Apple's on-device translation (Translation framework). It needs no Apple Intelligence and nothing
  // leaves this Mac, so it also works in Private. Errors carry a code: download (languages not installed), unsupported.
  function detectLanguage(input){return runLocal({text:String(input?.text||'').slice(0,3000),lang:String(input?.lang||'').slice(0,20),target:String(input?.target||'')},false,['--detect'],{timeout:15000});}
@@ -93,6 +100,6 @@ function createAI({app,safeStorage,settings,emit,downloads,saveDownloads,isPriva
   const result=await runLocal({texts,source:String(input.source||''),target:String(input.target||'')},false,['--translate'],{timeout:90000});
   if(!Array.isArray(result?.texts)||result.texts.length!==texts.length)throw Error('Translation didn\'t finish. Try again.');return {texts:result.texts.map(x=>String(x)),source:String(result.source||input.source||'')};}
  function beamName(){return settings.aiProvider==='claude'&&fs.existsSync(keyFileFor('claude'))?'Claude':settings.aiProvider==='local'&&availability?.available!==false?'Apple Intelligence':null;}
- return {describeDay,beam,beamGrounded,readerTidy,beamName,prewarm,summarize,tabTopics,groupName,visionLabels,detectLanguage,translate,stop:()=>helperProcess?.stop(),languageName,provider:()=>settings.aiProvider,async pageKey(){available();return key();},enqueue,snapshot,status,saveKey,suggest,apply,clearKey(){fs.rmSync(keyFileFor(settings.aiProvider),{force:true});pending.clear();emit();}};
+ return {describeDay,beam,beamGrounded,readerTidy,beamName,prewarm,summarize,tabTopics,groupName,visionLabels,boardNames,detectLanguage,translate,stop:()=>helperProcess?.stop(),languageName,provider:()=>settings.aiProvider,async pageKey(){available();return key();},enqueue,snapshot,status,saveKey,suggest,apply,clearKey(){fs.rmSync(keyFileFor(settings.aiProvider),{force:true});pending.clear();emit();}};
 }
 module.exports={createAI};

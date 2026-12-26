@@ -1,7 +1,8 @@
 // Built on demand; no page script, polling loop, or persistent menu per tab.
 const engines=require('./search-engines.cjs');
 function webURL(value){try{const u=new URL(value);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
-// board (0.70, moodboard.cjs): {image(), keep(), link(url,title), note(text)}: Add to Board / Save to References. Not in Private.
+// board (0.70, moodboard.cjs; 0.71 boards as collections): {boards:[{id,name,last}], save(id|'new'|'library'), link(url,title), note(text)}:
+// one Save Image to Board submenu (the board being collected for first), Add Link/Text to Board. Not in Private.
 function pageMenu({wc,params:p,searchEngine,song,tempo,pageTools,clipboard,openTab,bookmark,readLater,inspect,pip,translate,translatePage,peek,passwords,autofill,
 board,extensions=[],design=null}){
  const items=[],flags=p.editFlags||{},alive=fn=>()=>{if(!wc.isDestroyed())fn();};
@@ -15,7 +16,7 @@ board,extensions=[],design=null}){
   // 0.70 (design-tools.cjs): Send Image To ▸ (only apps this Mac has) and Colors from Image.
   ...(design?.image||[])
  ]);
- if(p.mediaType==='image'&&board&&(image||/^data:image\//.test(p.srcURL||'')))addGroup([{label:'Add Image to Board',click:()=>board.image()},{label:'Save to References',click:()=>board.keep()}]);
+ if(p.mediaType==='image'&&board&&(image||/^data:image\//.test(p.srcURL||'')))addGroup([{label:'Save Image to Board',submenu:[...(board.boards||[]).map(b=>({label:b.name,raw:true,type:b.last?'checkbox':undefined,checked:b.last||undefined,click:()=>board.save(b.id)})),...((board.boards||[]).length?[{type:'separator'}]:[]),{label:'New Board',click:()=>board.save('new')},{label:'Everything Only',click:()=>board.save('library')}]}]);
  if(['video','audio'].includes(p.mediaType)&&image)addGroup([{label:'Open Media in New Tab',click:()=>openTab(image)},{label:'Save Media As…',click:saveAs(image)},{label:'Copy Media Address',click:()=>clipboard.writeText(image)}]);
  if(p.isEditable){
   const suggestions=p.inputFieldType==='password'?[]:(p.dictionarySuggestions||[]).slice(0,5);
