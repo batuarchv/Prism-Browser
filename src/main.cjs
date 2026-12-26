@@ -1811,9 +1811,11 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
    const frame=event.senderFrame,url=frame.url;let origin;try{origin=new URL(url).origin;}catch{return;}
    if(!value?.username&&t.loginUsername?.origin===origin&&Date.now()-t.loginUsername.at<5*60*1000)value={...value,username:t.loginUsername.username};
    const wc=event.sender,started=Date.now(),seq=(t.loginSeq=(t.loginSeq||0)+1);
+   // The offer waits until the password field is gone. Discord and others put a captcha or a code step over the form,
+   // and the sign-in finishes on its own after it, so the field is watched for two minutes, not just a few seconds.
    const check=async()=>{if(t.loginSeq!==seq||wc.isDestroyed())return;let still=false;
     try{still=frame.isDestroyed()||frame.url!==url?false:await frame.executeJavaScript(`[...document.querySelectorAll('input[type=password]')].some(e=>e.value&&e.getClientRects().length)`);}catch{still=false;}
-    if(t.loginSeq!==seq)return;if(still){if(Date.now()-started<7000)setTimeout(check,700);return;}
+    if(t.loginSeq!==seq)return;if(still){const waited=Date.now()-started;if(waited<120000)setTimeout(check,waited<7000?700:1500);return;}
     if(t.id===activeId)passwords.offer(t,value,url).catch(()=>{});};
    setTimeout(check,900);});
   // Chrome Web Store extensions update themselves (0.44; checked when Prism becomes active, at most every 3 hours), so
