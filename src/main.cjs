@@ -995,21 +995,26 @@ function stepTab(dir){const list=sidebarTabs();if(list.length<2)return;const i=l
 // ⇧⌘N, as in every browser: a new tab in Private.
 function privateTab(){action('space','private').then(()=>{makeTab();command('l');}).catch(()=>{});}
 // The fixed tab keys, for key presses in pages (the menu has them too, hidden).
-function tabKey(input){if(input.type!=='keyDown'||input.alt||!(isMac?input.meta:input.control)||(isMac&&input.control))return false;const k=shortcutKeys.keyOfCode(input.code);
+function tabKey(input){if(input.type!=='keyDown'||input.alt||!(isMac?input.meta:input.control)||(isMac&&input.control))return false;const k=shortcutKeys.keyOfEvent(input);
  if(!input.shift&&/^[1-9]$/.test(k)){pickTab(Number(k));return true;}
  if(input.shift&&(k===']'||k==='[')){stepTab(k===']'?1:-1);return true;}return false;}
 // A shortcut that opens something closes it when pressed again (0.1 Beta): Settings, Downloads, History and page notes
 // (Prism's popover), Beam, Boards, the inspector. When it is open but another Prism window is in front, the press brings
 // it forward instead. Plain actions (New tab, Save Image…) are not toggles.
 function frontWindow(){const f=BrowserWindow.getFocusedWindow();return !f||f===win||f===toolWindows?.host?.();}
-function togglePanel(section,owns){const shown=toolWindows?.visible()&&owns(String(toolWindows.section()||''));
+// One press is one toggle: if the same key reaches Prism twice (the page and the menu bar), the second within 150 ms is
+// dropped instead of closing what the first opened.
+const toggledAt=new Map();function twice(key){const now=Date.now(),was=toggledAt.get(key)||0;toggledAt.set(key,now);return now-was<150;}
+// The popover is really on screen: its window is showing (macOS) or its view is (elsewhere).
+function popoverShown(){if(!toolWindows?.visible())return false;const host=toolWindows.host?.();return host&&!host.isDestroyed()?host.isVisible():true;}
+function togglePanel(section,owns){if(twice('panel:'+section))return;const shown=popoverShown()&&owns(String(toolWindows.section()||''));
  if(shown&&frontWindow()){toolWindows.closeAll('shortcut');return;}
  if(!frontWindow())win?.focus();if(!shown)win?.webContents.send('open-panel',section);}
-function togglePageNote(){if(toolWindows?.visible()&&toolWindows.section()==='quick-note'&&frontWindow()){toolWindows.closeAll('shortcut');return;}pageNoteOpen();}
+function togglePageNote(){if(twice('note'))return;if(popoverShown()&&toolWindows.section()==='quick-note'&&frontWindow()){toolWindows.closeAll('shortcut');return;}pageNoteOpen();}
 const settingsPane=s=>!!s&&!s.startsWith('quick-')&&s!=='history';
-function toggleBeam(){if(commandBar?.visible()){commandBar.hide();return;}commandBar?.open();}
-function toggleBoard(){const bw=moodboard?.isOpen()?moodboard.window():null;if(bw&&bw.isVisible()){if(bw.isFocused())bw.close();else bw.focus();return;}moodboard?.open();}
-function toggleInspector(){const tab=tabs.find(t=>t.id===activeId);if(inspector?.isOpen()&&inspector.owner()===tab?.view?.webContents){inspector.close();return;}action('inspect').then(r=>{if(r?.error)feedback('note',{message:r.error});});}
+function toggleBeam(){if(twice('beam'))return;if(commandBar?.visible()){commandBar.hide();return;}commandBar?.open();}
+function toggleBoard(){if(twice('board'))return;const bw=moodboard?.isOpen()?moodboard.window():null;if(bw&&bw.isVisible()){if(bw.isFocused())bw.close();else bw.focus();return;}moodboard?.open();}
+function toggleInspector(){if(twice('inspect'))return;const tab=tabs.find(t=>t.id===activeId);if(inspector?.isOpen()&&inspector.owner()===tab?.view?.webContents){inspector.close();return;}action('inspect').then(r=>{if(r?.error)feedback('note',{message:r.error});});}
 function pageNoteOpen(){action('page-note-open').then(r=>{if(r?.error)feedback('note',{message:r.error});},()=>{});}
 function command(key) {
   if(key==='f'){if(!tabs.find(t=>t.id===activeId)?.view)return;find.open=true;layout();emit();win.webContents.focus();win.webContents.send('open-panel','find');}

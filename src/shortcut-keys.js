@@ -86,7 +86,14 @@ function assign(saved,id,accel){if(!byId.has(id))return normalize(saved);const n
 // Back to the default; a command that had taken that key gives it up, as with assign.
 function reset(saved,id){if(!id)return {};const next={...(saved||{})},c=byId.get(id);delete next[id];if(c?.key)for(const [other,v] of Object.entries(next))if(v===c.key)next[other]='';return normalize(next);}
 // A key press (KeyboardEvent or Electron's before-input-event) as an accelerator, on this platform.
-function fromEvent(e,mac=true){const key=keyOfCode(e.code);if(!key)return '';const meta=e.metaKey??e.meta,ctrl=e.ctrlKey??e.control,alt=e.altKey??e.alt,shift=e.shiftKey??e.shift;const mods=[];
+// Punctuation follows the character the layout types, not the key's place (0.1 Beta): on a Turkish Q keyboard the key
+// marked "," sits where US keyboards have "\\", and the key in the US comma's place types "ö". macOS menus match the
+// character, so pages must too, or ⌘, would open Settings from the menu but ⌘ö would from a page. Letters and digits
+// keep using the key's place (⌥ turns R into ®). Shifted US symbols count as their key (⇧⌘} is ⇧⌘]).
+const PUNCT=new Set(['[',']',',','.','/',';',"'",'`','-','=','\\']),SHIFTED={'{':'[','}':']','<':',','>':'.','?':'/',':':';','"':"'",'~':'`','_':'-','+':'=','|':'\\'};
+function keyOfEvent(e){const placed=keyOfCode(e.code),typed=String(e.key||'');if(typed.length!==1)return placed;const ch=PUNCT.has(typed)?typed:(e.shiftKey??e.shift)&&SHIFTED[typed]||'';
+ if(ch)return ch;if(PUNCT.has(placed)&&!/^[a-z0-9]$/i.test(typed))return /[\p{L}\p{N}]/u.test(typed)?'':placed;return placed;}
+function fromEvent(e,mac=true){const key=keyOfEvent(e);if(!key)return '';const meta=e.metaKey??e.meta,ctrl=e.ctrlKey??e.control,alt=e.altKey??e.alt,shift=e.shiftKey??e.shift;const mods=[];
  if(mac?meta:ctrl)mods.push('CmdOrCtrl');if(mac&&ctrl)mods.push('Control');if(alt)mods.push('Alt');if(shift)mods.push('Shift');return normalizeAccel([...mods,key].join('+'));}
 // Which command a key press in a page means, among the commands given (ids), or null.
 // Off the Mac ⌃ is ⌘'s key, so a shortcut written with Control (⌃Tab, ⌃⇧C) is pressed the same way as CmdOrCtrl.
@@ -99,6 +106,6 @@ function display(accel,mac=true){const p=parse(accel);if(!p)return '';const name
 // What a key chip shows: a command id becomes the person's key for it ('' if they cleared it), anything else (⇧ click,
 // ⌃ 1–9) is shown as written.
 function label(saved,k,mac=true){return byId.has(k)?display(accelerator(saved,k),mac):k;}
-const api={COMMANDS,RESERVED,TAB_ALIASES,label,normalize,normalizeAccel,accelerator,current,conflict,assign,reset,fromEvent,match,display,keyOfCode};
+const api={COMMANDS,RESERVED,TAB_ALIASES,label,keyOfEvent,normalize,normalizeAccel,accelerator,current,conflict,assign,reset,fromEvent,match,display,keyOfCode};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.prismShortcutKeys=api;
 })(globalThis);

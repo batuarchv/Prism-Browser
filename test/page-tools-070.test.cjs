@@ -124,3 +124,15 @@ test('shortcuts: defaults match Safari and Chrome; keys people chose keep workin
  const all=Object.values(K.current(s)).filter(Boolean);assert.equal(new Set(all).size,all.length);
  assert.equal(K.label({},'beam'),'⌘T');assert.equal(K.label({beam:''},'beam'),'');assert.equal(K.label({},'⇧ click'),'⇧ click');
  assert.equal(K.display('Control+Tab'),'⌃⇥');});
+
+test('shortcuts: punctuation follows the layout, so ⌘, is ⌘, on a Turkish Q keyboard',()=>{
+ // Turkish Q: "," is where US keyboards have "\", and the US comma's place types "ö".
+ assert.equal(K.fromEvent({code:'Backslash',key:',',meta:true}),'CmdOrCtrl+,');
+ assert.equal(K.fromEvent({code:'Comma',key:'ö',meta:true}),'');
+ assert.equal(K.fromEvent({code:'BracketLeft',key:'ğ',meta:true,shift:true}),'');
+ assert.equal(K.match({},{code:'Backslash',key:',',meta:true},['settings','forward']),'settings');
+ // US keyboards and letters are unchanged; shifted symbols count as their key.
+ assert.equal(K.fromEvent({code:'Comma',key:',',meta:true}),'CmdOrCtrl+,');
+ assert.equal(K.fromEvent({code:'BracketRight',key:'}',meta:true,shift:true}),'CmdOrCtrl+Shift+]');
+ assert.equal(K.fromEvent({code:'KeyR',key:'®',meta:true,alt:true}),'CmdOrCtrl+Alt+R');
+ assert.equal(K.fromEvent({code:'Comma',key:'≤',meta:true,alt:true}),'CmdOrCtrl+Alt+,');});
