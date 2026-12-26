@@ -19,7 +19,9 @@
   // Read every place first, then start the glides.
   const plan=tiles.map((el,i)=>{const [x,y]=now(el),a=at(i,from),b=at(i,to);return [el,a[0]-b[0]+x,a[1]-b[1]+y];}),movers=plan.filter(([,x,y])=>Math.abs(x)>=.5||Math.abs(y)>=.5).length,step=Math.min(STEP,LAST/Math.max(1,movers));
   const below=[...scroll.children].filter(el=>el!==grid),drop=from.height-to.height,rest=below.map(el=>[el,now(el)[1]+drop]);
-  let turn=0;for(const [el,x,y]of plan)glide(el,x,y,Math.abs(x)<.5&&Math.abs(y)<.5?0:step*turn++,360);
+  // Getting narrower, the tiles at the right edge leave first, before the edge reaches them; wider, they fill up in order.
+  const order=to.n<from.n?plan.map((p,i)=>[p,i%from.n,i]).sort((a,b)=>b[1]-a[1]||a[2]-b[2]).map(p=>p[0]):plan;
+  let turn=0;for(const [el,x,y]of order)glide(el,x,y,Math.abs(x)<.5&&Math.abs(y)<.5?0:step*turn++,360);
   if(drop)for(const [el,y]of rest)glide(el,0,y,0,360);
  }).observe(grid);
 })();

@@ -1,12 +1,13 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 // edge-drag.js with just enough of a window: listeners, pointer capture and frames run by hand.
 function setup(){const hub=()=>{const map=new Map();return {addEventListener:(n,f)=>{if(!map.has(n))map.set(n,new Set());map.get(n).add(f);},removeEventListener:(n,f)=>map.get(n)?.delete(f),fire:(n,e={})=>{for(const f of [...map.get(n)||[]])f({pointerId:1,button:0,buttons:1,clientX:0,clientY:0,...e});},count:()=>[...map.values()].reduce((n,s)=>n+s.size,0)};};
- const window=hub(),edge=hub(),log=[];let frames=[];edge.captured=0;edge.setPointerCapture=()=>{edge.captured++;};edge.releasePointerCapture=()=>{};
+ const window=hub(),edge=hub(),log=[];let frames=[];edge.captured=0;edge.dataset={};edge.blur=()=>{};edge.setPointerCapture=()=>{edge.captured++;};edge.releasePointerCapture=()=>{};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/edge-drag.js'),'utf8'),{window,requestAnimationFrame:f=>frames.push(f),cancelAnimationFrame:()=>{frames=[];}});
  const drag=window.edgeDrag(edge,{start:()=>log.push('start'),move:e=>log.push(e.clientX),end:()=>log.push('end')});
  return {window,edge,log,drag,frame:()=>{const f=frames;frames=[];for(const x of f)x();}};}
 test('a drag moves once per frame and ends on release with the last place',()=>{const t=setup();t.edge.fire('pointerdown');t.window.fire('pointermove',{clientX:10});t.window.fire('pointermove',{clientX:20});t.frame();t.window.fire('pointermove',{clientX:30});t.window.fire('pointerup',{buttons:0});
- assert.deepEqual(t.log,['start',20,30,'end']);assert.equal(t.drag.active,false);assert.equal(t.window.count(),0,'nothing keeps listening');});
+ assert.deepEqual(t.log,['start',20,30,'end']);assert.equal(t.drag.active,false);assert.equal(t.window.count(),0,'nothing keeps listening');
+ assert.ok('rest' in t.edge.dataset,'the hover line rests');t.edge.fire('pointerenter');assert.ok(!('rest' in t.edge.dataset));let kept=true;t.edge.fire('mousedown',{preventDefault:()=>{kept=false;}});assert.equal(kept,false,'the mouse never focuses the edge');});
 test('a lost release ends on the second move without a button; one made-up move does not',()=>{const t=setup();t.edge.fire('pointerdown');t.window.fire('pointermove',{clientX:10});t.window.fire('pointermove',{buttons:0,clientX:11});assert.equal(t.drag.active,true);
  t.window.fire('pointermove',{clientX:12});t.window.fire('pointermove',{buttons:0,clientX:50});t.window.fire('pointermove',{buttons:0,clientX:90});assert.equal(t.drag.active,false);assert.deepEqual(t.log,['start',12,'end']);});
 test('a pointer lost in the middle of a drag is taken back',()=>{const t=setup();t.edge.fire('pointerdown');t.edge.fire('lostpointercapture');assert.equal(t.edge.captured,2);assert.equal(t.drag.active,true);t.window.fire('pointerup',{buttons:0});t.edge.fire('lostpointercapture');assert.equal(t.edge.captured,2);assert.deepEqual(t.log,['start','end']);});

@@ -14,8 +14,12 @@
    idle=0;last={clientX:event.clientX,clientY:event.clientY};if(!frame)frame=requestAnimationFrame(run);}
   const onUp=event=>{if(event.pointerId===pointer&&event.button===0)finish();},onLost=()=>{if(pointer!==null&&!idle)hold();};
   const listen=(on)=>{for(const [name,run]of [['pointermove',onMove],['pointerup',onUp],['pointercancel',finish]])window[on?'addEventListener':'removeEventListener'](name,run,true);};
-  function finish(){if(pointer===null)return;const id=pointer;pointer=null;listen(false);cancelAnimationFrame(frame);run();try{edge.releasePointerCapture(id);}catch{}end();}
-  edge.addEventListener('pointerdown',event=>{if(event.button!==0)return;finish();pointer=event.pointerId;idle=0;last=null;hold();listen(true);start(event);});
+  function finish(){if(pointer===null)return;const id=pointer;pointer=null;listen(false);cancelAnimationFrame(frame);run();edge.dataset.rest='';try{edge.releasePointerCapture(id);}catch{}end();}
+  // A mouse drag never focuses the edge: its focus ring (for the keyboard) would stay as two lines after the drag.
+  edge.addEventListener('mousedown',event=>event.preventDefault());
+  // Once the page is back over the edge, the window may not hear the pointer leave; the hover line waits for a new visit.
+  for(const name of ['pointerenter','pointerleave'])edge.addEventListener(name,()=>{delete edge.dataset.rest;});
+  edge.addEventListener('pointerdown',event=>{if(event.button!==0)return;finish();edge.blur();delete edge.dataset.rest;pointer=event.pointerId;idle=0;last=null;hold();listen(true);start(event);});
   edge.addEventListener('lostpointercapture',onLost);
   return {get active(){return pointer!==null;},finish};}
  window.edgeDrag=edgeDrag;
