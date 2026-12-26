@@ -15,6 +15,8 @@
       if (dmg) { a.href = dmg.browser_download_url; a.setAttribute('download', ''); }
       a.title = `Prism ${label} for Mac`;
     }
+    // Once the public release is the beta, the "coming soon" notes go away.
+    if (/Beta/i.test(label)) for (const el of document.querySelectorAll('[data-prebeta]')) el.hidden = true;
     for (const el of document.querySelectorAll('[data-version]')) el.textContent = el.dataset.version.replace('{v}', label);
   };
   let cached = null;

@@ -148,6 +148,8 @@ body::before { content: ""; position: absolute; top: 0; left: 0; right: 0; heigh
 .facts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .facts a { text-decoration: none; }
 .facts a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.fine[hidden] { display: none; }
+.slide-side .soon { margin-top: -6px; }
 .fine { margin: 0; max-width: 250px; color: var(--ink-3); font-size: 12px; line-height: 1.45; }
 
 /* ---------- 01 · Lander ---------- */
@@ -387,7 +389,8 @@ html.prism .logo-stage::after { animation: wake 1.4s var(--ease) forwards; }
   .feature button::before { opacity: 1; }
   .feature-tag { margin-top: 10px; }
   .feature-meter { bottom: calc(var(--inset) + 30px); }
-  .hero .slide-side { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; }
+  .hero .slide-side { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; flex-wrap: wrap; }
+  .hero .slide-side .soon { order: 3; flex-basis: 100%; max-width: none; margin-top: 0; }
   .chips-room { height: auto; }
   .chips { position: static; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
   .chips-room:not([data-mode="everyday"]) [data-set="everyday"], .chips-room:not([data-mode="creative"]) [data-set="creative"] { display: none; }
