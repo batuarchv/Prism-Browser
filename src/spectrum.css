@@ -5,7 +5,7 @@
 .sp-mark{flex:none;width:14px;height:14px;border-radius:50%;background:conic-gradient(from 200deg,oklch(var(--sp-l) var(--sp-c) 22),oklch(var(--sp-l) var(--sp-c) 76),oklch(var(--sp-l) var(--sp-c) 152),oklch(var(--sp-l) var(--sp-c) 226),oklch(var(--sp-l) var(--sp-c) 304),oklch(var(--sp-l) var(--sp-c) 22));box-shadow:inset 0 0 0 .5px #0002,inset 0 1px 1.5px #fff8}
 
 /* ── The band in the sidebar ── */
-#spectrum{position:relative;margin:0 8px 6px}
+#spectrum{position:relative;margin:0 10px 6px}
 #spectrum[hidden]{display:none}
 .sp-strip{position:relative;height:16px;cursor:default;outline:none;-webkit-app-region:no-drag}
 .sp-track,.sp-glow{position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background-repeat:no-repeat}

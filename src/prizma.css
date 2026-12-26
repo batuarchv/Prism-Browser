@@ -15,9 +15,19 @@
 :root[data-prizma] #sidebar::before{opacity:0;background:
  radial-gradient(120% 46% at 30% 0%,color-mix(in oklab,var(--page-light,transparent) calc(var(--page-light-level,.6)*70%),transparent),transparent 72%),
  radial-gradient(100% 40% at 0% 100%,color-mix(in oklab,var(--page-light,transparent) calc(var(--page-light-level,.6)*40%),transparent),transparent 70%),
- linear-gradient(90deg,transparent 45%,color-mix(in oklab,var(--page-light,transparent) calc(var(--page-light-level,.6)*43%),transparent) 100%)}
+ linear-gradient(90deg,transparent 45%,color-mix(in oklab,var(--page-light,transparent) calc(var(--page-light-level,.6)*43%),transparent) 96%)}
 :root[data-prizma][data-page-light] #sidebar::before{opacity:1}
 :root[data-prizma][data-theme=dark][data-page-light] #sidebar::before{opacity:.85}
+/* The same light goes on into the frame round the page: the top glow keeps its centre and size (measured from the
+   sidebar's width), and the light along the edge runs out to the right. */
+:root[data-prizma]:not([data-tool]):not([data-contrast=high]) main{background:
+ radial-gradient(calc(var(--sidebar-now)*1.2) 46% at calc(var(--sidebar-now)*-.7) 0%,color-mix(in oklab,var(--page-light,transparent) calc(var(--page-light-level,.6)*var(--lit)*70%),transparent),transparent 72%),
+ linear-gradient(90deg,color-mix(in oklab,var(--page-light,transparent) calc(var(--page-light-level,.6)*var(--lit)*43%),transparent) 12px,transparent min(70%,640px)),
+ var(--space-wash),var(--chrome)}
+:root[data-prizma][data-page-light]:not([data-tool]):not([data-contrast=high]):not([data-material=solid]) main{--lit:1}
+:root[data-prizma][data-theme=dark][data-page-light]:not([data-tool]):not([data-contrast=high]):not([data-material=solid]) main{--lit:.85}
+/* No sidebar beside it, nothing to continue. */
+:root:is([data-collapsed=true],[data-compact=hidden]) main{--lit:0!important}
 
 /* Glass capsules: the navigation cluster and the address field. */
 :root[data-prizma] #sidebar .toolbar-dock.dock-nav{background:var(--pz-cap);border-radius:999px;padding:3px;box-sizing:border-box;

@@ -12,10 +12,9 @@
  window.prism.onState(draw);
  // Dragging the left edge resizes live; the extension's view returns at the new width when the pointer is released.
  const widthAt=x=>Math.round(window.innerWidth-6-x);
- edge.addEventListener('pointerdown',event=>{if(event.button!==0)return;dragging={start:event.clientX};edge.setPointerCapture(event.pointerId);document.body.classList.add('resizing','side-panel-resizing');});
- edge.addEventListener('pointermove',event=>{if(!dragging)return;const width=Math.max(280,Math.min(640,widthAt(event.clientX)));root.style.setProperty('--side-panel-width',width+'px');if(!frame)frame=requestAnimationFrame(()=>{frame=0;act('side-panel-resize',width);});});
- async function end(){if(!dragging)return;cancelAnimationFrame(frame);frame=0;const width=parseInt(getComputedStyle(root).getPropertyValue('--side-panel-width'))||360;await act('side-panel-resize',width);await act('side-panel-finish-resize');dragging=null;document.body.classList.remove('resizing','side-panel-resizing');}
- edge.addEventListener('pointerup',end);edge.addEventListener('pointercancel',end);
+ edgeDrag(edge,{start:event=>{dragging={start:event.clientX};document.body.classList.add('resizing','side-panel-resizing');},
+  move:event=>{const width=Math.max(280,Math.min(640,widthAt(event.clientX)));root.style.setProperty('--side-panel-width',width+'px');act('side-panel-resize',width);},
+  end:async()=>{document.body.classList.remove('resizing','side-panel-resizing');const mine=dragging,width=parseInt(getComputedStyle(root).getPropertyValue('--side-panel-width'))||360;await act('side-panel-resize',width);await act('side-panel-finish-resize');if(dragging===mine)dragging=null;}});
  edge.addEventListener('dblclick',async()=>{await act('side-panel-resize',360);act('side-panel-finish-resize');});
  edge.addEventListener('keydown',async event=>{if(!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();const now=parseInt(getComputedStyle(root).getPropertyValue('--side-panel-width'))||360;await act('side-panel-resize',now+(event.key==='ArrowLeft'?16:-16));act('side-panel-finish-resize');});
 })();

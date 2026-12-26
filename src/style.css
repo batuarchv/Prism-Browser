@@ -17,9 +17,9 @@ kbd{font:11px -apple-system,sans-serif;color:var(--muted);white-space:nowrap}
 #end-private{padding:5px 7px;color:var(--muted);font-size:.77rem;white-space:nowrap}
 .new{display:flex;align-items:center;gap:9px;text-align:left;min-height:37px;padding:8px 10px;color:var(--muted);font-size:calc(12rem / 13)}.new kbd{margin-left:auto}
 .sidebar-scroll{flex:1;min-height:0;overflow:auto;scrollbar-width:none;padding:2px 0 12px}.sidebar-scroll::-webkit-scrollbar{display:none}
-.favorites{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 2px 17px}.favorites:empty{display:none}
+.favorites{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 17px}.favorites:empty{display:none}
 .favorite{display:grid;place-items:center;min-height:44px;border:1px solid var(--line);background:color-mix(in srgb,var(--raised) 50%,transparent);border-radius:var(--prism-radius,10px);padding:8px;overflow:hidden}.favorite:hover{background:var(--raised)}.favorite .bookmark-icon{width:24px;height:24px}
-.section-label{display:flex;align-items:center;gap:3px;height:29px;margin:9px 8px 3px;color:var(--muted);font-size:calc(10rem / 13);font-weight:500;letter-spacing:0}
+.section-label{display:flex;align-items:center;gap:3px;height:29px;margin:9px 6px 3px 10px;color:var(--muted);font-size:calc(10rem / 13);font-weight:500;letter-spacing:0}
 .section-label button{display:flex;align-items:center;justify-content:center;width:25px;height:25px;opacity:0}.section-label button:first-of-type{margin-left:auto}.section-label:hover button,.section-label:focus-within button{opacity:1}.section-label .icon{width:14px;height:14px}
 #bookmarks{margin-bottom:8px}
 .bookmark,summary{width:100%;display:flex;align-items:center;gap:9px;min-height:var(--row);padding:7px 9px;text-align:left;border-radius:8px;font-size:calc(12rem / 13)}
@@ -30,7 +30,7 @@ summary{list-style:none;cursor:default;color:var(--ink);padding-left:6px}summary
 .tab{display:flex;align-items:center;min-height:var(--row);margin:2px 0;border-radius:8px;border:1px solid transparent}.tab:hover{background:var(--hover)}.tab.selected{background:var(--selected);border-color:var(--line)}
 .tab-main{display:flex;align-items:center;gap:9px;min-width:0;flex:1;min-height:var(--row);padding:7px 9px;text-align:left;font-size:calc(12rem / 13);background:transparent}.tab-main:hover{background:transparent}
 .tab-close{display:grid;place-items:center;width:25px;height:25px;margin-right:5px;flex-shrink:0;opacity:0;color:var(--muted)}.tab-close .icon{width:13px;height:13px}.tab-awake{display:inline-grid;place-items:center;flex-shrink:0;margin-left:auto;padding-left:4px;color:var(--accent);opacity:.8}.tab-awake .icon{width:11px;height:11px}.tab:hover .tab-close,.tab:focus-within .tab-close,.tab.selected .tab-close{opacity:1}.tab.sleeping .tab-icon{opacity:.6}.tab.pinned .tab-title:before{content:'• ';color:var(--accent)}
-.sidebar-bottom{flex-shrink:0;padding-top:7px}.memory,.sleep,.footnote,.profile,#theme,#import-arc{display:none}.utilities{display:flex;align-items:center;gap:4px}.utilities button{display:grid;place-items:center;width:32px;height:32px;color:var(--muted)}.utilities #downloads{margin-left:auto}
+.sidebar-bottom{flex-shrink:0;padding-top:7px}.memory,.sleep,.footnote,.profile,#theme,#import-arc{display:none}.utilities{display:flex;align-items:center;gap:4px;padding:0 2px 0 4px}.utilities button{display:grid;place-items:center;width:32px;height:32px;color:var(--muted)}.utilities #downloads{margin-left:auto}
 #sidebar-resize{position:absolute;left:calc(min(var(--sidebar-width),calc(100vw - 400px)) - 3px);top:52px;bottom:0;width:6px;z-index:20;cursor:col-resize;touch-action:none}#sidebar-resize:hover,#sidebar-resize:focus-visible{background:color-mix(in srgb,var(--accent) 35%,transparent)}.resizing,.resizing *{cursor:col-resize!important;user-select:none!important}
 main{position:absolute;inset:0 0 0 min(var(--sidebar-width),calc(100vw - 400px));background:var(--chrome);min-width:0}
 header{height:var(--toolbar);display:flex;align-items:center;gap:5px;padding:0 17px 0 12px;-webkit-app-region:drag}:is(header,:where(.toolbar-dock)) button,:is(header,:where(.toolbar-dock)) input,:is(header,:where(.toolbar-dock)) form,:is(header,:where(.toolbar-dock)) browser-action-list{-webkit-app-region:no-drag}
@@ -183,7 +183,8 @@ header{gap:3px;padding-left:8px}
 #sidebar {user-select:none;-webkit-user-select:none}
 #sidebar input,#sidebar textarea,#sidebar [contenteditable=true] {user-select:text;-webkit-user-select:text}
 #favorites {grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
-#favorites .favorite {aspect-ratio:1;min-height:42px;border:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
+/* One height at every sidebar width, so only the number of rows can move what is below. */
+#favorites .favorite {height:44px;min-height:0;border:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
 #sidebar img {pointer-events:none;-webkit-user-drag:none}
 .tab-main[draggable=true],.bookmark[draggable=true] {cursor:grab}
 .tab-main.dragging,.bookmark.dragging {cursor:grabbing;opacity:.5}
@@ -956,10 +957,10 @@ img.glass-fallback{visibility:hidden!important}
    the sidebar holds navigation beside the window buttons, the address field where New tab was, and the page tools. */
 :root[data-address=sidebar] main>header,:root[data-address=sidebar] #new{display:none}
 :root[data-address=sidebar] .window-drag{position:relative}
-.dock-nav{position:absolute;top:9px;left:83px;height:34px;display:flex;align-items:center;gap:1px;-webkit-app-region:no-drag}
+.dock-nav{position:absolute;top:9px;right:0;height:34px;display:flex;align-items:center;gap:1px;-webkit-app-region:no-drag}
 .dock-nav .nav{display:flex;gap:1px}
 .dock-address{display:flex;align-items:center;gap:4px;margin:2px 0 0}
-.dock-address #address-form{margin:0;height:34px;padding:0 10px;border-radius:11px;gap:7px;background:color-mix(in srgb,var(--ink) 5%,transparent);border-color:transparent;box-shadow:none}
+.dock-address #address-form{margin:0;height:34px;padding:0 10px 0 7px;border-radius:11px;gap:7px;background:color-mix(in srgb,var(--ink) 5%,transparent);border-color:transparent;box-shadow:none}
 .dock-address #address-form:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .dock-address #address-form:focus-within{background:var(--raised);border-color:color-mix(in srgb,var(--accent) 60%,transparent)}
 .dock-address #address{font-size:12.5px}
@@ -971,7 +972,7 @@ img.glass-fallback{visibility:hidden!important}
 :root[data-address=sidebar] #sidebar-resize{top:0}
 /* 0.32 · Archive (archive-ui.js): a quiet row under the open tabs; rows reuse the tab look. */
 #archive{margin:6px 0 2px}
-.archive-toggle{display:flex;align-items:center;gap:9px;width:100%;min-height:30px;padding:5px 10px;border-radius:8px;color:var(--muted);font-size:calc(11rem / 13);text-align:left;background:transparent}
+.archive-toggle{display:flex;align-items:center;gap:9px;width:100%;min-height:30px;padding:5px 10px 5px 12.5px;border-radius:8px;color:var(--muted);font-size:calc(11rem / 13);text-align:left;background:transparent}
 .archive-toggle:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
 .archive-toggle .icon{width:15px;height:15px;stroke-width:1.6}
 .archive-count{margin-left:auto;font-variant-numeric:tabular-nums;font-size:calc(10rem / 13);opacity:.8}
@@ -1119,7 +1120,6 @@ img.glass-fallback{visibility:hidden!important}
 #favorites.tab-drop-over{outline-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 #tabs.reordering .tab.lifted.to-favorite{opacity:.85}
 #favorites.tab-drop-ready:empty::before{content:'Drop here to add to Favorites';display:grid;place-items:center;height:44px;font-size:11px;color:var(--muted)}
-.section-label #section-new-tab{opacity:.75}.section-label #section-new-tab:hover{opacity:1}
 /* 0.40, native feel: like AppKit chrome, the window's text is not selectable, except in fields and in results meant to be
    copied; tab rows and favorite tiles keep their layout to themselves, so one changing row does not lay out the list. */
 body{-webkit-user-select:none;user-select:none}
@@ -1385,7 +1385,7 @@ header>#fill-password,header>#protect,#address-form>kbd{display:none}
 :is(header,:where(.toolbar-dock)) #workspace-tools>span{display:none}:is(header,:where(.toolbar-dock)) #workspace-tools{padding:0;width:30px;justify-content:center}
 /* An empty Pinned section shows only while a tab is being dragged, so it can still be dropped there. */
 :root[data-pinned-empty]:not(.tab-dragging) #bookmarks,:root[data-pinned-empty]:not(.tab-dragging) .section-label:has(#add-bookmark){display:none}
-.section-label #section-new-tab{opacity:0}.section-label:hover #section-new-tab,.section-label:focus-within #section-new-tab{opacity:1}
+.section-label #section-new-tab{opacity:.75}.section-label #section-new-tab:is(:hover,:focus-visible){opacity:1}
 /* The Extensions popover is short; its empty state used to scroll and cut its second line. */
 #preferences #extension-list.extension-panels .empty-state{padding:6px 8px 4px}#extension-list.extension-panels .empty-state>.icon{margin-bottom:6px}
 /* Start page (0.63): favorites and frequently visited sites as big rounded icons with a name under each, like Safari. */

@@ -13,8 +13,9 @@
 :root[data-contrast=high][data-lens] #sidebar .sidebar-scroll .tab.selected{background:var(--selected)!important}
 
 /* Space header (0.68): the names share one box beside the logo, lit from its left end in the current space's colour. */
-.space-switcher{position:relative;gap:8px;margin-bottom:6px}
-.space-box{position:relative;flex:1;min-width:0}
+/* The lit box is the whole row, logo included, so its edges are the edges of the address field and the tab rows. */
+.space-switcher{position:relative;gap:6px;padding:0 9px;margin-bottom:6px}
+.space-box{flex:1;min-width:0}.space-switcher>*{z-index:1}.space-switcher>.space-box{z-index:auto}
 .space-names{position:relative;height:30px;overflow:hidden;border-radius:10px;-webkit-app-region:no-drag;--l:0px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--l),#000 calc(100% - 40px),transparent calc(100% - 4px));mask-image:linear-gradient(90deg,transparent,#000 var(--l),#000 calc(100% - 40px),transparent calc(100% - 4px))}
 .space-names.sliding{--l:18px}
 .space-names .space-row{position:relative;display:flex;align-items:center;gap:4px;width:max-content;max-width:none}
@@ -27,12 +28,12 @@
 .space-peek:hover{opacity:1;color:var(--ink)}
 .space-before{position:absolute;right:calc(100% + 4px);top:0}
 .space-frame{position:absolute;inset:0;pointer-events:none}
-.space-frame i{position:absolute;inset:0;display:block;border-radius:10px}
+.space-frame i{position:absolute;inset:0;display:block;border-radius:12px}
 .space-frame .frame-base{border:1px solid color-mix(in srgb,var(--ink) 11%,transparent);background:color-mix(in srgb,var(--ink) 4%,transparent)}
 /* The lit edge: a 1.6 px ring cut out of the lamp; nine-slice, so it fits any width. */
-.frame-ring{overflow:hidden;-webkit-mask-box-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Crect x='.8' y='.8' width='28.4' height='28.4' rx='9.2' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 13 / 13px stretch}
+.frame-ring{overflow:hidden;-webkit-mask-box-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Crect x='.8' y='.8' width='28.4' height='28.4' rx='11.2' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 13 / 13px stretch}
 .frame-halo{filter:blur(6px);opacity:.6}:root[data-theme=dark] .frame-halo{opacity:.95}
-.frame-halo .frame-ring{-webkit-mask-box-image-source:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Crect x='2' y='2' width='26' height='26' rx='8' fill='none' stroke='%23000' stroke-width='4'/%3E%3C/svg%3E")}
+.frame-halo .frame-ring{-webkit-mask-box-image-source:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Crect x='2' y='2' width='26' height='26' rx='10' fill='none' stroke='%23000' stroke-width='4'/%3E%3C/svg%3E")}
 .frame-fill{overflow:hidden;opacity:.16}:root[data-theme=dark] .frame-fill{opacity:.2}
 /* A lamp: almost twice as wide as the box and centred on its left end, so its colour runs out just before the right end. */
 .space-frame b{position:absolute;left:-94%;width:188%;top:-60px;bottom:-60px;background:radial-gradient(closest-side,color-mix(in oklab,var(--c) var(--pure),#fff) 0,var(--c) 26%,oklch(from var(--c) l c calc(h + 30)/.75) 56%,oklch(from var(--c) l c calc(h + 42)/0) 100%)}
@@ -49,6 +50,17 @@ img[data-live=moving]{opacity:0!important;transition:opacity 60ms linear 120ms!i
 :root[data-page-light] #sidebar::before{opacity:calc(var(--page-light-level,.6)*.14)}
 :root[data-theme=dark][data-page-light] #sidebar::before{opacity:calc(var(--page-light-level,.6)*.2)}
 :root[data-contrast=high] #sidebar::before,:root[data-material=solid] #sidebar::before{display:none}
+/* The frame round the page (main) starts in exactly the sidebar's colour at their shared edge and lets it run out to the
+   right, so no line shows between the two. Painted in main's own background, no extra layer; --lit fades with the
+   sidebar's light above. The space colour runs top to bottom and simply goes on. */
+@property --lit{syntax:'<number>';inherits:false;initial-value:0}
+:root{--space-wash:linear-gradient(transparent,transparent);--sidebar-now:min(var(--sidebar-width),calc(100vw - 400px))}
+:root[data-space-color]{--space-wash:linear-gradient(180deg,color-mix(in srgb,var(--space-accent) 10%,transparent),color-mix(in srgb,var(--space-accent) 4%,transparent) 55%,transparent)}
+:root:not([data-tool]):not([data-contrast=high]) main{--lit:0;transition:--lit 280ms ease-out;
+ --lit-flat:color-mix(in srgb,var(--page-light,transparent) calc(var(--lit)*100%),transparent);
+ background:linear-gradient(90deg,var(--lit-flat),transparent min(60%,520px)),var(--space-wash),var(--chrome)}
+:root[data-page-light]:not([data-tool]):not([data-contrast=high]):not([data-material=solid]) main{--lit:calc(var(--page-light-level,.6)*.14)}
+:root[data-theme=dark][data-page-light]:not([data-tool]):not([data-contrast=high]):not([data-material=solid]) main{--lit:calc(var(--page-light-level,.6)*.2)}
 
 /* Spectral rim: one sweep of light round the edge, then gone. */
 @property --rim-turn{syntax:'<angle>';inherits:false;initial-value:0deg}
