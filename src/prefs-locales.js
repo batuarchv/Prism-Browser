@@ -22,6 +22,8 @@
 "Address bar & search":["Adres çubuğu ve arama","Barra de direcciones y búsqueda","Barra de endereço e pesquisa","Barre d’adresse et recherche","Адресний рядок і пошук"],
 "Start page & icons":["Başlangıç sayfası ve simgeler","Página de inicio e iconos","Página inicial e ícones","Page de démarrage et icônes","Початкова сторінка й значки"],
 "Gmail in Favorites":["Favorilerde Gmail","Gmail en Favoritos","Gmail nos Favoritos","Gmail dans les favoris","Gmail в улюблених"],
+"Keep previewed messages unread":["Önizlenen iletileri okunmamış tut","Mantener sin leer los mensajes previsualizados","Manter por ler as mensagens pré-visualizadas","Garder non lus les messages prévisualisés","Залишати переглянуті листи непрочитаними"],
+"If Gmail marks a message as read, Prism clicks Gmail’s own “Mark as unread” button for you.":["Gmail bir iletiyi okundu sayarsa Prism, Gmail’in kendi “Okunmadı olarak işaretle” düğmesine senin yerine basar.","Si Gmail marca un mensaje como leído, Prism pulsa por ti el botón «Marcar como no leído» de Gmail.","Se o Gmail marcar uma mensagem como lida, o Prism clica por si no botão “Marcar como não lida” do Gmail.","Si Gmail marque un message comme lu, Prism clique pour vous sur le bouton « Marquer comme non lu » de Gmail.","Якщо Gmail позначить лист прочитаним, Prism натисне за вас кнопку Gmail «Позначити як непрочитане»."],
 "Idle tabs":["Boşta duran sekmeler","Pestañas inactivas","Separadores inativos","Onglets inactifs","Неактивні вкладки"],
 "Links & video":["Bağlantılar ve video","Enlaces y vídeo","Ligações e vídeo","Liens et vidéo","Посилання та відео"],
 "Window":["Pencere","Ventana","Janela","Fenêtre","Вікно"],

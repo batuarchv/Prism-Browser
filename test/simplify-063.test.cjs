@@ -11,8 +11,8 @@ test('a background tab is checked against its own decisions, not refused',()=>{
 });
 test('state() tells a page which permissions are blocked and which are undecided',()=>{
  const p=createPermissions({load:[{origin:site,permission:'geolocation',decision:'block'},{origin:site,permission:'notifications',decision:'allow'}],save(){},tabFor:()=>null,prompt:async()=>'ask'});
- assert.deepEqual(p.state(site),{notifications:'allow',geolocation:'block',clipboard:'ask',midi:'ask'});
- assert.deepEqual(p.state('https://example.com'),{notifications:'ask',geolocation:'ask',clipboard:'ask',midi:'ask'});
+ assert.deepEqual(p.state(site),{notifications:'allow',geolocation:'block',clipboard:'ask',midi:'ask',camera:'ask',microphone:'ask'});
+ assert.deepEqual(p.state('https://example.com'),{notifications:'ask',geolocation:'ask',clipboard:'ask',midi:'ask',camera:'ask',microphone:'ask'});
 });
 test('page preload installs the permission shim and always uses Prism’s share sheet',()=>{
  const src=fs.readFileSync(path.join(__dirname,'../src/page-preload.cjs'),'utf8');

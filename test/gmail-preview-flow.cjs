@@ -26,7 +26,7 @@ exports.run=async({action,makeTab,selectTab,sleepTab,tabs,settings,toolWindows,l
   if(u.searchParams.get('view')==='pt'){printHits++;assert.equal(u.searchParams.get('ik'),'ab12cd34ef');const m=mails.find(m=>m.hex===u.searchParams.get('th'));assert(m,'print view names the thread');assert.equal(u.searchParams.get('permthid'),'thread-f:'+BigInt('0x'+m.hex));m.unread=false;/* like Gmail counting it as opened */res.setHeader('Content-Type','text/html');res.end(print(m));return;}
   res.setHeader('Content-Type','text/html');res.end(page());});
  await new Promise(r=>server.listen(Number(process.env.PRISM_TEST_PORT||8443),'127.0.0.1',r));
- settings.gmailPreview=true;await action('gmail-add');const b=library().bookmarks.find(x=>x.title==='Gmail');assert(b?.favorite,'Gmail favorite added');
+ settings.gmailPreview=true;settings.gmailKeepUnread=true;await action('gmail-add');const b=library().bookmarks.find(x=>x.title==='Gmail');assert(b?.favorite,'Gmail favorite added');
  await action('open-bookmark',b.id);const gmailTab=()=>tabs.find(t=>t.favoriteId===b.id);await eventually(()=>gmailTab()?.view&&!gmailTab().loading,'Gmail loads');
  const other=makeTab('about:blank');selectTab(other.id);await eventually(()=>gmailTab().view.getVisible()===false,'Gmail hidden');
  await wait(2200);// the page reports its list about a second after it settles

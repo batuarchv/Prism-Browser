@@ -61,7 +61,7 @@ Prism is an open-source browser built on Chromium (through Electron) and made to
 
 - **Make it yours**: twelve themes from Glacier to Midnight, any accent colour, and Liquid Glass you can tune from Clear to Tinted, or swap for a frosted or solid sidebar.
 - **Save the biggest version of any image** (⇧⌘N): click a picture and Prism finds its largest copy.
-- **Save a video or its song** (⇧⌘M): keep a video as MP4, or the song as MP3 with its title, artist and cover. Only download what you have the right to.
+- **Save a video** (⇧⌘M) when you have the right to keep it, such as your own upload or a freely licensed clip.
 - **Reader as a book**, with Apple Books' themes and fonts, and an Apple Intelligence tidy-up and summary that never leave your Mac.
 - **Web apps in the Dock**, bookmark icons (including the classic logos of sites you love), trackpad swipes, pinch to zoom and Look Up as in Safari, and ⌥ + right-click for Prism's own menu on sites that replace it.
 - **AI that asks first**: summaries, translation and Beam answers with Apple Intelligence on your Mac, or your own Claude or OpenAI key. Nothing is sent without your key, and never from Private.
@@ -110,17 +110,13 @@ Real screenshots of Prism 0.1 Beta on macOS, with made-up demo sites.
       <br><sub><b>Save the biggest image</b> (⇧⌘N)</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/readme/video-or-mp3.jpg" alt="Download this video sheet offering Video or MP3">
-      <br><sub><b>Video or MP3</b> (⇧⌘M)</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
       <img src="docs/readme/site-popover.jpg" alt="Site popover with camera, microphone, zoom, cookies and cache">
       <br><sub><b>Site settings</b> under the lock</sub>
     </td>
-    <td width="50%" align="center">
-      <img src="docs/readme/downloads.jpg" alt="Downloads popover with files in progress">
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/readme/downloads.jpg" width="50%" alt="Downloads popover with files in progress">
       <br><sub><b>Downloads</b> light up as they go</sub>
     </td>
   </tr>

@@ -3,6 +3,7 @@
 // A command is suspended, handed to JavaScript (src/apple-script.cjs) as JSON through a thread-safe function, and
 // resumed when JavaScript calls reply(id, resultJSON, error). Everything runs on the main thread.
 #import <Cocoa/Cocoa.h>
+#import <LocalAuthentication/LocalAuthentication.h>
 #include <node_api.h>
 #include <string>
 
@@ -83,7 +84,30 @@ static napi_value Reply(napi_env env,napi_callback_info info){
   return nullptr;
 }
 
+// authenticate(reason, callback): macOS asks for Touch ID, Apple Watch or the login password in its own window, then
+// callback gets 'ok', 'denied' (cancelled or failed) or 'unavailable' (this Mac has no login password to ask for).
+static void answerJS(napi_env env,napi_value callback,void*,void* data){
+  auto* answer=static_cast<std::string*>(data);
+  if(env&&callback){napi_value arg,global;napi_create_string_utf8(env,answer->c_str(),answer->size(),&arg);napi_get_global(env,&global);napi_call_function(env,global,callback,1,&arg,nullptr);}
+  delete answer;
+}
+static napi_value Authenticate(napi_env env,napi_callback_info info){
+  size_t argc=2;napi_value argv[2];napi_get_cb_info(env,info,&argc,argv,nullptr,nullptr);
+  napi_valuetype type=napi_undefined;if(argc>1)napi_typeof(env,argv[1],&type);
+  if(type!=napi_function){napi_throw_type_error(env,nullptr,"authenticate needs a reason and a callback");return nullptr;}
+  NSString* reason=[NSString stringWithUTF8String:stringArg(env,argv[0]).c_str()];if(!reason.length)reason=@"continue";
+  napi_threadsafe_function done;napi_value name;napi_create_string_utf8(env,"prism-authenticate",NAPI_AUTO_LENGTH,&name);
+  if(napi_create_threadsafe_function(env,argv[1],nullptr,name,0,1,nullptr,nullptr,nullptr,answerJS,&done)!=napi_ok){napi_throw_error(env,nullptr,"Could not start the check");return nullptr;}
+  auto finish=^(const char* text){napi_call_threadsafe_function(done,new std::string(text),napi_tsfn_nonblocking);napi_release_threadsafe_function(done,napi_tsfn_release);};
+  LAContext* context=[[LAContext alloc] init];
+  if(![context canEvaluatePolicy:LAPolicyDeviceOwnerAuthentication error:nil]){finish("unavailable");return nullptr;}
+  // The reply comes on a private queue; the block keeps the context alive until then.
+  [context evaluatePolicy:LAPolicyDeviceOwnerAuthentication localizedReason:reason reply:^(BOOL success,NSError*){(void)context;finish(success?"ok":"denied");}];
+  return nullptr;
+}
+
 static napi_value Init(napi_env env,napi_value exports){
+  napi_value authenticate;napi_create_function(env,"authenticate",NAPI_AUTO_LENGTH,Authenticate,nullptr,&authenticate);napi_set_named_property(env,exports,"authenticate",authenticate);
   napi_value start,reply;napi_create_function(env,"start",NAPI_AUTO_LENGTH,Start,nullptr,&start);napi_create_function(env,"reply",NAPI_AUTO_LENGTH,Reply,nullptr,&reply);
   napi_set_named_property(env,exports,"start",start);napi_set_named_property(env,exports,"reply",reply);return exports;
 }

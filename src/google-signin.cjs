@@ -1,6 +1,7 @@
 // Google sign-in (0.47.3). Google turns away sign-in from browsers built on Electron ("Couldn't sign you in. This
-// browser or app may not be secure"), whatever the user agent says, and asks such apps not to work around it. Prism
-// doesn't disguise itself. Instead the person can bring the Google sign-in they already have in Chrome, Arc or another
+// browser or app may not be secure") when they look like Chrome. Prism does look like Chrome to most sites: its default
+// user agent leaves Electron out. On Google's sign-in hosts it names Electron again (google-identity.cjs), which Google
+// has accepted so far. This file is the other way in: the person can bring the Google sign-in they already have in Chrome, Arc or another
 // Chromium browser on this Mac: after a confirmation and macOS's own Keychain prompt, only Google's cookies are copied
 // into Prism. Nothing in the other browser changes, and no cookie value is logged or kept anywhere else.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
