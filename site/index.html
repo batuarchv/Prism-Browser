@@ -32,12 +32,7 @@
   <!-- Liquid glass lens filters, filled in by app.js for Chromium (other browsers keep a plain frosted glass). -->
   <svg class="defs" aria-hidden="true" width="0" height="0"><defs id="lens-defs"></defs></svg>
 
-  <div class="sky" aria-hidden="true">
-    <video class="sky-video" id="sky-video" muted loop playsinline preload="auto" poster="assets/video/prism-bg-poster.jpg" disablepictureinpicture disableremoteplayback tabindex="-1">
-      <source src="assets/video/prism-bg.webm" type="video/webm">
-      <source src="assets/video/prism-bg.mp4" type="video/mp4">
-    </video>
-  </div>
+  <div class="sky" aria-hidden="true"></div>
 
   <header class="nav" id="nav">
     <a class="brand" href="#top" aria-label="Prism home"><b>Prism</b><span>Browser</span></a>
@@ -49,20 +44,20 @@
 
   <ol class="dots" id="dots" aria-label="Sections">
     <li><a href="#top" aria-label="Prism">01</a></li>
-    <li><a href="#window" aria-label="The window">02</a></li>
-    <li><a href="#features" aria-label="Features">03</a></li>
-    <li><a href="#everyone" aria-label="Every day, every idea">04</a></li>
-    <li><a href="#browser" aria-label="Just a browser">05</a></li>
-    <li><a href="#together" aria-label="Build it with us">06</a></li>
-    <li><a href="#download" aria-label="Download">07</a></li>
+    <li><a href="#film-slide" aria-label="The film">02</a></li>
+    <li><a href="#window" aria-label="The window">03</a></li>
+    <li><a href="#features" aria-label="Features">04</a></li>
+    <li><a href="#everyone" aria-label="Every day, every idea">05</a></li>
+    <li><a href="#browser" aria-label="Just a browser">06</a></li>
+    <li><a href="#together" aria-label="Build it with us">07</a></li>
+    <li><a href="#download" aria-label="Download">08</a></li>
   </ol>
 
   <main>
     <!-- 01 · The lander: darkness, the word "light", a beam, the prism, then the page fills with light -->
     <section class="slide hero" id="top">
       <div class="slide-object logo-stage" id="logo-stage">
-        <span class="intro-beam" aria-hidden="true"></span>
-        <img class="logo-still" id="logo-still" src="assets/prism-glass-dark.png" alt="The Prism logo, a glass pyramid" width="220" height="220">
+        <img class="logo-still" id="logo-still" src="assets/prism-glass-light.png" alt="The Prism logo: a glass pyramid splitting a beam of light into colours" width="1024" height="1024">
         <p class="logo-hint tiny" aria-hidden="true">Drag to turn · Click to switch the light</p>
       </div>
       <div class="slide-title">
@@ -72,23 +67,36 @@
       <div class="slide-side intro-later">
         <p class="tags tiny"><mark data-version="Prism {v}">Prism</mark><br><mark>Mac · Open source</mark></p>
         <a class="btn btn-solid" data-link="download" href="https://github.com/batuarchv/Prism-Browser/releases/latest">Download for Mac<span class="btn-sub" data-version="v{v} · Apple Silicon · free">Apple Silicon · free</span></a>
+        <p class="fine soon" data-prebeta>Some of what you see here arrives with Prism 0.1 Beta, coming soon. Today's download is the current version<span data-version=", {v}"></span>.</p>
         <button class="film-btn glass tiny" data-lens type="button" data-film hidden><span class="film-play" aria-hidden="true"></span>Watch the film</button>
       </div>
     </section>
 
-    <!-- 02 · The window -->
+    <!-- 02 · The film, edge to edge: it plays silently here; the button opens it full size. -->
+    <section class="slide film-slide" id="film-slide" aria-label="The film">
+      <video class="film-loop" id="film-loop" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+      <div class="slide-title reveal">
+        <p class="slide-no tiny">02</p>
+        <h2 class="title">Every pixel<br>is a prism<i class="spec-dot"></i></h2>
+      </div>
+      <div class="slide-side reveal">
+        <button class="film-btn glass tiny" data-lens type="button" data-film hidden><span class="film-play" aria-hidden="true"></span>Watch the film</button>
+      </div>
+    </section>
+
+    <!-- 03 · The window -->
     <section class="slide" id="window" aria-label="The window">
       <div class="slide-object device-wrap">
         <div class="device glass" data-lens id="device">
           <div class="device-screen">
-            <img class="shot is-on" data-look="light" src="assets/shots/sidebar-light.jpg" alt="Prism with the address bar in the sidebar, light appearance" width="2880" height="1800">
-            <img class="shot" data-look="dark" src="assets/shots/sidebar-dark.jpg" alt="Prism with the address bar in the sidebar, dark appearance" width="2880" height="1800" loading="lazy">
-            <img class="shot" data-look="top" src="assets/shots/topbar.jpg" alt="Prism with the address bar above the page" width="2880" height="1800" loading="lazy">
+            <img class="shot is-on" data-look="light" src="assets/shots/w-light.jpg" alt="Prism in light, with apple.com open and the address bar in the sidebar" width="1760" height="1100">
+            <img class="shot" data-look="dark" src="assets/shots/w-dark.jpg" alt="Prism in dark, with teenage.engineering open in the Studio space" width="1760" height="1100" loading="lazy">
+            <img class="shot" data-look="top" src="assets/shots/w-top.jpg" alt="Prism with the address bar above the page, on cosmos.so" width="1760" height="1100" loading="lazy">
           </div>
         </div>
       </div>
       <div class="slide-title reveal">
-        <p class="slide-no tiny">02</p>
+        <p class="slide-no tiny">03</p>
         <h2 class="title">Nothing<br>in the way<i class="spec-dot"></i></h2>
       </div>
       <div class="slide-side reveal">
@@ -101,7 +109,7 @@
       </div>
     </section>
 
-    <!-- 03 · The features: seven, one colour each from red to violet. The stage stays put while the page scrolls
+    <!-- 04 · The features: seven, one colour each from red to violet. The stage stays put while the page scrolls
          through them, one screen of scroll per feature. Screenshots are taken in Prism itself on a Mac, light and dark. -->
     <section class="features" id="features" aria-label="Features" style="--n:7">
       <i class="feature-step" data-step="0"></i>
@@ -115,60 +123,57 @@
         <div class="slide-object feature-view">
           <div class="feature-frame glass" data-lens id="feature-frame">
           <figure class="fshot is-on" data-shot="beam">
-            <img class="for-light" src="assets/shots/f-beam-light.jpg" alt="Beam over the page, answering a question from open tabs and history, with the pages it used as small chips" width="1760" height="1100">
+            <img class="for-light" src="assets/shots/f-beam-light.jpg" alt="Beam over leica-camera.com, turning 549 USD into euros as it is typed" width="1760" height="1100">
             <img class="for-dark" src="assets/shots/f-beam-dark.jpg" alt="" width="1760" height="1100" loading="lazy">
           </figure>
-          <figure class="fshot" data-shot="reader">
-            <img class="for-light" src="assets/shots/f-reader-light.jpg" alt="Reader opening an article in Lens as a two-page book, with a short summary on top" width="1760" height="1100" loading="lazy">
-            <img class="for-dark" src="assets/shots/f-reader-dark.jpg" alt="" width="1760" height="1100" loading="lazy">
+          <figure class="fshot" data-shot="spaces">
+            <img class="for-light" src="assets/shots/f-spaces-light.jpg" alt="The spaces menu: an Everyday space and a Studio space, each with its own tabs" width="1760" height="1100" loading="lazy">
+            <img class="for-dark" src="assets/shots/f-spaces-dark.jpg" alt="" width="1760" height="1100" loading="lazy">
           </figure>
-          <figure class="fshot" data-shot="privacy">
-            <img class="for-light" src="assets/shots/f-privacy-light.jpg" alt="Prism Shield Privacy Report: trackers blocked this week and the companies behind them" width="1760" height="1100" loading="lazy">
-            <img class="for-dark" src="assets/shots/f-privacy-dark.jpg" alt="" width="1760" height="1100" loading="lazy">
-          </figure>
-          <figure class="fshot" data-shot="passkeys">
-            <img class="for-light" src="assets/shots/f-passkeys-light.jpg" alt="A passkey sign-in with a QR code to scan with an iPhone, next to the Touch ID option" width="1760" height="1100" loading="lazy">
-            <img class="for-dark" src="assets/shots/f-passkeys-dark.jpg" alt="" width="1760" height="1100" loading="lazy">
-          </figure>
-          <figure class="fshot" data-shot="autofill">
-            <img class="for-light" src="assets/shots/f-autofill-light.jpg" alt="AutoFill offering a saved account and a card on a checkout page" width="1760" height="1100" loading="lazy">
-            <img class="for-dark" src="assets/shots/f-autofill-dark.jpg" alt="" width="1760" height="1100" loading="lazy">
+          <figure class="fshot" data-shot="shield">
+            <img class="for-light" src="assets/shots/f-shield-light.jpg" alt="The site popover on YouTube: the connection, camera and microphone, and Erase elements" width="1760" height="1100" loading="lazy">
+            <img class="for-dark" src="assets/shots/f-shield-dark.jpg" alt="" width="1760" height="1100" loading="lazy">
           </figure>
           <figure class="fshot" data-shot="spectrum">
-            <img class="for-light" src="assets/shots/f-spectrum-light.jpg" alt="Spectrum: today at a glance, hours spent, the busiest hour and the last seven days" width="1760" height="1100" loading="lazy">
+            <img class="for-light" src="assets/shots/f-spectrum-light.jpg" alt="Spectrum: today in one band of colour, hours spent and the sites behind them" width="1760" height="1100" loading="lazy">
             <img class="for-dark" src="assets/shots/f-spectrum-dark.jpg" alt="" width="1760" height="1100" loading="lazy">
           </figure>
-          <figure class="fshot" data-shot="arc">
-            <img class="for-light" src="assets/shots/f-arc-light.jpg" alt="The first run of Prism bringing spaces, pinned tabs, bookmarks and passwords over from Arc" width="1760" height="1100" loading="lazy">
-            <img class="for-dark" src="assets/shots/f-arc-dark.jpg" alt="" width="1760" height="1100" loading="lazy">
+          <figure class="fshot" data-shot="color">
+            <img src="assets/shots/f-color-dark.jpg" alt="Pick Color over apple.com: a loupe with the colour under it, copied as HEX" width="1760" height="1100" loading="lazy">
+          </figure>
+          <figure class="fshot" data-shot="fonts">
+            <img src="assets/shots/f-fonts-light.jpg" alt="Inspect Fonts on teenage.engineering: the font, size and line height of the title" width="1760" height="1100" loading="lazy">
+          </figure>
+          <figure class="fshot" data-shot="images">
+            <img src="assets/shots/f-images-dark.jpg" alt="Save Image on cosmos.so: a frame follows the pictures, a click saves the largest one" width="1760" height="1100" loading="lazy">
           </figure>
           </div>
         </div>
         <div class="slide-title reveal">
-          <p class="slide-no tiny">03 <span class="feature-count" id="feature-count">1 / 7</span></p>
+          <p class="slide-no tiny">04 <span class="feature-count" id="feature-count">1 / 7</span></p>
           <h2 class="title" id="feature-title">Beam<i class="spec-dot"></i></h2>
-          <p class="feature-tag" id="feature-tag">Answers from your own tabs</p>
+          <p class="feature-tag" id="feature-tag">Answers as you type</p>
         </div>
         <ol class="slide-side feature-list tiny reveal" id="feature-list" aria-label="Features">
-        <li class="feature is-on" data-shot="beam" data-tag="Answers from your own tabs" style="--c:var(--red)"><button aria-pressed="true">Beam</button></li>
-        <li class="feature" data-shot="reader" data-tag="Any article, as a book" style="--c:var(--orange)"><button aria-pressed="false">Reader</button></li>
-        <li class="feature" data-shot="privacy" data-tag="Who Shield stopped this week" style="--c:var(--yellow)"><button aria-pressed="false">Privacy Report</button></li>
-        <li class="feature" data-shot="passkeys" data-tag="Sign in with your iPhone" style="--c:var(--green)"><button aria-pressed="false">Passkeys</button></li>
-        <li class="feature" data-shot="autofill" data-tag="Passwords and cards, one click" style="--c:var(--blue)"><button aria-pressed="false">AutoFill</button></li>
-        <li class="feature" data-shot="spectrum" data-tag="Your day at a glance" style="--c:var(--indigo)"><button aria-pressed="false">Spectrum</button></li>
-        <li class="feature" data-shot="arc" data-tag="Bookmarks, passwords and history, one click" style="--c:var(--violet)"><button aria-pressed="false">Move from Arc</button></li>
+        <li class="feature is-on" data-shot="beam" data-tag="Answers as you type" style="--c:var(--red)"><button aria-pressed="true">Beam</button></li>
+        <li class="feature" data-shot="spaces" data-tag="Everyday and Studio, apart" style="--c:var(--orange)"><button aria-pressed="false">Spaces</button></li>
+        <li class="feature" data-shot="shield" data-tag="Trackers stopped, site by site" style="--c:var(--yellow)"><button aria-pressed="false">Shield</button></li>
+        <li class="feature" data-shot="spectrum" data-tag="Your day at a glance" style="--c:var(--green)"><button aria-pressed="false">Spectrum</button></li>
+        <li class="feature" data-shot="color" data-tag="Any colour on any page" style="--c:var(--blue)"><button aria-pressed="false">Pick Color</button></li>
+        <li class="feature" data-shot="fonts" data-tag="The real font, one hover" style="--c:var(--indigo)"><button aria-pressed="false">Inspect Fonts</button></li>
+        <li class="feature" data-shot="images" data-tag="The biggest version, one click" style="--c:var(--violet)"><button aria-pressed="false">Save Image</button></li>
         </ol>
         <span class="feature-meter" aria-hidden="true"><i id="feature-meter"></i></span>
       </div>
     </section>
 
-    <!-- 04 · Every day, every idea: the same browser seen two ways. The switch swaps the words floating in the room. -->
+    <!-- 05 · Every day, every idea: the same browser seen two ways. The switch swaps the words floating in the room. -->
     <section class="slide" id="everyone" aria-label="Every day, every idea">
       <div class="slide-object chips-room" id="chips-room" data-mode="everyday">
         <ul class="chips" data-set="everyday" aria-label="For every day">
           <li class="chip glass" style="--x:6%;--y:14%;--c:var(--red);--d:0">Passwords fill themselves</li>
           <li class="chip glass" style="--x:58%;--y:6%;--c:var(--orange);--d:1">Passkeys from your iPhone</li>
-          <li class="chip glass" style="--x:30%;--y:34%;--c:var(--yellow);--d:2">Move from Arc in one click</li>
+          <li class="chip glass" style="--x:30%;--y:34%;--c:var(--yellow);--d:2">Swipe between spaces</li>
           <li class="chip glass" style="--x:66%;--y:46%;--c:var(--green);--d:3">Shield stops trackers</li>
           <li class="chip glass" style="--x:2%;--y:60%;--c:var(--blue);--d:4">Netflix, Spotify, Meet</li>
           <li class="chip glass" style="--x:38%;--y:78%;--c:var(--indigo);--d:5">Tabs that sleep</li>
@@ -185,7 +190,7 @@
         </ul>
       </div>
       <div class="slide-title reveal">
-        <p class="slide-no tiny">04</p>
+        <p class="slide-no tiny">05</p>
         <h2 class="title">For every day.<br>And every idea<i class="spec-dot"></i></h2>
       </div>
       <div class="slide-side reveal">
@@ -197,13 +202,13 @@
       </div>
     </section>
 
-    <!-- 05 · Just a browser -->
+    <!-- 06 · Just a browser -->
     <section class="slide" id="browser" aria-label="Just a browser">
       <div class="slide-object newtab-wrap">
-        <div class="newtab glass" data-lens><img src="assets/shots/newtab-close.jpg" alt="Prism's new tab: only the logo and the search field" loading="lazy" width="1280" height="800"></div>
+        <div class="newtab glass" data-lens><img class="for-light" src="assets/shots/start-light.jpg" alt="Prism's start page: the glass logo, the search field and three sites" loading="lazy" width="1760" height="1100"><img class="for-dark" src="assets/shots/start-dark.jpg" alt="" loading="lazy" width="1760" height="1100"></div>
       </div>
       <div class="slide-title reveal">
-        <p class="slide-no tiny">05</p>
+        <p class="slide-no tiny">06</p>
         <h2 class="title">No agents. No chatbots.<br>Just a browser<i class="spec-dot"></i></h2>
       </div>
       <ul class="slide-side facts tiny reveal" aria-label="At a glance">
@@ -216,15 +221,15 @@
       </ul>
     </section>
 
-    <!-- 06 · Build it with us: Prism is a demo made in the open. The word in the middle cycles through the people it could be for. -->
+    <!-- 07 · Build it with us: Prism is a demo made in the open. The word in the middle cycles through the people it could be for. -->
     <section class="slide" id="together" aria-label="Build it with us">
-      <div class="slide-object who" aria-hidden="true">
-        <p class="who-line"><span class="who-for">Prism for</span> <span class="who-word" id="who-word">designers</span></p>
+      <div class="slide-object newtab-wrap">
+        <div class="newtab glass" data-lens><img class="for-light" src="assets/shots/site-light.jpg" alt="This website, open in Prism's Studio space" loading="lazy" width="1760" height="1100"><img class="for-dark" src="assets/shots/site-dark.jpg" alt="" loading="lazy" width="1760" height="1100"></div>
       </div>
       <div class="slide-title reveal">
-        <p class="slide-no tiny">06</p>
+        <p class="slide-no tiny">07</p>
         <h2 class="title">A demo,<br>built in the open<i class="spec-dot"></i></h2>
-        <p class="feature-tag">Want to shape it for your work? Prism is open source on GitHub.</p>
+        <p class="feature-tag who-line"><span class="who-for">Prism for</span> <span class="who-word" id="who-word">designers</span>. Shape it for your work.</p>
       </div>
       <div class="slide-side reveal">
         <a class="btn btn-solid" data-link="repo" href="https://github.com/batuarchv/Prism-Browser">Open on GitHub<span class="btn-sub">GPL-3.0 · open source</span></a>
@@ -235,17 +240,17 @@
       </div>
     </section>
 
-    <!-- 07 · Download -->
+    <!-- 08 · Download -->
     <section class="slide closing" id="download" aria-label="Download">
       <div class="slide-object">
         <a class="orb glass" data-lens data-link="download" href="https://github.com/batuarchv/Prism-Browser/releases/latest">
-          <img src="assets/prism-mark.png" alt="" width="64" height="64">
+          <img class="orb-mark" src="assets/prism-glass-light.png" alt="" width="1024" height="1024" loading="lazy">
           <b>Download</b>
           <span class="tiny" data-version="v{v} · for Mac">for Mac</span>
         </a>
       </div>
       <div class="slide-title reveal">
-        <p class="slide-no tiny">07</p>
+        <p class="slide-no tiny">08</p>
         <h2 class="title">Follow<br>the light<i class="spec-dot"></i></h2>
       </div>
       <div class="slide-side reveal">
@@ -255,7 +260,8 @@
           <li><a data-link="repo" href="https://github.com/batuarchv/Prism-Browser">GitHub ↗</a></li>
           <li><a data-link="install" href="https://github.com/batuarchv/Prism-Browser#install">How to install</a></li>
         </ul>
-        <p class="fine">Beta, not notarized yet: Control-click Prism and choose Open. GPL-3.0.</p>
+        <p class="fine" data-prebeta>0.1 Beta is coming soon; until then Download gives you the current version.</p>
+        <p class="fine">Not notarized yet: Control-click Prism and choose Open. GPL-3.0.</p>
       </div>
     </section>
   </main>
@@ -268,8 +274,7 @@
 
   <script src="config.js"></script>
   <script src="js/links.js"></script>
-  <script src="js/glass-model.js"></script>
-  <script src="js/glass-logo.js"></script>
+  <script src="js/prism-live.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

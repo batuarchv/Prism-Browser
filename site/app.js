@@ -11,41 +11,24 @@
   }, { threshold: .18 });
   $$('.reveal').forEach(el => io.observe(el));
   
-  // Background loop: plays unless the visitor asked for less motion or less data; the poster frame stands in otherwise.
-  const sky = $('#sky-video');
-  if (sky && !reduced && !navigator.connection?.saveData) sky.play().catch(() => {});
-
-  // The logo: the same live WebGL glass prism that Prism draws on its new tab. Drag to turn it, click to switch the light.
-  const still = $('#logo-still');
-  let logoStarted = false, logo = null;
+  // The logo: Prism's own live glass pyramid (js/prism-live.js, the same file the app draws its logos with). At rest it
+  // is the still render for the page's theme; it turns when dragged, a click switches the light, it leans to the pointer.
+  const root = document.documentElement, still = $('#logo-still');
+  const paintStill = () => { const src = `assets/prism-glass-${root.dataset.theme === 'dark' ? 'dark' : 'light'}.png`; if (!still.src.endsWith(src)) still.src = src; };
+  paintStill();
+  new MutationObserver(paintStill).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  let logo = null;
   const startLogo = () => {
-    if (logoStarted || !window.PrismGlass?.supported?.()) return;
-    logoStarted = true;
-    const ctl = logo = window.PrismGlass.upgrade(still, { intro: false, beam: true, place: 'site' });
-    if (ctl) { const stage = $('#logo-stage'); stage.classList.add('hinting'); setTimeout(() => stage.classList.remove('hinting'), 4200); }
+    if (logo || !window.PrismLive) return;
+    logo = window.PrismLive.attach(still, { frame: 'large', light: true, drag: true, hover: $('#top'), intro: !reduced });
+    if (logo) { const stage = $('#logo-stage'); stage.classList.add('hinting'); setTimeout(() => stage.classList.remove('hinting'), 4200); }
   };
 
-  // Intro: the dark page shows only "light."; at 0.5 s a beam of light crosses to the prism, which wakes as it is hit;
-  // half a second later the page fills with light and the rest of it arrives.
-  const root = document.documentElement;
-  // The intro's beam is laid exactly over the beam the logo draws, so the light that arrives first is the light the prism
-  // catches. The logo is mounted (still hidden) straight away so its beam can be measured.
-  const aimBeam = () => {
-    const b = logo?.beam?.(), canvas = $('#logo-stage canvas.glass-logo'), line = $('.intro-beam');
-    if (!b || !canvas) return;
-    const kx = canvas.offsetWidth / b.W, ky = canvas.offsetHeight / b.H;
-    const sx = canvas.offsetLeft + b.from[0] * kx, sy = canvas.offsetTop + b.from[1] * ky;
-    const ex = canvas.offsetLeft + b.to[0] * kx, ey = canvas.offsetTop + b.to[1] * ky;
-    const angle = Math.atan2(ey - sy, ex - sx);
-    // From the point where the beam meets the glass, back past the left edge of the window.
-    const len = (ex + $('#logo-stage').getBoundingClientRect().left + 40) / Math.max(.2, Math.cos(angle));
-    Object.assign(line.style, { left: `${ex - len}px`, top: `${ey - 1}px`, right: 'auto', width: `${len}px`, transform: `rotate(${angle}rad)` });
-  };
+  // Intro: the dark page shows only "light."; at 0.5 s the prism wakes in the dark, half a second later the page
+  // fills with light and the rest of it arrives.
   if (root.classList.contains('intro')) {
-    startLogo();
-    setTimeout(() => { aimBeam(); root.classList.add('beam'); }, 500);
-    setTimeout(() => root.classList.add('prism'), 760);
-    setTimeout(() => { root.classList.remove('intro', 'beam'); root.dataset.theme = window.prismTheme?.() || 'light'; }, 1260);
+    setTimeout(() => { root.classList.add('prism'); startLogo(); }, 500);
+    setTimeout(() => { root.classList.remove('intro'); root.dataset.theme = window.prismTheme?.() || 'light'; }, 1260);
   } else {
     root.classList.add('prism');
     if (still.complete) startLogo(); else still.addEventListener('load', startLogo, { once: true });
@@ -61,7 +44,12 @@
 
   // Slide dots: a rail on the right. The bead rests on the dot of the slide in view and slides down to the next one
   // as that slide scrolls in, so it follows the scroll the whole way down.
-  const dots = $$('#dots a'), rail = $('#dots'), slides = dots.map(d => $(d.hash));
+  // Without a film in config.js its slide stays out, and the slides after it count from 02.
+  if (!window.PrismSite?.film) {
+    root.classList.add('no-film');
+    $$('.slide-no').slice(2).forEach((el, i) => { el.firstChild.textContent = '0' + (i + 2) + ' '; });
+  }
+  const dots = $$('#dots a').filter(d => d.hash !== '#film-slide' || !root.classList.contains('no-film')), rail = $('#dots'), slides = dots.map(d => $(d.hash));
   const bead = document.createElement('span'); bead.className = 'dots-bead'; bead.setAttribute('aria-hidden', 'true'); rail.append(bead);
   let lastY = 0, beadFrame = 0, settle = 0;
   const placeBead = () => {
@@ -139,6 +127,24 @@
     $('.film-close', film).addEventListener('click', close);
     film.addEventListener('click', e => { if (e.target === film) close(); });
     film.addEventListener('close', () => filmVideo.pause());
+  }
+
+  // The film slide: the silent copy plays only while the slide is on screen, and the header and dots turn white over it.
+  // With reduced motion or Save-Data the poster stays.
+  const filmSlide = $('#film-slide'), loop = $('#film-loop');
+  if (filmSrc) {
+    const calm = reduced || navigator.connection?.saveData;
+    let onScreen = false;
+    if (window.PrismSite.filmPoster) loop.poster = window.PrismSite.filmPoster;
+    const play = () => {
+      if (calm || !onScreen || film?.open) { loop.pause(); return; }
+      if (!loop.src) loop.src = window.PrismSite.filmLoop || filmSrc;
+      loop.play().catch(() => {});
+    };
+    new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; play(); }, { threshold: .15 }).observe(filmSlide);
+    new IntersectionObserver(([e]) => root.classList.toggle('over-film', e.isIntersecting), { rootMargin: '-50% 0px -50% 0px' }).observe(filmSlide);
+    film?.addEventListener('close', play);
+    $$('[data-film]').forEach(b => b.addEventListener('click', play));
   }
 
   // Features: the stage stays put and the scroll picks the feature, one screen each. A click scrolls to that feature.

@@ -53,7 +53,6 @@ h1, h2, h3 { margin: 0; }
 
 /* ---------- Atmosphere: the underwater logo loop, turned to a pale ghost behind the slides ---------- */
 .sky { position: fixed; inset: 0; z-index: -3; overflow: hidden; pointer-events: none; transition: opacity 1.6s var(--ease); }
-.sky-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .5; mix-blend-mode: multiply; filter: invert(1) grayscale(.7) contrast(.85) brightness(1.04); }
 /* The first slide keeps its single object clean: a pale fade over the top of the page scrolls away, the loop stays put. */
 body::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 120svh; z-index: -2; pointer-events: none; background: linear-gradient(180deg, var(--bg-hi) 0%, color-mix(in srgb, var(--bg-hi) 96%, transparent) 45%, color-mix(in srgb, var(--bg) 60%, transparent) 75%, transparent 100%); transition: opacity 1.2s var(--ease); }
 
@@ -149,18 +148,29 @@ body::before { content: ""; position: absolute; top: 0; left: 0; right: 0; heigh
 .facts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .facts a { text-decoration: none; }
 .facts a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.fine[hidden] { display: none; }
+.slide-side .soon { margin-top: -6px; }
 .fine { margin: 0; max-width: 250px; color: var(--ink-3); font-size: 12px; line-height: 1.45; }
 
 /* ---------- 01 · Lander ---------- */
 .hero .title { font-size: clamp(38px, 5.4vw, 84px); }
 .hero .title > span { display: block; font-size: .5em; letter-spacing: .02em; margin-bottom: .14em; }
-.logo-stage { width: clamp(180px, 24vw, 330px); aspect-ratio: 1; margin-top: -4vh; touch-action: pan-y; }
-.logo-still { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 30px 50px rgba(20, 24, 28, .22)); }
+.logo-stage { width: clamp(300px, 46vw, 720px); aspect-ratio: 1; margin-top: -8vh; touch-action: pan-y; }
+.logo-still { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 40px 60px rgba(20, 24, 28, .12)); }
+[data-theme="dark"] .logo-still { filter: none; }
 .logo-stage canvas { z-index: 2; }
-.logo-hint { position: absolute; left: 50%; bottom: -26px; transform: translateX(-50%); white-space: nowrap; color: var(--ink-3); margin: 0; opacity: 0; transition: opacity .6s; }
+.logo-hint { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); white-space: nowrap; color: var(--ink-3); margin: 0; opacity: 0; transition: opacity .6s; }
 .logo-stage:hover .logo-hint, .logo-stage.hinting .logo-hint { opacity: 1; }
 
-/* ---------- 02 · Window ---------- */
+/* ---------- 02 · The film ---------- */
+.film-slide { overflow: hidden; background: #0b0a12; color: #fff; --ink: #fff; --ink-2: rgba(255, 255, 255, .78); --ink-3: rgba(255, 255, 255, .6); --bg-hi: #111; }
+.film-loop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.film-slide::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(6, 5, 12, .62), transparent 38%), linear-gradient(to bottom, rgba(6, 5, 12, .4), transparent 16%); }
+.film-slide .slide-title, .film-slide .slide-side { position: relative; z-index: 1; grid-row: 2; }
+.no-film .film-slide, .no-film .dots li:has([href="#film-slide"]) { display: none; }
+html.over-film .nav, html.over-film .dots { --ink: #fff; --ink-2: rgba(255, 255, 255, .8); --ink-3: rgba(255, 255, 255, .6); color: #fff; }
+
+/* ---------- 03 · Window ---------- */
 .device-wrap { width: min(100%, 980px, (100svh - 300px) * 1.6); perspective: 1600px; }
 .device { padding: 7px; border-radius: 20px; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .8s var(--ease); }
 .device-screen { position: relative; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; background: #ddd; }
@@ -182,8 +192,8 @@ body::before { content: ""; position: absolute; top: 0; left: 0; right: 0; heigh
 .fshot.is-on { opacity: 1; transform: none; }
 .fshot.is-past { transform: translateY(-18px) scale(.985); }
 .fshot img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
-.fshot .for-dark, :root[data-theme="dark"] .fshot .for-light { display: none; }
-:root[data-theme="dark"] .fshot .for-dark { display: block; }
+.fshot .for-dark, :root[data-theme="dark"] .fshot .for-light, .newtab .for-dark, :root[data-theme="dark"] .newtab .for-light { display: none; }
+:root[data-theme="dark"] .fshot .for-dark, :root[data-theme="dark"] .newtab .for-dark { display: block; }
 .feature-tag { margin: 14px 0 0; max-width: 34ch; color: var(--ink-2); font: 500 clamp(15px, 1.3vw, 18px)/1.35 var(--sans); letter-spacing: -.01em; }
 .feature-count { font-variant-numeric: tabular-nums; }
 .feature-list { list-style: none; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
@@ -223,9 +233,8 @@ body::before { content: ""; position: absolute; top: 0; left: 0; right: 0; heigh
 .mode-switch { align-self: flex-end; }
 
 /* ---------- 06 · Build it with us: one line, the last word cycling through the people Prism could be for ---------- */
-.who { width: 100%; text-align: center; }
-.who-line { margin: 0; font: 800 clamp(40px, 7.6vw, 128px)/.95 var(--display); font-stretch: 72%; text-transform: uppercase; letter-spacing: .005em; }
-.who-for { color: var(--ink-3); }
+.feature-tag.who-line .who-for { color: inherit; }
+.feature-tag.who-line .who-word { font-weight: 700; }
 .who-word { display: inline-block; background: var(--spectrum); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: hue 12s linear infinite; transition: opacity .35s var(--ease), transform .5s var(--spring), filter .35s var(--ease); }
 .who-word.out { opacity: 0; transform: translateY(.18em); filter: blur(8px); }
 @keyframes hue { to { background-position: 300% 0; } }
@@ -247,7 +256,7 @@ body::before { content: ""; position: absolute; top: 0; left: 0; right: 0; heigh
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
   text-decoration: none; transition: transform .6s var(--spring);
 }
-.orb img { width: 30%; margin-bottom: 6px; filter: drop-shadow(0 10px 18px rgba(20, 24, 28, .25)); position: relative; z-index: 3; }
+.orb img { width: 46%; height: auto; margin-bottom: 6px; filter: drop-shadow(0 10px 18px rgba(20, 24, 28, .25)); position: relative; z-index: 3; }
 .orb b { font: 800 clamp(22px, 2.4vw, 30px)/1 var(--display); font-stretch: 72%; text-transform: uppercase; letter-spacing: .02em; position: relative; z-index: 3; }
 .orb span { color: var(--ink-2); position: relative; z-index: 3; }
 .orb:hover { transform: scale(1.04); }
@@ -268,7 +277,6 @@ body::before { content: ""; position: absolute; top: 0; left: 0; right: 0; heigh
 }
 :root[data-theme="dark"] body { background: radial-gradient(120% 90% at 50% 38%, var(--bg-hi), var(--bg) 60%, #0c0c0e); background-attachment: fixed; }
 /* In the dark the underwater loop plays as it was shot. */
-:root[data-theme="dark"] .sky-video { mix-blend-mode: screen; filter: none; opacity: .75; }
 :root[data-theme="dark"] .glass {
   background: linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .035) 42%, rgba(255, 255, 255, .06));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38), inset 0 -1px 0 rgba(255, 255, 255, .08), inset 1px 0 0 rgba(255, 255, 255, .1), inset -1px 0 0 rgba(255, 255, 255, .06), 0 1px 1px rgba(0, 0, 0, .2), 0 26px 60px -24px rgba(0, 0, 0, .7);
@@ -372,6 +380,7 @@ html.prism .logo-stage::after { animation: wake 1.4s var(--ease) forwards; }
   .slide { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto auto; row-gap: 26px; padding: calc(var(--inset) + 84px) calc(var(--inset) + var(--gutter)) calc(var(--inset) + 70px); }
   .slide-side { justify-self: start; text-align: left; align-items: flex-start; }
   .slide-no { margin-bottom: 14px; }
+  .film-slide .slide-side { grid-row: 3; }
   .device-wrap, .feature-view, .newtab-wrap { width: 100%; }
   .device, .feature-frame, .newtab { padding: 5px; border-radius: 16px; }
   .device-screen, .newtab img { border-radius: 12px; }
@@ -380,16 +389,15 @@ html.prism .logo-stage::after { animation: wake 1.4s var(--ease) forwards; }
   .feature button::before { opacity: 1; }
   .feature-tag { margin-top: 10px; }
   .feature-meter { bottom: calc(var(--inset) + 30px); }
-  .hero .slide-side { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; }
+  .hero .slide-side { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; flex-wrap: wrap; }
+  .hero .slide-side .soon { order: 3; flex-basis: 100%; max-width: none; margin-top: 0; }
   .chips-room { height: auto; }
   .chips { position: static; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
   .chips-room:not([data-mode="everyday"]) [data-set="everyday"], .chips-room:not([data-mode="creative"]) [data-set="creative"] { display: none; }
   .chip { position: static; font-size: 13px; padding: 10px 14px 10px 30px; background-position: -4px 0, 0 0; }
   .mode-switch { align-self: flex-start; }
-  .who-line { font-size: clamp(34px, 11vw, 60px); }
-  .who-for { display: block; }
+  .hero .film-btn { display: none; }
   .dots { right: calc(var(--inset) + 8px); gap: 12px; }
-  .sky-video { opacity: .28; }
   .notes { grid-template-columns: 1fr; gap: 18px; }
   .notes-rail { top: 70px; z-index: 5; flex-direction: row; overflow-x: auto; max-height: none; padding: 6px; border-radius: 999px; background: color-mix(in srgb, var(--bg-hi) 85%, transparent); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
   .notes-rail a { flex: none; border-radius: 999px; }

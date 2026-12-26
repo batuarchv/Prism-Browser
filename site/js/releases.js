@@ -39,7 +39,7 @@
       const id = `v${version}`;
       const c = colours[i % colours.length];
       // Bodies start with "# Prism 0.24.1 · title"; the title becomes the card's subtitle.
-      let body = r.body || '';
+      let body = (r.body || '').replace(/<!--[\s\S]*?-->/g, '').trim();
       let title = (r.name || '').replace(/^Prism\s+[\d.]+\s*[·—-]?\s*/, '');
       const first = body.match(/^#\s+Prism\s+[\d.]+\s*[·—-]\s*(.*)\n/);
       if (first) { title = title || first[1]; body = body.slice(first[0].length); }

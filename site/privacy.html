@@ -28,12 +28,7 @@
   <script>(() => { const r = document.documentElement, q = matchMedia("(prefers-color-scheme: dark)"); window.prismTheme = () => q.matches ? "dark" : "light"; r.dataset.theme = prismTheme(); q.addEventListener("change", () => { if (!r.classList.contains("intro")) r.dataset.theme = prismTheme(); }); })();</script>
 </head>
 <body class="notes-page privacy-page">
-  <div class="sky" aria-hidden="true">
-    <video class="sky-video" id="sky-video" muted loop playsinline preload="auto" poster="assets/video/prism-bg-poster.jpg" disablepictureinpicture disableremoteplayback tabindex="-1">
-      <source src="assets/video/prism-bg.webm" type="video/webm">
-      <source src="assets/video/prism-bg.mp4" type="video/mp4">
-    </video>
-  </div>
+  <div class="sky" aria-hidden="true"></div>
   <div class="frame" aria-hidden="true"></div>
 
   <header class="nav" id="nav">
@@ -88,6 +83,5 @@
 
   <script src="config.js"></script>
   <script src="js/links.js"></script>
-    <script>if (!matchMedia("(prefers-reduced-motion: reduce)").matches && !navigator.connection?.saveData) document.getElementById("sky-video").play().catch(() => {});</script>
 </body>
 </html>
