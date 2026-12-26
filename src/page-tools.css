@@ -62,7 +62,7 @@
 
 /* Settings → General → Keyboard. */
 :root #preferences #prefs-content [data-pane=keyboard] .shortcut-row{min-height:40px}
-:root #preferences #prefs-content .shortcut-end{display:flex;align-items:center;gap:4px;flex:none}
+:root #preferences #prefs-content .shortcut-end{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex:none;width:auto;max-width:none;margin-left:auto}
 :root #preferences #prefs-content .shortcut-key{min-width:64px;height:28px;padding:0 12px;border:0;border-radius:14px!important;background:color-mix(in srgb,var(--ink) 6%,transparent);box-shadow:none;color:var(--ink);font:500 12.5px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.04em;font-variant-numeric:tabular-nums;transition:background-color .16s,box-shadow .16s,color .16s}
 :root #preferences #prefs-content .shortcut-key:hover{background:color-mix(in srgb,var(--ink) 10%,transparent)!important}
 :root #preferences #prefs-content .shortcut-key.empty{color:var(--muted);font-weight:400;letter-spacing:0}

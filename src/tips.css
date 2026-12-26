@@ -1,15 +1,12 @@
-/* Tips (tips.js): one small glass card at the foot of the sidebar, tinted by the feature's colour of the spectrum. */
-.tip-card{position:absolute;left:0;right:0;bottom:44px;z-index:42;display:grid;grid-template-columns:30px 1fr auto;align-items:start;gap:4px 10px;padding:11px 8px 11px 11px;border-radius:18px;
+/* Tips (tips.js): one small glass card at the foot of the sidebar. */
+.tip-card{position:absolute;left:0;right:0;bottom:44px;z-index:42;display:grid;grid-template-columns:1fr auto;align-items:start;gap:4px 6px;padding:12px 9px 11px 14px;border-radius:18px;
  background:color-mix(in srgb,var(--raised) 90%,transparent);color:var(--ink);font-size:12px;line-height:1.35;
  box-shadow:var(--shadow-3,0 10px 28px #0002),0 0 0 .5px var(--line),inset 0 1px 0 rgba(255,255,255,.16);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);overflow:hidden}
 body>.tip-card{position:fixed;left:12px;right:auto;bottom:12px;width:280px}
 .tip-card[hidden]{display:none}
-.tip-card:before{content:'';position:absolute;inset:-40px auto auto -30px;width:140px;height:110px;background:radial-gradient(closest-side,var(--hue,var(--accent)),transparent);opacity:.18;pointer-events:none}
 .tip-card.show{animation:tipIn .42s cubic-bezier(.2,.9,.3,1.15) both}
 @keyframes tipIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.tip-card.show{animation:none}}[data-motion=reduced] .tip-card.show{animation:none}
-.tip-glyph{position:relative;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--hue,var(--accent)) 18%,transparent);color:var(--hue,var(--accent))}
-.tip-glyph svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tip-text{position:relative;display:flex;flex-direction:column;gap:1px;min-width:0}
 .tip-text strong{font-size:12.5px;font-weight:650;letter-spacing:-.005em}
 .tip-line{color:var(--muted)}
@@ -17,8 +14,8 @@ body>.tip-card{position:fixed;left:12px;right:auto;bottom:12px;width:280px}
 .tip-keys{display:flex;gap:4px}.tip-keys:empty{display:none}
 .tip-card kbd{display:inline-grid;place-items:center;min-width:24px;height:20px;padding:0 6px;border-radius:6px;background:color-mix(in srgb,var(--ink) 7%,transparent);box-shadow:inset 0 0 0 .5px var(--line);font:600 11px/1 -apple-system,BlinkMacSystemFont,system-ui;color:var(--ink)}
 .tip-more{padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:11.5px;cursor:pointer}.tip-more:hover{color:var(--ink)}
-.tip-try{position:relative;margin-left:auto;height:26px;padding:0 11px;border:0;border-radius:13px;background:var(--hue,var(--accent));color:#fff;font-size:12px;font-weight:600;box-shadow:0 6px 14px -8px var(--hue,var(--accent))}
-.tip-try[hidden]{display:none}.tip-try:active{transform:scale(.96)}
+.tip-try{position:relative;margin-left:auto;height:26px;padding:0 11px;border:0;border-radius:13px;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);font-size:12px;font-weight:600;box-shadow:none}
+.tip-try:hover{background:color-mix(in srgb,var(--ink) 14%,transparent)}.tip-try[hidden]{display:none}.tip-try:active{transform:scale(.96)}
 .tip-close{position:relative;display:grid;place-items:center;width:20px;height:20px;margin-top:-2px;padding:0;border:0;border-radius:10px;background:none;color:var(--muted)}
 .tip-close:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
 .tip-close svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}

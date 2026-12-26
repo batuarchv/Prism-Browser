@@ -146,14 +146,14 @@
    $p('.sp-mix-bar').replaceChildren(...g.kinds.map(k=>{const part=el('i');part.style.flexGrow=String(k.ms/total);part.style.background=kindColour(k.kind);part.title=name(k.kind)+' · '+duration(k.ms);return part;}));
    $p('.sp-mix-legend').replaceChildren(...g.kinds.slice(0,4).map(k=>{const item=el('span','sp-mix-item');const dot=el('i');dot.style.background=kindColour(k.kind);item.title=Math.round(k.ms/total*100)+'%';item.append(dot,el('span','sp-mix-name',name(k.kind)),el('small','',duration(k.ms)));return item;}));}
   fillFocus(g);
-  {const notes=$p('.sp-notes'),list=view.notes||[];notes.hidden=!list.length;notes.replaceChildren(...list.map(noteOf));}
-  // Chapters on a timeline, newest first; the rail is lit in the colours of each chapter's sites.
+  {const notes=$p('.sp-notes'),list=(view.notes||[]).filter(n=>n.type!=='pace'||$p('.sp-pace').hidden);notes.hidden=!list.length;notes.replaceChildren(...list.map(noteOf));}
+  // Chapters, newest first, each with the same coloured dot as its kind above.
   $p('.sp-chapters-label').textContent=view.chapters.length>4?t('Latest chapters'):t('Chapters');
   $p('.sp-chapters').replaceChildren(...[...view.chapters].reverse().slice(0,4).map(c=>{const item=el('div','sp-chapter'+(chosen===c.from?' chosen':''));item.setAttribute('role','listitem');
-   const sites=c.sites.slice(0,3),rail=sites.length>1?`linear-gradient(180deg,${sites.map(s=>siteColour(s.host,s.kind||c.kind)).join(',')})`:siteColour(sites[0]?.host||'web',c.kind);item.style.setProperty('--rail',rail);item.style.setProperty('--tone',kindColour(c.kind));
+   item.style.setProperty('--tone',kindColour(c.kind));
    const row=el('button','sp-chapter-row');row.type='button';row.setAttribute('aria-expanded',String(chosen===c.from));
    const words=el('span','sp-chapter-words');words.append(el('strong','',title(c)),el('small','',range(c.from,c.to)+' · '+c.sites.slice(0,3).map(s=>s.host.replace(/^www\./,'')).join(', ')));
-   row.append(el('span','sp-rail'),words,el('small','sp-chapter-time',duration(c.active)));
+   row.append(el('i','sp-dot'),words,el('small','sp-chapter-time',duration(c.active)));
    row.onclick=()=>{chosen=chosen===c.from?null:c.from;fill();};item.append(row);if(chosen===c.from)item.append(chapterTabs(c));return item;}));
   {const usual=$p('.sp-usual');usual.hidden=!view.usual?.length;usual.querySelector('.sp-label').textContent=t('Usually around now');usual.querySelector('.sp-chips').replaceChildren(...(view.usual||[]).map(u=>{const chip=el('button','sp-chip');chip.type='button';chip.append(badge(u.url,u.host),el('span','',u.host.replace(/^www\./,'')));chip.title=t('You usually open around now');chip.onclick=async()=>{await window.prism.action('spectrum-open',{url:u.url});closePanel();};return chip;}));}
   // The last seven days; today is lit with the whole spectrum.
@@ -166,7 +166,7 @@
  function fillFocus(g){if((state?.focus?state.focus.from+':'+state.focus.until:'')!==(focusNow?.key||''))focusNow=localFocus(state?.focus);const f=focusNow,box=$p('.sp-focusbox'),button=(label,cls,go,title)=>{const b=el('button','sp-chip sp-focus-chip'+(cls?' '+cls:''),label);b.type='button';if(title)b.title=title;b.onclick=async()=>{await go();refresh();};return b;};
   box.classList.toggle('on',!!f);box.style.setProperty('--focus',f?Math.min(1,(Date.now()-f.from)/Math.max(1,f.until-f.from)).toFixed(4):'0');
   $p('.sp-focus-words strong').textContent=f?t('Focus · {m} min left').replace('{m}',minutesLeft(f)):t('Focus');
-  $p('.sp-focus-words small').textContent=f?t('Since {time} · ends {end}').replace('{time}',clock(f.from)).replace('{end}',clock(f.until)):t('A timed stretch for making things');
+  $p('.sp-focus-words small').textContent=f?t('Since {time} · ends {end}').replace('{time}',clock(f.from)).replace('{end}',clock(f.until)):'';$p('.sp-focus-words small').hidden=!f;
   $p('.sp-focus-actions').replaceChildren(...(f?[button(t('+10 min'),'',()=>act('focus-extend',10)),button(t('End'),'end',()=>act('focus-stop'))]:[25,50,90].map(m=>button(t('{m} min').replace('{m}',m),'',()=>act('focus-start',{minutes:m}),t('Start focus · {n} min').replace('{n}',m)))));
   const making=g.making||0,browsing=Math.max(0,g.browsing??(view.active-making)),make=$p('.sp-make');make.hidden=!(making>=60000||f);
   if(!make.hidden){const total=making+browsing||1;make.querySelector('.mk').style.flexGrow=String(making/total);make.querySelector('.br').style.flexGrow=String(browsing/total);

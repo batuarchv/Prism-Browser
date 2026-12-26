@@ -15,7 +15,6 @@ const catalog={
  "Still in focus · {n} min left": {"tr": "Hâlâ odaktasın · {n} dk kaldı", "es": "Sigues en concentración · quedan {n} min", "pt": "Ainda em foco · faltam {n} min", "fr": "Toujours concentré · encore {n} min", "uk": "Ще у фокусі · лишилось {n} хв"},
  "Focus · {m} min left": {"tr": "Odak · {m} dk kaldı", "es": "Concentración · quedan {m} min", "pt": "Foco · faltam {m} min", "fr": "Concentration · encore {m} min", "uk": "Фокус · лишилось {m} хв"},
  "Since {time} · ends {end}": {"tr": "{time}’den beri · {end}’de biter", "es": "Desde las {time} · termina a las {end}", "pt": "Desde {time} · termina às {end}", "fr": "Depuis {time} · se termine à {end}", "uk": "З {time} · завершиться о {end}"},
- "A timed stretch for making things": {"tr": "Bir şeyler üretmek için zamanlı bir süre", "es": "Un tiempo medido para crear", "pt": "Um tempo cronometrado para criar", "fr": "Un temps minuté pour créer", "uk": "Відміряний час для творення"},
  "+10 min": {"tr": "+10 dk", "es": "+10 min", "pt": "+10 min", "fr": "+10 min", "uk": "+10 хв"},
  "End": {"tr": "Bitir", "es": "Terminar", "pt": "Encerrar", "fr": "Terminer", "uk": "Завершити"},
  "Making": {"tr": "Üretim", "es": "Creando", "pt": "Criando", "fr": "Création", "uk": "Творення"},
@@ -71,8 +70,8 @@ const catalog={
  "Open tabs": {"tr": "Açık sekmeler", "es": "Pestañas abiertas", "pt": "Separadores abertos", "fr": "Onglets ouverts", "uk": "Відкриті вкладки"},
  "Sidebar": {"tr": "Kenar çubuğu", "es": "Barra lateral", "pt": "Barra lateral", "fr": "Barre latérale", "uk": "Бічна панель"},
  "Text": {"tr": "Metin", "es": "Texto", "pt": "Texto", "fr": "Texte", "uk": "Текст"},
- "Beam answers from my tabs": {"tr": "Beam sekmelerimden yanıtlasın", "es": "Beam responde con mis pestañas", "pt": "Beam responde com minhas abas", "fr": "Beam répond à partir de mes onglets", "uk": "Beam відповідає з моїх вкладок"},
- "Ask Beam a question and it answers from your open tabs and history, and shows where. Page text goes only to the AI above, when you ask.": {"tr": "Beam’e bir soru sor; açık sekmelerinden ve geçmişinden yanıtlar, nereden bulduğunu da gösterir. Sayfa metni yalnızca sorduğunda yukarıdaki yapay zekâya gider.", "es": "Haz una pregunta a Beam y responde con tus pestañas abiertas y tu historial, y muestra de dónde. El texto de la página solo va a la IA de arriba cuando preguntas.", "pt": "Faça uma pergunta ao Beam e ele responde com suas abas abertas e seu histórico, mostrando de onde. O texto da página só vai para a IA acima quando você pergunta.", "fr": "Posez une question à Beam : il répond à partir de vos onglets ouverts et de votre historique, et indique où. Le texte des pages ne va à l’IA ci-dessus que lorsque vous demandez.", "uk": "Поставте Beam запитання, і він відповість з відкритих вкладок та історії й покаже, звідки. Текст сторінки йде лише до ШІ вище, коли ви питаєте."},
+ "Beam answers from my tabs": {"tr": "Işın sekmelerimden yanıtlasın", "es": "Beam responde con mis pestañas", "pt": "Beam responde com minhas abas", "fr": "Beam répond à partir de mes onglets", "uk": "Beam відповідає з моїх вкладок"},
+ "Ask Beam a question and it answers from your open tabs and history, and shows where. Page text goes only to the AI above, when you ask.": {"tr": "Işın’a bir soru sor; açık sekmelerinden ve geçmişinden yanıtlar, nereden bulduğunu da gösterir. Sayfa metni yalnızca sorduğunda yukarıdaki yapay zekâya gider.", "es": "Haz una pregunta a Beam y responde con tus pestañas abiertas y tu historial, y muestra de dónde. El texto de la página solo va a la IA de arriba cuando preguntas.", "pt": "Faça uma pergunta ao Beam e ele responde com suas abas abertas e seu histórico, mostrando de onde. O texto da página só vai para a IA acima quando você pergunta.", "fr": "Posez une question à Beam : il répond à partir de vos onglets ouverts et de votre historique, et indique où. Le texte des pages ne va à l’IA ci-dessus que lorsque vous demandez.", "uk": "Поставте Beam запитання, і він відповість з відкритих вкладок та історії й покаже, звідки. Текст сторінки йде лише до ШІ вище, коли ви питаєте."},
  "Privacy Report": {"tr": "Gizlilik Raporu", "es": "Informe de privacidad", "pt": "Relatório de privacidade", "fr": "Rapport de confidentialité", "uk": "Звіт про конфіденційність"},
  "Privacy Report reset.": {"tr": "Gizlilik Raporu sıfırlandı.", "es": "Informe de privacidad restablecido.", "pt": "Relatório de privacidade redefinido.", "fr": "Rapport de confidentialité réinitialisé.", "uk": "Звіт про конфіденційність скинуто."},
  "Sleeping": {"tr": "Uyuyor", "es": "En reposo", "pt": "Em repouso", "fr": "En veille", "uk": "Сплить"},
@@ -662,7 +661,7 @@ const catalog={
   "uk": "Мініплеєр на бічній панелі"
  },
  "Ask in Beam": {
-  "tr": "Beam'de sor",
+  "tr": "Işın’da sor",
   "es": "Preguntar en Beam",
   "pt": "Perguntar no Beam",
   "fr": "Demander dans Beam",
@@ -2397,27 +2396,6 @@ const catalog={
   "fr": "Vous pouvez passer cette étape. Plus tard, ouvrez Réglages Système → Bureau et Dock → Navigateur Web par défaut et choisissez Prism. Installez-le dans Applications s’il n’apparaît pas.",
   "uk": "Цей крок можна пропустити. Пізніше відкрийте Системні параметри → Робочий стіл і Dock → Типовий веббраузер та виберіть Prism. Якщо його немає, установіть у Програми."
  },
- "A little extra capability": {
-  "tr": "Biraz daha işlev",
-  "es": "Un poco más de funcionalidad",
-  "pt": "Um pouco mais de funcionalidade",
-  "fr": "Un peu plus de possibilités",
-  "uk": "Трохи більше можливостей"
- },
- "Browse the Chrome Web Store to add an extension.": {
-  "tr": "Uzantı eklemek için Chrome Web Mağazası’nı aç.",
-  "es": "Visita Chrome Web Store para añadir una extensión.",
-  "pt": "Visite a Chrome Web Store para adicionar uma extensão.",
-  "fr": "Visitez le Chrome Web Store pour ajouter une extension.",
-  "uk": "Відвідайте Chrome Web Store, щоб додати розширення."
- },
- "Files you’re bringing into your workspace.": {
-  "tr": "Çalışma alanına getirdiğin dosyalar.",
-  "es": "Archivos que traes a tu espacio de trabajo.",
-  "pt": "Ficheiros que traz para o seu espaço de trabalho.",
-  "fr": "Les fichiers que vous ajoutez à votre espace de travail.",
-  "uk": "Файли, які ви додаєте до робочого простору."
- },
  "Your macOS Downloads folder": {
   "tr": "macOS İndirilenler klasörün",
   "es": "Tu carpeta Descargas de macOS",
@@ -2508,13 +2486,6 @@ const catalog={
   "pt": "Nenhum",
   "fr": "Aucun",
   "uk": "Немає"
- },
- "Open a website to adjust protection": {
-  "tr": "Korumayı ayarlamak için bir site aç",
-  "es": "Abre un sitio para ajustar la protección",
-  "pt": "Abra um site para ajustar a proteção",
-  "fr": "Ouvrez un site pour régler la protection",
-  "uk": "Відкрийте сайт для налаштування захисту"
  },
  "AI & assistants": {
   "tr": "AI ve asistanlar",
@@ -2992,13 +2963,6 @@ const catalog={
   "fr": "Choisissez un export CSV de mots de passe pour commencer.",
   "uk": "Щоб почати, виберіть експортований CSV із паролями."
  },
- "Personal and Work share their normal sign-ins. Private has temporary cookies and no extensions, saved logins or persisted tab history. Downloaded files remain on disk.": {
-  "tr": "Kişisel ve İş alanları normal oturumlarını paylaşır. Özel; geçici çerezler kullanır, uzantı, kayıtlı giriş veya kalıcı sekme geçmişi içermez. İndirilen dosyalar diskte kalır.",
-  "es": "Personal y Trabajo comparten sus sesiones habituales. Privado usa cookies temporales y no tiene extensiones, inicios de sesión guardados ni historial de pestañas persistente. Los archivos descargados permanecen en el disco.",
-  "pt": "Pessoal e Trabalho partilham as sessões habituais. Privado usa cookies temporários e não tem extensões, inícios de sessão guardados nem histórico de separadores persistente. Os ficheiros transferidos ficam no disco.",
-  "fr": "Personnel et Travail partagent leurs connexions habituelles. Privé utilise des cookies temporaires, sans extensions, identifiants enregistrés ni historique d’onglets conservé. Les fichiers téléchargés restent sur le disque.",
-  "uk": "Особистий і Робочий простори мають спільні звичайні входи. Приватний використовує тимчасові файли cookie і не має розширень, збережених входів чи постійної історії вкладок. Завантажені файли залишаються на диску."
- },
  "Bypass censorship starts with your first Private site and stays on until you end Private or change the connection.": {
   "tr": "Sansürü aş, ilk Özel sitede başlar ve Özel’i bitirene ya da bağlantıyı değiştirene kadar açık kalır.",
   "es": "Evitar la censura se activa con el primer sitio privado y sigue activo hasta que termines Privado o cambies la conexión.",
@@ -3397,13 +3361,6 @@ const catalog={
   "pt": "Guardadas no Prism e desbloqueadas com Touch ID.",
   "fr": "Enregistrées dans Prism et déverrouillées avec Touch ID.",
   "uk": "Зберігаються в Prism і відкриваються через Touch ID."
- },
- "No passkeys yet.": {
-  "tr": "Henüz geçiş anahtarı yok.",
-  "es": "Aún no hay llaves de acceso.",
-  "pt": "Ainda não há chaves-senha.",
-  "fr": "Aucune clé d’accès pour l’instant.",
-  "uk": "Ключів доступу ще немає."
  },
  "Remove this passkey?": {
   "tr": "Bu geçiş anahtarı kaldırılsın mı?",
@@ -4504,13 +4461,6 @@ const catalog={
   "fr": "Activer le Bouclier",
   "uk": "Увімкнути Щит"
  },
- "Applies to every space, including Private.": {
-  "tr": "Özel dahil her alanda geçerlidir.",
-  "es": "Se aplica a todos los espacios, incluido Privado.",
-  "pt": "Aplica-se a todos os espaços, incluindo Privado.",
-  "fr": "S’applique à tous les espaces, y compris Privé.",
-  "uk": "Діє в усіх просторах, зокрема в Приватному."
- },
  "Only the page: the sidebar and toolbar step aside until you move to the left edge (⌥⌘S).": {
   "tr": "Yalnızca sayfa: kenar çubuğu ve araç çubuğu, sol kenara gelene kadar çekilir (⌥⌘S).",
   "es": "Solo la página: la barra lateral y la de herramientas se apartan hasta que vas al borde izquierdo (⌥⌘S).",
@@ -4524,13 +4474,6 @@ const catalog={
   "pt": "Bloqueia anúncios, rastreadores, avisos de cookies e os anúncios em vídeo do YouTube, integrado no Prism sem extensões.",
   "fr": "Bloque les publicités, les traqueurs, les bandeaux de cookies et les publicités vidéo de YouTube, intégré à Prism sans extension.",
   "uk": "Блокує рекламу, трекери, банери cookie та відеорекламу YouTube, вбудовано в Prism без розширень."
- },
- "Shield also removes tracking tags from links (like utm_ and fbclid), sends Global Privacy Control to sites, and swaps blocked analytics scripts for harmless stand-ins so pages keep working. If a site looks broken, pause Shield on it.": {
-  "tr": "Kalkan ayrıca bağlantılardaki izleme etiketlerini (utm_ ve fbclid gibi) siler, sitelere Global Privacy Control gönderir ve sayfalar bozulmasın diye engellenen analiz betiklerinin yerine zararsız boş sürümler koyar. Bir site bozuk görünürse Kalkan’ı o sitede duraklatın.",
-  "es": "El Escudo también quita las etiquetas de seguimiento de los enlaces (como utm_ y fbclid), envía Global Privacy Control a los sitios y cambia los scripts de analítica bloqueados por sustitutos inofensivos para que las páginas sigan funcionando. Si un sitio se ve roto, pausa el Escudo en él.",
-  "pt": "O Escudo também remove etiquetas de rastreio das ligações (como utm_ e fbclid), envia Global Privacy Control aos sites e troca scripts de análise bloqueados por substitutos inofensivos para que as páginas continuem a funcionar. Se um site parecer avariado, pause o Escudo nele.",
-  "fr": "Le Bouclier retire aussi les balises de suivi des liens (comme utm_ et fbclid), envoie Global Privacy Control aux sites et remplace les scripts d’analyse bloqués par des substituts inoffensifs pour que les pages fonctionnent. Si un site semble cassé, mettez le Bouclier en pause sur ce site.",
-  "uk": "Щит також прибирає мітки відстеження з посилань (як-от utm_ і fbclid), надсилає сайтам Global Privacy Control і замінює заблоковані скрипти аналітики безпечними заглушками, щоб сторінки працювали. Якщо сайт виглядає зламаним, призупиніть Щит на ньому."
  },
  "{n} blocked on this page": {
   "tr": "Bu sayfada {n} engellendi",
@@ -4945,13 +4888,6 @@ const catalog={
   "fr": "Nouvel onglet privé",
   "uk": "Нова приватна вкладка"
  },
- "Keyboard shortcuts: ⌘T Beam · ⌘K new tab · ⌘L address · ⌘D bookmark · ⌘, settings · ⌘J downloads. Focus the sidebar divider and use arrow keys to resize.": {
-  "tr": "Klavye kısayolları: ⌘T Işın · ⌘K yeni sekme · ⌘L adres · ⌘D yer imi · ⌘, ayarlar · ⌘J indirmeler. Boyutlandırmak için kenar çubuğu ayırıcısına odaklanıp ok tuşlarını kullan.",
-  "es": "Atajos de teclado: ⌘T Haz · ⌘K nueva pestaña · ⌘L dirección · ⌘D marcador · ⌘, ajustes · ⌘J descargas. Enfoca el divisor de la barra lateral y usa las flechas para cambiar su tamaño.",
-  "pt": "Atalhos de teclado: ⌘T Feixe · ⌘K novo separador · ⌘L endereço · ⌘D marcador · ⌘, definições · ⌘J transferências. Foque o divisor da barra lateral e use as setas para redimensionar.",
-  "fr": "Raccourcis clavier : ⌘T Faisceau · ⌘K nouvel onglet · ⌘L adresse · ⌘D signet · ⌘, réglages · ⌘J téléchargements. Placez le focus sur le séparateur de la barre latérale et utilisez les flèches pour redimensionner.",
-  "uk": "Клавіатурні скорочення: ⌘T Промінь · ⌘K нова вкладка · ⌘L адреса · ⌘D закладка · ⌘, налаштування · ⌘J завантаження. Наведіть фокус на роздільник бічної панелі й змінюйте розмір стрілками."
- },
  "Open Beam: type an address, search, or find any tab, setting or action. ⌘K opens a blank tab.": {
   "tr": "Işın’ı açar: adres yaz, ara ya da herhangi bir sekmeyi, ayarı veya eylemi bul. ⌘K boş sekme açar.",
   "es": "Abre Haz: escribe una dirección, busca o encuentra cualquier pestaña, ajuste o acción. ⌘K abre una pestaña en blanco.",
@@ -5225,26 +5161,12 @@ const catalog={
   "fr": "Ajouter le site actuel",
   "uk": "Додати поточний сайт"
  },
- "Passwords in Private": {
-  "tr": "Özel’de parolalar",
-  "es": "Contraseñas en Privado",
-  "pt": "Palavras-passe em Privado",
-  "fr": "Mots de passe en Privé",
-  "uk": "Паролі в Приватному"
- },
  "Use Personal passwords in Private": {
   "tr": "Özel’de Kişisel parolaları kullan",
   "es": "Usar las contraseñas de Personal en Privado",
   "pt": "Usar as palavras-passe de Pessoal em Privado",
   "fr": "Utiliser les mots de passe de Personnel en Privé",
   "uk": "Використовувати особисті паролі в Приватному"
- },
- "Fill the logins and cards saved in Personal and Work, after Touch ID. Private never saves new ones.": {
-  "tr": "Kişisel ve İş’te kayıtlı girişleri ve kartları Touch ID’den sonra doldurur. Özel asla yenilerini kaydetmez.",
-  "es": "Rellena los inicios de sesión y tarjetas guardados en Personal y Trabajo tras Touch ID. Privado nunca guarda nuevos.",
-  "pt": "Preenche os inícios de sessão e cartões guardados em Pessoal e Trabalho após o Touch ID. O Privado nunca guarda novos.",
-  "fr": "Remplit les identifiants et cartes enregistrés dans Personnel et Travail après Touch ID. Privé n’en enregistre jamais de nouveaux.",
-  "uk": "Заповнює логіни й картки, збережені в Особистому та Робочому, після Touch ID. Приватний режим ніколи не зберігає нові."
  },
  "Fill saved passwords and cards in Private, after Touch ID. Private never saves new ones.": {
   "tr": "Özel’de kayıtlı parolaları ve kartları Touch ID’den sonra doldurur. Özel asla yenilerini kaydetmez.",
@@ -5624,26 +5546,12 @@ const catalog={
   "fr": "Site à ajouter",
   "uk": "Сайт для додавання"
  },
- "Split view, tab layout & page tools": {
-  "tr": "Bölünmüş görünüm, sekme düzeni ve sayfa araçları",
-  "es": "Vista dividida, diseño de pestañas y herramientas",
-  "pt": "Vista dividida, disposição de separadores e ferramentas",
-  "fr": "Vue partagée, disposition des onglets et outils",
-  "uk": "Розділений вигляд, макет вкладок та інструменти"
- },
  "Swap panes": {
   "tr": "Bölmelerin yerini değiştir",
   "es": "Intercambiar paneles",
   "pt": "Trocar painéis",
   "fr": "Échanger les volets",
   "uk": "Поміняти панелі"
- },
- "Tab to rename": {
-  "tr": "Yeniden adlandırılacak sekme",
-  "es": "Pestaña para renombrar",
-  "pt": "Separador a renomear",
-  "fr": "Onglet à renommer",
-  "uk": "Вкладка для перейменування"
  },
  "Toggle sidebar": {
   "tr": "Kenar çubuğunu göster/gizle",
@@ -5799,26 +5707,12 @@ const catalog={
   "fr": "Une liste d’onglets plus ordonnée",
   "uk": "Охайніший список вкладок"
  },
- "AI providers": {
-  "tr": "Yapay zekâ sağlayıcıları",
-  "es": "Proveedores de IA",
-  "pt": "Fornecedores de IA",
-  "fr": "Fournisseurs d’IA",
-  "uk": "Постачальники ШІ"
- },
  "API settings": {
   "tr": "API ayarları",
   "es": "Ajustes de API",
   "pt": "Definições da API",
   "fr": "Réglages de l’API",
   "uk": "Налаштування API"
- },
- "Account email": {
-  "tr": "Hesap e-postası",
-  "es": "Correo de la cuenta",
-  "pt": "E-mail da conta",
-  "fr": "E-mail du compte",
-  "uk": "Електронна пошта облікового запису"
  },
  "Add Gmail to Favorites": {
   "tr": "Gmail’i Favorilere ekle",
@@ -5876,20 +5770,6 @@ const catalog={
   "fr": "Équilibré",
   "uk": "Збалансовано"
  },
- "Camera, microphone, location and notifications ask before use. Private blocks these permissions. Reset a choice to ask again; reload the site to stop existing access.": {
-  "tr": "Kamera, mikrofon, konum ve bildirimler kullanılmadan önce sorulur. Gizli mod bu izinleri engeller. Yeniden sorulması için bir seçimi sıfırla; mevcut erişimi durdurmak için siteyi yeniden yükle.",
-  "es": "La cámara, el micrófono, la ubicación y las notificaciones piden permiso antes de usarse. Privado bloquea estos permisos. Restablece una elección para que vuelva a preguntar; recarga el sitio para detener el acceso actual.",
-  "pt": "A câmara, o microfone, a localização e as notificações pedem autorização antes de serem usados. O modo Privado bloqueia estas autorizações. Reponha uma escolha para voltar a perguntar; recarregue o site para parar o acesso atual.",
-  "fr": "La caméra, le micro, la position et les notifications demandent l’autorisation avant utilisation. La navigation privée bloque ces autorisations. Réinitialisez un choix pour qu’il soit redemandé ; rechargez le site pour arrêter l’accès en cours.",
-  "uk": "Камера, мікрофон, геопозиція та сповіщення запитують дозвіл перед використанням. Приватний режим блокує ці дозволи. Скиньте вибір, щоб запитати знову; перезавантажте сайт, щоб припинити наявний доступ."
- },
- "Check availability on this Mac.": {
-  "tr": "Bu Mac’te kullanılabilirliği denetle.",
-  "es": "Comprueba la disponibilidad en este Mac.",
-  "pt": "Verifique a disponibilidade neste Mac.",
-  "fr": "Vérifiez la disponibilité sur ce Mac.",
-  "uk": "Перевірте доступність на цьому Mac."
- },
  "Check local beta releases before opening and install newer builds automatically.": {
   "tr": "Açmadan önce yerel beta sürümlerini denetle ve daha yeni derlemeleri otomatik yükle.",
   "es": "Comprobar versiones beta locales antes de abrir e instalar automáticamente compilaciones nuevas.",
@@ -5903,27 +5783,6 @@ const catalog={
   "pt": "Escolha quantas páginas inativas ficam ativas. Multimédia, formulários por guardar e separadores protegidos ficam abertos.",
   "fr": "Choisissez combien de pages inactives restent actives. Les médias, les formulaires non enregistrés et les onglets protégés restent ouverts.",
   "uk": "Виберіть, скільки неактивних сторінок залишаються активними. Медіа, незбережені форми та захищені вкладки залишаються відкритими."
- },
- "Clear / cancel": {
-  "tr": "Temizle / iptal",
-  "es": "Borrar / cancelar",
-  "pt": "Limpar / cancelar",
-  "fr": "Effacer / annuler",
-  "uk": "Очистити / скасувати"
- },
- "Configure API access": {
-  "tr": "API erişimini yapılandır",
-  "es": "Configurar acceso a la API",
-  "pt": "Configurar acesso à API",
-  "fr": "Configurer l’accès à l’API",
-  "uk": "Налаштувати доступ до API"
- },
- "Confirm account email to delete": {
-  "tr": "Silmek için hesap e-postasını onayla",
-  "es": "Confirma el correo de la cuenta para eliminarla",
-  "pt": "Confirme o e-mail da conta para eliminar",
-  "fr": "Confirmez l’e-mail du compte pour le supprimer",
-  "uk": "Підтвердьте пошту облікового запису, щоб видалити"
  },
  "Context": {
   "tr": "Bağlam",
@@ -5953,54 +5812,12 @@ const catalog={
   "fr": "Créez un raccourci avec l’action Ouvrir les URL en utilisant l’une de ces adresses. Nommez-le, puis demandez à Siri de l’exécuter. Prism doit être installé dans Applications.",
   "uk": "Створіть швидку команду з дією «Відкрити URL» з однією з цих адрес. Назвіть її й попросіть Siri виконати цю назву. Prism має бути встановлено в Програми."
  },
- "Ctrl ⇧ C copies the current URL. Picture-in-picture uses the existing video player; some sites restrict it.": {
-  "tr": "Ctrl ⇧ C geçerli URL’yi kopyalar. Resim içinde resim mevcut video oynatıcıyı kullanır; bazı siteler bunu kısıtlar.",
-  "es": "Ctrl ⇧ C copia la URL actual. Imagen dentro de imagen usa el reproductor de vídeo existente; algunos sitios lo restringen.",
-  "pt": "Ctrl ⇧ C copia o URL atual. A imagem na imagem usa o leitor de vídeo existente; alguns sites restringem-na.",
-  "fr": "Ctrl ⇧ C copie l’URL actuelle. L’image dans l’image utilise le lecteur vidéo existant ; certains sites la limitent.",
-  "uk": "Ctrl ⇧ C копіює поточну URL-адресу. «Картинка в картинці» використовує наявний відеоплеєр; деякі сайти це обмежують."
- },
- "Delete account…": {
-  "tr": "Hesabı sil…",
-  "es": "Eliminar cuenta…",
-  "pt": "Eliminar conta…",
-  "fr": "Supprimer le compte…",
-  "uk": "Видалити обліковий запис…"
- },
- "Delete server account": {
-  "tr": "Sunucu hesabını sil",
-  "es": "Eliminar cuenta del servidor",
-  "pt": "Eliminar conta do servidor",
-  "fr": "Supprimer le compte serveur",
-  "uk": "Видалити обліковий запис на сервері"
- },
- "Development inbox code": {
-  "tr": "Geliştirme gelen kutusu kodu",
-  "es": "Código de la bandeja de desarrollo",
-  "pt": "Código da caixa de desenvolvimento",
-  "fr": "Code de la boîte de développement",
-  "uk": "Код тестової скриньки"
- },
- "Development server on this Mac. No email is sent; iPhone sync is not connected. Only your name and theme are transferred when you choose.": {
-  "tr": "Bu Mac’te geliştirme sunucusu. E-posta gönderilmez; iPhone eşzamanlaması bağlı değil. Yalnızca sen seçtiğinde adın ve teman aktarılır.",
-  "es": "Servidor de desarrollo en este Mac. No se envía ningún correo; la sincronización con el iPhone no está conectada. Solo se transfieren tu nombre y tema cuando lo eliges.",
-  "pt": "Servidor de desenvolvimento neste Mac. Não é enviado nenhum e-mail; a sincronização com o iPhone não está ligada. Só o seu nome e tema são transferidos quando escolher.",
-  "fr": "Serveur de développement sur ce Mac. Aucun e-mail n’est envoyé ; la synchronisation avec l’iPhone n’est pas connectée. Seuls votre nom et votre thème sont transférés lorsque vous le choisissez.",
-  "uk": "Сервер розробки на цьому Mac. Листи не надсилаються; синхронізацію з iPhone не підключено. Лише ваше ім’я та тема передаються, коли ви це обираєте."
- },
  "Devices": {
   "tr": "Cihazlar",
   "es": "Dispositivos",
   "pt": "Dispositivos",
   "fr": "Appareils",
   "uk": "Пристрої"
- },
- "Display name": {
-  "tr": "Görünen ad",
-  "es": "Nombre visible",
-  "pt": "Nome a apresentar",
-  "fr": "Nom affiché",
-  "uk": "Відображуване ім’я"
  },
  "Email": {
   "tr": "E-posta",
@@ -6009,26 +5826,12 @@ const catalog={
   "fr": "E-mail",
   "uk": "Електронна пошта"
  },
- "Export account": {
-  "tr": "Hesabı dışa aktar",
-  "es": "Exportar cuenta",
-  "pt": "Exportar conta",
-  "fr": "Exporter le compte",
-  "uk": "Експортувати обліковий запис"
- },
  "Favorite theme": {
   "tr": "Favori tema",
   "es": "Tema favorito",
   "pt": "Tema favorito",
   "fr": "Thème favori",
   "uk": "Улюблена тема"
- },
- "Filters ship with Prism updates. No browsing log or background list requests. Private site exceptions are temporary.": {
-  "tr": "Filtreler Prism güncellemeleriyle gelir. Gezinme kaydı veya arka planda liste isteği yoktur. Gizli moddaki site istisnaları geçicidir.",
-  "es": "Los filtros llegan con las actualizaciones de Prism. Sin registro de navegación ni solicitudes de listas en segundo plano. Las excepciones de sitios en Privado son temporales.",
-  "pt": "Os filtros chegam com as atualizações do Prism. Sem registo de navegação nem pedidos de listas em segundo plano. As exceções de sites em Privado são temporárias.",
-  "fr": "Les filtres sont fournis avec les mises à jour de Prism. Aucun journal de navigation ni requête de liste en arrière-plan. Les exceptions de site en navigation privée sont temporaires.",
-  "uk": "Фільтри постачаються з оновленнями Prism. Без журналу перегляду та фонових запитів списків. Винятки сайтів у приватному режимі тимчасові."
  },
  "French": {
   "tr": "Fransızca",
@@ -6072,27 +5875,6 @@ const catalog={
   "fr": "Aperçu du favori Gmail",
   "uk": "Попередній перегляд Gmail у вибраному"
  },
- "Horizontal divider": {
-  "tr": "Yatay ayırıcı",
-  "es": "Divisor horizontal",
-  "pt": "Divisor horizontal",
-  "fr": "Séparateur horizontal",
-  "uk": "Горизонтальний роздільник"
- },
- "Vertical divider": {
-  "tr": "Dikey ayırıcı",
-  "es": "Divisor vertical",
-  "pt": "Divisor vertical",
-  "fr": "Séparateur vertical",
-  "uk": "Вертикальний роздільник"
- },
- "Inspect HTML & CSS": {
-  "tr": "HTML ve CSS’i incele",
-  "es": "Inspeccionar HTML y CSS",
-  "pt": "Inspecionar HTML e CSS",
-  "fr": "Inspecter le HTML et le CSS",
-  "uk": "Перевірити HTML і CSS"
- },
  "Keep the original name if AI is unavailable. Private downloads are excluded.": {
   "tr": "Yapay zekâ kullanılamazsa özgün ad korunur. Gizli indirmeler hariçtir.",
   "es": "Se conserva el nombre original si la IA no está disponible. Las descargas privadas quedan excluidas.",
@@ -6127,20 +5909,6 @@ const catalog={
   "pt": "Recursos em tempo real",
   "fr": "Ressources en direct",
   "uk": "Ресурси наживо"
- },
- "Local encrypted vault": {
-  "tr": "Yerel şifreli kasa",
-  "es": "Bóveda cifrada local",
-  "pt": "Cofre encriptado local",
-  "fr": "Coffre chiffré local",
-  "uk": "Локальне зашифроване сховище"
- },
- "Local preview": {
-  "tr": "Yerel önizleme",
-  "es": "Vista previa local",
-  "pt": "Pré-visualização local",
-  "fr": "Aperçu local",
-  "uk": "Локальний перегляд"
  },
  "Low memory": {
   "tr": "Düşük bellek",
@@ -6191,13 +5959,6 @@ const catalog={
   "fr": "Les onglets normaux conservent l’historique récent précédent/suivant et la position de défilement après un redémarrage. Les onglets privés et le contenu des formulaires sont exclus.",
   "uk": "Звичайні вкладки зберігають недавню історію назад/вперед і позицію прокручування після перезапуску. Приватні вкладки та вміст форм виключено."
  },
- "Not recorded": {
-  "tr": "Kaydedilmedi",
-  "es": "No registrado",
-  "pt": "Não registado",
-  "fr": "Non enregistré",
-  "uk": "Не записано"
- },
  "Open a store listing and choose Add to Chrome, then review the requested access. Use the Extensions button for quick toggles, or open extension popups below. Tabs, actions, context menus, cookies, and content scripts are supported; compatibility varies. Extensions that depend on native desktop helpers may not work; Apple Passwords cannot connect to its helper in this build. Updates are manual: remove and reinstall from the store.": {
   "tr": "Mağazada bir eklenti sayfası aç ve Chrome’a Ekle’yi seç, sonra istenen erişimi gözden geçir. Hızlı açıp kapatmak için Uzantılar düğmesini kullan veya aşağıdan uzantı açılır pencerelerini aç. Sekmeler, eylemler, bağlam menüleri, çerezler ve içerik betikleri desteklenir; uyumluluk değişebilir. Yerel masaüstü yardımcılarına dayanan uzantılar çalışmayabilir; Apple Parolalar bu derlemede yardımcısına bağlanamaz. Güncellemeler elle yapılır: mağazadan kaldırıp yeniden yükle.",
   "es": "Abre una ficha de la tienda y elige Añadir a Chrome; después revisa el acceso solicitado. Usa el botón Extensiones para activarlas rápidamente o abre sus ventanas emergentes abajo. Se admiten pestañas, acciones, menús contextuales, cookies y scripts de contenido; la compatibilidad varía. Las extensiones que dependen de ayudantes nativos de escritorio pueden no funcionar; Contraseñas de Apple no puede conectarse a su ayudante en esta versión. Las actualizaciones son manuales: elimina y vuelve a instalar desde la tienda.",
@@ -6225,13 +5986,6 @@ const catalog={
   "pt": "Abra esta página para medir o Prism.",
   "fr": "Ouvrez cette page pour mesurer Prism.",
   "uk": "Відкрийте цю сторінку, щоб виміряти Prism."
- },
- "Open your signed-in website": {
-  "tr": "Oturum açtığın web sitesini aç",
-  "es": "Abre el sitio web con tu sesión iniciada",
-  "pt": "Abra o site com sessão iniciada",
-  "fr": "Ouvrez le site où vous êtes connecté",
-  "uk": "Відкрийте сайт, де ви ввійшли"
  },
  "OpenAI API key": {
   "tr": "OpenAI API anahtarı",
@@ -6275,13 +6029,6 @@ const catalog={
   "fr": "Personnel et Travail utilisent votre connexion habituelle.",
   "uk": "Особисте й Робота використовують ваше звичайне з’єднання."
  },
- "Personal profile": {
-  "tr": "Kişisel profil",
-  "es": "Perfil personal",
-  "pt": "Perfil pessoal",
-  "fr": "Profil personnel",
-  "uk": "Особистий профіль"
- },
  "Personal space": {
   "tr": "Kişisel alan",
   "es": "Espacio personal",
@@ -6303,13 +6050,6 @@ const catalog={
   "fr": "Aperçu du contexte",
   "uk": "Переглянути контекст"
  },
- "Prism account": {
-  "tr": "Prism hesabı",
-  "es": "Cuenta de Prism",
-  "pt": "Conta Prism",
-  "fr": "Compte Prism",
-  "uk": "Обліковий запис Prism"
- },
  "Prism Downloads": {
   "tr": "Prism İndirilenler",
   "es": "Descargas de Prism",
@@ -6317,54 +6057,12 @@ const catalog={
   "fr": "Téléchargements Prism",
   "uk": "Завантаження Prism"
  },
- "Process memory estimates can count shared memory more than once.": {
-  "tr": "İşlem belleği tahminleri paylaşılan belleği birden fazla sayabilir.",
-  "es": "Las estimaciones de memoria por proceso pueden contar la memoria compartida más de una vez.",
-  "pt": "As estimativas de memória por processo podem contar a memória partilhada mais de uma vez.",
-  "fr": "Les estimations de mémoire par processus peuvent compter la mémoire partagée plusieurs fois.",
-  "uk": "Оцінки пам’яті процесів можуть враховувати спільну пам’ять кілька разів."
- },
- "Profile created": {
-  "tr": "Profil oluşturuldu",
-  "es": "Perfil creado",
-  "pt": "Perfil criado",
-  "fr": "Profil créé",
-  "uk": "Профіль створено"
- },
  "Provider: OpenAI · gpt-4.1-mini. Sends the preview and site origin only when you press Send. Website text may contain personal information; review it first. API charges may apply. No page text is saved by Prism.": {
   "tr": "Sağlayıcı: OpenAI · gpt-4.1-mini. Önizlemeyi ve site kaynağını yalnızca Gönder’e bastığında gönderir. Web sitesi metni kişisel bilgi içerebilir; önce gözden geçir. API ücretleri uygulanabilir. Prism hiçbir sayfa metnini kaydetmez.",
   "es": "Proveedor: OpenAI · gpt-4.1-mini. Envía la vista previa y el origen del sitio solo cuando pulsas Enviar. El texto del sitio puede contener información personal; revísalo antes. Pueden aplicarse cargos de API. Prism no guarda texto de la página.",
   "pt": "Fornecedor: OpenAI · gpt-4.1-mini. Envia a pré-visualização e a origem do site apenas quando premir Enviar. O texto do site pode conter informações pessoais; reveja-o primeiro. Podem aplicar-se custos da API. O Prism não guarda texto da página.",
   "fr": "Fournisseur : OpenAI · gpt-4.1-mini. Envoie l’aperçu et l’origine du site uniquement lorsque vous appuyez sur Envoyer. Le texte du site peut contenir des informations personnelles ; vérifiez-le d’abord. Des frais d’API peuvent s’appliquer. Prism n’enregistre aucun texte de page.",
   "uk": "Постачальник: OpenAI · gpt-4.1-mini. Надсилає попередній перегляд і джерело сайту лише після натискання «Надіслати». Текст сайту може містити особисту інформацію; спершу перегляньте його. Може стягуватися плата за API. Prism не зберігає текст сторінок."
- },
- "Refresh account": {
-  "tr": "Hesabı yenile",
-  "es": "Actualizar cuenta",
-  "pt": "Atualizar conta",
-  "fr": "Actualiser le compte",
-  "uk": "Оновити обліковий запис"
- },
- "Release idle memory & disposable cache": {
-  "tr": "Boştaki belleği ve atılabilir önbelleği boşalt",
-  "es": "Liberar memoria inactiva y caché desechable",
-  "pt": "Libertar memória inativa e cache descartável",
-  "fr": "Libérer la mémoire inactive et le cache jetable",
-  "uk": "Звільнити неактивну пам’ять і тимчасовий кеш"
- },
- "Removes the server profile and all device sessions. Your local browser data stays on this Mac.": {
-  "tr": "Sunucu profilini ve tüm cihaz oturumlarını kaldırır. Yerel tarayıcı verilerin bu Mac’te kalır.",
-  "es": "Elimina el perfil del servidor y todas las sesiones de dispositivos. Tus datos locales del navegador se quedan en este Mac.",
-  "pt": "Remove o perfil do servidor e todas as sessões de dispositivos. Os dados locais do navegador ficam neste Mac.",
-  "fr": "Supprime le profil serveur et toutes les sessions d’appareils. Vos données locales restent sur ce Mac.",
-  "uk": "Видаляє профіль на сервері та всі сеанси пристроїв. Локальні дані браузера залишаються на цьому Mac."
- },
- "Result preview": {
-  "tr": "Sonuç önizlemesi",
-  "es": "Vista previa del resultado",
-  "pt": "Pré-visualização do resultado",
-  "fr": "Aperçu du résultat",
-  "uk": "Попередній перегляд результату"
  },
  "Reveal saved password": {
   "tr": "Kayıtlı parolayı göster",
@@ -6379,20 +6077,6 @@ const catalog={
   "pt": "Espaço para dois",
   "fr": "De la place pour deux",
   "uk": "Місце для двох"
- },
- "Save name": {
-  "tr": "Adı kaydet",
-  "es": "Guardar nombre",
-  "pt": "Guardar nome",
-  "fr": "Enregistrer le nom",
-  "uk": "Зберегти назву"
- },
- "Save profile & theme": {
-  "tr": "Profili ve temayı kaydet",
-  "es": "Guardar perfil y tema",
-  "pt": "Guardar perfil e tema",
-  "fr": "Enregistrer le profil et le thème",
-  "uk": "Зберегти профіль і тему"
  },
  "Selected text": {
   "tr": "Seçili metin",
@@ -6436,13 +6120,6 @@ const catalog={
   "fr": "Se connecter",
   "uk": "Увійти"
  },
- "Sign out": {
-  "tr": "Oturumu kapat",
-  "es": "Cerrar sesión",
-  "pt": "Terminar sessão",
-  "fr": "Se déconnecter",
-  "uk": "Вийти"
- },
  "Siri & Shortcuts": {
   "tr": "Siri ve Kestirmeler",
   "es": "Siri y Atajos",
@@ -6477,13 +6154,6 @@ const catalog={
   "pt": "Guardada encriptada neste Mac. O acesso à API é separado da app ChatGPT.",
   "fr": "Stockée chiffrée sur ce Mac. L’accès à l’API est distinct de l’app ChatGPT.",
   "uk": "Зберігається зашифрованим на цьому Mac. Доступ до API окремий від застосунку ChatGPT."
- },
- "Stored on this Mac. Your profile email is a label, not a signed-in account.": {
-  "tr": "Bu Mac’te saklanır. Profil e-postan bir etikettir, oturum açılmış bir hesap değildir.",
-  "es": "Se guarda en este Mac. El correo de tu perfil es una etiqueta, no una cuenta con sesión iniciada.",
-  "pt": "Guardado neste Mac. O e-mail do perfil é uma etiqueta, não uma conta com sessão iniciada.",
-  "fr": "Stocké sur ce Mac. L’e-mail de votre profil est une étiquette, pas un compte connecté.",
-  "uk": "Зберігається на цьому Mac. Пошта профілю — це мітка, а не обліковий запис із входом."
  },
  "Summarize": {
   "tr": "Özetle",
@@ -6541,27 +6211,6 @@ const catalog={
   "fr": "Annuler l’import des mots de passe",
   "uk": "Скасувати імпорт паролів"
  },
- "Upload local name & theme": {
-  "tr": "Yerel adı ve temayı yükle",
-  "es": "Subir nombre y tema locales",
-  "pt": "Enviar nome e tema locais",
-  "fr": "Envoyer le nom et le thème locaux",
-  "uk": "Вивантажити локальні ім’я та тему"
- },
- "Use account profile on this Mac": {
-  "tr": "Hesap profilini bu Mac’te kullan",
-  "es": "Usar el perfil de la cuenta en este Mac",
-  "pt": "Usar o perfil da conta neste Mac",
-  "fr": "Utiliser le profil du compte sur ce Mac",
-  "uk": "Використати профіль облікового запису на цьому Mac"
- },
- "Use your browser sign-in": {
-  "tr": "Tarayıcı oturumunu kullan",
-  "es": "Usa tu sesión del navegador",
-  "pt": "Use a sessão do navegador",
-  "fr": "Utilisez votre connexion du navigateur",
-  "uk": "Використайте вхід у браузері"
- },
  "Username": {
   "tr": "Kullanıcı adı",
   "es": "Nombre de usuario",
@@ -6576,26 +6225,12 @@ const catalog={
   "fr": "Site web",
   "uk": "Вебсайт"
  },
- "Your connections": {
-  "tr": "Bağlantıların",
-  "es": "Tus conexiones",
-  "pt": "As suas ligações",
-  "fr": "Vos connexions",
-  "uk": "Ваші підключення"
- },
  "Your profile": {
   "tr": "Profilin",
   "es": "Tu perfil",
   "pt": "O seu perfil",
   "fr": "Votre profil",
   "uk": "Ваш профіль"
- },
- "Create test sign-in": {
-  "tr": "Test girişi oluştur",
-  "es": "Crear inicio de sesión de prueba",
-  "pt": "Criar início de sessão de teste",
-  "fr": "Créer un identifiant de test",
-  "uk": "Створити тестовий вхід"
  },
  "Permissions": {
   "tr": "İzinler",
@@ -7853,7 +7488,6 @@ const catalog={
  "Show": {"tr": "Göster", "es": "Mostrar", "pt": "Mostrar", "fr": "Afficher", "uk": "Показати"},
  "Hide": {"tr": "Gizle", "es": "Ocultar", "pt": "Ocultar", "fr": "Masquer", "uk": "Сховати"},
  "My Card": {"tr": "Kartım", "es": "Mi tarjeta", "pt": "O meu cartão", "fr": "Ma fiche", "uk": "Моя картка"},
- "No saved cards yet. Add one below, import one from another browser, or save one when you pay.": {"tr": "Henüz kayıtlı kart yok. Aşağıdan ekleyin, başka bir tarayıcıdan aktarın veya ödeme yaparken kaydedin.", "es": "Aún no hay tarjetas guardadas. Añade una abajo, impórtala de otro navegador o guárdala al pagar.", "pt": "Ainda não há cartões guardados. Adicione um abaixo, importe de outro navegador ou guarde-o ao pagar.", "fr": "Aucune carte enregistrée. Ajoutez-en une ci-dessous, importez-la depuis un autre navigateur ou enregistrez-la en payant.", "uk": "Ще немає збережених карток. Додайте нижче, імпортуйте з іншого браузера або збережіть під час оплати."},
  "No saved contacts yet.": {"tr": "Henüz kayıtlı kişi yok.", "es": "Aún no hay contactos guardados.", "pt": "Ainda não há contactos guardados.", "fr": "Aucun contact enregistré.", "uk": "Ще немає збережених контактів."},
  "Cards and contacts are off in Private.": {"tr": "Kartlar ve kişiler Gizli’de kapalı.", "es": "Las tarjetas y contactos están desactivados en Privado.", "pt": "Os cartões e contactos estão desativados em Privado.", "fr": "Les cartes et contacts sont désactivés en Privé.", "uk": "Картки й контакти вимкнено в Приватному."},
  "Card saved encrypted on this Mac.": {"tr": "Kart bu Mac’te şifreli olarak kaydedildi.", "es": "Tarjeta guardada cifrada en este Mac.", "pt": "Cartão guardado encriptado neste Mac.", "fr": "Carte enregistrée chiffrée sur ce Mac.", "uk": "Картку збережено в зашифрованому вигляді на цьому Mac."},

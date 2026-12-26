@@ -18,7 +18,7 @@ main{max-width:720px;margin:0 auto;padding:8px 20px 72px;display:flex;flex-direc
 .n{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-weight:600}
 h2{margin:0 0 2px;font-size:17px}p{margin:0;color:var(--muted)}
 .button{padding:8px 14px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;font-size:13px;white-space:nowrap}.button:active{transform:scale(.97)}
-h3{margin:28px 4px 6px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+h3{margin:28px 4px 6px;font-size:13px;font-weight:600;color:var(--muted)}
 table{width:100%;border-collapse:collapse;border-radius:18px;overflow:hidden;background:var(--card);box-shadow:0 0 0 .5px var(--line)}
 td{padding:11px 16px;border-top:.5px solid var(--line)}tr:first-child td{border-top:0}td:first-child{color:var(--muted)}td:nth-child(2){font-weight:600}td:last-child{color:var(--muted);font-size:13px;text-align:right}
 @media(max-width:560px){.step{grid-template-columns:32px 1fr}.button{grid-column:2;justify-self:start}td:last-child{display:none}}

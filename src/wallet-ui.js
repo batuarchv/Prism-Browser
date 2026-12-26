@@ -57,7 +57,7 @@
    makeButton('Remove',async()=>{if(say(await act('contact-remove',entry.id)))refresh();}));
  }
  function draw(){
-  cardRows.replaceChildren(...(cards.length?cards.map(cardRow):[el('p',{className:'wallet-empty',textContent:t('No saved cards yet. Add one below, import one from another browser, or save one when you pay.')})]));
+  cardRows.replaceChildren(...(cards.length?cards.map(cardRow):[el('p',{className:'wallet-empty',textContent:t('No saved cards yet.')})]));
   contactRows.replaceChildren(...(contacts.length?contacts.map(contactRow):[el('p',{className:'wallet-empty',textContent:t('No saved contacts yet.')})]));
  }
  const addCard=el('details',{className:'wallet-add',id:'wallet-add'},el('summary',{textContent:t('Add a card')}),cardForm(null));

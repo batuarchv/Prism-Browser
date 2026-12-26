@@ -12,17 +12,17 @@
  iconPaths.gauge??='M4.5 18a9 9 0 1 1 15 0 M12 14l4-5';
 
  const categories=[
-  {id:'look',name:'Look',about:'Theme, colors, glass and light.',icon:'brush',tabs:[['appearance','Theme'],['design','Colors']]},
-  {id:'general',name:'General',about:'Language, address bar, start page and your data.',icon:'tune',tabs:[['general','General'],['keyboard','Keyboard'],['downloads','Downloads'],['history','History'],['imports','Imports']]},
-  {id:'tabs',name:'Tabs',about:'How tabs sleep, open and share the window.',icon:'split',tabs:[['workspace','Tabs']]},
-  {id:'privacy',name:'Privacy',about:'What sites can see, ask for and reach.',icon:'shield',tabs:[['blocking','Shield'],['permissions','Site permissions'],['private','Private network']]},
-  {id:'passwords',name:'Passwords',about:'Logins, cards and contacts, kept on this Mac.',icon:'key',tabs:[['passwords','Passwords'],['autofill','AutoFill']]},
-  {id:'extensions',name:'Extensions',about:'Add-ons from the Chrome Web Store.',icon:'extension',tabs:[['extensions','Extensions']]},
-  {id:'intelligence',name:'Intelligence',about:'Assistants, summaries and translation.',icon:'sparkles',tabs:[['ai','AI & assistants'],['page-assistant','Page assistant']]},
-  {id:'accessibility',name:'Accessibility',about:'Text size, contrast, motion and transparency.',icon:'accessibility',tabs:[['accessibility','Accessibility']]},
-  {id:'system',name:'System',about:'Memory, speed and updates.',icon:'gauge',tabs:[['performance','Performance'],['updates','Updates']]}
+  {id:'look',name:'Look',icon:'brush',tabs:[['appearance','Theme'],['design','Colors']]},
+  {id:'general',name:'General',icon:'tune',tabs:[['general','General'],['keyboard','Keyboard'],['downloads','Downloads'],['history','History'],['imports','Imports']]},
+  {id:'tabs',name:'Tabs',icon:'split',tabs:[['workspace','Tabs']]},
+  {id:'privacy',name:'Privacy',icon:'shield',tabs:[['blocking','Shield'],['permissions','Site permissions'],['private','Private network']]},
+  {id:'passwords',name:'Passwords',icon:'key',tabs:[['passwords','Passwords'],['autofill','AutoFill']]},
+  {id:'extensions',name:'Extensions',icon:'extension',tabs:[['extensions','Extensions']]},
+  {id:'intelligence',name:'Intelligence',icon:'sparkles',tabs:[['ai','AI & assistants'],['page-assistant','Page assistant']]},
+  {id:'accessibility',name:'Accessibility',icon:'accessibility',tabs:[['accessibility','Accessibility']]},
+  {id:'system',name:'System',icon:'gauge',tabs:[['performance','Performance'],['updates','Updates']]}
  ];
- const profile={id:'profile',name:'Profile',about:'Your card in Prism.',tabs:[['profile','Profile']]};
+ const profile={id:'profile',name:'Profile',tabs:[['profile','Profile']]};
  const categoryOf=pane=>pane==='profile'?profile:categories.find(c=>c.tabs.some(([id])=>id===pane));
  // Search results say where a setting lives: "Privacy › Shield".
  window.prismPrefsPath=(pane,label)=>{const c=categoryOf(pane);return !c?label:c.tabs.length>1?translated(c.name)+' › '+translated(c.tabs.find(([id])=>id===pane)[1]):translated(c.name);};
@@ -46,7 +46,7 @@
 
  const tidy=[...tabsPane.querySelectorAll('h3')].find(h=>/tidier/.test(h.textContent));if(tidy)tidy.firstChild.nodeValue='Arrange tabs';
  // Memory: the switch, the balance and the GPU as rows of one card; what Prism uses right now in the next one.
- const speed=paneOf('performance'),live=speed.querySelector('.resource-card'),budget=live?.querySelector('.manager-actions');if(budget){const [balance]=live.querySelectorAll('h3');const gpu=rowOf('hardwareAcceleration').parentElement;const about=balance.nextElementSibling;const row=make('div',{className:'setting-row'},make('span',{},'Memory balance',make('small',{textContent:about.textContent})),budget);balance.remove();about.remove();const [,box]=group('Memory',live.querySelector(':scope>.setting-row'),row);box.append(...gpu.children);gpu.remove();live.before(box);const heading=live.querySelector('h3');live.before(heading);}
+ const speed=paneOf('performance'),live=speed.querySelector('.resource-card'),budget=live?.querySelector('.memory-budget');if(budget){const [balance]=live.querySelectorAll('h3');const gpu=rowOf('hardwareAcceleration').parentElement;const about=balance.nextElementSibling;const row=make('div',{className:'setting-row'},make('span',{},'Memory balance',make('small',{textContent:about.textContent})),budget);balance.remove();about.remove();const [,box]=group('Memory',live.querySelector(':scope>.setting-row'),row);box.append(...gpu.children);gpu.remove();live.before(box);const heading=live.querySelector('h3');live.before(heading);}
 
  // ---- Settings bound here (the ones made in this file; renderer.js binds and refreshes all others)
  function bind(input){input.addEventListener(input.type==='range'?'input':'change',()=>{const value=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;if(input.type==='range')fill(input);
@@ -97,7 +97,8 @@
  const logo=toggle('Live Prism logo','The glass pyramid turns, bends light and follows your pointer. It draws only while it moves.','liveLogo');
  const width=slider('Sidebar width','You can also drag the sidebar’s edge.','sidebarWidth',220,420,5,['Narrow','Wide']);
  lookRows.replaceChildren();lookRows.remove();look.append(modes,themeRow,...group('Theme'),);look.lastChild.replaceWith(presets,...group('',accentRow));
- look.append(...group('Glass',material,glass),...group('Light & motion',light,logo),...group('Layout',spacing,width));themeRow.classList.add('segmented-source');
+ const glassGroup=group('Glass',material,glass);for(const n of glassGroup)n.classList.add('mac-only');
+ look.append(...glassGroup,...group('Light & motion',light,logo),...group('Layout',spacing,width));themeRow.classList.add('segmented-source');
  if(lookDescription)lookDescription.remove();
  for(const h of [...design.querySelectorAll('h3')])if(/palette/.test(h.textContent))h.remove();
  for(const key of ['material','density','favoriteStyle'])segmented(content.querySelector(`[data-setting=${key}]`));segmented(document.querySelector('#design-mode'));
@@ -110,14 +111,14 @@
  const list=make('div',{className:'prefs-cats'}),lens=make('span',{className:'prefs-lens'});lens.setAttribute('aria-hidden','true');list.append(lens);
  function press(button,run){button.addEventListener('pointerdown',e=>{if(e.button!==0)return;button.dataset.pressed='';run();});button.addEventListener('click',()=>{if('pressed' in button.dataset){delete button.dataset.pressed;return;}run();});}
  const go=pane=>{const search=document.querySelector('#prefs-search');if(search.value){search.value='';search.dispatchEvent(new Event('input'));}if(paneOf(pane)?.hidden!==false||prefs.dataset.mode!=='settings')openPanel(pane);};
- const me=make('button',{type:'button',className:'prefs-me'},make('span',{className:'prefs-avatar'}),make('span',{},make('strong',{textContent:'Profile'}),make('small',{textContent:'Your card in Prism.'})));me.dataset.cat='profile';press(me,()=>go('profile'));list.append(me);
+ const me=make('button',{type:'button',className:'prefs-me'},make('span',{className:'prefs-avatar'}),make('span',{},make('strong',{textContent:'Profile'})));me.dataset.cat='profile';press(me,()=>go('profile'));list.append(me);
  for(const c of categories){const b=make('button',{type:'button',className:'prefs-cat'},icon(c.icon),make('span',{textContent:c.name}));b.dataset.cat=c.id;press(b,()=>go(c.tabs[0][0]));list.append(b);}
  nav.append(list);nav.dataset.cats='';
  list.addEventListener('keydown',e=>{const step={ArrowDown:1,ArrowUp:-1}[e.key];if(!step)return;e.preventDefault();const all=[...list.querySelectorAll('button')],n=all[all.indexOf(document.activeElement)+step];n?.focus();n?.click();});
- const title=make('h2',{className:'prefs-title-text'}),about=make('p'),top=make('div',{className:'prefs-top'},title,about),tabs=make('div',{className:'prefs-tabs segmented'}),tabLens=make('span',{className:'segment-lens'});tabs.setAttribute('role','tablist');
+ const title=make('h2',{className:'prefs-title-text'}),top=make('div',{className:'prefs-top'},title),tabs=make('div',{className:'prefs-tabs segmented'}),tabLens=make('span',{className:'segment-lens'});tabs.setAttribute('role','tablist');
  content.prepend(top,tabs);let shown='',category=null;
  function sync(){if(prefs.hidden||prefs.dataset.mode!=='settings')return;const pane=[...content.children].find(n=>n.matches('section[data-pane]')&&!n.hidden);if(!pane)return;const id=pane.dataset.pane,c=categoryOf(id);if(!c)return;
-  if(c!==category){category=c;title.textContent=c.name;about.textContent=c.about;tabs.hidden=c.tabs.length<2;tabLens.at=null;tabs.replaceChildren(tabLens,...c.tabs.map(([target,name])=>{const b=make('button',{type:'button',textContent:name});b.dataset.target=target;b.setAttribute('role','tab');press(b,()=>go(target));return b;}));
+  if(c!==category){category=c;title.textContent=c.name;tabs.hidden=c.tabs.length<2;tabLens.at=null;tabs.replaceChildren(tabLens,...c.tabs.map(([target,name])=>{const b=make('button',{type:'button',textContent:name});b.dataset.target=target;b.setAttribute('role','tab');press(b,()=>go(target));return b;}));
    for(const b of list.querySelectorAll('button')){const on=b.dataset.cat===c.id;b.setAttribute('aria-current',on?'page':'false');if(on)glide(lens,b);}}
   for(const b of tabs.querySelectorAll('button')){const on=b.dataset.target===id;b.setAttribute('aria-selected',String(on));if(on)glide(tabLens,b);}
   if(shown!==id){shown=id;content.scrollTop=0;for(const s of segments)s();}}

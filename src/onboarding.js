@@ -5,7 +5,7 @@
 // The element ids (#onboarding, #setup-next/back/skip, #setup-step, #setup-title, #setup-language) are kept, so
 // Settings → Imports, Help and the tests reach the same controls as before.
 const setup=document.createElement('section');setup.id='onboarding';setup.className='first-run';setup.hidden=true;setup.setAttribute('role','dialog');setup.setAttribute('aria-modal','true');setup.setAttribute('aria-labelledby','setup-title');
-setup.innerHTML=`<div class="fr-aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="setup-shell"><header class="fr-top"><select id="setup-language" aria-label="Language" translate="no"><option value="en">English</option><option value="tr">Türkçe</option><option value="es">Español</option><option value="pt">Português</option><option value="fr">Français</option><option value="uk">Українська</option></select><span id="setup-step" class="fr-count"></span></header><div class="fr-stage"><div id="setup-content"></div></div><footer class="setup-footer"><button id="setup-back" type="button">Back</button><div class="setup-steps fr-dots" aria-hidden="true"></div><span class="fr-footer-end"><button id="setup-skip" type="button" class="fr-quiet">Set Up Later</button><button id="setup-tour" type="button" class="fr-quiet" hidden>Show Me Around</button><button id="setup-next" type="button" class="primary">Get Started</button></span></footer></div>`;
+setup.innerHTML=`<div class="setup-shell"><header class="fr-top"><select id="setup-language" aria-label="Language" translate="no"><option value="en">English</option><option value="tr">Türkçe</option><option value="es">Español</option><option value="pt">Português</option><option value="fr">Français</option><option value="uk">Українська</option></select><span id="setup-step" hidden></span></header><div class="fr-stage"><div id="setup-content"></div></div><footer class="setup-footer"><button id="setup-back" type="button">Back</button><div class="setup-steps fr-dots" aria-hidden="true"></div><span class="fr-footer-end"><button id="setup-skip" type="button" class="fr-quiet">Set Up Later</button><button id="setup-tour" type="button" class="fr-quiet" hidden>Show Me Around</button><button id="setup-next" type="button" class="primary">Get Started</button></span></footer></div>`;
 document.body.append(setup);$('setup-language').onchange=e=>act('set-setting',{key:'language',value:e.target.value});
 let setupLanguage=null,setupPage=0,setupShown=false,setupSteps=[],setupGlass=null,arcMoved=false;
 const frT=key=>window.prismLocale?.t?.(key)??key;
@@ -26,11 +26,11 @@ function stepHello(){return {id:'hello',next:'Get Started',draw(box){
  const words=frEl('span',{className:'fr-hello-words'});const lang=state?.settings?.language||'en';const order=[...HELLOS.filter(([l])=>l===lang),...HELLOS.filter(([l])=>l!==lang)];
  for(const [l,w] of order)words.append(frEl('span',{lang:l,textContent:w}));words.firstChild.classList.add('on');
  const title=frEl('h1',{id:'setup-title',tabIndex:-1,className:'fr-hello'},words);title.setAttribute('translate','no');title.setAttribute('aria-label',order[0][1]);
- box.append(logo,title,frEl('p',{className:'fr-lead',textContent:frT('Welcome to Prism.')}),frEl('p',{className:'fr-sub',textContent:frT('A calm, private browser. Setting up takes about a minute.')}));
+ box.append(logo,title,frEl('p',{className:'fr-lead',textContent:frT('Welcome to Prism.')}),frEl('p',{className:'fr-sub',textContent:frT('Setup takes about a minute.')}));
  if(!reducedMotion()){let i=0;const timer=setInterval(()=>{if(!words.isConnected)return clearInterval(timer);words.children[i].classList.remove('on');i=(i+1)%words.children.length;words.children[i].classList.add('on');},2300);}
  return logo.querySelector('img');}};}
 
-function stepImport(){return {id:'import',title:'Bring your things',sub:'Bookmarks, passwords and history come over in one click. Nothing changes in the other browser.',draw(box){
+function stepImport(){return {id:'import',title:'Bring your things',sub:'Nothing changes in the other browser.',draw(box){
  const arc=frEl('div',{className:'fr-arc',hidden:true});
  const list=frEl('div',{className:'import-sources fr-imports'});list.dataset.importSources='';
  const status=frEl('p',{id:'setup-password-status',className:'fr-status'});status.setAttribute('role','status');
@@ -51,7 +51,7 @@ async function drawArc(card,list){let sources=[];try{sources=await act('import-s
   if(!card.isConnected)return;if(messages.length){note.textContent=messages.join(' · ');go.disabled=false;return;}
   arcMoved=true;go.textContent=frT('Brought Over');go.prepend(icon('check'));go.classList.add('done');note.textContent=frT('Done. After setup, Prism shows where each Arc feature lives.');};}
 
-function stepLook(){return {id:'look',title:'Make it yours',sub:'Pick a look. You can change it anytime in Settings.',draw(box){
+function stepLook(){return {id:'look',title:'Make it yours',sub:'You can change this later in Settings.',draw(box){
  const modes=frEl('div',{className:'fr-modes'});modes.setAttribute('role','radiogroup');modes.setAttribute('aria-label',frT('Appearance'));
  for(const [value,label] of [['system','Auto'],['light','Light'],['dark','Dark']]){const b=frEl('button',{type:'button',className:'fr-mode'},frEl('span',{className:'fr-mini '+value},frEl('i'),frEl('b')),frEl('span',{textContent:frT(label)}));b.dataset.mode=value;b.setAttribute('role','radio');b.onclick=()=>act('set-setting',{key:'theme',value});modes.append(b);}
  const colors=frEl('div',{className:'fr-colors',id:'setup-themes'});colors.setAttribute('role','radiogroup');colors.setAttribute('aria-label',frT('Color'));
@@ -68,13 +68,10 @@ function stepFavorites(){return {id:'favorites',title:'Pick your favorites',sub:
  async leave(){const have=new Set((state?.bookmarks||[]).map(b=>b.url));for(const [title,url] of FAVORITE_SITES)if(favoritePicks.has(url)&&!have.has(url))await act('save-bookmark',{title,url,favorite:true});}};}
 function syncFavoriteIcons(){for(const tile of setup.querySelectorAll('.fr-site')){const box=tile.firstChild,src=siteImage(tile.dataset.url).icon;if(src&&box.dataset.src!==src){box.dataset.src=src;box.replaceChildren(frEl('img',{src,alt:''}));box.classList.add('has-icon');}else if(!src&&!box.childNodes.length)box.textContent=tile.querySelector('.fr-site-name').textContent[0];}}
 
-function stepDone(){return {id:'done',title:'You’re all set',sub:'Prism is ready. A few things already work for you.',next:'Start Browsing',draw(box){
+function stepDone(){return {id:'done',title:'You’re all set',sub:'Prism already blocks ads and trackers.',next:'Start Browsing',draw(box){
  const row=(name,title,text,...extra)=>frEl('div',{className:'fr-row'},frEl('span',{className:'fr-row-icon'},icon(name)),frEl('div',{},frEl('strong',{textContent:frT(title)}),frEl('span',{textContent:frT(text)})),...extra);
  const make=frEl('button',{type:'button',id:'setup-make-default',textContent:frT('Make Default')}),status=frEl('p',{id:'setup-default-status',className:'fr-row-status'});status.setAttribute('role','status');
  box.append(frEl('div',{className:'fr-rows'},
-  row('shield','Ads and trackers are blocked','Prism Shield works on every site. The lock icon in the address bar turns it off for one site.'),
-  row('key','Your passwords stay on this Mac','Encrypted, and filled in only when you choose.'),
-  row('moon','Tabs rest when you’re away','Idle tabs sleep to save memory and battery. Choose one to wake it.'),
   row('globe','Open links from other apps in Prism','Make Prism your default browser. macOS asks you to confirm.',make,status)));
  const refresh=async()=>{const result=await act('default-browser-status');if(!status.isConnected)return;status.textContent=result.isDefault?frT('Prism is your default browser.'):result.available?'':frT('Move Prism to Applications to make it your default.');make.disabled=!result.available||result.isDefault;if(result.isDefault)make.replaceChildren(icon('check'),frT('Default'));};
  make.onclick=async()=>{make.disabled=true;const result=await act('make-default-browser');if(status.isConnected){status.textContent=result.message||result.error||frT('Check System Settings to finish.');make.disabled=!!result.isDefault;}};refresh();}};}
