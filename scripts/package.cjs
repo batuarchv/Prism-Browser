@@ -56,8 +56,12 @@ async function lockFuses(app){
   let fuses;try{fuses=await import('@electron/fuses');}catch{throw Error('@electron/fuses is missing: run npm install, then build again.');}
   const {flipFuses,getCurrentFuseWire,FuseVersion,FuseV1Options,FuseState}=fuses;
   const off=[FuseV1Options.RunAsNode,FuseV1Options.EnableNodeOptionsEnvironmentVariable,FuseV1Options.EnableNodeCliInspectArguments];
-  await flipFuses(app,{version:FuseVersion.V1,resetAdHocDarwinSignature:process.platform==='darwin',...Object.fromEntries(off.map(f=>[f,false]))});
-  const wire=await getCurrentFuseWire(app);const open=off.filter(f=>wire[f]!==FuseState.DISABLE);
-  if(open.length)throw Error('Electron fuses are still on: '+open.map(f=>FuseV1Options[f]).join(', '));
+  // castLabs EVS only VMP-signs one fixed fuse wire (electron-releases wiki FAQ, "Binary signature denied" otherwise), so
+  // every fuse in that set is written explicitly, the three above off. Fuses outside the set stay at their defaults.
+  const on=[FuseV1Options.EnableCookieEncryption,FuseV1Options.EnableEmbeddedAsarIntegrityValidation,FuseV1Options.OnlyLoadAppFromAsar,FuseV1Options.GrantFileProtocolExtraPrivileges];
+  const wanted={...Object.fromEntries(off.map(f=>[f,false])),[FuseV1Options.LoadBrowserProcessSpecificV8Snapshot]:false,...Object.fromEntries(on.map(f=>[f,true]))};
+  await flipFuses(app,{version:FuseVersion.V1,resetAdHocDarwinSignature:process.platform==='darwin',...wanted});
+  const wire=await getCurrentFuseWire(app);const open=Object.entries(wanted).filter(([f,v])=>wire[f]!==(v?FuseState.ENABLE:FuseState.DISABLE)).map(([f])=>f);
+  if(open.length)throw Error('Electron fuses not as castLabs EVS expects: '+open.map(f=>FuseV1Options[f]).join(', '));
   console.log('Electron fuses off: '+off.map(f=>FuseV1Options[f]).join(', '));
 }
