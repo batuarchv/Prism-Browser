@@ -120,21 +120,29 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
  let current=null,idle=null,generation=0,shown=new Map(),asked=0;
  // Rows are ranked here; only the shown rows get their site icons (finish), and the row you run is remembered (pick).
  function results(value){asked++;const q=value.slice(0,300),rows=finish(rank(q,entries(q),MAX,Date.now(),picks()));shown=new Map(rows.map(r=>[r.id,keyOf(r)]));return rows;}
- function bounds(height){const owner=parent(),b=owner.getContentBounds(),width=Math.min(WIDTH,b.width-48);return {x:Math.round(b.x+(b.width-width)/2),y:Math.round(b.y+Math.max(40,b.height*.16)),width,height:Math.round(Math.max(FIELD,Math.min(height,b.height-80)))};}
- // The capsule's shape is drawn by the glass (no system corner mask), so the shadow is worked out again after a resize.
- function place(win,height){const next=bounds(height),now=win.getBounds?.();if(now&&now.x===next.x&&now.y===next.y&&now.width===next.width&&now.height===next.height)return;win.setBounds(next);if(process.platform==='darwin'){try{win.invalidateShadow?.();}catch{}setTimeout(()=>{try{if(!win.isDestroyed())win.invalidateShadow?.();}catch{}},60);}}
+ // Beam stays in the middle of the Prism window (0.70.2, batu): centred across, and placed down so that Beam at its
+ // fullest (field + nine results) sits exactly in the middle. The field does not move as results come and go; it
+ // grows downward like Spotlight. While Beam is open it follows the window when that moves or resizes.
+ const FULL=FIELD+474;
+ function bounds(height){const owner=parent(),b=owner.getContentBounds(),width=Math.min(WIDTH,b.width-48),top=Math.max(24,Math.round((b.height-Math.min(FULL,b.height-48))/2));
+  return {x:Math.round(b.x+(b.width-width)/2),y:Math.round(b.y+top),width,height:Math.round(Math.max(FIELD,Math.min(height,b.height-top-24)))};}
+ // On the Mac the window has no system shadow or corner mask: both come with a rim that followed the square window
+ // around the capsule (batu's screenshot). The glass draws the capsule and its own edge.
+ function place(record,height){const win=record.win;record.height=height;const next=bounds(height),now=win.getBounds?.();if(now&&now.x===next.x&&now.y===next.y&&now.width===next.width&&now.height===next.height)return;win.setBounds(next);}
+ const followed=new WeakSet();
+ function follow(owner){if(followed.has(owner)||!owner.on)return;followed.add(owner);const again=()=>{if(current?.visible&&!current.win.isDestroyed()&&!owner.isDestroyed())place(current,current.height||FIELD);};owner.on('move',again);owner.on('resize',again);}
  function destroy(){clearTimeout(idle);const c=current;current=null;if(c&&!c.win.isDestroyed())c.win.destroy();}
  function hide(){if(!current||current.win.isDestroyed())return;asked++;current.visible=false;current.win.hide();surfaces.send(current.win.webContents,{type:'reset'});clearTimeout(idle);idle=setTimeout(destroy,KEEP_WARM_MS);idle.unref?.();}
  function create(){
-  const win=new BrowserWindow({parent:parent(),...bounds(FIELD),show:false,frame:false,...require('./window-look.cjs').windowLook(),visualEffectState:'active',roundedCorners:process.platform!=='darwin',hasShadow:true,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});
+  const win=new BrowserWindow({parent:parent(),...bounds(FIELD),show:false,frame:false,...require('./window-look.cjs').windowLook(),visualEffectState:'active',roundedCorners:process.platform!=='darwin',hasShadow:process.platform!=='darwin',resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});
   // 0.50: Beam sits on native Liquid Glass. 0.70.1: no vibrancy under it (Electron's popover material covered the glass).
-  // 0.70.2: no system corner mask either: the glass draws the capsule (RADIUS), and without glass (older macOS, Solid,
+  // 0.70.2: no system corner mask or shadow either: the glass draws the capsule (RADIUS), and without glass (older macOS, Solid,
   // Reduce Transparency) the page paints a rounded fill of its own (beam.css), so the shape is the same everywhere.
   const record={win,visible:false,ready:null,glass:false};current=record;decorate(win.webContents);let made='none';try{made=glass(win)||'none';}catch{}
-  record.glass=/^Native/.test(made);
+  record.glass=/^Native/.test(made);record.made=made;
   surfaces.register(win.webContents,{
    ask:(name,value)=>name==='query'&&typeof value==='string'?results(value):name==='ai'&&typeof value==='string'&&ask?askNow(record,value.slice(0,2000)):name==='suggest'&&typeof value==='string'&&suggest?suggest(value.slice(0,300)):null,
-   command:(name,value)=>{if(current!==record)return;if(name==='close')hide();else if(name==='size'&&Number.isFinite(value?.height)&&record.visible){const owner=parent();if(owner&&!owner.isDestroyed())place(win,value.height);}
+   command:(name,value)=>{if(current!==record)return;if(name==='close')hide();else if(name==='size'&&Number.isFinite(value?.height)&&record.visible){const owner=parent();if(owner&&!owner.isDestroyed())place(record,value.height);}
     else if(name==='image'&&value instanceof Uint8Array&&image){hide();Promise.resolve().then(()=>image(value)).catch(()=>{});}
     else if(name==='run'&&value&&typeof value.id==='string'){hide();const key=shown.get(value.id),kind=value.id.split(':')[0];if(key&&String(value.query||'').trim()&&!['go','ai','calc','convert','suggest','site'].includes(kind))try{pick(String(value.query).slice(0,300),key);}catch{}Promise.resolve().then(()=>run(value.id,{query:String(value.query||'').slice(0,8192),alt:!!value.alt})).catch(()=>{});}}
   });
@@ -148,7 +156,7 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
   const owner=parent();if(!owner||owner.isDestroyed())return;const gen=++generation;clearTimeout(idle);
   if(current?.visible){hide();return;}
   const record=current&&!current.win.isDestroyed()?current:create();await record.ready;if(gen!==generation||current!==record)return;
-  record.visible=true;place(record.win,FIELD);surfaces.send(record.win.webContents,{type:'open',query:initial,glass:record.glass,...look()});record.win.show();record.win.focus();record.win.webContents.focus();
+  record.visible=true;follow(owner);place(record,FIELD);surfaces.send(record.win.webContents,{type:'open',query:initial,glass:record.glass,...look()});record.win.show();record.win.focus();record.win.webContents.focus();
  }
  // The assistant's answer comes in pieces as it is written (0.70.1); each piece replaces the text so far. Pieces of an
  // answer you have moved on from (typed again, closed Beam) are dropped.
@@ -157,7 +165,7 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
  function prewarm(){const owner=parent();if(current||!owner||owner.isDestroyed())return;create();clearTimeout(idle);idle=setTimeout(destroy,KEEP_WARM_MS);idle.unref?.();}
  // Fresh exchange rates arrived (0.55): the page asks again for what is typed, so a currency row updates in place.
  function refresh(){if(current?.visible&&!current.win.isDestroyed())surfaces.send(current.win.webContents,{type:'refresh'});}
- return {open,hide,destroy,prewarm,refresh,visible:()=>!!current?.visible};
+ return {open,hide,destroy,prewarm,refresh,visible:()=>!!current?.visible,window:()=>current&&!current.win.isDestroyed()?current.win:null,glassResult:()=>current?.made||null};
 }
 // Sums in Beam (0.46): "12*(3+4)", "2^10", "15% of 80", "1 200 / 3". A small parser, never eval; anything else is not a sum.
 function calc(input){let q=String(input||'').trim().replace(/[×x]/g,'*').replace(/÷/g,'/').replace(/,(?=\d{3}\b)/g,'').replace(/(\d)\s+(?=\d{3}\b)/g,'$1').replace(/^=\s*/,'');
