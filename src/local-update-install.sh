@@ -12,16 +12,21 @@ while kill -0 "$pid" 2>/dev/null; do
   if [ "$count" -ge 150 ]; then exit 1; fi
   sleep 0.2
 done
-if ! /bin/mv "$bundle" "$stage/Previous.app"; then exit 1; fi
-if ! /bin/mv "$stage/Prism.app" "$bundle"; then
-  /bin/mv "$stage/Previous.app" "$bundle"
+# The Contents folders trade places, not the bundles: Prism.app keeps its identity on disk, so a Dock icon (which
+# follows the folder, not the path) stays on the new Prism instead of the old copy (0.1 Beta).
+/bin/mkdir -p "$stage/Previous.app"
+if ! /bin/mv "$bundle/Contents" "$stage/Previous.app/Contents"; then exit 1; fi
+if ! /bin/mv "$stage/Prism.app/Contents" "$bundle/Contents"; then
+  /bin/mv "$stage/Previous.app/Contents" "$bundle/Contents"
   printf '%s\n' "$version" > "$failure"
   /usr/bin/open "$bundle"
   exit 1
 fi
+/usr/bin/touch "$bundle"
 if ! /usr/bin/open -n "$bundle"; then
-  /bin/mv "$bundle" "$stage/Failed.app"
-  /bin/mv "$stage/Previous.app" "$bundle"
+  /bin/mkdir -p "$stage/Failed.app"
+  /bin/mv "$bundle/Contents" "$stage/Failed.app/Contents"
+  /bin/mv "$stage/Previous.app/Contents" "$bundle/Contents"
   printf '%s\n' "$version" > "$failure"
   /usr/bin/open "$bundle"
   exit 1
