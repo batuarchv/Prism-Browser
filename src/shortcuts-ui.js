@@ -12,7 +12,7 @@
  const list=el('div','shortcut-groups'),note=el('p','shortcut-note');note.setAttribute('role','status');note.hidden=true;
  const restore=el('button','shortcut-restore','Restore All Defaults');restore.type='button';restore.onclick=()=>{stop();act('shortcuts-reset');};
  pane.append(intro,note,list,restore);
- const MENUS=['File','View','History','Edit','Bookmarks','Downloads','Prism'];
+ const MENUS=['File','View','History','Window','Edit','Bookmarks','Downloads','Prism'];
  let saved={},listening=null,lastKey='';
  const label=id=>t(keys.COMMANDS.find(c=>c.id===id)?.label||id);
  function say(text){note.textContent=text;note.hidden=!text;}

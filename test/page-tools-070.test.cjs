@@ -11,13 +11,13 @@ test('shortcuts: one spelling, needs ⌘ or ⌃, reserved keys refused',()=>{
  assert.equal(K.normalizeAccel('Alt+Shift+CommandOrControl+R'),'CmdOrCtrl+Alt+Shift+R');
  assert.equal(K.normalizeAccel('K'),'');assert.equal(K.normalizeAccel('Shift+K'),'');assert.equal(K.normalizeAccel('F5'),'F5');
  assert.equal(K.normalizeAccel('CmdOrCtrl+Plus'),'CmdOrCtrl+Plus');assert.equal(K.normalizeAccel('CmdOrCtrl+Nope'),'');
- assert.deepEqual(K.normalize({'new-tab':'CmdOrCtrl+K',beam:'',reload:'CmdOrCtrl+Q','close-tab':'nonsense',ghost:'CmdOrCtrl+G'}),{beam:''});
+ assert.deepEqual(K.normalize({'new-tab':'CmdOrCtrl+T',beam:'',reload:'CmdOrCtrl+Q','close-tab':'nonsense',ghost:'CmdOrCtrl+G'}),{beam:''});
  assert.equal(K.conflict({},'reload','CmdOrCtrl+Q'),'reserved');assert.equal(K.conflict({},'reload','Control+3'),'reserved');});
 
 test('shortcuts: assigning a taken key moves it; reset brings defaults back',()=>{
- let s=K.assign({},'page-note','CmdOrCtrl+K');
- assert.equal(K.accelerator(s,'page-note'),'CmdOrCtrl+K');assert.equal(K.accelerator(s,'new-tab'),'');
- s=K.reset(s,'new-tab');assert.equal(K.accelerator(s,'new-tab'),'CmdOrCtrl+K');
+ let s=K.assign({},'page-note','CmdOrCtrl+T');
+ assert.equal(K.accelerator(s,'page-note'),'CmdOrCtrl+T');assert.equal(K.accelerator(s,'new-tab'),'');
+ s=K.reset(s,'new-tab');assert.equal(K.accelerator(s,'new-tab'),'CmdOrCtrl+T');assert.equal(K.accelerator(s,'page-note'),'');
  // Two commands never end up with one key, whatever order the changes came in.
  const keys=Object.values(K.current(s)).filter(Boolean);assert.ok(keys.length>=1);
  assert.deepEqual(K.reset(s),{});assert.deepEqual(K.assign({},'reload','CmdOrCtrl+Q'),{});
@@ -111,3 +111,16 @@ test('web panels: load only when opened, let go later unless playing or kept',()
  panels.open(wa.id);views.at(-1).webContents.url='https://web.whatsapp.com/chat/1';panels.asTab();assert.deepEqual(opened,['https://web.whatsapp.com/chat/1']);assert.equal(panels.current(),null);
  panels.remove(wa.id);assert.equal(settings.webPanels.some(p=>p.id===wa.id),false);
  panels.move(custom.id,sp.id);assert.equal(settings.webPanels[0].id,custom.id);});
+
+test('shortcuts: defaults match Safari and Chrome; keys people chose keep working (0.1 Beta)',()=>{
+ const d=K.current({});
+ assert.equal(d['new-tab'],'CmdOrCtrl+T');assert.equal(d['private-tab'],'CmdOrCtrl+Shift+N');assert.equal(d.beam,'CmdOrCtrl+K');
+ assert.equal(d['save-image'],'CmdOrCtrl+Shift+I');assert.equal(d['all-images'],'CmdOrCtrl+Alt+Shift+I');assert.equal(d['save-media'],'CmdOrCtrl+Shift+M');
+ assert.equal(d.downloads,'CmdOrCtrl+Alt+L');assert.equal(d['clear-view'],'CmdOrCtrl+Shift+L');assert.equal(d['next-tab'],'Control+Tab');assert.equal(d['previous-tab'],'Control+Shift+Tab');
+ for(let i=1;i<=9;i++)assert.equal(K.conflict({},'reload','CmdOrCtrl+'+i),'reserved');assert.equal(K.conflict({},'reload','CmdOrCtrl+Shift+]'),'reserved');
+ // Someone who had put Tidy on ⌘T before it became New tab keeps it; New tab starts with no key instead of sharing.
+ const s=normalizeSettings({shortcuts:{tidy:'CmdOrCtrl+T'}}).shortcuts;
+ assert.equal(K.accelerator(s,'tidy'),'CmdOrCtrl+T');assert.equal(K.accelerator(s,'new-tab'),'');
+ const all=Object.values(K.current(s)).filter(Boolean);assert.equal(new Set(all).size,all.length);
+ assert.equal(K.label({},'beam'),'⌘K');assert.equal(K.label({beam:''},'beam'),'');assert.equal(K.label({},'⇧ click'),'⇧ click');
+ assert.equal(K.display('Control+Tab'),'⌃⇥');});

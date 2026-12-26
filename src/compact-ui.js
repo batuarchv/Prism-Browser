@@ -1,4 +1,4 @@
-// Compact mode (0.32, ⌥⌘S or the command bar): the page fills the window. Moving the pointer to the window's left edge
+// Compact mode (0.32, ⇧⌘L since 0.1 Beta, or Beam): the page fills the window. Moving the pointer to the window's left edge
 // brings the sidebar (and the address bar in it) back; it leaves again shortly after the pointer does, unless you are
 // typing in it or a menu or popover is open. ⌘L also brings it back, to the address field.
 (()=>{if(toolMode)return;

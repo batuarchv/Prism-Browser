@@ -2,6 +2,55 @@
 // threads working on it at the same time don't collide; like first-run-locales.js it only fills in missing keys. Works in
 // the window (after locales.js) and in main.cjs (required once).
 (function(){const add={
+"New Private Tab": {
+"tr": "Yeni Gizli Sekme",
+"es": "Nueva pestaña privada",
+"pt": "Novo separador privado",
+"fr": "Nouvel onglet privé",
+"uk": "Нова приватна вкладка"
+},
+"Next Tab": {
+"tr": "Sonraki Sekme",
+"es": "Pestaña siguiente",
+"pt": "Separador seguinte",
+"fr": "Onglet suivant",
+"uk": "Наступна вкладка"
+},
+"Previous Tab": {
+"tr": "Önceki Sekme",
+"es": "Pestaña anterior",
+"pt": "Separador anterior",
+"fr": "Onglet précédent",
+"uk": "Попередня вкладка"
+},
+"New tab and Beam": {
+"tr": "Yeni sekme ve Işın",
+"es": "Nueva pestaña y Haz",
+"pt": "Novo separador e Feixe",
+"fr": "Nouvel onglet et Faisceau",
+"uk": "Нова вкладка і Промінь"
+},
+"A new tab opens a fresh page. Beam finds any tab, setting or action, or answers a sum.": {
+"tr": "Yeni sekme boş bir sayfa açar. Işın herhangi bir sekmeyi, ayarı ya da eylemi bulur veya bir işlemin sonucunu verir.",
+"es": "Una pestaña nueva abre una página en blanco. Haz encuentra cualquier pestaña, ajuste o acción, o resuelve una operación.",
+"pt": "Um separador novo abre uma página em branco. O Feixe encontra qualquer separador, definição ou ação, ou resolve uma conta.",
+"fr": "Un nouvel onglet ouvre une page vierge. Faisceau trouve un onglet, un réglage ou une action, ou répond à un calcul.",
+"uk": "Нова вкладка відкриває чисту сторінку. Промінь знаходить будь-яку вкладку, налаштування чи дію або рахує вираз."
+},
+"Only the page: the sidebar and toolbar step aside until you move to the left edge (⇧⌘L).": {
+"tr": "Yalnızca sayfa: kenar çubuğu ve araç çubuğu, sol kenara gelene kadar çekilir (⇧⌘L).",
+"es": "Solo la página: la barra lateral y la de herramientas se apartan hasta que vas al borde izquierdo (⇧⌘L).",
+"pt": "Só a página: a barra lateral e a de ferramentas afastam-se até ir à margem esquerda (⇧⌘L).",
+"fr": "Seulement la page : la barre latérale et la barre d’outils s’effacent jusqu’à ce que vous alliez au bord gauche (⇧⌘L).",
+"uk": "Лише сторінка: бічна панель і панель інструментів ховаються, доки ви не наведете вказівник на лівий край (⇧⌘L)."
+},
+"Downloads (⌥⌘L)": {
+"tr": "İndirilenler (⌥⌘L)",
+"es": "Descargas (⌥⌘L)",
+"pt": "Transferências (⌥⌘L)",
+"fr": "Téléchargements (⌥⌘L)",
+"uk": "Завантаження (⌥⌘L)"
+},
 "Full-Page Screenshot": {
 "tr": "Tam Sayfa Ekran Görüntüsü",
 "es": "Captura de página completa",

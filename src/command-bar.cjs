@@ -1,7 +1,7 @@
-// Command bar (0.32, ⌘K): one glass field that finds open tabs, favorites, bookmarks, history, archived tabs and
+// Command bar (0.32, Beam, ⌘K): one glass field that finds open tabs, favorites, bookmarks, history, archived tabs and
 // Prism's own actions. Results are ranked here in the browser; the bar's page only shows them. The bar is a child
 // window (native material and shadow). Since 0.51 it is loaded a few seconds after launch and whenever the window
-// comes forward, and stays loaded for 10 minutes after closing (0.40 had 20 s, which made most ⌘T presses wait for a
+// comes forward, and stays loaded for 10 minutes after closing (0.40 had 20 s, which made most presses wait for a
 // fresh renderer), so it appears at once; then its renderer ends.
 const WIDTH=640,KEEP_WARM_MS=10*60*1000,MAX=9;
 // Text is compared folded (0.51): lower case, accents dropped and Turkish dotless ı/İ read as i, so "istanbul",
@@ -128,7 +128,7 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
     else if(name==='run'&&value&&typeof value.id==='string'){hide();const key=shown.get(value.id),kind=value.id.split(':')[0];if(key&&String(value.query||'').trim()&&!['go','ai','calc','convert','suggest'].includes(kind))try{pick(String(value.query).slice(0,300),key);}catch{}Promise.resolve().then(()=>run(value.id,{query:String(value.query||'').slice(0,8192),alt:!!value.alt})).catch(()=>{});}}
   });
   win.on('blur',()=>setTimeout(()=>{if(current===record&&record.visible&&!win.isDestroyed()&&!win.isFocused())hide();},0));
-  // Beam shares a process with Prism's other pages (0.64); if it dies, the window goes and the next ⌘T makes a new one.
+  // Beam shares a process with Prism's other pages (0.64); if it dies, the window goes and the next ⌘K makes a new one.
   win.webContents.on('render-process-gone',()=>{if(current===record)current=null;if(!win.isDestroyed())win.destroy();});
   record.ready=win.loadFile(surfaces.page('command-bar.html')).catch(()=>{});
   return record;
@@ -139,7 +139,7 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
   const record=current&&!current.win.isDestroyed()?current:create();await record.ready;if(gen!==generation||current!==record)return;
   record.visible=true;record.win.setBounds(bounds(64));surfaces.send(record.win.webContents,{type:'open',query:initial,...look()});record.win.show();record.win.focus();record.win.webContents.focus();
  }
- // Load ahead of time (launch, window focus) so the next ⌘T shows Beam at once.
+ // Load ahead of time (launch, window focus) so the next ⌘K shows Beam at once.
  function prewarm(){const owner=parent();if(current||!owner||owner.isDestroyed())return;create();clearTimeout(idle);idle=setTimeout(destroy,KEEP_WARM_MS);idle.unref?.();}
  // Fresh exchange rates arrived (0.55): the page asks again for what is typed, so a currency row updates in place.
  function refresh(){if(current?.visible&&!current.win.isDestroyed())surfaces.send(current.win.webContents,{type:'refresh'});}

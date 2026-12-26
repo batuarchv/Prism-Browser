@@ -3,7 +3,7 @@
 // - Pick Color (⌃⌘C): a loupe over the page; the color is copied as HEX and kept in Colors & Fonts.
 // - Inspect Fonts (⌃⌘T): hover text to see its real font, size, line height…; click keeps it and copies its CSS.
 // - Colors from This Page / Image: a palette (HEX, RGB, OKLCH, .ase) plus the colors and tokens the page's CSS uses.
-// - All Images on This Page (⌥⇧⌘N): pictures, SVGs and videos in a grid; the chosen ones are saved at their biggest.
+// - All Images on This Page (⌥⇧⌘I): pictures, SVGs and videos in a grid; the chosen ones are saved at their biggest.
 // - Send Image To: Figma, Photoshop, Pixelmator Pro, Affinity Photo, Blender, Procreate (AirDrop), with its source.
 // - Mockup Overlay: a design laid over the live page, with opacity, Difference, a layout grid, rulers and guides.
 // - Device Preview: the page as an iPhone, an iPad and a desktop show it, side by side (device-preview.cjs).

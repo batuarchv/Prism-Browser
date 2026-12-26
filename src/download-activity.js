@@ -7,7 +7,7 @@
  const badge=document.createElement('span');badge.className='download-badge';badge.hidden=true;badge.setAttribute('aria-hidden','true');
  const glyph=document.createElement('span');glyph.className='download-glyph';glyph.append(icon('download'));button.replaceChildren(ring,glyph,badge);
  let space=null,previous=new Map();const unseen=new Set();
- // Opening Downloads (button, ⌘J or the panel) marks finished files as seen.
+ // Opening Downloads (button, ⌥⌘L or the panel) marks finished files as seen.
  function seen(){unseen.clear();draw(state);}
  button.addEventListener('click',seen);window.prism.onPanel?.(section=>{if(section==='downloads'||section==='quick-downloads')seen();});
  function draw(s){if(!s)return;
@@ -17,7 +17,7 @@
   bar.style.strokeDashoffset=String(C*(1-fraction));
   badge.hidden=!unseen.size||active.length>0;badge.textContent=unseen.size>9?'9+':String(unseen.size);
   const parts=[t('Downloads')];if(active.length)parts.push(`${active.length} ${t('active')}${known.length?' · '+Math.round(fraction*100)+'%':''}`);if(unseen.size)parts.push(`${unseen.size} ${t('new')}`);
-  button.setAttribute('aria-label',parts.join(' · '));button.title=parts.join(' · ')+' (⌘J)';}
+  button.setAttribute('aria-label',parts.join(' · '));const key=window.prismShortcutKeys?.label(s.settings?.shortcuts,'downloads',document.documentElement.dataset.platform!=='win'&&document.documentElement.dataset.platform!=='linux');button.title=parts.join(' · ')+(key?' ('+key+')':'');}
  // 0.50: a new download flies in a small arc from the page edge into the Downloads button, which then dips like a drop
  // landing. Reduce Motion (Prism's or macOS's) keeps only the ring.
  const still=s=>s?.settings?.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;
