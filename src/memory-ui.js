@@ -26,6 +26,7 @@
   if(data.renames.length){const last=data.renames.at(-1);box.append(row(T('How you name files')+' · '+last.to,'renames',{detail:last.from+' → '+last.to}));}
   if(data.groups.length)box.append(row(T('Group names you use')+' · '+data.groups.join(', '),'groups'));
   for(const f of data.folders||[])box.append(row(f.site+' · '+(f.folder||T('Kept in Downloads')),f.id));
+  for(const c of data.shortcuts||[])box.append(row(T('Beam shortcut')+' · “'+c.typed+'” → '+(c.title||c.page),c.id,{detail:c.title?c.page:''}));
   const any=box.children.length>0;box.hidden=!any;clear.hidden=!any;}
  // A habit row forgets every site in it.
  $('memory-rows').addEventListener('click',async e=>{const b=e.target.closest('.memory-remove');if(!b)return;const id=b.parentElement.dataset.id;const h=data?.habits.find(x=>x.ids[0]===id);if(h&&h.ids.length>1){e.stopImmediatePropagation();let last;for(const one of h.ids)last=await act('memory-forget',one);draw(last);}},true);
