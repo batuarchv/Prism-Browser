@@ -28,6 +28,7 @@ Prism leaves alpha. This is the first public beta, with everything from the last
 - **Choose your search engine.** Settings → General → Search engine: Google, DuckDuckGo, Bing, Brave Search, Ecosia, Startpage, Kagi, Perplexity or Yandex. Typed searches, Beam, its suggestions and right-click → Search … for all follow it.
 - **A new Beam.** Beam (⌘T) is now a single capsule of light Liquid Glass, like Spotlight, instead of a flat dark box. It opens as just the field and grows as you type; ↓ on an empty field shows recent tabs and pages. Results are plain icons and text with a soft highlight. When you ask Apple Intelligence, a thin line of spectrum runs under the field, and the answer appears word by word as it is written instead of all at once at the end. Beam also opens faster than before.
 - **Site shortcuts in Beam.** Type yt, ig, gh, wiki, maps, gpt and about 30 more to go straight to the site, or add words to search there ("yt lofi", "wiki istanbul", "amz kulaklık"). If the site is already open, Beam switches to its tab. The result under a resting mouse pointer no longer gets selected by itself.
+- **Beam learns your shortcuts.** When you pick the same page twice after typing the same word, that word opens it first from then on. They're listed under Settings → AI & assistants → What Prism remembers, where × removes one. Never from Private, and off when "Learn from how I use Prism" is off.
 - **Export your passwords.** Settings → Passwords → Export passwords saves a CSV that Chrome, Safari and password managers can import, after Touch ID.
 
 ## Improved

@@ -93,10 +93,15 @@ function completion(q,entries,now,picks){if(!q||q.length<2||/\s/.test(q))return 
   const f=frecency(e,now),strong=e.kind==='tab'||e.kind==='favorite'||(Number(e.visits)||0)>=2||f>=8;if(!strong)continue;
   // The site itself beats a deep page on it: github.com before github.com/some/repo.
   const s=f+(KIND_WEIGHT[e.kind]||0)-Math.min(20,pageKey(e.detail).split('/').length*4-4)+learned(picks,q,pageKey(e.detail),now);if(s>bestScore){best=e;bestScore=s;}}
- if(!best&&picks?.[q]){const [key,row]=Object.entries(picks[q]).sort((a,b)=>b[1].n-a[1].n||b[1].at-a[1].at)[0]||[];
-  const latest=Object.entries(picks[q]).sort((a,b)=>b[1].at-a[1].at)[0]?.[0];
-  if(row&&row.n>=2&&latest===key)best=entries.find(e=>['tab','favorite','bookmark','history'].includes(e.kind)&&e.detail&&pageKey(e.detail)===key)||null;}
+ if(!best&&picks?.[q]){const key=shortcutFor(picks[q]);if(key)best=entries.find(e=>['tab','favorite','bookmark','history'].includes(e.kind)&&e.detail&&pageKey(e.detail)===key)||null;}
  return best;}
+// Your own shortcuts (0.70.2): a page you picked at least twice after typing exactly this text, and last time too.
+// They are the picks above, so Settings → AI & assistants lists them (shortcuts) and can forget each one.
+function shortcutFor(row){if(!row)return null;const list=Object.entries(row);if(!list.length)return null;
+ const [key,best]=list.reduce((a,b)=>b[1].n>a[1].n||(b[1].n===a[1].n&&b[1].at>a[1].at)?b:a);const latest=list.reduce((a,b)=>b[1].at>a[1].at?b:a)[0];
+ return best.n>=2&&latest===key?key:null;}
+function shortcuts(picks){if(!picks)return [];const out=[];for(const typed in picks){if(/\s/.test(typed)||typed.length<2)continue;const key=shortcutFor(picks[typed]);if(key)out.push({typed,key,at:picks[typed][key].at});}
+ return out.sort((a,b)=>b.at-a.at);}
 // entries: [{id,kind,title,detail,keywords?,visits?,visitedAt?}] → the best MAX, one per page (a tab beats its
 // bookmark or history row). With nothing typed, entries keep the order they came in (recent tabs, then recent pages).
 function rank(query,entries,max=MAX,now=Date.now(),picks=null){
@@ -165,4 +170,4 @@ function calc(input){let q=String(input||'').trim().replace(/[×x]/g,'*').replac
  const mul=()=>{let v=pow();for(;;){const c=peek();if(c==='*'){i++;v*=pow();}else if(c==='/'){i++;v/=pow();}else if(c==='%'){i++;v%=pow();}else return v;}};
  const add=()=>{let v=mul();for(;;){const c=peek();if(c==='+'){i++;v+=mul();}else if(c==='-'){i++;v-=mul();}else return v;}};
  try{const v=add();if(peek()!==undefined||!Number.isFinite(v))return null;return String(Math.abs(v)<1e15?+v.toPrecision(12):v);}catch{return null;}}
-module.exports={RADIUS,FIELD,createCommandBar,rank,score,frecency,completion,calc,remember,learned,keyOf,words};
+module.exports={RADIUS,FIELD,shortcuts,pageKey,createCommandBar,rank,score,frecency,completion,calc,remember,learned,keyOf,words};

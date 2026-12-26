@@ -7,3 +7,9 @@ test('ordinary words are not shortcuts',()=>{for(const q of ['be careful','hello
 test('the start of a name is offered under the search row',()=>{assert.equal(siteFor('youtu').prefix,true);assert.equal(siteFor('yo'),null);});
 test('a shortcut row comes before searching for the letters',()=>{const rows=rank('yt',[{id:'go',kind:'go',title:'Search for “yt”',icon:'search'},{id:'ai',kind:'ai',title:'Ask'},{id:'site:https://www.youtube.com',kind:'site',title:'YouTube',detail:'https://www.youtube.com'}]);assert.equal(rows[0].kind,'site');
  const pre=rank('youtu',[{id:'go',kind:'go',title:'Search for “youtu”',icon:'search'},{id:'site:https://www.youtube.com',kind:'site',boost:-60,title:'YouTube',detail:'https://www.youtube.com'}]);assert.equal(pre[0].kind,'go');assert.equal(pre[1].kind,'site');});
+test('a page picked twice for the same word becomes that word’s shortcut, and forgetting it ends it',()=>{const {remember,shortcuts,rank}=require('../src/command-bar.cjs');
+ let picks=null;const now=Date.now();picks=remember(picks,'hbr','news.example.com',now-2000);assert.deepEqual(shortcuts(picks),[]);picks=remember(picks,'hbr','news.example.com',now-1000);
+ assert.deepEqual(shortcuts(picks).map(x=>[x.typed,x.key]),[['hbr','news.example.com']]);
+ const entries=[{id:'go',kind:'go',title:'Search for “hbr”',icon:'search'},{id:'history:https://news.example.com/',kind:'history',title:'Daily News',detail:'https://news.example.com/',visits:1,visitedAt:now-9e8}];
+ assert.equal(rank('hbr',entries,9,now,picks)[0].kind,'history');delete picks.hbr;assert.equal(rank('hbr',entries,9,now,picks)[0].kind,'go');
+ picks=remember(picks,'hbr','other.example.com',now);assert.deepEqual(shortcuts(picks),[],'one pick is not a habit yet');});
