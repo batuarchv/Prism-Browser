@@ -52,7 +52,8 @@ body.command .command-row[aria-selected=true] .command-hint,body.command .comman
 body.command .command-row[aria-selected=true] .command-hint::after{content:'↩';margin-left:6px;font-size:11px;opacity:.7}
 
 /* The assistant's row: the sparkle in spectral colour, the only colour in the list. */
-.prism-spark{width:18px;height:18px}
+.prism-spark{width:19px;height:19px;flex:none}
+body.command #command-glyph.spark .prism-spark{width:21px;height:21px}
 body.command .command-row.ai .command-icon{background:transparent;box-shadow:inset 0 0 0 .5px var(--b-edge2)}
 body.command .command-row.ai strong{font-weight:560}
 

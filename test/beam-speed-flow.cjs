@@ -20,13 +20,15 @@ exports.run=async({app,commandBar,library,win})=>{const {BrowserWindow}=require(
   if(i<4){commandBar().hide();await wait(300);}}
  // Typing: one keystroke at a time, input event to the frame after the list changed.
  const w=page();const typed=['g','gi','git','gith','githu','github',' ','github p','github pu','github pul','github pull','y','yo','you','yout','youtube m','youtube mu','is','ist','istanbul'];
- const keys=await w.webContents.executeJavaScript(`(async()=>{const i=document.getElementById('command-input'),list=document.getElementById('command-list'),out=[];
+ const typeAll=()=>w.webContents.executeJavaScript(`(async()=>{const i=document.getElementById('command-input'),list=document.getElementById('command-list'),out=[];
   for(const v of ${JSON.stringify(typed)}){const t=performance.now();const changed=new Promise(r=>{const o=new MutationObserver(()=>{o.disconnect();r();});o.observe(list,{childList:true,subtree:true});setTimeout(()=>{o.disconnect();r();},1000);});
    i.value=v;i.dispatchEvent(new Event('input'));await changed;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));out.push(Math.round(performance.now()-t));await new Promise(r=>setTimeout(r,40));}
   return out;})()`);
+ // The first pass also fills Beam's caches (folded titles, icons); the second is everyday typing.
+ const firstPass=await typeAll(),keys=await typeAll();
  const rows=await w.webContents.executeJavaScript(`[...document.querySelectorAll('.command-row strong')].map(x=>x.textContent).slice(0,4)`);
  if(process.env.PRISM_TEST_BEAM_SHOT){await w.webContents.executeJavaScript(`(()=>{const i=document.getElementById('command-input');i.value='git';i.dispatchEvent(new Event('input'));return 1})()`);await wait(600);
   const img=await w.webContents.capturePage();require('node:fs').writeFileSync(process.env.PRISM_TEST_BEAM_SHOT,img.toPNG());}
- const report={coldMs:cold,warmMs:warm,keystrokeMs:keys,median:{cold:median(cold),warm:median(warm),keystroke:median(keys),keystrokeMax:Math.max(...keys)},rows};
+ const report={coldMs:cold,warmMs:warm,firstPassMs:firstPass,keystrokeMs:keys,median:{cold:median(cold),warm:median(warm),firstPass:median(firstPass),keystroke:median(keys),keystrokeMax:Math.max(...keys)},rows};
  console.log('BEAM_SPEED '+JSON.stringify(report));
  if(process.env.PRISM_TEST_FLOW?.includes('beam-speed'))app.exit(0);};

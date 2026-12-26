@@ -1,13 +1,15 @@
 // Command bar page (command-bar.cjs): a field and a ranked list. ↑ ↓ choose, Return runs, ⌥Return opens a page in
 // the current tab instead of a new one, Esc closes. Results come from the browser as you type.
 (()=>{const $=id=>document.getElementById(id),input=$('command-input'),list=$('command-list');let items=[],index=0,request=0,language='en';
- $('command-glyph').append(icon('search'));
+ const glyphBox=$('command-glyph');glyphBox.append(icon('search'));
+ // While the assistant thinks and answers, the field's magnifier becomes the spectral sparkle.
+ function lead(spark){if(spark===glyphBox.classList.contains('spark'))return;glyphBox.classList.toggle('spark',spark);glyphBox.replaceChildren(spark?prismSpark():icon('search'));}
  // The assistant's sparkle in the spectrum (0.70.1): Beam's only colour, light split by the prism.
  let sparks=0;function prismSpark(){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),id='prism-spark-'+(++sparks);svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('class','prism-spark');svg.setAttribute('aria-hidden','true');
   const defs=document.createElementNS(ns,'defs'),g=document.createElementNS(ns,'linearGradient');g.id=id;g.setAttribute('x1','0');g.setAttribute('y1','0');g.setAttribute('x2','1');g.setAttribute('y2','1');
   for(const [o,c] of [[0,'#ff5f6d'],[.25,'#ffb347'],[.45,'#6ee7a8'],[.7,'#4fc3f7'],[1,'#c77dff']]){const st=document.createElementNS(ns,'stop');st.setAttribute('offset',String(o));st.setAttribute('stop-color',c);g.append(st);}defs.append(g);
-  const big=document.createElementNS(ns,'path');big.setAttribute('d','M10 3c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5C7.4 8.9 9.4 6.9 10 3Z');big.setAttribute('fill','url(#'+id+')');
-  const small=document.createElementNS(ns,'path');small.setAttribute('d','M17.5 13.5c.3 1.9 1.2 2.8 3 3-1.8.3-2.7 1.2-3 3-.3-1.8-1.2-2.7-3-3 1.8-.2 2.7-1.1 3-3Z');small.setAttribute('fill','url(#'+id+')');small.setAttribute('opacity','.85');
+  const big=document.createElementNS(ns,'path');big.setAttribute('d','M10 1.5c.8 5 3.3 7.6 8.3 8.4-5 .8-7.5 3.3-8.3 8.3-.8-5-3.4-7.5-8.4-8.3 5-.8 7.6-3.4 8.4-8.4Z');big.setAttribute('fill','url(#'+id+')');
+  const small=document.createElementNS(ns,'path');small.setAttribute('d','M18.6 14.2c.4 2.4 1.5 3.6 3.9 4-2.4.4-3.5 1.5-3.9 3.9-.4-2.4-1.6-3.5-4-3.9 2.4-.4 3.6-1.6 4-4Z');small.setAttribute('fill','url(#'+id+')');small.setAttribute('opacity','.85');
   svg.append(defs,big,small);return svg;}
  const t=key=>globalThis.PrismLanguages?PrismLanguages.translate(language,key):key;
  const HINT={convert:'Copy',calc:'Copy',suggest:'Search',go:'Open',tab:'Switch to tab',favorite:'Favorite',bookmark:'Bookmark',history:'History',archive:'Archived',action:'Action'};
@@ -40,13 +42,14 @@
   else body.textContent=text;
   shown=text;answer.classList.remove('thinking');fit();}
  function calm(){clearTimeout(settle);document.body.classList.remove('thinking','answered');}
- async function ask(){const gen=++asking,q=input.value,who=items[index]?.hint||items.find(i=>i.kind==='ai')?.hint||'';calm();shown='';
+ function quiet(){calm();lead(false);document.body.classList.remove('has-answer');}
+ async function ask(){const gen=++asking,q=input.value,who=items.find(i=>i.kind==='ai')?.hint||'';calm();shown='';
   const label=document.createElement('span');label.className='command-answer-label';label.append(prismSpark(),document.createTextNode(who));
   const body=document.createElement('div');body.className='command-answer-text';body.textContent=t('Thinking…');
-  answer.replaceChildren(label,body);answer.hidden=false;answer.classList.add('thinking');document.body.classList.add('thinking','has-answer');fit();
+  answer.replaceChildren(label,body);lead(true);answer.hidden=false;answer.classList.add('thinking');document.body.classList.add('thinking','has-answer');fit();
   const result=await surface.ask('ai',q).catch(()=>null);if(gen!==asking)return;
   document.body.classList.remove('thinking');document.body.classList.add('answered');settle=setTimeout(calm,900);
-  if(result?.ran){answer.hidden=true;document.body.classList.remove('has-answer');surface.send('close');return;}
+  if(result?.ran){answer.hidden=true;quiet();surface.send('close');return;}
   words(result?.answer||t('No answer came back.'));sources(result?.sources);fit();}
  // Smarter Beam (0.64): the tabs and pages the answer came from; clicking one opens it.
  function sources(list){if(!Array.isArray(list)||!list.length)return;const box=document.createElement('div');box.className='command-sources';for(const s of list.slice(0,4)){const b=document.createElement('button');b.type='button';b.className='command-source';b.title=s.url||'';b.append(icon(s.kind==='tab'?'sidebar':'history'));const label=document.createElement('span');label.textContent=s.title||s.url;b.append(label);b.onclick=()=>surface.send('run',{id:s.id,query:'',alt:false});box.append(b);}answer.append(box);}
@@ -56,10 +59,10 @@
   if(s.pageLight)root.style.setProperty('--page-light',s.pageLight);else root.style.removeProperty('--page-light');root.style.setProperty('--page-light-level',String(Number.isFinite(s.pageLightLevel)?s.pageLightLevel:.6));if(s.spaceColor)root.style.setProperty('--accent',s.spaceColor);}
  // Paste an image into Beam to search with it (Google Lens).
  input.addEventListener('paste',async e=>{const item=[...(e.clipboardData?.items||[])].find(x=>x.kind==='file'&&x.type.startsWith('image/'));if(!item)return;e.preventDefault();const file=item.getAsFile();if(file)surface.send('image',new Uint8Array(await file.arrayBuffer()));});
- input.addEventListener('input',()=>{asking++;answer.hidden=true;calm();document.body.classList.remove('has-answer');query();});
+ input.addEventListener('input',()=>{asking++;answer.hidden=true;quiet();query();});
  input.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='ArrowDown'){e.preventDefault();select(index+1);}else if(e.key==='ArrowUp'){e.preventDefault();select(index-1);}else if(e.key==='Enter'){e.preventDefault();const alt=e.altKey;if(pending)pending.then(()=>setTimeout(()=>run(index,alt))).catch(()=>run(index,alt));else run(index,alt);}else if(e.key==='Escape'){e.preventDefault();surface.send('close');}});
  $('command-form').onsubmit=e=>e.preventDefault();
- surface.on(s=>{if(s.type==='answer-partial'){if(document.body.classList.contains('thinking')&&typeof s.text==='string')words(s.text);return;}if(s.type==='refresh'){if(input.value.trim())query();return;}if(s.type==='reset'){input.value='';list.replaceChildren();items=[];asking++;answer.hidden=true;calm();document.body.classList.remove('has-answer');egg.hidden=true;return;}if(s.type!=='open')return;language=s.language||'en';applySurfaceTheme(s);beamLook(s);input.placeholder=t('Search, type an address, ask, or paste an image');input.value=s.query||'';document.body.classList.remove('enter');void document.body.offsetWidth;document.body.classList.add('enter');input.focus();input.select();query();});
+ surface.on(s=>{if(s.type==='answer-partial'){if(document.body.classList.contains('thinking')&&typeof s.text==='string')words(s.text);return;}if(s.type==='refresh'){if(input.value.trim())query();return;}if(s.type==='reset'){input.value='';list.replaceChildren();items=[];asking++;answer.hidden=true;quiet();egg.hidden=true;return;}if(s.type!=='open')return;language=s.language||'en';applySurfaceTheme(s);beamLook(s);input.placeholder=t('Search, type an address, ask, or paste an image');input.value=s.query||'';document.body.classList.remove('enter');void document.body.offsetWidth;document.body.classList.add('enter');input.focus();input.select();query();});
 })();
 // 0.47: the selected row's highlight glides between rows on a spring (hitbox.js).
 window.PrismHitbox?.attach(document.getElementById('command-list'),'.command-row',{mode:'selected'});
