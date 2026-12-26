@@ -38,6 +38,7 @@ Prism leaves alpha. This is the first public beta, with everything from the last
 - A site's colour now runs out softly from the sidebar into the frame round the page, with no line between them.
 - Every window, panel and popover now has the same rounded corner as macOS gives its own windows, and the page inside follows it with a softer curve. The thin dark line past the corners of popovers, Beam and Lens is gone.
 - In dark mode, Lens, the save-password panel, the design tools, Device Preview, boards and What's New show their glass instead of a solid black background, the same fix as Beam.
+- Beam stays readable over a bright page in dark mode (and a dark page in light mode): its glass keeps a deeper tint and the addresses, icons and grey text are brighter. It now shows at most eight results, never cuts the last one off, shrinks again when there are fewer, and has no faint square past its corners. Typing "google" opens Google itself instead of your last Google search. The save-password panel gets the same readable glass.
 - Spectrum's top and bottom edges blur while there is more to scroll to, and popovers close with a click anywhere outside them.
 - Settings → System → Memory balance shows which choice is on.
 - Save as MP3 now downloads one fixed, checksum-verified build of ffmpeg instead of whatever was published last.

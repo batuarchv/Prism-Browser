@@ -61,6 +61,10 @@ function score(query,title,detail='',keywords=''){
  for(const p of parts){let s=wordScore(p,f);if(!s&&kw.some(w=>w.startsWith(p)))s=50;if(!s)return 0;low=Math.min(low,s);sum+=s;}
  return Math.round(low*.6+sum/parts.length*.35);}
 const KIND_WEIGHT={convert:1100,calc:1100,site:1050,go:1000,ai:900,tab:22,favorite:16,bookmark:12,action:8,history:6,archive:4};
+// A past search results page in history ranks well below the pages themselves: its title repeats the site's name.
+// Checked on every keystroke for every matching page, so only addresses with a query are parsed, once each.
+let sites=null;const SEARCH_PAGE_COST=40,searchCache=new Map();
+function searchPage(url){if(!url||(!url.includes('?')&&!url.includes('#search/')))return false;let v=searchCache.get(url);if(v===undefined){v=(sites||=require('./beam-sites.cjs')).isSearchPage(url);if(searchCache.size>8000)searchCache.clear();searchCache.set(url,v);}return v;}
 // How often and how lately a page was visited (0.44; smooth since 0.51): visits count less the more there are, and a
 // visit's weight fades with a half-life of about a week, so a site you open every day comes before one you saw once
 // last month, and a page you binged a year ago does not stay on top.
@@ -88,8 +92,10 @@ const keyOf=e=>e.kind!=='action'&&e.kind!=='go'&&e.kind!=='ai'&&e.kind!=='calc'&
 // above the web search, so Return opens it. Only sites you visit often or lately, open tabs and favorites qualify, and
 // only for a single word, so ordinary searches still search. Since 0.51 a row you picked at least twice for exactly
 // this text (and last time too) also completes, so "mail" can open Gmail if that is what you always do.
+// A page with a query in its address (a search, "hello my name is - Google Search") never completes: typing "google"
+// means Google, not the last thing searched there (batu, 2026-12-26).
 function completion(q,entries,now,picks){if(!q||q.length<2||/\s/.test(q))return null;let best=null,bestScore=0;
- for(const e of entries){if(!['tab','favorite','bookmark','history'].includes(e.kind)||!e.detail)continue;const host=bare(e.detail);if(!host.startsWith(q))continue;
+ for(const e of entries){if(!['tab','favorite','bookmark','history'].includes(e.kind)||!e.detail)continue;const host=bare(e.detail);if(!host.startsWith(q)||pageKey(e.detail).includes('?'))continue;
   const f=frecency(e,now),strong=e.kind==='tab'||e.kind==='favorite'||(Number(e.visits)||0)>=2||f>=8;if(!strong)continue;
   // The site itself beats a deep page on it: github.com before github.com/some/repo.
   const s=f+(KIND_WEIGHT[e.kind]||0)-Math.min(20,pageKey(e.detail).split('/').length*4-4)+learned(picks,q,pageKey(e.detail),now);if(s>bestScore){best=e;bestScore=s;}}
@@ -109,10 +115,13 @@ function rank(query,entries,max=MAX,now=Date.now(),picks=null){
  const add=e=>{const key=keyOf(e);if(seen.has(key))return;seen.add(key);out.push(e);};
  if(!q){for(const e of entries){add(e);if(out.length>=max)break;}return out;}
  const scored=[];for(const e of entries){const s=e.kind==='go'||e.kind==='ai'||e.kind==='calc'||e.kind==='convert'||e.kind==='site'?1:score(q,e.title,e.detail,e.keywords);if(s<=0)continue;
-  scored.push({e,s:s+(KIND_WEIGHT[e.kind]||0)+(Number(e.boost)||0)+(e.kind==='action'?0:frecency(e,now))+(picks?learned(picks,q,keyOf(e),now):0)});}
+  scored.push({e,s:s+(KIND_WEIGHT[e.kind]||0)+(Number(e.boost)||0)+(e.kind==='action'?0:frecency(e,now))+(picks?learned(picks,q,keyOf(e),now):0)-(e.kind==='history'&&searchPage(e.detail)?SEARCH_PAGE_COST:0)});}
  scored.sort((a,b)=>b.s-a.s);
  const go=entries.find(e=>e.kind==='go');
- if(!go||go.icon==='search'){const top=completion(q,entries,now,picks);if(top){const tab=top.kind!=='tab'&&entries.find(e=>e.kind==='tab'&&e.detail&&pageKey(e.detail)===pageKey(top.detail));add({...(tab||top),hint:(tab||top).kind==='tab'?'Switch to tab':'Open',completion:true});}}
+ // A site you typed by its shortcut or name ("google", "yt") comes first; only your own shortcut for that text
+ // (a page you picked there twice and last time) goes above it.
+ const site=entries.find(e=>e.kind==='site'&&!(Number(e.boost)<0)),own=!!(picks?.[q]&&shortcutFor(picks[q]));
+ if((!go||go.icon==='search')&&(!site||own)){const top=completion(q,entries,now,picks);if(top){const tab=top.kind!=='tab'&&entries.find(e=>e.kind==='tab'&&e.detail&&pageKey(e.detail)===pageKey(top.detail));add({...(tab||top),hint:(tab||top).kind==='tab'?'Switch to tab':'Open',completion:true});}}
  for(const {e} of scored){add(e);if(out.length>=max)break;}
  return out;
 }
@@ -121,9 +130,9 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
  // Rows are ranked here; only the shown rows get their site icons (finish), and the row you run is remembered (pick).
  function results(value){asked++;const q=value.slice(0,300),rows=finish(rank(q,entries(q),MAX,Date.now(),picks()));shown=new Map(rows.map(r=>[r.id,keyOf(r)]));return rows;}
  // Beam stays in the middle of the Prism window (0.70.2, batu): centred across, and placed down so that Beam at its
- // fullest (field + nine results) sits exactly in the middle. The field does not move as results come and go; it
+ // fullest (field + eight results, command-bar.js ROWS) sits exactly in the middle. The field does not move as results come and go; it
  // grows downward like Spotlight. While Beam is open it follows the window when that moves or resizes.
- const FULL=FIELD+474;
+ const FULL=FIELD+390;
  function bounds(height){const owner=parent(),b=owner.getContentBounds(),width=Math.min(WIDTH,b.width-48),top=Math.max(24,Math.round((b.height-Math.min(FULL,b.height-48))/2));
   return {x:Math.round(b.x+(b.width-width)/2),y:Math.round(b.y+top),width,height:Math.round(Math.max(FIELD,Math.min(height,b.height-top-24)))};}
  // On the Mac the window has no system shadow or corner mask: both come with a rim that followed the square window

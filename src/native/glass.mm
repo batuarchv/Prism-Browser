@@ -1,4 +1,5 @@
 #import <AppKit/AppKit.h>
+#import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 #include <node_api.h>
 #include <string>
@@ -62,6 +63,18 @@ static napi_value Popover(napi_env env,napi_callback_info info){
   if([NSThread isMainThread])apply();else dispatch_sync(dispatch_get_main_queue(),apply);
   napi_value value;napi_create_string_utf8(env,result.UTF8String,NAPI_AUTO_LENGTH,&value);return value;
 }
+// Rounded window content (0.70.2, Beam). Beam's window is exactly the capsule's size and square, without the system's
+// corner mask, and Liquid Glass draws a soft shadow around its rounded shape. The window cut that shadow off square, so
+// over a white page a faint light square showed outside each corner (batu's screenshot). Rounding the content view's
+// layer with the glass's own corner (continuous, like the glass) keeps everything, the shadow too, inside the curve.
+static napi_value Clip(napi_env env,napi_callback_info info){
+  size_t argc=2;napi_value argv[2];napi_get_cb_info(env,info,&argc,argv,nullptr,nullptr);
+  void* bytes=nullptr;size_t length=0;bool isBuffer=false;if(argc<2||napi_is_buffer(env,argv[0],&isBuffer)!=napi_ok||!isBuffer||napi_get_buffer_info(env,argv[0],&bytes,&length)!=napi_ok||length<sizeof(void*)){napi_throw_type_error(env,nullptr,"Expected a native window handle and a radius");return nullptr;}
+  double radius=0;napi_get_value_double(env,argv[1],&radius);if(!(radius>=0&&radius<=200))radius=0;
+  NSView* root=(__bridge NSView*)(*reinterpret_cast<void**>(bytes));__block bool done=false;
+  void (^apply)(void)=^{root.wantsLayer=YES;CALayer* layer=root.layer;if(!layer)return;layer.cornerRadius=radius;layer.cornerCurve=kCACornerCurveContinuous;layer.masksToBounds=radius>0;done=true;};
+  if([NSThread isMainThread])apply();else dispatch_sync(dispatch_get_main_queue(),apply);
+  napi_value value;napi_get_boolean(env,done,&value);return value;}
 // Force click (0.47): a deep press on the trackpad over a link opens it in Lens, as Safari's link previews do. JavaScript
 // arms the hook while the pointer is over a link (Chromium reports the link through update-target-url); a deep press
 // then gives a light haptic tap, is kept from Chromium (so no Look Up panel appears) and is reported to JavaScript.
@@ -103,5 +116,5 @@ static napi_value ScrollPhase(napi_env env,napi_callback_info info){
     else if(momentum&NSEventPhaseBegan)code=4;else if(momentum&(NSEventPhaseEnded|NSEventPhaseCancelled))code=5;
     if(code)napi_call_threadsafe_function(phaseCallback,reinterpret_cast<void*>(code),napi_tsfn_nonblocking);return event;}];
   return nullptr;}
-static napi_value Init(napi_env env,napi_value exports){napi_value fn;napi_create_function(env,"configure",NAPI_AUTO_LENGTH,Configure,nullptr,&fn);napi_set_named_property(env,exports,"configure",fn);napi_value popover;napi_create_function(env,"popover",NAPI_AUTO_LENGTH,Popover,nullptr,&popover);napi_set_named_property(env,exports,"popover",popover);napi_value force;napi_create_function(env,"forceClick",NAPI_AUTO_LENGTH,ForceClick,nullptr,&force);napi_set_named_property(env,exports,"forceClick",force);napi_value arm;napi_create_function(env,"armForceClick",NAPI_AUTO_LENGTH,ArmForceClick,nullptr,&arm);napi_set_named_property(env,exports,"armForceClick",arm);napi_value phase;napi_create_function(env,"scrollPhase",NAPI_AUTO_LENGTH,ScrollPhase,nullptr,&phase);napi_set_named_property(env,exports,"scrollPhase",phase);return exports;}
+static napi_value Init(napi_env env,napi_value exports){napi_value fn;napi_create_function(env,"configure",NAPI_AUTO_LENGTH,Configure,nullptr,&fn);napi_set_named_property(env,exports,"configure",fn);napi_value popover;napi_create_function(env,"popover",NAPI_AUTO_LENGTH,Popover,nullptr,&popover);napi_set_named_property(env,exports,"popover",popover);napi_value force;napi_create_function(env,"forceClick",NAPI_AUTO_LENGTH,ForceClick,nullptr,&force);napi_set_named_property(env,exports,"forceClick",force);napi_value arm;napi_create_function(env,"armForceClick",NAPI_AUTO_LENGTH,ArmForceClick,nullptr,&arm);napi_set_named_property(env,exports,"armForceClick",arm);napi_value phase;napi_create_function(env,"scrollPhase",NAPI_AUTO_LENGTH,ScrollPhase,nullptr,&phase);napi_set_named_property(env,exports,"scrollPhase",phase);napi_value clip;napi_create_function(env,"clip",NAPI_AUTO_LENGTH,Clip,nullptr,&clip);napi_set_named_property(env,exports,"clip",clip);return exports;}
 NAPI_MODULE(NODE_GYP_MODULE_NAME,Init)
