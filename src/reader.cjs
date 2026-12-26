@@ -44,7 +44,9 @@ function createReader({WebContentsView,lens,surfaces,look,openURL,changed=()=>{}
  // Asks Apple Intelligence (or Claude, when chosen) to tidy the article. Quietly does nothing when no model is there.
  async function refine(entry){if(!entry||!tidy||entry.private||!prefsOf(prefs()).ai||entry.tidy||entry.tidying)return;const blocks=blocksOf(entry.article);if(blocks.length<4)return;
   entry.tidying=true;surfaces.send(entry.view.webContents,{type:'tidying'});
-  try{const result=await tidy({title:entry.article.title||'',site:entry.article.site||'',lang:entry.article.lang||'',blocks});if(shown!==entry)return;entry.tidy=tidyOf(entry.article,result);surfaces.send(entry.view.webContents,{type:'tidy',tidy:entry.tidy});}
+  // The blocks to leave out can arrive before the summary (0.70.2); the book is tidied then, and again with the summary.
+  const early=part=>{if(shown!==entry||entry.tidy||!Array.isArray(part?.remove))return;surfaces.send(entry.view.webContents,{type:'tidy',tidy:tidyOf(entry.article,{remove:part.remove,summary:''})});};
+  try{const result=await tidy({title:entry.article.title||'',site:entry.article.site||'',lang:entry.article.lang||'',blocks},early);if(shown!==entry)return;entry.tidy=tidyOf(entry.article,result);surfaces.send(entry.view.webContents,{type:'tidy',tidy:entry.tidy});}
   catch{if(shown===entry)surfaces.send(entry.view.webContents,{type:'tidy',tidy:null});}
   finally{entry.tidying=false;}}
  // Opens the tab's article in Lens. Returns {error} when the page has no article.
