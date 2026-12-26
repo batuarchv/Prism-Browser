@@ -446,7 +446,7 @@ let translators=Translators()
     let session=pooled(instructions);defer{recycle(instructions)}
     let result=try await session.respond(to:json(["groups":Array(keyed)]),generating:BoardNames.self,options:GenerationOptions(temperature:0.5))
     let wanted=Set(keyed.compactMap{$0["key"] as? String})
-    let named=result.content.groups.filter{wanted.contains($0.key)&&!$0.name.isEmpty}
+    let named=result.content.groups.filter{wanted.contains($0.key) && !$0.name.isEmpty}
     if named.count==wanted.count {return ["groups":named.map{["key":$0.key,"name":$0.name,"words":$0.words]}]}
    }catch{}
   }
