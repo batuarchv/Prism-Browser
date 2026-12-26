@@ -12,14 +12,25 @@
   const small=document.createElementNS(ns,'path');small.setAttribute('d','M18.6 14.2c.4 2.4 1.5 3.6 3.9 4-2.4.4-3.5 1.5-3.9 3.9-.4-2.4-1.6-3.5-4-3.9 2.4-.4 3.6-1.6 4-4Z');small.setAttribute('fill','url(#'+id+')');small.setAttribute('opacity','.85');
   svg.append(defs,big,small);return svg;}
  const t=key=>globalThis.PrismLanguages?PrismLanguages.translate(language,key):key;
+ const ROWS=8;
  const HINT={site:'Open',convert:'Copy',calc:'Copy',suggest:'Search',go:'Open',tab:'Switch to tab',favorite:'Favorite',bookmark:'Bookmark',history:'History',archive:'Archived',action:'Action'};
- function fit(){requestAnimationFrame(()=>surface.send('size',{height:Math.ceil(document.body.scrollHeight)}));}
- function select(i){index=Math.max(0,Math.min(items.length-1,i));[...list.children].forEach((row,n)=>row.setAttribute('aria-selected',String(n===index)));list.children[index]?.scrollIntoView({block:'nearest'});input.setAttribute('aria-activedescendant','command-'+index);}
+ // The window is as tall as what shows (0.70.2): the body fills the window, so its scrollHeight never let Beam shrink
+ // back when results went away and empty glass stayed under the rows; the bottom of the last shown part is measured.
+ // Beam grows at once and shrinks once typing pauses: a resize costs a frame, and fewer rows come and go with nearly
+ // every letter.
+ const parts=[$('command-form'),$('command-egg'),$('command-answer'),list];let tall=0,shrink=null;
+ function fit(){requestAnimationFrame(()=>{const page=document.scrollingElement;if(page&&page.scrollTop)page.scrollTop=0;let bottom=0;for(const el of parts){if(el.hidden)continue;const r=el.getBoundingClientRect();if(!r.height)continue;bottom=Math.max(bottom,r.bottom+(parseFloat(getComputedStyle(el).marginBottom)||0));}
+  const height=Math.ceil(bottom);clearTimeout(shrink);if(height>=tall){tall=height;surface.send('size',{height});}else shrink=setTimeout(()=>{tall=height;surface.send('size',{height});},140);});}
+ // Only the list scrolls to the chosen row. scrollIntoView also scrolled the page itself while the window was still the
+ // field's height, which pushed the field up out of sight once Beam grew.
+ function reveal(row){if(!row)return;const r=row.getBoundingClientRect(),l=list.getBoundingClientRect();if(r.top<l.top)list.scrollTop-=l.top-r.top;else if(r.bottom>l.bottom)list.scrollTop+=r.bottom-l.bottom;}
+ function select(i){index=Math.max(0,Math.min(items.length-1,i));[...list.children].forEach((row,n)=>row.setAttribute('aria-selected',String(n===index)));reveal(list.children[index]);input.setAttribute('aria-activedescendant','command-'+index);}
  function glyph(item){if(item.kind==='ai')return prismSpark();if(item.image){const img=document.createElement('img');img.src=item.image;img.alt='';img.onerror=()=>img.replaceWith(glyphFallback(item));return img;}return glyphFallback(item);}
  function glyphFallback(item){if(item.icon)return icon(item.icon);const span=document.createElement('span');span.className='monogram';try{span.textContent=new URL(item.detail).hostname.replace(/^www\./,'')[0].toUpperCase();}catch{span.textContent=(item.title||'·')[0].toUpperCase();}return span;}
  // Only a real mouse move picks a row: when rows appear or shift under a resting pointer, the choice stays put (0.70.2).
  let lastPoint='';function moved(e){const p=e.screenX+','+e.screenY;if(p===lastPoint)return false;const first=!lastPoint;lastPoint=p;return !first;}
- function draw(next){items=next||[];list.replaceChildren(...items.map((item,i)=>{const row=document.createElement('div');row.className='command-row'+(item.kind==='ai'?' ai':'');row.id='command-'+i;row.setAttribute('role','option');
+ // At most ROWS rows, so the list never scrolls and no row is cut off at the bottom (batu's screenshot showed eleven).
+ function draw(next){items=(next||[]).slice(0,ROWS);list.replaceChildren(...items.map((item,i)=>{const row=document.createElement('div');row.className='command-row'+(item.kind==='ai'?' ai':'');row.id='command-'+i;row.setAttribute('role','option');
    const badge=document.createElement('span');badge.className='command-icon';badge.append(glyph(item));const text=document.createElement('span');text.className='command-text';const title=document.createElement('strong');title.textContent=item.kind==='action'||item.kind==='go'?t(item.title):item.title;if(item.kind==='suggest'){const typed=input.value.trim().toLowerCase();if(typed&&item.title.toLowerCase().startsWith(typed)){const lead=document.createElement('span');lead.className='typed';lead.textContent=item.title.slice(0,typed.length);title.replaceChildren(lead,document.createTextNode(item.title.slice(typed.length)));}}text.append(title);
    if(item.detail&&item.kind!=='action'){const small=document.createElement('small');small.textContent=item.detail.replace(/^https?:\/\/(www\.)?/,'');text.append(small);}
    const hint=document.createElement('span');hint.className='command-hint';hint.textContent=t(item.hint||HINT[item.kind]||'');
@@ -68,7 +79,7 @@
  input.addEventListener('input',()=>{asking++;answer.hidden=true;quiet();if(input.value)query();else empty();});
  input.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='ArrowDown'){e.preventDefault();if(!items.length&&!input.value)query();else select(index+1);}else if(e.key==='ArrowUp'){e.preventDefault();select(index-1);}else if(e.key==='Enter'){e.preventDefault();const alt=e.altKey;if(pending)pending.then(()=>setTimeout(()=>run(index,alt))).catch(()=>run(index,alt));else run(index,alt);}else if(e.key==='Escape'){e.preventDefault();surface.send('close');}});
  $('command-form').onsubmit=e=>e.preventDefault();
- surface.on(s=>{if(s.type==='answer-partial'){if(document.body.classList.contains('thinking')&&typeof s.text==='string')words(s.text);return;}if(s.type==='refresh'){if(input.value.trim())query();return;}if(s.type==='reset'){input.value='';list.replaceChildren();items=[];asking++;answer.hidden=true;quiet();egg.hidden=true;return;}if(s.type!=='open')return;language=s.language||'en';applySurfaceTheme(s);beamLook(s);input.placeholder=t('Search, type an address, ask, or paste an image');input.value=s.query||'';document.body.classList.remove('enter');void document.body.offsetWidth;document.body.classList.add('enter');input.focus();input.select();if(input.value)query();else{empty();warm();}});
+ surface.on(s=>{if(s.type==='answer-partial'){if(document.body.classList.contains('thinking')&&typeof s.text==='string')words(s.text);return;}if(s.type==='refresh'){if(input.value.trim())query();return;}if(s.type==='reset'){input.value='';list.replaceChildren();items=[];asking++;answer.hidden=true;quiet();egg.hidden=true;return;}if(s.type!=='open')return;clearTimeout(shrink);tall=0;language=s.language||'en';applySurfaceTheme(s);beamLook(s);input.placeholder=t('Search, type an address, ask, or paste an image');input.value=s.query||'';document.body.classList.remove('enter');void document.body.offsetWidth;document.body.classList.add('enter');input.focus();input.select();if(input.value)query();else{empty();warm();}});
 })();
 // 0.47: the selected row's highlight glides between rows on a spring (hitbox.js).
 window.PrismHitbox?.attach(document.getElementById('command-list'),'.command-row',{mode:'selected'});

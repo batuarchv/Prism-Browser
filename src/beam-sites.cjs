@@ -9,6 +9,9 @@ const SITES=[
  ['X','https://x.com','https://x.com/search?q=',['tw','twitter','xcom']],
  ['Facebook','https://www.facebook.com','https://www.facebook.com/search/top?q=',['fb','facebook']],
  ['Gmail','https://mail.google.com','https://mail.google.com/mail/u/0/#search/',['gm','gmail','mail']],
+ // "google" opens Google itself (it used to find Google Maps by name). No search address: "google translate" stays an
+ // ordinary search, so the suggestions for it still come.
+ ['Google','https://www.google.com','',['google']],
  ['Google Maps','https://www.google.com/maps','https://www.google.com/maps/search/',['maps','gmaps']],
  ['Google Drive','https://drive.google.com','https://drive.google.com/drive/search?q=',['gd','drive']],
  ['Google Docs','https://docs.google.com/document','',['docs','gdocs']],
@@ -54,4 +57,17 @@ function siteFor(text,language='en'){const q=fold(text).trim();if(!q||q.length>2
  return null;}
 const searchAddress=(site,query)=>site.search+encodeURIComponent(query);
 const hostOf=url=>{try{return new URL(url).hostname.replace(/^www\./,'');}catch{return '';}};
-module.exports={SITES,siteFor,searchAddress,hostOf};
+const pathOf=url=>{try{return new URL(url).pathname;}catch{return '/';}};
+// A page of search results ("hello my name is - Google Search", a YouTube search): not the site itself, so Beam never
+// offers one as the site to open or as an open tab of that site.
+const SEARCH_PAGE=/^\/(?:search|results|s|sr|webhp|ara|arama)?\/?\?(?:[^#]*&)?(?:q|query|search_query|p|k|text|wd|term|keywords|query_text)=/i;
+function isSearchPage(url){try{const u=new URL(url);return SEARCH_PAGE.test(u.pathname+u.search)||/^#search\//.test(u.hash);}catch{return false;}}
+// Is this open page on the site? The same host, and where two sites share a host (Google and Google Maps) the one whose
+// address is the longest start of the page's path. A search engine's results page is a search, not the engine: "google"
+// does not switch to the tab of an old search. A site's own search page (YouTube results) is still that site.
+const ENGINES=new Set(['google.com','bing.com','duckduckgo.com','search.yahoo.com','yandex.com','ecosia.org','search.brave.com','startpage.com']);
+function onSite(url,site){if(!url||!site||hostOf(url)!==hostOf(site.url)||(ENGINES.has(hostOf(url))&&isSearchPage(url)))return false;
+ const same=SITES.filter(s=>s.name===site.name||hostOf(s.url)===hostOf(site.url));if(same.length<2)return true;
+ const path=pathOf(url),owner=same.filter(s=>path.startsWith(pathOf(s.url))).sort((a,b)=>pathOf(b.url).length-pathOf(a.url).length)[0];
+ return owner?.name===site.name;}
+module.exports={SITES,siteFor,searchAddress,hostOf,isSearchPage,onSite};

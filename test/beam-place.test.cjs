@@ -9,7 +9,7 @@ function setup(){const made=[];let registered=null;
  const bar=createCommandBar({BrowserWindow:FakeWindow,parent:()=>parent,surfaces:{preload:'',page:x=>x,register:(wc,h)=>{registered=h;},send:()=>{}},entries:()=>[],run:()=>{},look:()=>({})});
  return {bar,made,parent,size:h=>registered.command('size',{height:h})};}
 test('Beam opens centred across and placed so its fullest size is in the middle',async()=>{const {bar,made}=setup();await bar.open();const b=made[0].b;
- assert.equal(b.x,100+(1200-640)/2);assert.equal(b.height,FIELD);const full=FIELD+474;assert.equal(b.y,50+Math.round((900-full)/2));});
+ assert.equal(b.x,100+(1200-640)/2);assert.equal(b.height,FIELD);const full=FIELD+390;assert.equal(b.y,50+Math.round((900-full)/2));});
 test('the field stays put while results grow, and Beam follows the window',async()=>{const {bar,made,parent,size}=setup();await bar.open();const top=made[0].b.y;
  size(420);assert.equal(made[0].b.y,top);assert.equal(made[0].b.height,420);
  parent.box={x:300,y:80,width:1000,height:700};parent.emit('move');assert.equal(made[0].b.x,300+(1000-640)/2);assert.equal(made[0].b.height,420,'keeps its size');

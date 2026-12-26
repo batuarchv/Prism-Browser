@@ -257,8 +257,11 @@ function surfaceGlass(host,radius,again=()=>surfaceGlass(host,radius),amount=set
  try{const result=require('./native/glass.node').configure(host.getNativeWindowHandle(),solid?'solid':'regular',accent(),radius,amount);return solid?'none':result;}catch{return 'none';}}
 // Beam's glass (0.70.2, Spotlight-like): a capsule of light glass. It follows the Liquid Glass slider only up to a
 // little tint: higher amounts mix in the window colour, which in dark mode made Beam a near-black box on batu's Mac.
+// The window's content is rounded to the capsule (glass.mm clip) so the glass's shadow does not show as a square at the
+// corners; a glass.node built before 0.70.2 has no clip and Beam works as before.
 function beamGlass(host,radius){const amount=()=>Math.min(Number.isFinite(settings.liquidGlass)?settings.liquidGlass:.5,.28);
- const again=()=>surfaceGlass(host,radius,again,amount());const result=surfaceGlass(host,radius,again,amount());if(host&&!host.isDestroyed?.())glassHosts.set(host,again);return result;}
+ const again=()=>surfaceGlass(host,radius,again,amount());const result=surfaceGlass(host,radius,again,amount());if(host&&!host.isDestroyed?.())glassHosts.set(host,again);
+ if(isMac&&host&&!host.isDestroyed?.())try{require('./native/glass.node').clip?.(host.getNativeWindowHandle(),radius);}catch{}return result;}
 // Settings is frosted (0.63, batu): the panel uses the sidebar material, which blurs the page behind it far more than
 // Liquid Glass, so the text stays readable over any page; popovers keep Liquid Glass.
 const frostedHosts=new WeakSet();
@@ -844,7 +847,7 @@ function commandEntries(query){
  {const said=!privateMode&&userMemory&&require('./user-memory.cjs').memoryCommand(q);if(said)out.push({id:'memory:'+said.kind,kind:'calc',boost:400,icon:'sparkles',hint:menuLabel('Memory'),title:said.kind==='remember'?menuLabel('Remember “{text}”').replace('{text}',said.text.slice(0,80)):said.kind==='forget'?menuLabel('Forget “{text}”').replace('{text}',said.text.slice(0,80)):menuLabel('Show what Prism remembers')});}
  {const assistant=!privateMode&&ai?.beamName();if(assistant&&q.length>2)out.push({id:'ai',kind:'ai',...(/\?\s*$/.test(q)||settings.beamReadsTabs!==false&&require('./beam-context.cjs').THIS_PAGE.test(q)?{boost:250}:{}),title:menuLabel(assistant==='Claude'?'Ask Claude':'Ask Apple Intelligence')+' — '+q.slice(0,80),icon:'sparkles',hint:assistant});}
  // Site shortcuts (0.70.2): "yt" → YouTube, "yt lofi" → search YouTube; an open tab on that site is switched to.
- {const hit=require('./beam-sites.cjs').siteFor(q,settings.language);if(hit){const {site,query:words,prefix}=hit,sites=require('./beam-sites.cjs'),host=sites.hostOf(site.url),tab=!words&&open.find(t=>sites.hostOf(t.detail)===host);
+ {const hit=require('./beam-sites.cjs').siteFor(q,settings.language);if(hit){const {site,query:words,prefix}=hit,sites=require('./beam-sites.cjs'),tab=!words&&open.find(t=>sites.onSite(t.detail,site));
   out.push({id:'site:'+(words?sites.searchAddress(site,words):site.url),kind:'site',...(prefix?{boost:-60}:{}),title:words?menuLabel('Search {site} for “{q}”').replace('{site}',site.name).replace('{q}',words.slice(0,80)):site.name,detail:site.url,image:image(site.url),hint:tab?'Switch to tab':words?'Search':'Open'});}}
  out.push(...open);
  if(!privateMode){out.push(...library.bookmarks.map(b=>({id:'bookmark:'+b.id,kind:b.favorite?'favorite':'bookmark',title:b.title||b.url,detail:b.url,image:image(b.url),...use(b.url)})));out.push(...(library.archive||[]).filter(e=>e.space===space).map(e=>({id:'archive:'+e.id,kind:'archive',title:e.title,detail:e.url,image:image(e.url)})));out.push(...spaceHistory().map(h=>({id:'history:'+h.url,kind:'history',title:h.title||h.url,detail:h.url,image:image(h.url),visits:Number(h.visits)||1,visitedAt:h.visitedAt})));
@@ -869,7 +872,7 @@ function commandRun(id,{query,alt}){
  if(kind==='focus'){if(space!=='private')focusAction('focus-start',{minutes:Number(rest)||50});return;}
  if(id==='calc'){const sum=require('./command-bar.cjs').calc(query);if(sum!==null){clipboard.writeText(sum);feedback('copied');}return;}
  if(id==='go'){const url=normalizeAddress(query);if(!url)return;if(alt&&tabs.find(t=>t.id===activeId))return action('navigate',query);makeTab(url,true,space);persist();return;}
- if(kind==='site'&&/^https:\/\//.test(rest)){const sites=require('./beam-sites.cjs'),host=sites.hostOf(rest),hit=sites.SITES.some(x=>x.url===rest||x.url===rest.replace('.com.tr','.com'))&&tabs.find(t=>inSpace(t,space)&&t.url&&sites.hostOf(t.url)===host);
+ if(kind==='site'&&/^https:\/\//.test(rest)){const sites=require('./beam-sites.cjs'),site=sites.SITES.find(x=>x.url===rest||x.url===rest.replace('.com.tr','.com')),hit=site&&tabs.find(t=>inSpace(t,space)&&t.url&&sites.onSite(t.url,{...site,url:rest}));
   if(hit&&!alt){selectTab(hit.id);return;}if(alt&&tabs.find(t=>t.id===activeId))return action('navigate',rest);makeTab(rest,true,space);persist();return;}
  if(kind==='tab'){const tabId=Number(rest);if(tabs.some(t=>t.id===tabId&&inSpace(t,space)))selectTab(tabId);return;}
  if(space==='private'&&kind!=='action')return;
