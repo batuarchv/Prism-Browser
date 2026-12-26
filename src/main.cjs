@@ -448,7 +448,7 @@ function showWhatsNew(){
  whatsNewWindow=new BrowserWindow({parent:win,width,height,x:Math.round(wx+(ww-width)/2),y:wy+90,show:false,resizable:false,minimizable:false,maximizable:false,fullscreenable:false,...(isMac?{titleBarStyle:'hiddenInset',vibrancy:'under-window',visualEffectState:'active',transparent:true,backgroundColor:'#00000000'}:{autoHideMenuBar:true,backgroundColor:nativeTheme.shouldUseDarkColors?'#121212':'#f4f5f7'}),title:translate(settings.language,'What’s New'),webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
  const wc=whatsNewWindow.webContents;wc.setWindowOpenHandler(()=>({action:'deny'}));wc.on('will-navigate',(e,url)=>{e.preventDefault();if(url===require('./release-notes.cjs').URL){whatsNewWindow?.close();action('release-notes');}});
  whatsNewWindow.once('ready-to-show',()=>whatsNewWindow?.show());whatsNewWindow.once('closed',()=>{whatsNewWindow=null;});
- whatsNewWindow.loadFile(path.join(__dirname,'whats-new.html'),{query:{data:JSON.stringify(data)}}).catch(()=>{});
+ require('./window-look.cjs').clearCanvas(whatsNewWindow);whatsNewWindow.loadFile(path.join(__dirname,'whats-new.html'),{query:{data:JSON.stringify(data)}}).catch(()=>{});
 }
 function checkWhatsNew(){
  const decision=require('./update-flow.js').whatsNew({current:require('../package.json').version,seen:settings.whatsNewSeen,onboarded:settings.onboardingComplete});

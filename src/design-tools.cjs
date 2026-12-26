@@ -148,7 +148,7 @@ function createDesignTools(o){
  function openPanel(which){if(which)tab=which;if(panel&&!panel.isDestroyed()){update();panel.showInactive();return;}
   const owner=parent();
   panel=new BrowserWindow({...place(),parent:owner||undefined,show:false,frame:false,...require('./window-look.cjs').windowLook(),vibrancy:'popover',visualEffectState:'active',roundedCorners:true,hasShadow:true,resizable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});
-  glass(panel);const wc=panel.webContents;
+  glass(panel);require('./window-look.cjs').clearCanvas(panel);const wc=panel.webContents;
   surfaces.register(wc,{command:(name,value)=>{const v=value||{};
    if(name==='ready')update();else if(name==='close')panel?.close();else if(name==='tab'&&['colors','fonts'].includes(v)){tab=v;update();}
    else if(name==='pick')pickColor();else if(name==='inspect')inspectFonts();else if(name==='page-palette')pagePalette();

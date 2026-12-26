@@ -224,7 +224,7 @@ function createMoodboard({dir,BrowserWindow,dialog,clipboard,shell,surfaces,refe
   const bounds=fits(saved)?saved:{width:Math.min(1280,work.width-80),height:Math.min(820,work.height-80),x:Math.round(work.x+(work.width-Math.min(1280,work.width-80))/2),y:Math.round(work.y+(work.height-Math.min(820,work.height-80))/2)};
   win=new BrowserWindow({...bounds,show:false,minWidth:640,minHeight:420,...(isMac?{titleBarStyle:'hidden',trafficLightPosition:{x:16,y:17},vibrancy:'under-window',visualEffectState:'active'}:{frame:false}),...windowLook({dark:look().dark}),
    title:'Board',fullscreenable:true,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false,spellcheck:true}});
-  const w=win;glass(w);surfaces.register(w.webContents,{command,ask:(n,v,b)=>ask(n,v,b).catch(e=>({error:e.message||'Something went wrong.'}))});
+  const w=win;glass(w);require('./window-look.cjs').clearCanvas(w);surfaces.register(w.webContents,{command,ask:(n,v,b)=>ask(n,v,b).catch(e=>({error:e.message||'Something went wrong.'}))});
   w.webContents.on('will-attach-webview',e=>e.preventDefault());
   let timer;const remember=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!w.isDestroyed()&&!w.isFullScreen())saveBounds(w.getBounds());},400);};w.on('resize',remember);w.on('move',remember);
   w.once('ready-to-show',()=>{w.show();w.focus();});w.on('closed',()=>{if(win===w){win=null;ready=false;}});

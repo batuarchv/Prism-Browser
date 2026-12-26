@@ -13,7 +13,7 @@ function createSavePrompt({BrowserWindow,ipcMain,parent,area,glass=()=>'none',ti
    webPreferences:{preload:path.join(__dirname,'password-save-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}});
   host.setAlwaysOnTop(false);host.webContents.setWindowOpenHandler(()=>({action:'deny'}));host.webContents.on('will-navigate',e=>e.preventDefault());
   host.on('closed',()=>{host=null;ready=null;if(current){const c=current;current=null;c.resolve({action:'dismiss'});}});
-  let material='none';try{material=glass(host)||'none';}catch{}
+  let material='none';try{material=glass(host)||'none';}catch{}require('./window-look.cjs').clearCanvas(host);
   ready=host.loadFile(path.join(__dirname,'password-save.html'),{query:{glass:/^Native/.test(material)?'1':'0'}}).catch(()=>{});}
  const own=event=>!!host&&!host.isDestroyed()&&event.sender===host.webContents;
  ipcMain.on('prism-save-answer',(event,value)=>{if(!own(event)||!current||value?.id!==current.id)return;const c=current;current=null;
