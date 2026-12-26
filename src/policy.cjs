@@ -1,5 +1,7 @@
 const IDLE_MS = 5 * 60 * 1000;
-function normalizeAddress(input) {
+const {searchURL} = require('./search-engines.cjs');
+// engine: an id from search-engines.cjs (Settings → General → Search engine); Google when missing.
+function normalizeAddress(input, engine) {
   const value = String(input || '').trim();
   if (!value) return null;
   if (/^https?:\/\//i.test(value)) { try { return new URL(value).href; } catch { return null; } }
@@ -7,7 +9,7 @@ function normalizeAddress(input) {
     return new URL((/^(localhost|127\.)/.test(value) ? 'http://' : 'https://') + value).href;
   }
   if (/^[a-z][a-z\d+.-]*:/i.test(value)) return null;
-  return 'https://www.google.com/search?q=' + encodeURIComponent(value);
+  return searchURL(value, engine);
 }
 function canSleep(tab, activeId, now = Date.now(), manual = false) {
   return !!tab.view && tab.id !== activeId && !tab.keepAwake && !tab.audible && !tab.loading && !tab.dirty && !tab.frames && !tab.capturing && (manual || now - tab.lastUsed >= IDLE_MS);
