@@ -26,11 +26,12 @@ function fakeBoard(){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'prism-board
  return {dir,references,board};}
 test('cards added from Prism are saved to the space’s board, never Private',async()=>{
  const {dir,board}=fakeBoard();
- assert.deepEqual(board.boards().map(b=>b.id),['personal','work']);
+ assert.deepEqual(board.boards().map(b=>[b.id,b.ready]),[['personal',true]],'no boards yet: the current space shows an empty one');
  await board.add({kind:'link',url:'https://example.com/',title:'Example'},{board:'work'});await board.add({kind:'note',text:'idea'});
- const work=JSON.parse(fs.readFileSync(path.join(dir,'Moodboards','work.json'),'utf8')),personal=JSON.parse(fs.readFileSync(path.join(dir,'Moodboards','personal.json'),'utf8'));
- assert.equal(work.items[0].kind,'link');assert.equal(personal.items[0].text,'idea');
- await board.add({kind:'note',text:'x'},{board:'private'});assert.equal(fs.existsSync(path.join(dir,'Moodboards','private.json')),false);
+ assert.deepEqual(board.boards().map(b=>b.id),['work'],'with no board named, a card goes to the board used last');
+ const work=JSON.parse(fs.readFileSync(path.join(dir,'Moodboards','work.json'),'utf8'));assert.deepEqual(work.items.map(i=>i.kind),['link','note']);
+ await board.add({kind:'note',text:'p'},{board:'personal'});assert.equal(board.load('personal').items[0].text,'p');
+ await assert.rejects(board.add({kind:'note',text:'x'},{board:'private'}),/Private/);assert.equal(fs.existsSync(path.join(dir,'Moodboards','private.json')),false);
  await assert.rejects(board.add({kind:'bogus'}),/can’t go on a board/);
 });
 test('pictures dropped on a board go to References with their facts',async()=>{
@@ -81,5 +82,41 @@ test('GitHub Pages sharing: device sign-in, then the page goes into the person�
 test('board strings cover every language and the right-click entries',()=>{
  const {keys}=require('../src/board-locales.js');const {catalog,languages}=require('../src/locales.js');
  for(const k of keys)for(const lang of languages.slice(1))assert.equal(typeof catalog[k]?.[lang],'string',k+':'+lang);
- for(const k of ['Open Board','Add Image to Board','Save to References','Add Link to Board','Add Text to Board'])assert.ok(catalog[k],k);
+ for(const k of ['Open Board','Save Image to Board','New Board','Everything Only','Add Link to Board','Add Text to Board','Saved to {board}.'])assert.ok(catalog[k],k);
+});
+
+test('boards are collections: new boards, Everything only, old space boards kept, menu order',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'prism-board-'));fs.mkdirSync(path.join(dir,'Moodboards'));
+ fs.writeFileSync(path.join(dir,'Moodboards','work.json'),JSON.stringify({items:[{id:'n1',kind:'note',x:0,y:0,w:200,h:100,text:'old'}]}));
+ const references=R.createReferences({dir:path.join(dir,'References')});
+ const board=M.createMoodboard({dir:path.join(dir,'Moodboards'),references,surfaces:{send(){},register(){},preload:'',page:n=>n},spaces:()=>[{id:'personal',name:'Personal'},{id:'work',name:'Work'},{id:'private',name:'Private'}],currentSpace:()=>'personal'});
+ const old=board.boards();assert.equal(old.length,1);assert.equal(old[0].id,'work');assert.equal(old[0].name,'Work');assert.equal(old[0].count,1,'a board from before 0.71 is kept');
+ const pic=await board.ask('drop',{name:'a.png'},new Uint8Array(png(800,600)));
+ const made=await board.ask('board-new',{name:'Spring',refs:[pic.ref.id]});assert.match(made.id,/^b-/);assert.equal(board.load(made.id).items.length,1);
+ assert.equal((await board.ask('board-add',{id:made.id,refs:[pic.ref.id]})).added,0,'the same picture is not added twice');
+ const r=await board.add({kind:'image',ref:pic.ref.id},{board:made.id});assert.equal(r.existed,true);
+ const fresh=await board.add({kind:'note',text:'n'},{board:'new'});assert.notEqual(fresh.board,made.id);assert.equal(board.boards().length,3);
+ assert.equal(board.menuBoards()[0].id,fresh.board);assert.equal(board.menuBoards()[0].last,true,'the board used last is first in the right-click menu');
+ const lib=await board.ask('drop',{name:'b.png'},new Uint8Array(png(400,300)));assert.equal(references.load().length,2);
+ await board.ask('board-rename',{id:made.id,name:'Spring light'});assert.equal(board.boards().find(b=>b.id===made.id).name,'Spring light');
+ await board.ask('board-delete',{id:made.id});assert.equal(board.boards().some(b=>b.id===made.id),false);assert.ok(references.get(pic.ref.id),'deleting a board keeps its pictures');
+ const idx=JSON.parse(fs.readFileSync(path.join(dir,'Moodboards','boards.json'),'utf8'));assert.equal(idx.version,2);assert.equal(idx.boards.some(b=>b.space==='private'),false);
+ await assert.rejects(board.add({kind:'note',text:'x'},{board:'private'}));assert.equal(board.boards().some(b=>b.space==='private'),false);assert.ok(lib);
+});
+test('inspiration: groups Prism sees, pictures that fit a board, its spectrum',async()=>{
+ const V=require('../src/vibe-core.js'),{createInspo}=require('../src/inspo.cjs');let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ const pix=(a,b)=>{const N=48,d=new Uint8Array(N*N*4),A=V.rgbOf(a).map(v=>v+(rnd()-.5)*24),B=V.rgbOf(b).map(v=>v+(rnd()-.5)*24),share=.55+rnd()*.3;for(let i=0;i<N*N;i++){const c=(i%N)/N<share?A:B;d.set([c[0],c[1],c[2],255],i*4);}
+  const s=new Uint8Array(288);for(let i=0;i<72;i++){const c=(i%9)/9<share?A:B;s.set([c[0],c[1],c[2],255],i*4);}return V.analysePixels(d,{small:s});};
+ const refs=[];const add=(n,k,a,b,labels)=>{for(let i=0;i<n;i++)refs.push({id:k+i,...pix(a,b),labels:labels.map(t=>({t,c:.8})),at:Date.now()-refs.length});};
+ add(7,'warm','#d9774a','#f2d6a2',['sunset','desert']);add(6,'green','#2f6b3a','#dfe8d2',['plant','leaf']);add(5,'night','#141a33','#3d4f9a',['city','night_sky']);
+ refs.push({id:'shot',...pix('#ffffff','#eeeeee'),labels:[{t:'screenshot',c:.9}],utility:true,at:0});
+ const references={load:()=>refs,get:id=>refs.find(r=>r.id===id),print:()=>null};
+ const boardsMap={b1:['warm0','warm1','warm2','warm3']};let asked=null;
+ const ai={boardNames:async gs=>{asked=gs;return gs.map(g=>({key:g.key,name:g.labels?.includes('plant')?'Botanical studies':'Group',words:['calm']}));}};
+ const inspo=createInspo({references,ai,members:id=>boardsMap[id]||[],boards:()=>[{id:'b1'}]});
+ const gs=await inspo.suggest({minSize:4});assert.ok(gs.length>=2);for(const g of gs)assert.equal(new Set(g.ids.map(x=>x.replace(/\d+$/,''))).size,1,g.ids.join());
+ assert.equal(gs.some(g=>g.ids.includes('shot')),false,'screenshots are never grouped');assert.ok(gs.find(g=>g.ids[0].startsWith('green')).name==='Botanical studies');assert.ok(asked.length>=1);
+ const fits=inspo.fitsFor('b1');assert.ok(fits.length>=1);for(const f of fits)assert.match(f.id,/^warm[4-6]$/);
+ const sp=await inspo.spectrum('b1');assert.ok(sp.palette.length>=2);assert.ok(sp.facts.colors.includes('orange')||sp.facts.colors.includes('beige'));
+ assert.equal(inspo.bestBoard('warm5')?.id,'b1');
 });

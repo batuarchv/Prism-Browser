@@ -226,7 +226,7 @@ function normalizeRef(r){if(!r||!ID.test(r.id||'')||!/^[a-z0-9-]+\.(jpg|png|gif|
   labels:Array.isArray(r.labels)?r.labels.filter(l=>l&&typeof l.t==='string').slice(0,24).map(l=>({t:clean(l.t,40).toLowerCase(),c:Math.max(0,Math.min(1,+l.c||0))})):[],text:clean(r.text,600),
   colors:Array.isArray(r.colors)?r.colors.filter(c=>rgbOf(c?.hex)).slice(0,6).map(c=>({hex:c.hex.toLowerCase(),w:Math.max(0,Math.min(1,+c.w||0))})):[],
   fp:r.fp&&Array.isArray(r.fp.hist)&&r.fp.hist.length<=64?{hist:r.fp.hist.map(n=>Math.max(0,Math.min(1,+n||0))),hash:/^[0-9a-f]{16}$/.test(r.fp.hash||'')?r.fp.hash:''}:null,
-  tags:Array.isArray(r.tags)?[...new Set(r.tags.map(t=>clean(t,32)).filter(Boolean))].slice(0,16):[],vision:['vision','basic'].includes(r.vision)?r.vision:'',space:/^[a-z0-9][a-z0-9-]{0,39}$/.test(r.space||'')?r.space:'',at:Number.isFinite(r.at)?r.at:Date.now()};}
+  tags:Array.isArray(r.tags)?[...new Set(r.tags.map(t=>clean(t,32)).filter(Boolean))].slice(0,16):[],vision:['vision','basic'].includes(r.vision)?r.vision:'',aesthetic:Number.isFinite(+r.aesthetic)&&r.aesthetic!==null&&r.aesthetic!==''?Math.max(-1,Math.min(1,+r.aesthetic)):null,utility:!!r.utility,focus:r.focus&&Number.isFinite(+r.focus.x)&&Number.isFinite(+r.focus.y)?{x:Math.max(0,Math.min(1,+r.focus.x)),y:Math.max(0,Math.min(1,+r.focus.y))}:null,space:/^[a-z0-9][a-z0-9-]{0,39}$/.test(r.space||'')?r.space:'',at:Number.isFinite(r.at)?r.at:Date.now()};}
 
 // The store. thumb(buf) → JPEG Buffer or null (nativeImage in main.cjs); analyze(ref, filePath) runs on-device labels
 // later (vision.cjs). Writes are atomic (tmp + rename) and grouped.
@@ -250,16 +250,18 @@ function createReferences({dir,thumb=()=>null,analyze=()=>{},onChange=()=>{}}={}
  function removeFiles(r){for(const f of [r.file,r.thumb].filter(Boolean))try{fs.rmSync(path.join(dir,f),{force:true});}catch{}if(features&&features[r.id]){delete features[r.id];}}
  function get(id){return load().find(r=>r.id===id)||null;}
  // What people can edit by hand, plus what the analysers fill in.
- const EDITABLE=['title','artist','artistUrl','site','page','credit','tags','license','alt'],ANALYSIS=['labels','text','colors','fp','vision','width','height'];
+ const EDITABLE=['title','artist','artistUrl','site','page','credit','tags','license','alt'],ANALYSIS=['labels','text','colors','fp','vision','width','height','aesthetic','utility','focus'];
  function update(id,patch={},{analysis=false}={}){const r=get(id);if(!r)throw Error('This reference is gone.');const keys=analysis?ANALYSIS:EDITABLE;const next=normalizeRef({...r,...Object.fromEntries(Object.entries(patch).filter(([k])=>keys.includes(k)))});
   if(!next)throw Error('Couldn’t save this change.');Object.assign(r,next);save();return r;}
  function setThumb(id,jpeg){const r=get(id);if(!r||!jpeg?.length||jpeg.length>2*1024*1024)return null;const name=r.id+'-t.jpg';fs.writeFileSync(path.join(dir,name),Buffer.from(jpeg));r.thumb=name;save();return r;}
  function setFeatures(id,b64){if(!get(id)||typeof b64!=='string'||b64.length>65536)return;loadFeatures()[id]=b64;save();}
  function remove(ids){load();const set=new Set([].concat(ids));const gone=list.filter(r=>set.has(r.id));if(!gone.length)return 0;loadFeatures();for(const r of gone)removeFiles(r);list=list.filter(r=>!set.has(r.id));save();return gone.length;}
  function search(query,opts){return searchReferences(load(),query,opts);}
+ // Apple Vision's feature print of a picture (Float32Array) or null.
+ function print(id){return decodeVector(loadFeatures()[id]);}
  function similar(id,limit=12){return similarReferences(load(),id,{features:loadFeatures(),limit});}
  function read(r,kind='file'){try{return fs.readFileSync(kind==='thumb'?thumbPath(r):filePath(r));}catch{return null;}}
- return {load,get,add,update,remove,search,similar,setThumb,setFeatures,read,filePath,thumbPath,flush:()=>{if(timer)save(true);},dir};}
+ return {load,get,add,update,remove,search,similar,print,setThumb,setFeatures,read,filePath,thumbPath,flush:()=>{if(timer)save(true);},dir};}
 
 module.exports={LICENSES,licenseById,licenseFrom,siteLicense,fileMeta,xmpValue,commonsFile,commonsApi,commonsMeta,artistFromText,siteName,mergeCredit,creditLine,usage,colorFamily,rgbOf,
  searchReferences,similarReferences,conceptFor,fold,hamming,sniff,fetchBest,normalizeRef,createReferences,MAX_BYTES};

@@ -3,7 +3,7 @@
 // and let go after two quiet minutes. A helper that does not answer {"ready":true} at start (an older build without
 // --serve) is run the original way: one process per request.
 const {spawn,execFile}=require('node:child_process');
-const MODES={'--spectrum':'spectrum','--ask':'ask','--beam':'beam','--reader':'reader','--name':'name','--summary':'summary','--topics':'topics','--group-name':'groupName','--vision-query':'visionQuery','--translate':'translate','--detect':'detect','--prewarm':'prewarm'};
+const MODES={'--spectrum':'spectrum','--ask':'ask','--beam':'beam','--reader':'reader','--name':'name','--summary':'summary','--topics':'topics','--group-name':'groupName','--vision-query':'visionQuery','--board-names':'boardNames','--translate':'translate','--detect':'detect','--prewarm':'prewarm'};
 function modeOf(args=[]){for(const a of args)if(MODES[a])return MODES[a];return 'legacyName';}
 function createHelper({file,idleMs=120000,timeoutMs=30000,readyMs=4000,spawnFn=spawn,execFn=execFile}){
  let child=null,buffer='',nextId=1,idle=null,ready=null,serve=true;const pending=new Map();
