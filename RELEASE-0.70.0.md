@@ -32,6 +32,15 @@ Prism leaves alpha. This is the first public beta, with everything from the last
 - Passkeys say plainly that they are kept on this Mac only.
 - A privacy page lists every connection Prism makes by itself: https://github.com/batuarchv/Prism-Browser/blob/main/PRIVACY.md
 - Restart to update works even when Prism was opened from somewhere other than Applications.
+- Extensions that ask to work on the page you click them on now ask before Prism lets them reach every site (Prism can't limit them to one page yet). Ones that were given every site without asking ask once.
+- Other programs on your Mac can no longer start Prism as plain Node to borrow its camera, microphone or Full Disk Access.
+- Macs without Touch ID now ask for your Mac password, in macOS's own window, before saved passwords, cards and passkeys are used.
+- Sites can no longer read the names of your cameras and microphones before you allow them.
+- Extensions from the Chrome Web Store are checked against their signature before they are installed or updated.
+- The Gmail preview no longer clicks inside Gmail to keep a message unread. Settings → General → Gmail → Keep previewed messages unread turns that back on.
+- Prism no longer keeps a list of the sites that asked for a passkey, and deletes the old one.
+- Once Prism is signed with an Apple Developer ID, it only installs updates that are signed with one too.
+- Saving from YouTube uses Deno (or the Deno or Node you already have) to read YouTube's player. The first YouTube save downloads one fixed, checksum-verified Deno, about 40 MB.
 
 ## Install notes
 Apple Silicon (arm64) only.

@@ -140,3 +140,33 @@ test('a plain <audio> file on any page is saved with the page’s title, artist 
  assert.equal(probe.format.tags.title,'TINYDESKVNECK');assert.equal(probe.format.tags.artist,'underlyingsymptoms');assert.ok(probe.streams.some(x=>x.codec_type==='video'),'cover attached');
  assert.deepEqual(seen,['https://sb.untitled.stream/x.mp3?token=1','https://sb.untitled.stream/art.jpg']);
 });
+
+// 0.1 Beta: Prism no longer runs itself as Node for yt-dlp (the RunAsNode fuse is off in release builds).
+test('YouTube saves get a JavaScript runtime, other sites none, and Prism is never run as Node',{skip:!hasFfmpeg&&'ffmpeg with LAME is not installed'},async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'song-test-')),{script}=fakeYtdlp(dir,{needCookies:true});let asked=0;
+ const tools={ytdlp:async()=>script,ffmpeg:async()=>'ffmpeg',jsRuntime:async()=>{asked++;return {name:'deno',path:'/opt/deno'};}};
+ await assert.rejects(s.saveSong({url:'https://www.youtube.com/watch?v=dQw4w9WgXcQ',site:'youtube',folder:dir,tools,tmpRoot:dir,env:{...process.env,ELECTRON_RUN_AS_NODE:'1'}}),/Sign in to confirm/);
+ let args=JSON.parse(fs.readFileSync(path.join(dir,'args.json'),'utf8'));assert.equal(args[args.indexOf('--js-runtimes')+1],'deno:/opt/deno');assert.equal(asked,1);
+ assert.ok(!fs.readFileSync(path.join(__dirname,'..','src','song-download.cjs'),'utf8').includes("ELECTRON_RUN_AS_NODE:'1'"));
+ await s.saveSong({url:'https://soundcloud.com/a/b',site:'soundcloud',folder:dir,tools,tmpRoot:dir}).catch(()=>{});
+ args=JSON.parse(fs.readFileSync(path.join(dir,'args.json'),'utf8'));assert.ok(!args.includes('--js-runtimes'));assert.equal(asked,1);
+});
+
+test('sets up the pinned Deno from its npm package when no Deno or Node is installed',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'song-deno-')),pkg=path.join(dir,'src','package');fs.mkdirSync(pkg,{recursive:true});
+ fs.writeFileSync(path.join(pkg,'README.md'),'deno');fs.writeFileSync(path.join(pkg,'deno'),'#!/bin/sh\necho deno\n');
+ const tgz=path.join(dir,'deno.tgz');execFileSync('tar',['czf',tgz,'-C',path.join(dir,'src'),'package']);const bytes=fs.readFileSync(tgz);
+ const pin=path.join(dir,'pin.json');fs.writeFileSync(pin,JSON.stringify({version:'9.9.9',sha256:{'linux-x64-glibc':require('node:crypto').createHash('sha256').update(bytes).digest('hex')}}));
+ const urls=[];const fetch=async url=>{urls.push(url);return {ok:true,headers:new Map([['content-length',String(bytes.length)]]),body:(async function*(){yield bytes;})()};};
+ const env={PRISM_DENO_PIN:pin,PATH:'',HOME:dir};
+ const tools=s.createTools({dir:path.join(dir,'tools'),fetch,platform:'linux',arch:'x64',env});
+ const [a,b]=await Promise.all([tools.jsRuntime(),tools.jsRuntime()]);assert.deepEqual(a,b);assert.equal(a.name,'deno');
+ assert.deepEqual(urls,['https://registry.npmjs.org/@deno/linux-x64-glibc/-/linux-x64-glibc-9.9.9.tgz']);
+ assert.equal(fs.readFileSync(a.path,'utf8'),'#!/bin/sh\necho deno\n');assert.ok(fs.statSync(a.path).mode&0o100);
+ await s.createTools({dir:path.join(dir,'tools'),fetch,platform:'linux',arch:'x64',env}).jsRuntime();assert.equal(urls.length,1,'kept after the first setup');
+ const bad=s.createTools({dir:path.join(dir,'bad'),fetch:async()=>({ok:true,headers:new Map(),body:(async function*(){yield Buffer.from('nope');})()}),platform:'linux',arch:'x64',env});
+ await assert.rejects(bad.jsRuntime(),/checksum/);assert.ok(!fs.existsSync(path.join(dir,'bad','deno')));
+ assert.deepEqual(s.createTools({dir,fetch,platform:'darwin',env:{PRISM_JS_RUNTIME:'node:/x/node'}}).systemRuntime(),{name:'node',path:'/x/node'});
+ const bin=path.join(dir,'bin');fs.mkdirSync(bin);fs.writeFileSync(path.join(bin,'node'),'',{mode:0o755});
+ assert.deepEqual(s.createTools({dir,fetch,platform:'linux',env:{PATH:bin,HOME:dir}}).systemRuntime(),{name:'node',path:path.join(bin,'node')});
+});

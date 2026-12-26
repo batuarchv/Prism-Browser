@@ -28,7 +28,7 @@ function createPermissions({load={},save,tabFor,tabOf=tabFor,prompt,systemAccess
   finally{pending.delete(wc.id);done();}}finally{callback(allowed);}}
  return {rows,check,request,reset(site,permission){decisions.delete(site+'|'+permission);asked.delete(site+'|'+permission);save(rows());},
   // What a page may report before it asks (0.63): each permission's decision for this site.
-  state:site=>Object.fromEntries(['notifications','geolocation','clipboard','midi'].map(k=>[k,decisions.get(site+'|'+k)?.decision||'ask'])),
+  state:site=>Object.fromEntries(['notifications','geolocation','clipboard','midi','camera','microphone'].map(k=>[k,decisions.get(site+'|'+k)?.decision||'ask'])),
   forSite:site=>KEYS.filter(k=>ALWAYS.includes(k)||asked.has(site+'|'+k)).map(k=>({permission:k,decision:decisions.get(site+'|'+k)?.decision||'ask'})),
   set(site,permission,decision){if(origin(site)!==site||!KEYS.includes(permission)||!['allow','block','ask'].includes(decision))return;asked.add(site+'|'+permission);
    if(decision==='ask')decisions.delete(site+'|'+permission);else decisions.set(site+'|'+permission,{origin:site,permission,decision});save(rows());

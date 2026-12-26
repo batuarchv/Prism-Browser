@@ -178,6 +178,16 @@ if(process.isMainFrame&&/^https?:$/.test(location.protocol)){
   const N=window.Notification,own=N&&Object.getOwnPropertyDescriptor(N,'permission');
   if(own&&own.get){const get=own.get;Object.defineProperty(N,'permission',{configurable:true,enumerable:true,get:{permission(){const v=get.call(this);return v==='denied'&&states.notifications!=='block'?'default':v;}}.permission});
    const ask=N.requestPermission;N.requestPermission={requestPermission(callback){return ask.call(N).then(v=>{if(v==='granted')states.notifications='allow';const shown=v==='denied'&&states.notifications!=='block'?'default':v;if(typeof callback==='function')try{callback(shown);}catch{}return shown;});}}.requestPermission;}
+  // Camera and microphone names (0.1 Beta). Prism answers "granted" for both until a site is blocked, or Meet never asks,
+  // and Chromium then hands every site the names and ids of the devices. Until this site is really allowed, it gets what
+  // Chrome gives: one nameless entry for each kind.
+  const M=window.MediaDevices&&MediaDevices.prototype;if(M&&M.enumerateDevices){
+   const of={videoinput:'camera',audioinput:'microphone',audiooutput:'microphone'},list=M.enumerateDevices,open=M.getUserMedia;
+   const note=stream=>{for(const track of stream.getTracks())states[track.kind==='video'?'camera':'microphone']='allow';return stream;};
+   const blank=d=>{const data={deviceId:'',kind:d.kind,label:'',groupId:''},o=Object.create(Object.getPrototypeOf(d));for(const k of Object.keys(data))Object.defineProperty(o,k,{value:data[k],enumerable:true});Object.defineProperty(o,'toJSON',{value:()=>({...data})});if(d.getCapabilities)Object.defineProperty(o,'getCapabilities',{value:()=>({})});return o;};
+   M.enumerateDevices={enumerateDevices(){return list.call(this).then(all=>{const seen=new Set();return all.flatMap(d=>{if(states[of[d.kind]]==='allow')return [d];if(seen.has(d.kind))return [];seen.add(d.kind);return [blank(d)];});});}}.enumerateDevices;
+   M.getUserMedia={getUserMedia(constraints){return open.call(this,constraints).then(note);}}.getUserMedia;
+   const old=Navigator.prototype.webkitGetUserMedia;if(old)Navigator.prototype.webkitGetUserMedia={webkitGetUserMedia(constraints,ok,fail){return old.call(this,constraints,stream=>ok(note(stream)),fail);}}.webkitGetUserMedia;}
   const P=navigator.permissions;if(P&&P.query){const query=P.query;P.query={query(descriptor){return query.call(this,descriptor).then(status=>{const key=names[descriptor&&descriptor.name];
    if(key&&status.state==='denied'&&states[key]!=='block')try{Object.defineProperty(status,'state',{configurable:true,get(){return 'prompt';}});}catch{}return status;});}}.query;}
  })(${JSON.stringify(states)})`).catch(()=>{});
@@ -242,7 +252,8 @@ if(process.isMainFrame&&/^https?:$/.test(location.protocol)){let held=false,off=
 // also while this tab is hidden or asleep (a hidden tab used to leave the preview empty on the Mac). It reads only the
 // page's own list, at most about once a second after it changes, and never polls the network. Reading a message in the
 // preview fetches Gmail's plain print view of that one conversation, keeps its text only (no images or tracking
-// pixels load) and leaves it unread: if Gmail counts the fetch as a read, Prism marks it unread again right away.
+// pixels load). If Gmail counts the fetch as a read the preview says so; only with "Keep previewed messages unread" on
+// (off by default, it clicks Gmail's own button in the list) does Prism mark it unread again.
 if(process.isMainFrame&&location.protocol==='https:'&&location.hostname==='mail.google.com'){
  const shown=el=>!!el&&el.getClientRects().length>0;
  const clip=(v,n)=>String(v||'').replace(/\s+/g,' ').trim().slice(0,n);
@@ -273,6 +284,7 @@ if(process.isMainFrame&&location.protocol==='https:'&&location.hostname==='mail.
    const button=[...document.querySelectorAll('[role="button"][data-tooltip],[role="button"][aria-label]')].find(b=>shown(b)&&UNREAD.test((b.getAttribute('data-tooltip')||'')+' '+(b.getAttribute('aria-label')||'')));
    if(button)click(button);await new Promise(r=>setTimeout(r,400));if(box.getAttribute('aria-checked')==='true')click(box);soon();for(let i=0;i<10;i++){if(findRow(thread,legacy)?.classList.contains('zE'))return {stillUnread:true};await new Promise(r=>setTimeout(r,200));}return {markedRead:true};}
   return {stillUnread:true};}
+ async function readState(thread,legacy){for(const wait of [1200,2800]){await new Promise(r=>setTimeout(r,wait));const row=findRow(thread,legacy);if(!row)return {stillUnread:false,markedRead:false};if(!row.classList.contains('zE'))return {markedRead:true};}return {stillUnread:true};}
  ipcRenderer.on('prism-gmail-read',async(_event,value)=>{const thread=String(value?.thread||''),legacy=String(value?.legacy||'');const answer=extra=>ipcRenderer.send('prism-gmail-message',{thread,legacy,...extra});
   try{const row=findRow(thread,legacy),wasUnread=!!row?.classList.contains('zE');
    const ik=await require('electron').webFrame.executeJavaScript('(()=>{try{return String(window.GLOBALS&&GLOBALS[9]||"")}catch{return ""}})()').catch(()=>'');
@@ -281,6 +293,6 @@ if(process.isMainFrame&&location.protocol==='https:'&&location.hostname==='mail.
    const doc=new DOMParser().parseFromString(await response.text(),'text/html'),tables=[...doc.querySelectorAll('table.message')];if(!tables.length)throw new Error('no message');
    const messages=tables.map(t=>{const head=t.querySelector('tr');const who=head?.querySelector('b')?.textContent||'',line=head?.querySelector('td')?.textContent||'',email=(line.match(/<([^>]+@[^>]+)>/)||['',''])[1],date=head?.querySelector('td[align="right"]')?.textContent||'';const body=t.querySelector('div[style*="overflow"]')||t.querySelector('table table')||t;return {from:clip(who,160),email:clip(email,200),date:clip(date,80),text:toText(body).slice(0,20000)};});
    const subject=clip(doc.querySelector('.maincontent font b, .maincontent b')?.textContent||doc.title,300);
-   answer({subject,messages,count:messages.length});if(wasUnread)answer({subject,messages,count:messages.length,...await keepUnread(thread,legacy)});}
+   answer({subject,messages,count:messages.length});if(wasUnread)answer({subject,messages,count:messages.length,...await(value?.keepUnread===true?keepUnread:readState)(thread,legacy)});}
   catch{answer({error:'This message could not be loaded here. Open it in Gmail instead.'});}});
 }

@@ -3,6 +3,9 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 // Electron treats app.asar as a virtual directory; removal must use the real filesystem.
 const disk=process.versions.electron?require('original-fs'):fs;
 const {execFile,spawn}=require('node:child_process'),{promisify}=require('node:util');const exec=promisify(execFile);
+const {parse}=require('./signing-status.cjs');
+const DEVELOPER_ID='=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists';
+const verifyArgs=(app,developerID)=>['--verify','--deep','--strict',...(developerID?['-R',DEVELOPER_ID]:[]),app];
 // The local feed path may start with ~ so the config holds no user name.
 function feedDirectory(dir){return typeof dir==='string'&&dir.startsWith('~/')?path.join(require('node:os').homedir(),dir.slice(2)):dir;}
 function newer(a,b){const parse=v=>/^\d+\.\d+\.\d+$/.test(v||'')?v.split('.').map(Number):null;const x=parse(a),y=parse(b);if(!x||!y)return false;for(let i=0;i<3;i++){if(x[i]!==y[i])return x[i]>y[i];}return false;}
@@ -48,7 +51,10 @@ function createLocalUpdater({app,config,onChange=()=>{},fetch,platform=process.p
   root=await fs.promises.mkdtemp(path.join(parent,'.prism-update-'));const localArchive=path.join(root,'update.zip');await fs.promises.copyFile(archive,localArchive);
   if(await digest(localArchive)!==latest.sha256)throw Error('Update changed during staging.');
   await exec('/usr/bin/ditto',['-x','-k','--norsrc','--noextattr',localArchive,root],{timeout:60000});const staged=path.join(root,'Prism.app');
-  await exec('/usr/bin/codesign',['--verify','--deep','--strict',staged],{timeout:30000});
+  // Once the installed Prism carries an Apple Developer ID, an update has to carry one too. Not one fixed team: the
+  // Ed25519 key above already says who made the update, and a pinned team would strand every copy if the account changes.
+  const installed=await exec('/usr/bin/codesign',['-dv','--verbose=2',bundle],{timeout:10000}).then(r=>parse(String(r.stderr)+String(r.stdout)),()=>({signed:false}));
+  await exec('/usr/bin/codesign',verifyArgs(staged,installed.signed),{timeout:30000});
   const plist=path.join(staged,'Contents/Info.plist');for(const [key,value]of [['CFBundleIdentifier','local.prism.browser'],['CFBundleShortVersionString',latest.version]]){const r=await exec('/usr/libexec/PlistBuddy',['-c','Print '+key,plist]);if(r.stdout.trim()!==value)throw Error('Update bundle identity mismatch.');}
   await fs.promises.unlink(localArchive);await fs.promises.mkdir(app.getPath('userData'),{recursive:true});await fs.promises.writeFile(transaction,JSON.stringify({root,version:latest.version,bundle}),{mode:0o600});
   const helper=path.join(root,'install.sh');await fs.promises.writeFile(helper,await fs.promises.readFile(path.join(__dirname,'local-update-install.sh')),{mode:0o600});
@@ -69,4 +75,4 @@ function createLocalUpdater({app,config,onChange=()=>{},fetch,platform=process.p
  async function healthy(){try{const t=JSON.parse(await fs.promises.readFile(transaction,'utf8')),bundle=path.resolve(app.getPath('exe'),'../../..');if(t.version!==app.getVersion()||t.bundle!==bundle||path.dirname(t.root)!==path.dirname(bundle)||!path.basename(t.root).startsWith('.prism-update-'))return;await disk.promises.rm(t.root,{recursive:true,force:true});await fs.promises.unlink(transaction);await fs.promises.rm(failure,{force:true});await disk.promises.rm(downloads,{recursive:true,force:true});}catch{}}
  return {snapshot,check,install,startup,healthy,schedule,watchFeed,resumed,close(){clearTimeout(timer);timer=null;clearTimeout(debounce);watcher?.close();watcher=null;}};
 }
-module.exports={createLocalUpdater,verifyManifest,newer,digest,feedDirectory};
+module.exports={verifyArgs,createLocalUpdater,verifyManifest,newer,digest,feedDirectory};

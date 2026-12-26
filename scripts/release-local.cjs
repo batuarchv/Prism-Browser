@@ -5,6 +5,7 @@ const run=(exe,args,extra={})=>execFileSync(exe,args,{cwd:root,stdio:'inherit',.
 // The in-app release notes (prism-notes://release) come from CHANGELOG.md: add this version's section first (0.49.1).
 run(process.execPath,['scripts/changelog.cjs']);
 run(process.execPath,['scripts/pin-ffmpeg.cjs']);
+run(process.execPath,['scripts/pin-deno.cjs']);
 run(process.execPath,['scripts/package.cjs'],{env:{...process.env,PRISM_PACKAGE_OUT:stage}});
 // With a Developer ID certificate in the keychain the app is signed, notarized and stapled (scripts/sign-mac.cjs);
 // without one it stays ad-hoc signed, and macOS warns on first open.
