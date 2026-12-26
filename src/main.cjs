@@ -113,7 +113,7 @@ let extensionApi,extensionApis,sidePanels,passwords,ai,autofill,wallet,pageAssis
 // 0.70: web panels (web-panels.cjs), screenshots and page notes (page-tools.cjs), changeable shortcuts (shortcut-keys.js).
 let webPanels=null,pageNotesStore=null,shortcutRecording=false;const pageTools=require('./page-tools.cjs'),shortcutKeys=require('./shortcut-keys.js');require('./tools-locales.js');require('./discover-locales.js');
 const pageNotes=()=>pageNotesStore||(pageNotesStore=pageTools.createPageNotes({file:path.join(app.getPath('userData'),'page-notes.json'),persist:!smoke}));
-let translator,groupNaming=0,tidyGroups=null;// Translate this page and smart group names (0.70)
+let translator,groupNaming=0,tidyGroups=null,userMemory=null;// Translate this page and smart group names (0.70)
 let space=fallbackSpace(settings.spaces),privateSession,privateNetwork,privateServices,normalNetwork;
 // The bypass helper ships inside Prism (0.39), built from Zapret's tpws source (vendor/zapret-tpws, MIT).
 const tpwsHelper=!isMac?'':app.isPackaged?path.join(process.resourcesPath,'tpws'):path.join(__dirname,'native','tpws');
@@ -466,7 +466,14 @@ function lensSearch(png){const boundary='----PrismLens'+randomUUID().replace(/-/
  const t=makeTab('https://lens.google.com/',false,space);t.title='Google Lens';t.pendingPost={url:'https://lens.google.com/v3/upload?ep=ccm&s=&st='+Date.now(),body,type:'multipart/form-data; boundary='+boundary};selectTab(t.id);persist();}
 // Beam's assistant (0.37, Apple Intelligence since 0.38): a question or a request in plain words. Claude or Apple
 // Intelligence picks the tab, bookmark, page or action that does it (from what Beam found), or answers in a few sentences.
+// Memory phrases in Beam (0.71): "remember …", "forget …", "what do you know about me". Works without any AI.
+function memoryAnswer(said){if(!userMemory?.loaded)return menuLabel('Memory is still loading.');
+ try{if(said.kind==='remember'){const f=userMemory.remember(said.text);return menuLabel('Remembered: {text}').replace('{text}',f.text);}
+  if(said.kind==='forget')return userMemory.forget(said.text)?menuLabel('Forgotten.'):menuLabel('Nothing like that in memory.');
+  const l=userMemory.list(),n=l.facts.length+l.habits.length+(l.renames.length?1:0)+(l.groups.length?1:0);setImmediate(()=>{toolWindows?.open('ai').then(()=>toolWindows.get()?.webContents.send('open-panel','ai')).catch(()=>{});});
+  return n?menuLabel('Prism remembers {n} things. See them in Settings → AI & assistants.').replace('{n}',n):menuLabel('Nothing yet. Say “remember …” to tell Prism something.');}catch(error){return menuLabel(error.message);}}
 async function beamAsk(query,onPartial=null){
+ {const said=space!=='private'&&require('./user-memory.cjs').memoryCommand(query);if(said)return {answer:memoryAnswer(said)};}
  if(space==='private'||!ai?.beamName())return {answer:menuLabel('Choose Claude or Apple Intelligence in Settings → AI & assistants to ask Beam.')};
  const candidates=require('./command-bar.cjs').rank(query,commandEntries(query),40).filter(e=>e.kind!=='ai'&&e.kind!=='go').map(e=>({id:e.id,kind:e.kind,title:String(e.title).slice(0,120),...(e.detail?{address:String(e.detail).slice(0,200)}:{})}));
  // The on-device model does best with a short list: what matched the words, then Prism's actions.
@@ -476,7 +483,7 @@ async function beamAsk(query,onPartial=null){
  // Smarter Beam (0.64): the open tabs and history pages that match go along as sources, with the text of the tabs you
  // have looked at, and the answer names the ones it used.
  const context=beamContext?await beamContext.gather(query,{history:settings.privacyEverywhere?[]:spaceHistory(),small:local}).catch(()=>null):null,sources=context?.sources||[];
- try{const result=sources.length?await ai.beamGrounded({request:query,now:new Date().toString().slice(0,21),items:question?[]:items,sources},{onPartial}):await ai.beam({request:query,items:question?[]:items},{onPartial});
+ try{const memory=userMemory?.forPrompt('beam')||[],withMemory=memory.length?{memory}:{};const result=sources.length?await ai.beamGrounded({request:query,now:new Date().toString().slice(0,21),items:question?[]:items,sources,...withMemory},{onPartial}):await ai.beam({request:query,items:question?[]:items,...withMemory},{onPartial});
   if(result.run&&!question&&[...items,...sources].some(c=>c.id===result.run)){setImmediate(()=>Promise.resolve(commandRun(result.run,{query,alt:false})).catch(()=>{}));return {ran:true};}
   const used=[...new Set(Array.isArray(result.sources)?result.sources:[])].map(id=>sources.find(x=>x.id===id)).filter(Boolean).slice(0,4).map(x=>({id:x.id,kind:x.kind,title:x.title,url:x.url}));
   return {answer:String(result.answer||'').slice(0,4000)||menuLabel('No answer came back.'),sources:used};
@@ -575,7 +582,7 @@ function attach(t) {
   wc.on('page-favicon-updated',(_event,urls)=>{if(!isPrivate&&/^https?:/.test(t.url)&&urls[0])services?.favicon(t.url,urls[0]);});
   wc.on('dom-ready', () => {applyPinch(wc);if(!isPrivate)wc.executeJavaScript(require('./media.cjs').TRACK).catch(()=>{});if(!isPrivate)siteControls?.apply(wc).catch(()=>{});wc.executeJavaScriptInIsolatedWorld(999,[{code:tracker}]).catch(()=>{});});
   const navigated = (_event,_url,main=true) => {if(!main)return;// A new page leaves Reader (0.45); an in-page change only when it moves to another path (a single-page site's next article).
-    {let moved=_event===undefined;if(!moved)try{moved=new URL(wc.getURL()).pathname!==new URL(t.url||wc.getURL()).pathname;}catch{}if(moved){reader?.close(t.id);t.readerable=false;readerProbe(t);}}t.url=wc.getURL();t.dirty=false;captureNavigation(t);if(t.id===activeId)spectrum.presence(t.url,quiet(t.space));if(!isPrivate&&!settings.privacyEverywhere){library.history=visit(library.history,t);saveLibrary();}if(t.id===activeId)closeFind(false);if(!isPrivate&&googleSignin.isRejected(t.url))offerGoogleSignin(t);emit();persist();};
+    {let moved=_event===undefined;if(!moved)try{moved=new URL(wc.getURL()).pathname!==new URL(t.url||wc.getURL()).pathname;}catch{}if(moved){reader?.close(t.id);t.readerable=false;readerProbe(t);}}t.url=wc.getURL();t.dirty=false;captureNavigation(t);if(t.id===activeId)spectrum.presence(t.url,quiet(t.space));if(!isPrivate&&!settings.privacyEverywhere){library.history=visit(library.history,t);saveLibrary();userMemory?.visit(t.url);}if(t.id===activeId)closeFind(false);if(!isPrivate&&googleSignin.isRejected(t.url))offerGoogleSignin(t);emit();persist();};
   wc.on('did-navigate',()=>{translator?.reset(t);navigated();});wc.on('did-finish-load',()=>{readerProbe(t);translator?.loaded(t);}); wc.on('did-navigate-in-page', navigated);
   wc.on('found-in-page',(_event,result)=>{if(t.id===activeId&&find.open&&result.requestId===find.requestId){find.matches=result.matches;find.active=result.activeMatchOrdinal;emit();}});
   wc.on('media-started-playing', () => {t.audible=true; emit();media?.update(t);});
@@ -828,6 +835,7 @@ function commandEntries(query){
   return [...recentTabs,...recent,...actions.filter(a=>['action:new-tab','action:reopen'].includes(a.id))];}
  const out=[];{const ask=privateMode?null:require('./focus.cjs').parseAsk(q);if(ask){const m=ask.minutes||50;out.push({id:'focus:'+m,kind:'calc',title:translate(settings.language,focusMode.active()?'Focus for {n} more min from now':'Start focus · {n} min').replace('{n}',m),hint:'Start',icon:'focus'});}}
  const sum=require('./command-bar.cjs').calc(q);if(sum!==null)out.push({id:'calc',kind:'calc',title:'= '+sum,detail:sum,hint:'Copy',icon:'copy'});else out.push(...conversions(q).map(({currency,copy,...row})=>row));const url=normalizeAddress(q);if(url&&sum===null){const search=searchEngines.isSearchURL(url);out.push({id:'go',kind:'go',title:search?'Search for “{q}”'.replace('{q}',q.slice(0,80)):url.replace(/^https?:\/\//,''),hint:search?'Search':'Open',icon:search?'search':'external'});}
+ {const said=!privateMode&&userMemory&&require('./user-memory.cjs').memoryCommand(q);if(said)out.push({id:'memory:'+said.kind,kind:'calc',boost:400,icon:'sparkles',hint:menuLabel('Memory'),title:said.kind==='remember'?menuLabel('Remember “{text}”').replace('{text}',said.text.slice(0,80)):said.kind==='forget'?menuLabel('Forget “{text}”').replace('{text}',said.text.slice(0,80)):menuLabel('Show what Prism remembers')});}
  {const assistant=!privateMode&&ai?.beamName();if(assistant&&q.length>2)out.push({id:'ai',kind:'ai',...(/\?\s*$/.test(q)||settings.beamReadsTabs!==false&&require('./beam-context.cjs').THIS_PAGE.test(q)?{boost:250}:{}),title:menuLabel(assistant==='Claude'?'Ask Claude':'Ask Apple Intelligence')+' — '+q.slice(0,80),icon:'sparkles',hint:assistant});}
  out.push(...open);
  if(!privateMode){out.push(...library.bookmarks.map(b=>({id:'bookmark:'+b.id,kind:b.favorite?'favorite':'bookmark',title:b.title||b.url,detail:b.url,image:image(b.url),...use(b.url)})));out.push(...(library.archive||[]).filter(e=>e.space===space).map(e=>({id:'archive:'+e.id,kind:'archive',title:e.title,detail:e.url,image:image(e.url)})));out.push(...spaceHistory().map(h=>({id:'history:'+h.url,kind:'history',title:h.title||h.url,detail:h.url,image:image(h.url),visits:Number(h.visits)||1,visitedAt:h.visitedAt})));
@@ -854,6 +862,7 @@ function commandRun(id,{query,alt}){
  if(id==='go'){const url=normalizeAddress(query);if(!url)return;if(alt&&tabs.find(t=>t.id===activeId))return action('navigate',query);makeTab(url,true,space);persist();return;}
  if(kind==='tab'){const tabId=Number(rest);if(tabs.some(t=>t.id===tabId&&inSpace(t,space)))selectTab(tabId);return;}
  if(space==='private'&&kind!=='action')return;
+ if(kind==='memory'){const said=require('./user-memory.cjs').memoryCommand(query);if(said)feedback('note',{message:memoryAnswer(said)});return;}
  if(kind==='suggest'){const url=normalizeAddress(rest);if(url){makeTab(url,true,space);persist();}return;}
  if(kind==='bookmark')return action('open-bookmark',rest);
  if(kind==='archive')return archiveAction('archive-restore',rest);
@@ -1088,7 +1097,7 @@ async function action(name,value) {
   if(name==='tab-group-new'){const a=tabs.find(x=>x.id===value&&inSpace(x,space));if(a&&G.create(tabs,a.id)){commit();win.webContents.executeJavaScript(`window.prismRenameGroup?.(${JSON.stringify(a.group)})`).catch(()=>{});}return;}
   if(name==='tab-ungroup'){const a=tabs.find(x=>x.id===value&&inSpace(x,space));if(a)commit(G.leave(tabs,a.id)||tabs);return;}
   const members=tabs.filter(x=>x.group&&x.group===value?.group&&inSpace(x,space));if(!members.length)return;
-  if(name==='group-rename'){if(G.rename(members,value.group,value.name)){for(const x of members)x.smartName=false;commit();}return;}
+  if(name==='group-rename'){if(G.rename(members,value.group,value.name)){for(const x of members)x.smartName=false;userMemory?.groupNamed(value.name);commit();}return;}
   if(name==='group-ungroup'){G.ungroup(members,value.group);commit();return;}
   if(name==='group-close'){for(const m of [...members].sort((x,y)=>(x.id===activeId)-(y.id===activeId)))await closeTab(m.id);persist();emit();return;}
   if(name==='group-menu'){Menu.buildFromTemplate(localizedMenu([{label:'Rename Group…',click:()=>win.webContents.executeJavaScript(`window.prismRenameGroup?.(${JSON.stringify(value.group)})`).catch(()=>{})},{label:'New Tab in Group',click:()=>{const t=makeTab('',true,space);G.join(tabs,t.id,members.at(-1).id);commit();command('l');}},{type:'separator'},{label:'Ungroup',click:()=>action('group-ungroup',{group:value.group})},{label:'Close Group',click:()=>action('group-close',{group:value.group})}])).popup({window:win});return;}}
@@ -1191,6 +1200,11 @@ async function action(name,value) {
   if(name==='whats-new'){showWhatsNew();return;}
   if(name==='update-install'){if(updater.snapshot().status!=='ready')return;installUpdateRequested=true;win.close();return;}
   const t=tabs.find(t=>t.id===activeId);
+  if(name==='memory-list')return userMemory?.loaded?userMemory.list():null;
+  if(name==='memory-add'){if(space==='private')return;userMemory?.remember(String(value||''));return userMemory?.list();}
+  if(name==='memory-edit'){userMemory?.edit(String(value?.id||'').replace(/^fact:/,''),String(value?.text||''));return userMemory?.list();}
+  if(name==='memory-forget'){userMemory?.forget(String(value||''));return userMemory?.list();}
+  if(name==='memory-clear'){const answer=smoke?{response:1}:await dialog.showMessageBox(win,{type:'warning',message:menuLabel('Forget everything Prism remembers?'),detail:menuLabel('Things you told it and what it learned from use are deleted from this Mac.'),buttons:[menuLabel('Cancel'),menuLabel('Forget All')],defaultId:0,cancelId:0});if(answer.response===1)userMemory?.clear();return userMemory?.list();}
   if(name==='translate-toggle'){if(!t?.view)return {error:'Open a page first.'};if(!t.translation){await translator.check(t);if(!t.translation)return {error:menuLabel('This page is already in your language.')};}const r=await translator.toggle(t);if(r?.code==='download'){translator.menu(t,menuLabel)[0]?.click?.();}return r?.error?{error:menuLabel(r.error)}:undefined;}
   if(name==='translate-menu'){if(!t?.translation)return;const items=translator.menu(t,menuLabel);if(!items.length)return;Menu.buildFromTemplate(items).popup({window:win,...(Number.isFinite(value?.x)&&Number.isFinite(value?.y)?{x:Math.round(value.x),y:Math.round(value.y)}:{})});return;}
   if(name==='blocker-toggle'||name==='blocker-site'){if(name==='blocker-toggle')blocker.toggle(value);else blocker.toggleSite(t?.url,space==='private');emit();return {message:'Protection changed. Reload the page to apply cosmetic changes.'};}
@@ -1786,7 +1800,9 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   services.setSongRetry?.(d=>songs().start({url:d.url,title:d.name,session:ses}));
   blocker=new Blocker({file:path.join(app.getPath('userData'),'blocking.json'),changed:emit});privacyReport=require('./privacy-report.cjs').createPrivacyReport({file:path.join(app.getPath('userData'),'privacy-report.json'),allowed:()=>!settings.privacyEverywhere});blocker.report=privacyReport;app.on('will-quit',()=>privacyReport.flush());blocker.bind(ses,false,details=>siteBypass.observe(details));normalNetwork=new PrivateNetwork({session:ses,gate:false,direct:true,label:'normal',pidFile:path.join(app.getPath('userData'),'tpws-normal.pid'),helper:tpwsHelper,route:siteBypass.route,changed:emit,secureDns:on=>{dnsWants.normal=on;syncDns();}});if(settings.bypassNormal!=='off')applyBypass();registerNotes=target=>require('./release-notes.cjs').register(target,{root:path.join(__dirname,'..'),version:require('../package.json').version,t:k=>translate(settings.language,k),run:cmd=>{const report=r=>{if(r?.error||r?.message)feedback('note',{message:r.error||r.message});};if(cmd==='import-arc')importArc().then(report,e=>report({error:e.message}));else if(cmd==='google-signin')offerGoogleSignin(tabs.find(x=>x.id===activeId),true);else if(cmd==='default-browser')Promise.resolve(action('make-default-browser')).then(report,()=>{});else if(cmd==='tour')action('tour');else runFeature(cmd);},discover:()=>({keys:shortcutKeys.current(settings.shortcuts),display:a=>shortcutKeys.display(a,isMac)})});registerNotes(ses);
   setupPrivate();if(settings.privacyEverywhere)applyPrivacyEverywhere();
-  ai=require('./ai.cjs').createAI({app,safeStorage,settings,emit,downloads:()=>services.downloads(),saveDownloads:()=>services.persistDownloads(),isPrivate:()=>space==='private',...(smoke&&process.env.PRISM_TEST_FAKE_AI?{localRunner:require('../test/fake-ai.cjs').runner}:{})});
+  // Memory (0.71): what Prism learns from use, encrypted on this Mac; Settings → AI & assistants → Memory.
+  userMemory=require('./user-memory.cjs').createUserMemory({file:path.join(app.getPath('userData'),'memory.enc'),safeStorage,settings,emit});userMemory.load().then(()=>emit()).catch(()=>{});app.on('before-quit',()=>{userMemory.flush();});
+  ai=require('./ai.cjs').createAI({app,safeStorage,settings,emit,downloads:()=>services.downloads(),saveDownloads:()=>services.persistDownloads(),isPrivate:()=>space==='private',memory:()=>userMemory,...(smoke&&process.env.PRISM_TEST_FAKE_AI?{localRunner:require('../test/fake-ai.cjs').runner}:{})});
   // Translate this page (0.70): Apple's on-device translation, offered in the address field on pages in another language.
   require('./ai-locales.js');translator=require('./page-translate.cjs').createPageTranslator({ai,settings,saveSettings,emit,activeTab:()=>tabs.find(t=>t.id===activeId),
    openSettings:where=>where==='languages'?shell.openExternal('x-apple.systempreferences:com.apple.Localization-Settings.extension').catch(()=>{}):(win.webContents.send('open-panel','ai'))});
