@@ -18,13 +18,13 @@
   const bar=row.querySelector('[role=progressbar]');if(p===null)bar.removeAttribute('aria-valuenow');else bar.setAttribute('aria-valuenow',p);}
  function rowFor(d,landed){const [,family,glyph]=kind(d.name),done=d.state==='completed',row=el('article','dl-row'+(landed?' landed':''));row.dataset.id=d.id;row.dataset.state=d.state;row.dataset.kind=family;
   const main=el(done?'button':'div','dl-main'),badge=el('span','dl-badge'),text=el('span','dl-text'),name=el('strong','dl-name',d.name);if(done)main.type='button';badge.append(icon(glyph));name.title=d.name;inkDownload(name,d);text.append(name);
-  if(!done)text.append(el('small','dl-detail',detail(d)));main.append(badge,text);if(done)main.append(el('span','dl-size',bytes(d.total||d.received)));row.append(main);
+  if(!done)text.append(el('small','dl-detail',detail(d)));else if(d.folder)text.append(el('small','dl-detail dl-folder',d.folder));main.append(badge,text);if(done)main.append(el('span','dl-size',bytes(d.total||d.received)));row.append(main);
   if(running(d)){const bar=el('span','dl-light');bar.setAttribute('role','progressbar');bar.setAttribute('aria-label',d.name+' '+t('download progress'));bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');row.prepend(bar);progress(row,d);}
   else if(landed)row.prepend(el('span','dl-light'));
   // Click opens the file; Space previews it, as in Finder.
   if(done){main.title=d.name+'\n'+t('Press Space for Quick Look');main.setAttribute('aria-label',t('Open')+' · '+d.name);main.onclick=()=>act('download',{command:'open',id:d.id});main.onkeydown=e=>{if(e.key===' '){e.preventDefault();if(!e.repeat)act('download',{command:'quicklook',id:d.id});}};main.onkeyup=e=>{if(e.key===' ')e.preventDefault();};}
   const tail=el('span','dl-tail');for(const [command,label,glyph]of actions(d)){const b=el('button','dl-action');b.type='button';b.append(icon(glyph));b.title=t(label);b.setAttribute('aria-label',t(label)+' · '+d.name);b.onclick=()=>act('download',{command,id:d.id});tail.append(b);}
-  row.append(tail);return row;}
+  row.append(tail);if(done)row.oncontextmenu=e=>{e.preventDefault();act('download',{command:'menu',id:d.id});};return row;}
  function footRow(glyph,label,run){const b=el('button','dl-foot');b.type='button';const badge=el('span','dl-badge');badge.append(icon(glyph));b.append(badge,el('span','dl-name',t(label)));b.onclick=run;return b;}
  function fit(list){requestAnimationFrame(()=>{if(panel==='quick-downloads')act('panel-fit',list.scrollHeight+14);});}
  let key='',before=new Map();

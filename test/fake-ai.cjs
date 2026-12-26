@@ -5,6 +5,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const ANSWER='Istanbul sits on both sides of the Bosphorus, so it is the only big city that spans Europe and Asia. Its old name was Constantinople.';
 async function runner(value,status,args=[],{onPartial}={}){
  if(status)return {available:true,translation:true,serve:true};
+ // Sorted downloads and tab clean-up (0.71): a folder whose name shares a word with the file, and tabs titled "done".
+ if(args.includes('--file-folder')){const words=String(value?.file?.name||'').toLowerCase().split(/[^a-zçğıöşü0-9]+/).filter(w=>w.length>2);return {folder:(value?.folders||[]).find(f=>words.some(w=>f.toLowerCase().includes(w)))||''};}
+ if(args.includes('--tabs-done'))return {done:(value?.tabs||[]).filter(t=>/done|bitti/i.test(t.title)).map(t=>({id:t.id,reason:'Looks finished'}))};
  if(!args.includes('--beam')&&!args.includes('--ask'))return {};
  const slow=process.env.PRISM_TEST_FAKE_AI==='slow';await wait(slow?2500:300);
  const words=ANSWER.split(' ');for(let i=1;i<=words.length;i++){if(i%3===0||i===words.length){onPartial?.({answer:words.slice(0,i).join(' ')});await wait(slow?90:30);}}
