@@ -62,12 +62,14 @@ function createAI({app,safeStorage,settings,emit,downloads,saveDownloads,isPriva
   throw Error('Choose Claude or Apple Intelligence in Settings → AI & assistants to ask Beam.');}
  // Reader (0.63.1): Apple Intelligence on this Mac reads the article's numbered blocks and names the ones that are not
  // part of the story, plus a short summary. Always on this Mac, whichever assistant is chosen: the article stays here.
- async function readerTidy(input){available();if(availability&&availability.available===false)throw Error(availability.error||'Apple Intelligence is unavailable on this Mac.');
-  const result=await runLocal(input,false,['--reader']);return {remove:Array.isArray(result?.remove)?result.remove:[],summary:String(result?.summary||'')};}
+ async function readerTidy(input,{onPartial=null}={}){available();if(availability&&availability.available===false)throw Error(availability.error||'Apple Intelligence is unavailable on this Mac.');
+  const result=await runLocal(input,false,['--reader'],{onPartial});return {remove:Array.isArray(result?.remove)?result.remove:[],summary:String(result?.summary||'')};}
  const localReady=()=>!(availability&&availability.available===false);
  function needLocal(){if(!localReady())throw Error(availability.error||'Apple Intelligence is unavailable on this Mac.');}
  // Beam opened (0.70): wake the model so the first question is quick. Nothing is sent.
- function prewarm(){if(localRunner||isPrivate()||settings.aiProvider!=='local'||!localReady())return;helperProcess.request(['--prewarm'],{}).catch(()=>{});}
+ function prewarm(modes=['beam','ask']){if(localRunner||isPrivate()||settings.aiProvider!=='local'||!localReady())return;helperProcess.request(['--prewarm'],{modes}).catch(()=>{});}
+ // The translate button appeared (0.70.2): make the translation session for that pair now, so the click starts at once.
+ function prepareTranslate({source,target,text}){if(localRunner||!source||!target)return;runLocal({texts:[String(text||'.').slice(0,200)],source:String(source),target:String(target),prepare:true},false,['--translate'],{timeout:20000}).catch(()=>{});}
  // Summarize (0.70): the page tools' Summarize with Apple Intelligence, so it works with no API key. Always on this Mac.
  async function summarize(input){available();needLocal();const text=String(input?.text||'');if(!text.trim())throw Error('No readable text found.');
   const result=await runLocal({text:text.slice(0,7000),title:String(input.title||'').slice(0,200),source:String(input.source||'').slice(0,200),language:input.language||languageName()},false,['--summary'],{timeout:60000});
@@ -100,6 +102,6 @@ function createAI({app,safeStorage,settings,emit,downloads,saveDownloads,isPriva
   const result=await runLocal({texts,source:String(input.source||''),target:String(input.target||'')},false,['--translate'],{timeout:90000});
   if(!Array.isArray(result?.texts)||result.texts.length!==texts.length)throw Error('Translation didn\'t finish. Try again.');return {texts:result.texts.map(x=>String(x)),source:String(result.source||input.source||'')};}
  function beamName(){return settings.aiProvider==='claude'&&fs.existsSync(keyFileFor('claude'))?'Claude':settings.aiProvider==='local'&&availability?.available!==false?'Apple Intelligence':null;}
- return {describeDay,beam,beamGrounded,readerTidy,beamName,prewarm,summarize,tabTopics,groupName,visionLabels,boardNames,detectLanguage,translate,stop:()=>helperProcess?.stop(),languageName,provider:()=>settings.aiProvider,async pageKey(){available();return key();},enqueue,snapshot,status,saveKey,suggest,apply,clearKey(){fs.rmSync(keyFileFor(settings.aiProvider),{force:true});pending.clear();emit();}};
+ return {describeDay,beam,beamGrounded,readerTidy,beamName,prewarm,prepareTranslate,summarize,tabTopics,groupName,visionLabels,boardNames,detectLanguage,translate,stop:()=>helperProcess?.stop(),languageName,provider:()=>settings.aiProvider,async pageKey(){available();return key();},enqueue,snapshot,status,saveKey,suggest,apply,clearKey(){fs.rmSync(keyFileFor(settings.aiProvider),{force:true});pending.clear();emit();}};
 }
 module.exports={createAI};

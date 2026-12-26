@@ -67,11 +67,13 @@ function createPageTranslator({ai,settings,saveSettings,emit,activeTab,openSetti
   let found;try{found=await ai.detectLanguage({text:info.text,lang:info.lang,target:target()});}catch{return;}
   if(!alive(t,wc,version)||!found?.source||['same','unknown','unsupported'].includes(found.status))return;
   t.translation={state:'offer',source:base(found.source),target:target(),status:found.status,sourceName:nameOf(found.source),targetName:nameOf(target()),never:(settings.translateNever||[]).includes(host)};emit();
+  if(found.status==='installed'&&!t.translation.never)ai.prepareTranslate?.({source:t.translation.source,target:t.translation.target,text:info.text});
   if(!t.translation.never&&found.status==='installed'&&(settings.translateAlways||[]).includes(base(found.source)))start(t,{auto:true}).catch(()=>{});}
  // Translates a batch at a time until nothing is left: first what's on screen.
  async function pump(t,wc,version){
+  // The first batch is small (0.70.2), so the words on screen change about a second sooner; the rest go 90 at a time.
   for(let rounds=0;rounds<500;rounds++){if(!alive(t,wc,version)||t.translation?.state==='offer')throw Object.assign(Error('stopped'),{code:'stopped'});
-   const batch=await run(wc,'window.__prismT?window.__prismT.next(90,5000):null');if(!Array.isArray(batch)||!batch.length)return;
+   const batch=await run(wc,rounds?'window.__prismT?window.__prismT.next(90,5000):null':'window.__prismT?window.__prismT.next(24,1600):null');if(!Array.isArray(batch)||!batch.length)return;
    const result=await ai.translate({texts:batch.map(b=>b.text),source:t.translation.source,target:t.translation.target});
    if(!alive(t,wc,version)||t.translation?.state==='offer')throw Object.assign(Error('stopped'),{code:'stopped'});
    await run(wc,`window.__prismT&&window.__prismT.apply(${JSON.stringify(batch.map((b,i)=>[b.id,result.texts[i]]))})`);}}
