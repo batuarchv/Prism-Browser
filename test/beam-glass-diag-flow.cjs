@@ -4,7 +4,7 @@
 //   A Beam as it ships      B Beam with its page emptied (glass alone)      C B with Apple's clear glass
 //   D B with the glass view removed (only the window left)                  E a bare panel window like Prism's popovers
 //   F a bare window with Beam's own options                                 G the Spectrum popover, for comparison
-//   H Beam as it ships with a light colour scheme on its page (the fix)
+//   H light colour scheme   J no colour scheme   I explicit transparent background (window + content view)   I2 = I, page emptied
 // Each picture is reduced to: mean brightness inside the capsule, the page's brightness beside it, and how much of the
 // stripes shows through (spread of column means). Prints one line BEAM_GLASS_DIAG {...}; pictures and report.json go to
 // PRISM_TEST_DIAG_DIR (default ~/Downloads/beam-glass-diag). Needs Screen Recording for the app that runs it (Terminal);
@@ -46,13 +46,22 @@ exports.run=async({app,win,commandBar,makeTab,selectTab,settings,toolWindows})=>
  report.beam={glassResult:commandBar().glassResult?.()??'(not reported on this build)',background:bw?.getBackgroundColor?.(),bounds:bw?.getBounds(),
   page:await bw.webContents.executeJavaScript(`(()=>{const cs=e=>e?getComputedStyle(e).backgroundColor+' / '+getComputedStyle(e).backgroundImage.slice(0,80):null;return {theme:document.documentElement.dataset.theme,glass:'glass' in document.documentElement.dataset,html:cs(document.documentElement),body:cs(document.body),veil:cs(document.getElementById('beam-veil')),field:cs(document.getElementById('command-form'))}})()`).catch(e=>String(e))};
  report.variants.A=shoot('A-beam',bw.getBounds(),bw);
- // H: Beam as it ships, with a light colour scheme on its page (the suspected cause: color-scheme dark makes Chromium
- // paint its dark canvas behind the transparent page). The fix in beam.css does the same; on a build with it, A = H.
+ // H: a light colour scheme on the page (run 3: the canvas turned opaque light grey, so the scheme alone is not it).
+ // J: no colour scheme at all ('normal', like the bare windows E/F whose page sets none).
  {const key=await bw.webContents.insertCSS(':root{color-scheme:only light!important}');await wait(300);report.variants.H=shoot('H-beam-light-scheme',bw.getBounds(),bw);await bw.webContents.removeInsertedCSS(key);await wait(200);}
- await bw.webContents.insertCSS('html,body,#beam-veil,body *{background:transparent!important;box-shadow:none!important}body>*{visibility:hidden!important}');await wait(300);
+ {const key=await bw.webContents.insertCSS(':root,html,body{color-scheme:normal!important}');await wait(300);report.variants.J=shoot('J-beam-no-scheme',bw.getBounds(),bw);await bw.webContents.removeInsertedCSS(key);await wait(200);}
+ const emptyKey=await bw.webContents.insertCSS('html,body,#beam-veil,body *{background:transparent!important;box-shadow:none!important}body>*{visibility:hidden!important}');await wait(300);
  report.variants.B=shoot('B-glass-alone',bw.getBounds(),bw);
  if(glass){try{report.variants.C_result=glass.configure(bw.getNativeWindowHandle(),'clear','#888888',28,0);}catch(e){report.variants.C_result=String(e.message||e);}await wait(300);report.variants.C=shoot('C-clear-glass',bw.getBounds(),bw);
   try{report.variants.D_result=glass.configure(bw.getNativeWindowHandle(),'solid','#888888',28,0);}catch(e){report.variants.D_result=String(e.message||e);}await wait(300);report.variants.D=shoot('D-no-glass',bw.getBounds(),bw);}
+ // I: the glass back, the page back, and an explicit transparent background on Beam's window and its content view,
+ // which is what the popovers get (their WebContentsView has setBackgroundColor('#00000000') and their glass shows).
+ if(glass)try{glass.configure(bw.getNativeWindowHandle(),'regular','#888888',28,.28);}catch{}
+ await bw.webContents.removeInsertedCSS(emptyKey);await wait(200);
+ report.variants.I_how=[];try{bw.setBackgroundColor('#00000000');report.variants.I_how.push('window');}catch(e){report.variants.I_how.push('window: '+e.message);}
+ try{if(typeof bw.contentView?.setBackgroundColor==='function'){bw.contentView.setBackgroundColor('#00000000');report.variants.I_how.push('contentView '+bw.contentView.constructor?.name);}}catch(e){report.variants.I_how.push('contentView: '+e.message);}
+ await wait(400);report.variants.I=shoot('I-beam-transparent-background',bw.getBounds(),bw);
+ {const key=await bw.webContents.insertCSS('html,body,#beam-veil,body *{background:transparent!important;box-shadow:none!important}body>*{visibility:hidden!important}');await wait(300);report.variants.I2=shoot('I2-transparent-background-glass-alone',bw.getBounds(),bw);await bw.webContents.removeInsertedCSS(key);}
  const spot=bw.getBounds();commandBar().hide();await wait(300);
  // E–F: bare test windows at the same spot, shown without taking focus.
  async function bare(name,options){const w=new BrowserWindow({parent:win,...spot,height:56,show:false,frame:false,transparent:true,backgroundColor:'#00000000',resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,...options});
@@ -63,6 +72,6 @@ exports.run=async({app,win,commandBar,makeTab,selectTab,settings,toolWindows})=>
  // G: the Spectrum popover, whose glass looks right in dark mode.
  try{await toolWindows.open('quick-spectrum');await wait(900);const host=BrowserWindow.getAllWindows().find(w=>w!==win&&!w.isDestroyed()&&w.isVisible()&&w!==beamWin());
   if(host){const b=host.getBounds();report.variants.G={bounds:b,...shoot('G-spectrum',{x:b.x,y:b.y+8,width:b.width,height:56},host)};}else report.variants.G={error:'no popover window'};}catch(e){report.variants.G={error:String(e.message||e)};}
- const sizes=['A','H','B','D'].map(k=>report.variants[k]?.file&&fs.existsSync(report.variants[k].file)?fs.statSync(report.variants[k].file).size:0);if(sizes[0]&&sizes.every(x=>x===sizes[0]))report.warning='A, H, B and D are the same picture: something covered Beam';
+ const sizes=['A','H','J','B','D'].map(k=>report.variants[k]?.file&&fs.existsSync(report.variants[k].file)?fs.statSync(report.variants[k].file).size:0);if(sizes[0]&&sizes.every(x=>x===sizes[0]))report.warning='A, H, B and D are the same picture: something covered Beam';
  const ref=report.variants.A?.page;report.capture=ref>0&&Object.values(report.variants).some(v=>v&&v.spread>6)?'ok':'check pictures (Screen Recording may be blocked)';
  done();};
