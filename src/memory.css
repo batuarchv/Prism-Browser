@@ -1,0 +1,10 @@
+/* What Prism remembers (0.71): rows in Settings → AI & assistants. */
+.memory-group .memory-row{gap:10px}
+.memory-group .memory-row[role=button]{cursor:default}
+.memory-group .memory-row[role=button]:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.memory-group .memory-row>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.memory-group .memory-detail{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.memory-group .memory-remove{flex:none;width:22px;height:22px;min-width:22px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:15px;line-height:1}
+.memory-group .memory-remove:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
+.memory-group .memory-add,.memory-group .memory-edit{gap:8px}
+.memory-group .memory-add input,.memory-group .memory-edit input{flex:1;min-width:0}
