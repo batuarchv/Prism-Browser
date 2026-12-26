@@ -4,6 +4,7 @@
 //   A Beam as it ships      B Beam with its page emptied (glass alone)      C B with Apple's clear glass
 //   D B with the glass view removed (only the window left)                  E a bare panel window like Prism's popovers
 //   F a bare window with Beam's own options                                 G the Spectrum popover, for comparison
+//   H Beam as it ships with a light colour scheme on its page (the fix)
 // Each picture is reduced to: mean brightness inside the capsule, the page's brightness beside it, and how much of the
 // stripes shows through (spread of column means). Prints one line BEAM_GLASS_DIAG {...}; pictures and report.json go to
 // PRISM_TEST_DIAG_DIR (default ~/Downloads/beam-glass-diag). Needs Screen Recording for the app that runs it (Terminal);
@@ -39,6 +40,9 @@ exports.run=async({app,win,commandBar,makeTab,selectTab,settings,toolWindows})=>
  report.beam={glassResult:commandBar().glassResult?.()??'(not reported on this build)',background:bw?.getBackgroundColor?.(),bounds:bw?.getBounds(),
   page:await bw.webContents.executeJavaScript(`(()=>{const cs=e=>e?getComputedStyle(e).backgroundColor+' / '+getComputedStyle(e).backgroundImage.slice(0,80):null;return {theme:document.documentElement.dataset.theme,glass:'glass' in document.documentElement.dataset,html:cs(document.documentElement),body:cs(document.body),veil:cs(document.getElementById('beam-veil')),field:cs(document.getElementById('command-form'))}})()`).catch(e=>String(e))};
  report.variants.A=shoot('A-beam',bw.getBounds());
+ // H: Beam as it ships, with a light colour scheme on its page (the suspected cause: color-scheme dark makes Chromium
+ // paint its dark canvas behind the transparent page). The fix in beam.css does the same; on a build with it, A = H.
+ {const key=await bw.webContents.insertCSS(':root{color-scheme:only light!important}');await wait(300);report.variants.H=shoot('H-beam-light-scheme',bw.getBounds());await bw.webContents.removeInsertedCSS(key);await wait(200);}
  await bw.webContents.insertCSS('html,body,#beam-veil,body *{background:transparent!important;box-shadow:none!important}body>*{visibility:hidden!important}');await wait(300);
  report.variants.B=shoot('B-glass-alone',bw.getBounds());
  if(glass){try{report.variants.C_result=glass.configure(bw.getNativeWindowHandle(),'clear','#888888',28,0);}catch(e){report.variants.C_result=String(e.message||e);}await wait(300);report.variants.C=shoot('C-clear-glass',bw.getBounds());
