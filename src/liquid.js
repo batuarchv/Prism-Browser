@@ -19,7 +19,9 @@
  let shown=null,lensAnim=null;
  function lensTarget(){const row=scroll?.querySelector('.tab.selected:not(.group-folded)');if(!row||!row.offsetParent||row.closest('[hidden]'))return null;
   const a=row.getBoundingClientRect(),b=scroll.getBoundingClientRect();if(!a.height)return null;
-  return {el:row,x:a.left-b.left+scroll.scrollLeft,y:a.top-b.top+scroll.scrollTop,w:a.width,h:a.height};}
+  // Where the row rests: the list may be gliding (favorites-flow.js), and the lens glides along with it.
+  let list=row;while(list.parentElement!==scroll)list=list.parentElement;const glide=parseFloat(getComputedStyle(list).translate.split(' ')[1])||0;
+  return {el:row,x:a.left-b.left+scroll.scrollLeft,y:a.top-b.top+scroll.scrollTop-glide,w:a.width,h:a.height};}
  function placeLens(animate){const to=lensTarget();
   if(!to){lens.classList.remove('on');root.removeAttribute('data-lens');shown=null;return;}
   const from=shown;shown=to;root.dataset.lens='';lens.classList.add('on');
@@ -35,7 +37,7 @@
  let lastActive=null;
  // Tab rows are rebuilt or moved by renderTabs()/ui-motion.js; the lens re-measures after the list settles.
  if(scroll){new MutationObserver(()=>queueLens(false)).observe(scroll,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
-  new ResizeObserver(()=>queueLens(false)).observe(scroll);}
+  new ResizeObserver(()=>{if(lensMove)queueLens(false);else placeLens(false);}).observe(scroll);}
 
  // ---- Space header (0.68): the spaces are names in one box next to the logo. The current one is the button (spaces-ui.js);
  // the next ones wait beside it, faded. The box is lit by a lamp in the current space's colour: brightest on the left end,
