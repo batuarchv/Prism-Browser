@@ -9,4 +9,6 @@ The Prism GitHub Pages landing page is in this directory. It is plain HTML, CSS,
 - The features section is a sticky stage: one screen of scroll per feature, and the dots on the right follow the scroll.
 - Liquid glass surfaces (`.glass`) use a frosted backdrop everywhere; in Chromium, `app.js` adds an SVG lens to elements marked `data-lens`, so the backdrop bends at the rim with a faint colour split.
 
+- Icons and share cards: `favicon.ico`, `icon.svg` (switches with light/dark tab bars), `apple-touch-icon.png`, `icons/` and `manifest.webmanifest` come from the app icon's pyramid (`assets/Prism-current.icon`) via `scripts/site-cards/make-icons.py`. The share cards `assets/og-*.png` (1200×630) are drawn by `scripts/site-cards/make-cards.cjs` from `card.html`. Card and page addresses use the full `https://prism.crashoutent.com/` domain.
+
 The workflow at `.github/workflows/pages.yml` deploys this directory to GitHub Pages after pushes to `main` that change the site or workflow.

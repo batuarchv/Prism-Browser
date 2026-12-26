@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- The share card (Open Graph / X), 1200×630. make-cards.cjs opens this with ?title=…&kicker=… and saves a picture. -->
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=block" rel="stylesheet">
+<style>
+ html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#121214}
+ body{position:relative;font-family:Archivo,sans-serif;color:#f4f4f2;
+  background:radial-gradient(120% 90% at 66% 42%,#1d1d22 0%,#121214 55%,#0c0c0e 100%)}
+ .logo{position:absolute;width:820px;height:820px;left:420px;top:-118px}
+ .brand{position:absolute;left:72px;top:62px;display:flex;align-items:baseline;gap:16px}
+ .brand b{font-weight:800;font-stretch:90%;font-size:25px;letter-spacing:.01em}
+ .brand span{font-weight:700;font-size:14px;letter-spacing:.12em;color:#8b8b90}
+ h1{position:absolute;left:72px;bottom:60px;margin:0;font-weight:800;font-stretch:76%;text-transform:uppercase;line-height:.9;letter-spacing:-.005em}
+ h1 small{display:block;font-size:46px;margin-bottom:6px}
+ h1 big{display:block;font-size:var(--size,118px)}
+</style></head><body>
+<img class="logo" src="../../site/assets/prism-glass-dark.png" alt="">
+<div class="brand"><b>PRISM</b><span>BROWSER</span></div>
+<h1><small id="k"></small><big id="t"></big></h1>
+<script>const q=new URLSearchParams(location.search);document.getElementById('k').textContent=q.get('kicker')||'';document.getElementById('t').textContent=q.get('title')||'';if(q.get('size'))document.body.style.setProperty('--size',q.get('size')+'px');</script>
+</body></html>
