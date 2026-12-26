@@ -31,8 +31,8 @@ exports.run=async({app,win,action,makeTab,selectTab,toolWindows,snapshot,setting
   st.webContents.focus();st.webContents.sendInputEvent({type:'keyDown',keyCode:'J',modifiers:['control','shift']});
   await until(()=>settings.shortcuts['page-note']==='CmdOrCtrl+Shift+J','recorded key '+JSON.stringify(settings.shortcuts));
   assert.equal(Menu.getApplicationMenu().getMenuItemById('page-note').accelerator,'CmdOrCtrl+Shift+J');checks.push('recorded ⌃⇧J rebinds the menu');
-  await action('shortcut-set',{id:'page-note',accelerator:'CmdOrCtrl+T'});assert.equal(Menu.getApplicationMenu().getMenuItemById('new-tab').accelerator??'','',"New tab gave up its key");
-  await action('shortcuts-reset');assert.equal(Menu.getApplicationMenu().getMenuItemById('new-tab').accelerator,'CmdOrCtrl+T');checks.push('taken key moves, reset restores');
+  await action('shortcut-set',{id:'page-note',accelerator:'CmdOrCtrl+K'});assert.equal(Menu.getApplicationMenu().getMenuItemById('new-tab').accelerator??'','',"New tab gave up its key");
+  await action('shortcuts-reset');assert.equal(Menu.getApplicationMenu().getMenuItemById('new-tab').accelerator,'CmdOrCtrl+K');checks.push('taken key moves, reset restores');
   await win.webContents.executeJavaScript('closePanel()');await delay(300);
   // A key pressed in the page follows the choice: ⌃L (Linux) focuses the address field by default.
   // Web panel beside the page.

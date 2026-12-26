@@ -36,7 +36,7 @@ Prism is an open-source browser built on Chromium (through Electron) and made to
 
 <table>
   <tr>
-    <td width="50%" valign="top"><b>Beam</b> (⌘K)<br>One bar for everything: your recent tabs, the pages you really pick, actions, sums, and conversions as you type (currencies, units, time zones). Ask it a question and it answers from your open tabs and history, and shows the pages it used.</td>
+    <td width="50%" valign="top"><b>Beam</b> (⌘T)<br>One bar for everything: your recent tabs, the pages you really pick, actions, sums, and conversions as you type (currencies, units, time zones). Ask it a question and it answers from your open tabs and history, and shows the pages it used.</td>
     <td width="50%" valign="top"><b>Spectrum</b><br>A thin band at the foot of the sidebar that shows your day in colour: time so far against your usual day, what you spent it on, and the last seven days. It stays on your Mac.</td>
   </tr>
   <tr>
