@@ -1,5 +1,6 @@
 (function(root){
 const catalog={
+ "Search {site} for “{q}”": {"tr": "{site} içinde “{q}” ara", "es": "Buscar “{q}” en {site}", "pt": "Pesquisar “{q}” em {site}", "fr": "Rechercher « {q} » sur {site}", "uk": "Шукати «{q}» на {site}"},
  "End focus": {"tr": "Odaklanmayı bitir", "es": "Terminar concentración", "pt": "Encerrar foco", "fr": "Terminer la concentration", "uk": "Завершити фокус"},
  "Start focus": {"tr": "Odaklanmayı başlat", "es": "Empezar concentración", "pt": "Iniciar foco", "fr": "Commencer la concentration", "uk": "Почати фокус"},
  "Find tempo and key": {"tr": "Tempo ve tonu bul", "es": "Detectar tempo y tonalidad", "pt": "Detectar andamento e tom", "fr": "Trouver le tempo et la tonalité", "uk": "Визначити темп і тональність"},

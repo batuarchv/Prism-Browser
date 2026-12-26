@@ -12,16 +12,18 @@
   const small=document.createElementNS(ns,'path');small.setAttribute('d','M18.6 14.2c.4 2.4 1.5 3.6 3.9 4-2.4.4-3.5 1.5-3.9 3.9-.4-2.4-1.6-3.5-4-3.9 2.4-.4 3.6-1.6 4-4Z');small.setAttribute('fill','url(#'+id+')');small.setAttribute('opacity','.85');
   svg.append(defs,big,small);return svg;}
  const t=key=>globalThis.PrismLanguages?PrismLanguages.translate(language,key):key;
- const HINT={convert:'Copy',calc:'Copy',suggest:'Search',go:'Open',tab:'Switch to tab',favorite:'Favorite',bookmark:'Bookmark',history:'History',archive:'Archived',action:'Action'};
+ const HINT={site:'Open',convert:'Copy',calc:'Copy',suggest:'Search',go:'Open',tab:'Switch to tab',favorite:'Favorite',bookmark:'Bookmark',history:'History',archive:'Archived',action:'Action'};
  function fit(){requestAnimationFrame(()=>surface.send('size',{height:Math.ceil(document.body.scrollHeight)}));}
  function select(i){index=Math.max(0,Math.min(items.length-1,i));[...list.children].forEach((row,n)=>row.setAttribute('aria-selected',String(n===index)));list.children[index]?.scrollIntoView({block:'nearest'});input.setAttribute('aria-activedescendant','command-'+index);}
  function glyph(item){if(item.kind==='ai')return prismSpark();if(item.image){const img=document.createElement('img');img.src=item.image;img.alt='';img.onerror=()=>img.replaceWith(glyphFallback(item));return img;}return glyphFallback(item);}
  function glyphFallback(item){if(item.icon)return icon(item.icon);const span=document.createElement('span');span.className='monogram';try{span.textContent=new URL(item.detail).hostname.replace(/^www\./,'')[0].toUpperCase();}catch{span.textContent=(item.title||'·')[0].toUpperCase();}return span;}
+ // Only a real mouse move picks a row: when rows appear or shift under a resting pointer, the choice stays put (0.70.2).
+ let lastPoint='';function moved(e){const p=e.screenX+','+e.screenY;if(p===lastPoint)return false;const first=!lastPoint;lastPoint=p;return !first;}
  function draw(next){items=next||[];list.replaceChildren(...items.map((item,i)=>{const row=document.createElement('div');row.className='command-row'+(item.kind==='ai'?' ai':'');row.id='command-'+i;row.setAttribute('role','option');
    const badge=document.createElement('span');badge.className='command-icon';badge.append(glyph(item));const text=document.createElement('span');text.className='command-text';const title=document.createElement('strong');title.textContent=item.kind==='action'||item.kind==='go'?t(item.title):item.title;if(item.kind==='suggest'){const typed=input.value.trim().toLowerCase();if(typed&&item.title.toLowerCase().startsWith(typed)){const lead=document.createElement('span');lead.className='typed';lead.textContent=item.title.slice(0,typed.length);title.replaceChildren(lead,document.createTextNode(item.title.slice(typed.length)));}}text.append(title);
    if(item.detail&&item.kind!=='action'){const small=document.createElement('small');small.textContent=item.detail.replace(/^https?:\/\/(www\.)?/,'');text.append(small);}
    const hint=document.createElement('span');hint.className='command-hint';hint.textContent=t(item.hint||HINT[item.kind]||'');
-   row.append(badge,text,hint);row.onpointermove=()=>{if(index!==i)select(i);};row.onclick=e=>run(i,e.altKey);return row;}));
+   row.append(badge,text,hint);row.onpointermove=e=>{if(!moved(e))return;if(index!==i)select(i);};row.onclick=e=>run(i,e.altKey);return row;}));
   list.hidden=!items.length;document.body.classList.toggle('has-results',!!items.length);select(0);greet();fit();}
  // Type "hi" (or hello, merhaba, selam, hola, olá, salut, bonjour, привіт) and a surprised cat looks up at you (0.56.1).
  // Only the whole text counts, it shows above the list without becoming a row, so Return still searches.
@@ -33,7 +35,7 @@
  // Google's suggestions (0.39) join under the top results once they arrive, without moving what you have selected.
  let suggestTimer;function suggest(gen,q){clearTimeout(suggestTimer);if(q.trim().length<2)return;suggestTimer=setTimeout(async()=>{const rows=await surface.ask('suggest',q).catch(()=>null);if(gen!==request||!rows?.length)return;
   const typed=q.trim().toLowerCase(),have=new Set(items.map(i=>String(i.title).toLowerCase())),extra=rows.filter(r=>r.title.toLowerCase()!==typed&&!have.has(r.title.toLowerCase())).slice(0,5);if(!extra.length)return;
-  const chosen=items[index]?.id,lead=i=>i.completion||i.kind==='go'||i.kind==='ai'||i.kind==='convert'||i.kind==='calc',head=items.filter(lead),rest=items.filter(i=>!lead(i));draw([...head,...rest.slice(0,3),...extra,...rest.slice(3,6)]);const keep=items.findIndex(i=>i.id===chosen);if(keep>0)select(keep);},80);}
+  const chosen=items[index]?.id,lead=i=>i.completion||i.kind==='site'||i.kind==='go'||i.kind==='ai'||i.kind==='convert'||i.kind==='calc',head=items.filter(lead),rest=items.filter(i=>!lead(i));draw([...head,...rest.slice(0,3),...extra,...rest.slice(3,6)]);const keep=items.findIndex(i=>i.id===chosen);if(keep>0)select(keep);},80);}
  // Ask Claude or Apple Intelligence (0.37/0.38): Beam stays open while the assistant either runs the right item (Beam then closes) or answers here.
  const answer=$('command-answer');let asking=0,shown='',settle;
  // The answer grows as Apple Intelligence writes it (0.70.1): new words fade in after the ones already there.

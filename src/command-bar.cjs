@@ -60,7 +60,7 @@ function score(query,title,detail='',keywords=''){
  let low=Infinity,sum=0;const kw=keywords?split(words(keywords)):[];
  for(const p of parts){let s=wordScore(p,f);if(!s&&kw.some(w=>w.startsWith(p)))s=50;if(!s)return 0;low=Math.min(low,s);sum+=s;}
  return Math.round(low*.6+sum/parts.length*.35);}
-const KIND_WEIGHT={convert:1100,calc:1100,go:1000,ai:900,tab:22,favorite:16,bookmark:12,action:8,history:6,archive:4};
+const KIND_WEIGHT={convert:1100,calc:1100,site:1050,go:1000,ai:900,tab:22,favorite:16,bookmark:12,action:8,history:6,archive:4};
 // How often and how lately a page was visited (0.44; smooth since 0.51): visits count less the more there are, and a
 // visit's weight fades with a half-life of about a week, so a site you open every day comes before one you saw once
 // last month, and a page you binged a year ago does not stay on top.
@@ -103,7 +103,7 @@ function rank(query,entries,max=MAX,now=Date.now(),picks=null){
  const seen=new Set(),out=[],q=words(query).trim();
  const add=e=>{const key=keyOf(e);if(seen.has(key))return;seen.add(key);out.push(e);};
  if(!q){for(const e of entries){add(e);if(out.length>=max)break;}return out;}
- const scored=[];for(const e of entries){const s=e.kind==='go'||e.kind==='ai'||e.kind==='calc'||e.kind==='convert'?1:score(q,e.title,e.detail,e.keywords);if(s<=0)continue;
+ const scored=[];for(const e of entries){const s=e.kind==='go'||e.kind==='ai'||e.kind==='calc'||e.kind==='convert'||e.kind==='site'?1:score(q,e.title,e.detail,e.keywords);if(s<=0)continue;
   scored.push({e,s:s+(KIND_WEIGHT[e.kind]||0)+(Number(e.boost)||0)+(e.kind==='action'?0:frecency(e,now))+(picks?learned(picks,q,keyOf(e),now):0)});}
  scored.sort((a,b)=>b.s-a.s);
  const go=entries.find(e=>e.kind==='go');
@@ -131,7 +131,7 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
    ask:(name,value)=>name==='query'&&typeof value==='string'?results(value):name==='ai'&&typeof value==='string'&&ask?askNow(record,value.slice(0,2000)):name==='suggest'&&typeof value==='string'&&suggest?suggest(value.slice(0,300)):null,
    command:(name,value)=>{if(current!==record)return;if(name==='close')hide();else if(name==='size'&&Number.isFinite(value?.height)&&record.visible){const owner=parent();if(owner&&!owner.isDestroyed())place(win,value.height);}
     else if(name==='image'&&value instanceof Uint8Array&&image){hide();Promise.resolve().then(()=>image(value)).catch(()=>{});}
-    else if(name==='run'&&value&&typeof value.id==='string'){hide();const key=shown.get(value.id),kind=value.id.split(':')[0];if(key&&String(value.query||'').trim()&&!['go','ai','calc','convert','suggest'].includes(kind))try{pick(String(value.query).slice(0,300),key);}catch{}Promise.resolve().then(()=>run(value.id,{query:String(value.query||'').slice(0,8192),alt:!!value.alt})).catch(()=>{});}}
+    else if(name==='run'&&value&&typeof value.id==='string'){hide();const key=shown.get(value.id),kind=value.id.split(':')[0];if(key&&String(value.query||'').trim()&&!['go','ai','calc','convert','suggest','site'].includes(kind))try{pick(String(value.query).slice(0,300),key);}catch{}Promise.resolve().then(()=>run(value.id,{query:String(value.query||'').slice(0,8192),alt:!!value.alt})).catch(()=>{});}}
   });
   win.on('blur',()=>setTimeout(()=>{if(current===record&&record.visible&&!win.isDestroyed()&&!win.isFocused())hide();},0));
   // Beam shares a process with Prism's other pages (0.64); if it dies, the window goes and the next ⌘T makes a new one.
