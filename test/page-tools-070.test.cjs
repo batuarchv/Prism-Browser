@@ -126,13 +126,41 @@ test('shortcuts: defaults match Safari and Chrome; keys people chose keep workin
  assert.equal(K.display('Control+Tab'),'⌃⇥');});
 
 test('shortcuts: punctuation follows the layout, so ⌘, is ⌘, on a Turkish Q keyboard',()=>{
- // Turkish Q: "," is where US keyboards have "\", and the US comma's place types "ö".
+ // Turkish Q: "," is where US keyboards have "\\"; ğ ü ö sit where US has [ ] , and count as those keys (as macOS menus do).
  assert.equal(K.fromEvent({code:'Backslash',key:',',meta:true}),'CmdOrCtrl+,');
- assert.equal(K.fromEvent({code:'Comma',key:'ö',meta:true}),'');
- assert.equal(K.fromEvent({code:'BracketLeft',key:'ğ',meta:true,shift:true}),'');
  assert.equal(K.match({},{code:'Backslash',key:',',meta:true},['settings','forward']),'settings');
+ assert.equal(K.fromEvent({code:'BracketLeft',key:'ğ',meta:true}),'CmdOrCtrl+[');
+ assert.equal(K.fromEvent({code:'BracketRight',key:'Ü',meta:true,shift:true}),'CmdOrCtrl+Shift+]');
+ // Turkish Q types "-" where US has "=": the character wins.
+ assert.equal(K.fromEvent({code:'Equal',key:'-',meta:true}),'CmdOrCtrl+-');
  // US keyboards and letters are unchanged; shifted symbols count as their key.
  assert.equal(K.fromEvent({code:'Comma',key:',',meta:true}),'CmdOrCtrl+,');
  assert.equal(K.fromEvent({code:'BracketRight',key:'}',meta:true,shift:true}),'CmdOrCtrl+Shift+]');
  assert.equal(K.fromEvent({code:'KeyR',key:'®',meta:true,alt:true}),'CmdOrCtrl+Alt+R');
- assert.equal(K.fromEvent({code:'Comma',key:'≤',meta:true,alt:true}),'CmdOrCtrl+Alt+,');});
+ assert.equal(K.fromEvent({code:'KeyI',key:'ı',meta:true,shift:true}),'CmdOrCtrl+Shift+I');});
+test('shortcuts: every default works on Turkish Q/F, German and French keyboards',()=>{
+ // Letters are the letter typed (German Z/Y and French A/Q swap places); AZERTY digits count by place (⌘& is ⌘1).
+ assert.equal(K.fromEvent({code:'KeyY',key:'z',meta:true}),'CmdOrCtrl+Z');
+ assert.equal(K.fromEvent({code:'KeyZ',key:'y',meta:true}),'CmdOrCtrl+Y');
+ assert.equal(K.fromEvent({code:'KeyQ',key:'æ',meta:true,alt:true}),'CmdOrCtrl+Alt+Q');// ⌥ symbols keep the place
+ assert.equal(K.fromEvent({code:'KeyQ',key:'a',meta:true}),'CmdOrCtrl+A');
+ assert.equal(K.fromEvent({code:'Digit1',key:'&',meta:true}),'CmdOrCtrl+1');
+ assert.equal(K.fromEvent({code:'KeyD',key:'в',meta:true}),'CmdOrCtrl+D');// other scripts: the key's place, as macOS
+ // Where "[" needs ⌥, the key in its place counts, and Prism runs the menu item itself (layoutFallback).
+ assert.equal(K.layoutFallback({code:'BracketLeft',key:'ğ',meta:true}),true);
+ assert.equal(K.layoutFallback({code:'BracketLeft',key:'[',meta:true}),false);
+ assert.equal(K.layoutFallback({code:'KeyA',key:'a',meta:true}),false);
+ // Every default with punctuation can be typed on Turkish Q without ⌥: by its own character or the key in its place.
+ const trq={Backslash:',',BracketLeft:'ğ',BracketRight:'ü',Comma:'ö',Period:'ç',Slash:'.',Semicolon:'ş',Quote:'i',Equal:'-',Minus:'*'};
+ const punct=K.COMMANDS.map(c=>c.key).concat(K.TAB_ALIASES).filter(k=>/[\[\],.\/;'`=\\-]$/.test(k||''));
+ assert.ok(punct.length>=4);
+ for(const accel of punct){const ch=accel.slice(-1),own=Object.entries(trq).find(([,v])=>v===ch)?.[0];
+  const code=own||Object.entries({BracketLeft:'[',BracketRight:']',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",Equal:'=',Minus:'-'}).find(([,v])=>v===ch)[0];
+  const ev={code,key:trq[code],meta:true,shift:/Shift/.test(accel),alt:/Alt/.test(accel),control:/Control/.test(accel)};
+  assert.equal(K.fromEvent(ev),K.normalizeAccel(accel),accel);}
+ // Shown as printed on the keyboard: ⌘Ğ on Turkish Q, ⌘Ü on German; ⌘, stays ⌘,.
+ K.setLayout({BracketLeft:'ğ',BracketRight:'ü',Backslash:',',Comma:'ö',KeyA:'a'});
+ assert.equal(K.display('CmdOrCtrl+['),'⌘Ğ');assert.equal(K.display('CmdOrCtrl+,'),'⌘,');assert.equal(K.display('CmdOrCtrl+K'),'⌘K');
+ K.setLayout({BracketLeft:'ü',BracketRight:'+',Comma:','});
+ assert.equal(K.display('CmdOrCtrl+['),'⌘Ü');assert.equal(K.display('CmdOrCtrl+]'),'⌘]');
+ K.setLayout(null);assert.equal(K.display('CmdOrCtrl+['),'⌘[');});

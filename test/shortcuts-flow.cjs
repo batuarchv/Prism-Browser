@@ -54,5 +54,11 @@ exports.run=async({app,win,action,makeTab,selectTab,snapshot,tabs,settings,toolW
   const {BrowserWindow}=require('electron');const before=BrowserWindow.getAllWindows().length;
   if(kit()){kit().click();await until(()=>BrowserWindow.getAllWindows().filter(w=>w.isVisible()).length>before-1&&BrowserWindow.getAllWindows().length>before,'Colors & Fonts opens');await delay(500);
    kit().click();await until(()=>BrowserWindow.getAllWindows().length===before,'Colors & Fonts closes');checks.push('Colors & Fonts closes on a second press');}
+  // Turkish Q: "[" needs ⌥, so the key in its place (ğ) goes back, through the menu item (main.cjs layoutKey).
+  {const t=made[0];selectTab(t.id);const wc=t.view.webContents;await wc.loadURL(base+'/a1');await wc.loadURL(base+'/a2');
+   const ev={preventDefault(){ev.stopped=true;}},input={type:'keyDown',key:'ğ',code:'BracketLeft',meta:mac,control:!mac,alt:false,shift:false};
+   wc.emit('before-input-event',ev,input);assert.ok(ev.stopped,'⌘ğ taken');await until(()=>wc.getURL().endsWith('/a1'),'⌘ğ goes back');
+   const w=win.webContents,r=await w.executeJavaScript("navigator.keyboard?navigator.keyboard.getLayoutMap().then(m=>m.size):0");assert.ok(r>0,'layout map readable');
+   checks.push('⌘ğ goes back on Turkish Q; keyboard layout readable ('+r+' keys)');}
   console.log(JSON.stringify({passed:true,checks}));app.exit(0);
  }catch(error){console.error(error);console.log(JSON.stringify({passed:false,checks,error:error.message}));app.exit(1);}finally{server.close();}};

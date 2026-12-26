@@ -584,6 +584,7 @@ function attach(t) {
   wc.on('unresponsive',()=>{t.hung=true;});wc.on('responsive',()=>{t.hung=false;});
   wc.on('render-process-gone', (_e,details) => {t.error='Page stopped: '+details.reason; dispose(t); emit();});
   wc.on('before-input-event', (event,input) => {
+    if(layoutKey(event,input))return;
     if(!settings.shortcuts?.['copy-link']&&input.type==='keyDown'&&(input.meta||input.control)&&input.shift&&input.key.toLowerCase()==='c'){event.preventDefault();action('copy-page-url');return;}
     if(!isPrivate&&extensionShortcut(input)){event.preventDefault();return;}
     if(input.type==='keyDown'&&(input.meta||input.control)){const hit=shortcutKeys.match(settings.shortcuts,input,Object.keys(PAGE_KEYS),isMac);if(hit){event.preventDefault();PAGE_KEYS[hit]();}else if(tabKey(input))event.preventDefault();}
@@ -1646,7 +1647,12 @@ function webPanelMenu(){const t=tabs.find(x=>x.id===activeId),web=/^https?:/i.te
   ...added.filter(p=>!p.preset).map(p=>({label:p.name,raw:true,type:'checkbox',checked:true,click:()=>webPanelAction({command:'remove',id:p.id})})),
   {type:'separator'},{label:'Add This Page as a Panel',enabled:web&&!added.some(p=>p.url===t.url)&&added.length<12,click:()=>webPanelAction({command:'add'})}];}
 // While Settings → Keyboard waits for a key, the key goes to it and not to the menu (before-input-event stops both).
-function recordShortcuts(wc){wc.on('before-input-event',(event,input)=>{if(!shortcutRecording||input.type!=='keyDown'||/^(Meta|Control|Alt|Shift|CapsLock|Fn)$/.test(input.key))return;event.preventDefault();
+// A menu key typed on a layout where its punctuation needs ⌥ (⌘[ is ⌥⌘8 on Turkish Q): the key in "["'s place types ğ,
+// which macOS's menu doesn't take for ⌘[, so Prism runs the menu item itself (shortcut-keys.js layoutFallback).
+function menuItemFor(accel,items=Menu.getApplicationMenu()?.items||[]){for(const i of items){if(i.accelerator&&i.enabled!==false&&shortcutKeys.normalizeAccel(i.accelerator)===accel)return i;const s=i.submenu&&menuItemFor(accel,i.submenu.items);if(s)return s;}return null;}
+function layoutKey(event,input){if(input.type!=='keyDown'||!(input.meta||input.control)||!shortcutKeys.layoutFallback(input))return false;const a=shortcutKeys.fromEvent(input,isMac),item=a&&menuItemFor(a);if(!item)return false;
+ event.preventDefault();try{item.click(undefined,BrowserWindow.getFocusedWindow()||win,BrowserWindow.getFocusedWindow()?.webContents);}catch(e){console.error('[Prism] layout key',e);}return true;}
+function recordShortcuts(wc){wc.on('before-input-event',(event,input)=>{if(!shortcutRecording&&layoutKey(event,input))return;if(!shortcutRecording||input.type!=='keyDown'||/^(Meta|Control|Alt|Shift|CapsLock|Fn)$/.test(input.key))return;event.preventDefault();
  const key={accelerator:shortcutKeys.fromEvent(input,isMac),key:input.key,plain:!input.meta&&!input.control&&!input.alt};wc.executeJavaScript('window.prismShortcutKey&&window.prismShortcutKey('+JSON.stringify(key)+')').catch(()=>{});});}
 function setupMenu() {
   // 0.70: every rebindable command takes the person's key (Settings → General → Keyboard, shortcut-keys.js).
@@ -1877,7 +1883,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   // Right-click editing in Prism's own fields (0.37, edit-menu.cjs).
   const editMenu=wc=>require('./edit-menu.cjs').attachEditMenu(wc,{Menu,window:()=>win,translate:menuLabel});editMenu(win.webContents);
   win.webContents.on('will-navigate',event=>event.preventDefault());
-  win.webContents.on('before-input-event',(event,input)=>{if(space!=='private'&&extensionShortcut(input))event.preventDefault();});
+  win.webContents.on('before-input-event',(event,input)=>{if(layoutKey(event,input))return;if(space!=='private'&&extensionShortcut(input))event.preventDefault();});
   toolWindows=require('./tool-windows.cjs').createToolWindows({WebContentsView,parent:()=>win,snapshot,decorate:wc=>{editMenu(wc);recordShortcuts(wc);},BrowserWindow:process.platform==='darwin'||process.env.PRISM_TEST_PANEL_HOST?BrowserWindow:null,onHost:panelHost,onSection:panelSection,...(smoke?{keepWarmMs:Number(process.env.PRISM_TEST_KEEP_WARM)||3000}:{}),onClosed:(key,reason,section,wasVisible)=>{pageAssistant?.cancel();if(key==='settings')passwords?.closeManager();if(wasVisible){if(reason!=='blur'&&win&&!win.isDestroyed()){win.webContents.focus();popoverReturn={section,seq:++popoverSeq};}emit();}}});
   ipcMain.handle('action',(event,name,value)=>{
     const tool=toolWindows.trusted(event);
