@@ -150,12 +150,14 @@ body::before { content: ""; position: absolute; top: 0; left: 0; right: 0; heigh
 .facts a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .fine[hidden] { display: none; }
 .slide-side .soon { margin-top: -6px; }
+.hero-go { display: flex; align-items: center; gap: 14px; }
 .fine { margin: 0; max-width: 250px; color: var(--ink-3); font-size: 12px; line-height: 1.45; }
 
 /* ---------- 01 · Lander ---------- */
 .hero .title { font-size: clamp(38px, 5.4vw, 84px); }
 .hero .title > span { display: block; font-size: .5em; letter-spacing: .02em; margin-bottom: .14em; }
 .logo-stage { width: clamp(300px, 46vw, 720px); aspect-ratio: 1; margin-top: -8vh; touch-action: pan-y; }
+@media (min-width: 900px) and (max-height: 860px) { .logo-stage { width: clamp(300px, min(46vw, 100svh - 306px), 720px); } }   /* a low laptop window: the title stays in view */
 .logo-still { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 40px 60px rgba(20, 24, 28, .12)); }
 [data-theme="dark"] .logo-still { filter: none; }
 .logo-stage canvas { z-index: 2; }
