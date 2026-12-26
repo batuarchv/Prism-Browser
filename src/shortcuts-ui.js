@@ -37,6 +37,7 @@
    const end=el('span','shortcut-end');end.append(back,chip);row.append(name,end);row.classList.toggle('changed',changed);box.append(row);}
   return [el('h3',null,t(menu==='Prism'?'Prism':menu)),box];}).flat().filter(Boolean));restore.disabled=!Object.keys(saved).length;}
  window.prism.onState(s=>{const next=s.settings?.shortcuts||{};const key=JSON.stringify(next);if(key===lastKey)return;lastKey=key;saved=next;if(!listening)draw();});
+ window.addEventListener('prism-keyboard-layout',()=>{if(!listening)draw();});
  window.prism.onPanelHidden?.(stop);document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
  window.prism.onPanel?.(section=>{if(section!=='keyboard')stop();});
  draw();
