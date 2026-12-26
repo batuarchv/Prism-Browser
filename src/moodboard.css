@@ -2,7 +2,7 @@
    capsules, and the canvas is a quiet sheet of paper inset by 8 px so pictures read true. Motion is spring-like and
    short, only transform/opacity, and none of it runs at rest. */
 :root{--paper:#fbfbfd;--paper-dot:#00000014;--card:#ffffff;--cap:rgba(255,255,255,.62);--hi:rgba(255,255,255,.95);--lo:rgba(0,0,0,.12);--sh:rgba(30,30,60,.16);--sel:var(--accent);
- --snap:cubic-bezier(.2,.9,.25,1.12);--ease:cubic-bezier(.25,.8,.25,1);--pop-radius:24px}
+ --snap:cubic-bezier(.2,.9,.25,1.12);--ease:cubic-bezier(.25,.8,.25,1)}
 :root[data-theme=dark]{--paper:#1c1c1f;--paper-dot:#ffffff12;--card:#2a2a2e;--cap:rgba(255,255,255,.075);--hi:rgba(255,255,255,.22);--lo:rgba(0,0,0,.5);--sh:rgba(0,0,0,.45)}
 body.board-page{display:flex;flex-direction:column;height:100vh}
 .mb-bar{height:50px;flex:none;display:flex;align-items:center;gap:4px;padding:0 10px 0 86px;-webkit-app-region:drag}

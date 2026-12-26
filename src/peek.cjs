@@ -12,7 +12,7 @@
 // screen does it stay a child window, so it opens in the browser's full-screen space and not on the desktop.
 // Reader (0.63.1) opens in Lens too: the page is then Prism's own book view (reader.cjs) instead of a web page, the bar
 // shows the article's title, and Open as tab opens the article's address as a normal tab.
-const HEADER=46,INSET=8;
+const HEADER=46,{INSET}=require('./corners.cjs');
 function peekBounds(content,area){
  const width=Math.round(Math.max(Math.min(area.width-48,1100),Math.min(area.width-16,480))),height=Math.round(Math.max(Math.min(area.height-40,area.height*.92),Math.min(area.height-16,360)));
  return {x:Math.round(content.x+area.x+(area.width-width)/2),y:Math.round(content.y+area.y+Math.max(8,(area.height-height)/2)),width,height};
@@ -45,7 +45,7 @@ function createPeek({BrowserWindow,WebContentsView,screen,parent,pageArea,webPre
  function make(kind,space,bounds,url,content=null){
   const owner=parent();
   const win=new BrowserWindow({...(kind==='peek'&&owner&&!owner.isDestroyed()&&owner.isFullScreen()?{parent:owner}:{}),...bounds,show:false,frame:false,...require('./window-look.cjs').windowLook(),vibrancy:'popover',visualEffectState:'active',roundedCorners:true,hasShadow:true,resizable:kind==='window',movable:kind==='window',minimizable:kind==='window',maximizable:false,fullscreenable:false,skipTaskbar:false,hiddenInMissionControl:false,minWidth:360,minHeight:300,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});
-  const view=content?content.view:new WebContentsView({webPreferences:webPreferences(space)});view.setBorderRadius(10);if(!content)view.setBackgroundColor('#ffffff');win.contentView.addChildView(view);
+  const view=content?content.view:new WebContentsView({webPreferences:webPreferences(space)});view.setBorderRadius(require('./corners.cjs').corners.page);if(!content)view.setBackgroundColor('#ffffff');win.contentView.addChildView(view);
   const l={kind,win,view,space,icon:'',content};place(l);glass(win);
   surfaces.register(win.webContents,{command:(name,value)=>{if(!all().includes(l))return;const nav=view.webContents.navigationHistory;
    if(name==='close')close(l);else if(name==='tab')promote(l);else if(name==='detach')detach(l);
