@@ -46,15 +46,23 @@
 /* ── The panel (Prism's glass popover, quick-spectrum) ── */
 #preferences[data-mode=spectrum] .prefs-heading,#preferences[data-mode=spectrum] #quick-manage{display:none}
 #preferences[data-mode=spectrum] #prefs-content{padding:0;overflow:auto}
-/* No scrollbar; the top and bottom edges fade instead, only where there is more to scroll to (spectrum-ui.js sets them). */
-#preferences[data-mode=spectrum] #prefs-content{scrollbar-width:none;--fade-top:0px;--fade-bottom:0px;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade-top),#000 calc(100% - var(--fade-bottom)),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade-top),#000 calc(100% - var(--fade-bottom)),transparent 100%)}
+/* No scrollbar; the top and bottom edges melt into the glass instead, only where there is more to scroll to
+   (spectrum-ui.js sets --edge-top and --edge-bottom, 0 to 1). The text fades out while two thin layers blur it, the
+   stronger one nearer the edge, so it reads as sliding under the glass. */
+#preferences[data-mode=spectrum]{--edge-top:0;--edge-bottom:0;--edge:30px}
+#preferences[data-mode=spectrum] #prefs-content{scrollbar-width:none;--fade:linear-gradient(to bottom,rgb(0 0 0/calc(1 - var(--edge-top))) 5px,#000 calc(var(--edge)*var(--edge-top)),#000 calc(100% - var(--edge)*var(--edge-bottom)),rgb(0 0 0/calc(1 - var(--edge-bottom))) calc(100% - 5px));-webkit-mask-image:var(--fade);mask-image:var(--fade)}
+.sp-edge{display:none}
+#preferences[data-mode=spectrum] .sp-edge{display:block;position:absolute;left:0;right:0;z-index:3;height:var(--edge);pointer-events:none;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);-webkit-mask-image:linear-gradient(var(--to),#000 55%,transparent);mask-image:linear-gradient(var(--to),#000 55%,transparent)}
+#preferences[data-mode=spectrum] .sp-edge.near{height:calc(var(--edge)*.6);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.sp-edge.top{top:0;opacity:var(--edge-top);--to:to bottom}.sp-edge.bottom{bottom:0;opacity:var(--edge-bottom);--to:to top}
 #preferences[data-mode=spectrum] #prefs-content::-webkit-scrollbar{display:none;width:0;height:0}
 .sp-panel{display:flex;flex-direction:column;gap:12px;padding:14px 14px 9px;color:var(--ink);font-size:12px}
 .sp-panel[hidden]{display:none}
 .sp-panel>*{animation:spRise .36s var(--sp-spring) both}
 .sp-panel>:nth-child(2){animation-delay:15ms}.sp-panel>:nth-child(3){animation-delay:25ms}.sp-panel>:nth-child(4){animation-delay:35ms}.sp-panel>:nth-child(5){animation-delay:45ms}.sp-panel>:nth-child(n+6){animation-delay:55ms}
 @keyframes spRise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-.sp-head{display:flex;align-items:center;gap:8px;min-height:24px}
+/* A header element, so the toolbar's own header rules (height, side padding, window dragging) are undone here. */
+#preferences .sp-head{display:flex;align-items:center;gap:8px;height:auto;min-height:24px;padding:0;-webkit-app-region:no-drag}
 .sp-day{flex:1;min-width:0;font-size:12px;font-weight:600;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* A two-way glass switch, like the segmented controls in Settings. */
 .sp-scope{flex:none;display:flex;padding:2px;border-radius:999px;background:color-mix(in srgb,var(--ink) 7%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--ink) 6%,transparent)}

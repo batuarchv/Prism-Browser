@@ -184,7 +184,7 @@ function mediaGrid(LABELS,K){
 
   const {h,root}=host('prism-media-grid','.scrim{position:fixed;inset:0;background:rgba(0,0,0,.28);pointer-events:auto;animation:in .18s ease-out}'+
    '@keyframes in{from{opacity:0}}@keyframes up{from{opacity:0;transform:translateY(10px) scale(.985)}}'+
-   '.panel{position:fixed;inset:26px;border-radius:24px;display:flex;flex-direction:column;overflow:hidden;pointer-events:auto;animation:up .26s cubic-bezier(.2,.9,.25,1.05);'+GLASS+'}'+
+   '.panel{position:fixed;inset:26px;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;pointer-events:auto;animation:up .26s cubic-bezier(.2,.9,.25,1.05);'+GLASS+'}'+
    '.bar{display:flex;align-items:center;gap:10px;padding:14px 14px 12px 20px}.title{font-size:15px;font-weight:600}.count{color:rgba(255,255,255,.5);font-weight:500;margin-left:6px}'+
    '.seg{display:flex;padding:2px;border-radius:999px;background:rgba(255,255,255,.08);margin-left:10px}.seg button{all:unset;cursor:default;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:500;color:rgba(255,255,255,.72)}.seg button.on{background:rgba(255,255,255,.18);color:#fff}.seg button[hidden]{display:none}'+
    '.sp{flex:1}.text{all:unset;cursor:default;font-size:13px;color:#64b5ff;padding:6px 8px;border-radius:8px}.text:hover{background:rgba(255,255,255,.08)}'+

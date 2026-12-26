@@ -104,8 +104,10 @@
   +'<div class="sp-section sp-usual" hidden><div class="sp-label"></div><div class="sp-chips"></div></div>'
   +'<div class="sp-section sp-week" hidden><div class="sp-week-head"><span class="sp-label"></span><small></small></div><div class="sp-week-bars"></div></div>';
  const $p=sel=>pane.querySelector(sel);
- // Soft edges instead of a scrollbar: the top fades once you've scrolled down, the bottom while there's more below.
- const edges=()=>{if(pane.hidden)return;const top=Math.min(16,content.scrollTop),below=Math.min(16,content.scrollHeight-content.clientHeight-content.scrollTop);content.style.setProperty('--fade-top',Math.max(0,top).toFixed(1)+'px');content.style.setProperty('--fade-bottom',Math.max(0,below).toFixed(1)+'px');};
+ // Blurred edges instead of a scrollbar: the top once you've scrolled down, the bottom while there's more below. Each
+ // grows in over the first 24 px of scrolling, so nothing is covered at either end.
+ const sheet=$('preferences');for(const side of ['top','top near','bottom','bottom near']){const edge=el('i','sp-edge '+side);edge.setAttribute('aria-hidden','true');sheet.append(edge);}
+ const edges=()=>{if(pane.hidden)return;const share=px=>Math.max(0,Math.min(1,px/24)).toFixed(3);sheet.style.setProperty('--edge-top',share(content.scrollTop));sheet.style.setProperty('--edge-bottom',share(content.scrollHeight-content.clientHeight-content.scrollTop-1));};
  content.addEventListener('scroll',edges,{passive:true});new ResizeObserver(edges).observe(pane);
  let all=false,view=null,chosen=null,open=false,fetching=false,revision=null,focusKey='',focusTimer=null,focusNow=null;const moments=new Map();
  const lower=text=>text.toLocaleLowerCase(language);

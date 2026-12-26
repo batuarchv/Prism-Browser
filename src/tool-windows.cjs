@@ -25,19 +25,29 @@ function createToolWindows({WebContentsView,BrowserWindow=null,parent,snapshot,o
   const under=record.section==='quick-extensions'&&Number.isFinite(record.anchor?.x)?anchoredBelow({...record.anchor,x:Number.isFinite(record.anchor.fromRight)?w-record.anchor.fromRight:record.anchor.x},width,height,w,h):null;
   if(under){put({...under,width,height});return;}
   put({x:gmail?Math.max(8,Math.min(w-width-8,Math.round(Number(record.anchor?.x)||16))):compact?16:Math.round((w-width)/2),y:gmail?Math.max(48,Math.min(h-height-8,Math.round(Number(record.anchor?.y)||80))):compact?h-height-54:Math.max(50,Math.round((h-height)/2)),width,height});}
- function destroy(){clearTimeout(idle);if(record){if(record.host){if(!record.host.isDestroyed()){record.host.contentView.removeChildView(record.view);record.host.destroy();}}else if(parent()&&!parent().isDestroyed())parent().contentView.removeChildView(record.view);if(!record.view.webContents.isDestroyed())record.view.webContents.close();record=null;}}
- // A compact popover closes when focus moves elsewhere in the window (a click on the page or the sidebar). Native
- // pickers it opens take focus from the whole window, so those leave it open.
- function closeAll(reason){sequence++;if(!record)return;const wasVisible=record.visible,closed=record.section;if(wasVisible)lastHide={section:closed,reason,at:Date.now()};record.visible=false;record.view.setVisible(false);if(record.host&&!record.host.isDestroyed()){const had=record.host.isFocused();record.host.hide();
+ function destroy(){clearTimeout(idle);unwatch();if(record){if(record.host){if(!record.host.isDestroyed()){record.host.contentView.removeChildView(record.view);record.host.destroy();}}else if(parent()&&!parent().isDestroyed())parent().contentView.removeChildView(record.view);if(!record.view.webContents.isDestroyed())record.view.webContents.close();record=null;}}
+ // A compact popover closes with any press outside it, on the page or the sidebar. Native pickers it opens take focus
+ // from the whole window, so those leave it open. Three signals, because none covers every click: the popover's view
+ // loses focus, the browser window takes it (the popover's own view still says it is focused then on macOS, where the
+ // first click only activates the window), or a press lands in a window that already had it.
+ let unwatch=()=>{};
+ function dismiss(view){const r=record;if(r&&r.view===view&&r.visible&&r.section.startsWith('quick-'))closeAll('blur');}
+ function watchOutside(view){unwatch();const w=parent(),seen=[];if(!w||w.isDestroyed())return;
+  const pressed=(_event,mouse)=>{if(mouse?.type==='mouseDown')dismiss(view);};
+  const focused=()=>setTimeout(()=>{const host=record?.view===view&&record.host;if(host&&!host.isDestroyed()&&!host.isFocused()&&!w.isDestroyed()&&w.isFocused())dismiss(view);},0);
+  for(const wc of [w.webContents,...w.contentView.children.map(v=>v.webContents)])if(wc&&wc!==view.webContents&&!wc.isDestroyed()){wc.on('before-mouse-event',pressed);seen.push(wc);}
+  w.on('focus',focused);
+  unwatch=()=>{unwatch=()=>{};if(!w.isDestroyed())w.off('focus',focused);for(const wc of seen)if(!wc.isDestroyed())wc.off('before-mouse-event',pressed);};}
+ function closeAll(reason){sequence++;unwatch();if(!record)return;const wasVisible=record.visible,closed=record.section;if(wasVisible)lastHide={section:closed,reason,at:Date.now()};record.visible=false;record.view.setVisible(false);if(record.host&&!record.host.isDestroyed()){const had=record.host.isFocused();record.host.hide();
   // A hidden panel that had the keyboard hands it back to the browser window (0.44); macOS otherwise leaves Prism
   // with no key window, so shortcuts and the next click went nowhere.
   if(had&&reason!=='blur'&&reason!=='minimize'){const w=parent();if(w&&!w.isDestroyed()&&w.isVisible()&&!w.isMinimized())w.focus();}}record.view.webContents.send('gmail-preview',{messages:[]});record.view.webContents.send('panel-hidden');onClosed('settings',reason,closed,wasVisible);clearTimeout(idle);idle=setTimeout(destroy,keepWarmMs);idle.unref?.();}
- function create(section){const url=pathToFileURL(path.join(__dirname,'index.html'));url.searchParams.set('tool','panel');url.searchParams.set('section',section);const view=new WebContentsView({webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}});view.setBorderRadius(24);view.setBackgroundColor('#00000000');view.setVisible(false);
+ function create(section){const url=pathToFileURL(path.join(__dirname,'index.html'));url.searchParams.set('tool','panel');url.searchParams.set('section',section);const view=new WebContentsView({webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}});view.setBorderRadius(require('./corners.cjs').corners.window);view.setBackgroundColor('#00000000');view.setVisible(false);
   // An NSPanel never becomes the main window, so the browser window keeps its active look while the popover has focus.
   const host=BrowserWindow?new BrowserWindow({parent:parent(),show:false,frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:true,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,hiddenInMissionControl:true,roundedCorners:true,acceptFirstMouse:true,...(process.platform==='darwin'?{type:'panel'}:{})}):null;
   if(host){host.setAlwaysOnTop(false);host.contentView.addChildView(view);host.on('closed',()=>{if(record?.host===host)record.host=null;});onHost(host);}else parent().contentView.addChildView(view);
   record={view,host,url:url.href,ready:false,visible:false,section,transport:createStateTransport()};view.webContents.setWindowOpenHandler(()=>({action:'deny'}));view.webContents.on('will-navigate',e=>e.preventDefault());view.webContents.on('render-process-gone',()=>{if(record?.view!==view)return;const wasVisible=record.visible,section=record.section;destroy();if(wasVisible)onClosed('settings','gone',section,true);});decorate(view.webContents);
-  view.webContents.on('blur',()=>setTimeout(()=>{const r=record,w=parent();if(!r||r.view!==view||!r.visible||!r.section.startsWith('quick-'))return;if(!w||w.isDestroyed()||!w.isFocused()||view.webContents.isDestroyed()||view.webContents.isFocused())return;closeAll('blur');},0));
+  view.webContents.on('blur',()=>setTimeout(()=>{const r=record,w=parent();if(!r||r.view!==view||!r.visible||!r.section.startsWith('quick-'))return;if(!w||w.isDestroyed()||!w.isFocused()||view.webContents.isDestroyed()||(r.host&&!r.host.isDestroyed()?r.host.isFocused():view.webContents.isFocused()))return;closeAll('blur');},0));
   record.loaded=require('./load-ready.cjs').whenUsable(view.webContents,()=>view.webContents.loadURL(url.href));}
  function prewarm(){if(record||!parent()||parent().isDestroyed())return;create('appearance');clearTimeout(idle);idle=setTimeout(destroy,keepWarmMs);idle.unref?.();}
  // The button that opened a popover closes it again; the click that just closed it (by taking focus) does not reopen it.
@@ -48,7 +58,7 @@ function createToolWindows({WebContentsView,BrowserWindow=null,parent,snapshot,o
   // The surface is placed and shown before its page has finished loading (0.34): under Electron 45 a hidden surface's
   // page can wait to finish until it is shown, so waiting first could leave Settings unopened. It is transparent until
   // the page draws, and the section is sent once the page is usable.
-  const current=record;current.visible=true;current.section=section;if(current.host)onSection(current.host,section);current.anchor=anchor&&Number.isFinite(anchor.x)?{...anchor,fromRight:parent().getContentSize()[0]-anchor.x}:anchor;layout();if(current.host){if(parent().isMinimized())parent().restore();current.host.show();}else parent().contentView.addChildView(current.view);current.view.setVisible(true);
+  const current=record;current.visible=true;current.section=section;if(current.host)onSection(current.host,section);current.anchor=anchor&&Number.isFinite(anchor.x)?{...anchor,fromRight:parent().getContentSize()[0]-anchor.x}:anchor;layout();if(current.host){if(parent().isMinimized())parent().restore();current.host.show();}else parent().contentView.addChildView(current.view);current.view.setVisible(true);if(section.startsWith('quick-')&&section!=='quick-gmail')watchOutside(current.view);else unwatch();
   await current.loaded;if(record!==current||gen!==sequence)return;current.ready=true;publish();layout();current.view.webContents.send('open-panel',section);if(section!=='quick-gmail')current.view.webContents.focus();
  }
  function trusted(event){return record&&event.sender===record.view.webContents&&event.senderFrame===record.view.webContents.mainFrame&&event.senderFrame.url===record.url?record:null;}
