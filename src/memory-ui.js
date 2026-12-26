@@ -5,7 +5,7 @@
  const SLOTS={'weekday-morning':'Weekday mornings','weekday-afternoon':'Weekday afternoons','weekday-evening':'Weekday evenings','weekday-night':'Weekday nights','weekend-morning':'Weekend mornings','weekend-afternoon':'Weekend afternoons','weekend-evening':'Weekend evenings','weekend-night':'Weekend nights'};
  const title=document.createElement('h3');title.textContent='What Prism remembers';
  const group=document.createElement('div');group.className='settings-group memory-group';
- group.innerHTML='<label class="setting-row"><span>Learn from how I use Prism<small>Prism notices which sites you open at which part of the day, the tab group names you type and how you change suggested file names, and uses that in Beam, Organize tabs and download names. Kept encrypted on this Mac. Never from Private, sign-in, payment, bank or health pages.</small></span><input type="checkbox" id="memory-learn" role="switch"></label><div id="memory-rows"></div><form class="setting-row memory-add" id="memory-add"><input id="memory-text" maxlength="200" placeholder="Tell Prism something to remember" aria-label="Tell Prism something to remember" autocomplete="off"><button type="submit">Add</button></form>';
+ group.innerHTML='<label class="setting-row"><span>Learn from how I use Prism<small>Prism notices which sites you open at which part of the day, the tab group names you type and how you change suggested file names and download folders, and uses that in Beam, Organize tabs and downloads. Kept encrypted on this Mac. Never from Private, sign-in, payment, bank or health pages.</small></span><input type="checkbox" id="memory-learn" role="switch"></label><div id="memory-rows"></div><form class="setting-row memory-add" id="memory-add"><input id="memory-text" maxlength="200" placeholder="Tell Prism something to remember" aria-label="Tell Prism something to remember" autocomplete="off"><button type="submit">Add</button></form>';
  const clear=document.createElement('div');clear.className='manager-actions';clear.innerHTML='<button type="button" id="memory-clear">Forget everything</button>';
  const anchor=pane.querySelector('h3');if(anchor)anchor.before(title,group,clear);else pane.append(title,group,clear);
  $('memory-learn').onchange=e=>act('set-setting',{key:'memoryLearn',value:e.target.checked});
@@ -25,6 +25,7 @@
   for(const h of data.habits)box.append(row(T(SLOTS[h.slot]||h.slot)+' · '+h.sites.join(', '),h.ids[0],{detail:''}));
   if(data.renames.length){const last=data.renames.at(-1);box.append(row(T('How you name files')+' · '+last.to,'renames',{detail:last.from+' → '+last.to}));}
   if(data.groups.length)box.append(row(T('Group names you use')+' · '+data.groups.join(', '),'groups'));
+  for(const f of data.folders||[])box.append(row(f.site+' · '+(f.folder||T('Kept in Downloads')),f.id));
   const any=box.children.length>0;box.hidden=!any;clear.hidden=!any;}
  // A habit row forgets every site in it.
  $('memory-rows').addEventListener('click',async e=>{const b=e.target.closest('.memory-remove');if(!b)return;const id=b.parentElement.dataset.id;const h=data?.habits.find(x=>x.ids[0]===id);if(h&&h.ids.length>1){e.stopImmediatePropagation();let last;for(const one of h.ids)last=await act('memory-forget',one);draw(last);}},true);
