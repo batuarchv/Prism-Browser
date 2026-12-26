@@ -16,3 +16,5 @@ test('the field stays put while results grow, and Beam follows the window',async
  bar.hide();parent.box={x:0,y:0,width:1400,height:900};parent.emit('resize');assert.equal(made[0].b.x,300+(1000-640)/2,'closed Beam does not move');});
 test('on the Mac Beam has no system shadow or corner mask',()=>{const {made,bar}=setup();return bar.open().then(()=>{const o=made[0].options;
  if(process.platform==='darwin'){assert.equal(o.hasShadow,false);assert.equal(o.roundedCorners,false);}else{assert.equal(o.hasShadow,true);}});});
+test('Beam clears its page canvas after load and at each open (batu\'s Mac: the canvas was painted black)',()=>{const src=require('node:fs').readFileSync(require.resolve('../src/command-bar.cjs'),'utf8');
+ assert.match(src,/setBackgroundColor\('#00000000'\)/);assert.match(src,/contentView\?\.setBackgroundColor\?\.\('#00000000'\)/);assert.match(src,/loadFile\(surfaces\.page\('command-bar\.html'\)\)\.then\(clear\)/);assert.match(src,/record\.clear\?\.\(\)/);});

@@ -152,16 +152,17 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
   // Found on batu's Mac (beam-glass-diag-flow, 2026-12-26): the transparent backgroundColor given at creation did not
   // keep Chromium from painting an opaque canvas behind Beam's page (#121212 in dark mode, light grey with a light
   // colour scheme), so the window was black and the glass under it never showed. Set after the page loads, on the
-  // window and its content view, as the popovers' view gets it, the canvas stays clear.
+  // window and its content view, as the popovers' view gets it, the canvas stays clear (run 4: real glass over the
+  // stripes; the colour scheme made no difference). Set again at each open, which costs nothing.
   const clear=()=>{if(process.platform!=='darwin'||win.isDestroyed())return;try{win.setBackgroundColor('#00000000');}catch{}try{win.contentView?.setBackgroundColor?.('#00000000');}catch{}};
-  record.ready=win.loadFile(surfaces.page('command-bar.html')).then(clear).catch(()=>{});
+  record.clear=clear;record.ready=win.loadFile(surfaces.page('command-bar.html')).then(clear).catch(()=>{});
   return record;
  }
  async function open(initial=''){
   const owner=parent();if(!owner||owner.isDestroyed())return;const gen=++generation;clearTimeout(idle);
   if(current?.visible){hide();return;}
   const record=current&&!current.win.isDestroyed()?current:create();await record.ready;if(gen!==generation||current!==record)return;
-  record.visible=true;follow(owner);place(record,FIELD);surfaces.send(record.win.webContents,{type:'open',query:initial,glass:record.glass,...look()});record.win.show();record.win.focus();record.win.webContents.focus();
+  record.visible=true;follow(owner);record.clear?.();place(record,FIELD);surfaces.send(record.win.webContents,{type:'open',query:initial,glass:record.glass,...look()});record.win.show();record.win.focus();record.win.webContents.focus();
  }
  // The assistant's answer comes in pieces as it is written (0.70.1); each piece replaces the text so far. Pieces of an
  // answer you have moved on from (typed again, closed Beam) are dropped.
