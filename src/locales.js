@@ -5182,12 +5182,26 @@ const catalog={
   "fr": "Suggestions de recherche",
   "uk": "Пошукові підказки"
  },
- "Beam suggests searches from Google as you type. Only the typed text is sent; never in Private.": {
-  "tr": "Işın, sen yazarken Google’dan arama önerir. Yalnızca yazılan metin gönderilir; Özel’de asla.",
-  "es": "Haz sugiere búsquedas de Google mientras escribes. Solo se envía el texto escrito; nunca en Privado.",
-  "pt": "O Feixe sugere pesquisas do Google enquanto escreve. Só é enviado o texto escrito; nunca em Privado.",
-  "fr": "Faisceau suggère des recherches Google pendant la saisie. Seul le texte tapé est envoyé ; jamais en Privé.",
-  "uk": "Промінь пропонує пошукові запити Google, поки ви друкуєте. Надсилається лише набраний текст; ніколи в Приватному."
+ "Beam suggests searches from your search engine as you type. Only the typed text is sent; never in Private.": {
+  "tr": "Işın, sen yazarken arama motorundan arama önerir. Yalnızca yazılan metin gönderilir; Özel’de asla.",
+  "es": "Haz sugiere búsquedas de tu buscador mientras escribes. Solo se envía el texto escrito; nunca en Privado.",
+  "pt": "O Feixe sugere pesquisas do seu motor de pesquisa enquanto escreve. Só é enviado o texto escrito; nunca em Privado.",
+  "fr": "Faisceau suggère des recherches de votre moteur pendant la saisie. Seul le texte tapé est envoyé ; jamais en Privé.",
+  "uk": "Промінь пропонує запити від вашого пошукового рушія, поки ви друкуєте. Надсилається лише набраний текст; ніколи в Приватному."
+ },
+ "Search engine": {
+  "tr": "Arama motoru",
+  "es": "Buscador",
+  "pt": "Motor de pesquisa",
+  "fr": "Moteur de recherche",
+  "uk": "Пошуковий рушій"
+ },
+ "Used when you type a search in the address bar or Beam.": {
+  "tr": "Adres çubuğuna veya Işın’a arama yazdığında kullanılır.",
+  "es": "Se usa al escribir una búsqueda en la barra de direcciones o en Haz.",
+  "pt": "Usado quando escreve uma pesquisa na barra de endereço ou no Feixe.",
+  "fr": "Utilisé quand vous tapez une recherche dans la barre d’adresse ou Faisceau.",
+  "uk": "Використовується, коли ви вводите запит в адресному рядку або в Промені."
  },
  "Change symbol…": {
   "tr": "Simgeyi değiştir…",
