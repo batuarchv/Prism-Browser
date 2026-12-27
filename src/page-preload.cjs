@@ -3,7 +3,12 @@ const {ipcRenderer}=require('electron');
 // iforgot) get neither Prism's passkey answer nor the automatic saved-account picker. With the passkey shim Apple chose
 // its passkey / iPhone route, which Prism can't finish, and repeated failed attempts locked the Apple Account. Without
 // it Apple uses its own password + two-factor sign-in. The key button still fills a saved login when asked.
-const appleSignIn=/(^|\.)apple\.com$/i.test(location.hostname);
+const appleSignIn=/(^|\.)(apple\.com|icloud\.com)$/i.test(location.hostname);
+// Apple still offered "Sign in with passkey" there (it only needs PublicKeyCredential to exist), and Electron's own
+// WebAuthn never answers on the Mac, so the button did nothing. Apple's pages see no WebAuthn at all: no passkey button,
+// only Apple's password + two-factor sign-in, and a script that asks anyway is told no at once.
+if(appleSignIn)require('electron').webFrame.executeJavaScript(`(()=>{try{delete window.PublicKeyCredential;}catch{}try{Object.defineProperty(window,'PublicKeyCredential',{configurable:true,value:undefined});}catch{}
+ const c=navigator.credentials;if(!c)return;for(const kind of ['create','get']){const original=c[kind].bind(c);try{Object.defineProperty(c,kind,{configurable:true,writable:true,value:function(options){if(options&&options.publicKey)return Promise.reject(new DOMException('Passkeys are not available on this page.','NotAllowedError'));return original(options);}});}catch{}}})()`).catch(()=>{});
 // No bridge is exposed to websites. Only user-submitted HTTPS forms qualify, on the page or in a sign-in frame (Apple
 // Account's form lives in a frame from idmsa.apple.com); the login is saved for that frame's own origin.
 {const visible=el=>!!el.getClientRects().length&&!el.disabled&&getComputedStyle(el).visibility!=='hidden';

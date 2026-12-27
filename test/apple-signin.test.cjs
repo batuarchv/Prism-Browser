@@ -14,12 +14,18 @@ function run(href){
  sandbox.window=sandbox;sandbox.globalThis=sandbox;
  vm.runInNewContext(source,sandbox,{filename:'page-preload.cjs'});
  for(const fn of listeners.DOMContentLoaded||[])fn();for(const fn of listeners.load||[])fn();for(const fn of timers.splice(0))try{fn();}catch{}
- return {passkeyShim:scripts.some(c=>c.includes('isUserVerifyingPlatformAuthenticatorAvailable')),picker:sent.includes('prism-autofill-login')};}
+ return {passkeyShim:scripts.some(c=>c.includes('isUserVerifyingPlatformAuthenticatorAvailable')),noWebAuthn:scripts.some(c=>c.includes('delete window.PublicKeyCredential')),picker:sent.includes('prism-autofill-login')};}
 
 test('Apple sign-in pages get no passkey shim and no automatic account picker',()=>{
- for(const href of ['https://idmsa.apple.com/appleauth/auth/signin','https://appleid.apple.com/sign-in','https://account.apple.com/','https://music.apple.com/tr/login']){
-  const r=run(href);assert.equal(r.passkeyShim,false,href);assert.equal(r.picker,false,href);}});
+ for(const href of ['https://idmsa.apple.com/appleauth/auth/signin','https://appleid.apple.com/sign-in','https://account.apple.com/','https://music.apple.com/tr/login','https://www.icloud.com/']){
+  const r=run(href);assert.equal(r.passkeyShim,false,href);assert.equal(r.noWebAuthn,true,href);assert.equal(r.picker,false,href);}});
 
 test('other sites keep passkeys and the account picker',()=>{
- const r=run('https://www.example.com/login');assert.equal(r.passkeyShim,true);assert.equal(r.picker,true);
+ const r=run('https://www.example.com/login');assert.equal(r.passkeyShim,true);assert.equal(r.noWebAuthn,false);assert.equal(r.picker,true);
  assert.equal(run('https://notapple.com/login').passkeyShim,true,'only apple.com and its subdomains');});
+
+test('Prism Shield never filters Apple\'s pages',()=>{
+ const src=fs.readFileSync(path.join(__dirname,'..','src','blocker.cjs'),'utf8');const APPLE=eval(src.match(/const APPLE=(\/.*\/i);/)[1]);
+ for(const h of ['apple.com','idmsa.apple.com','music.apple.com','www.icloud.com'])assert.ok(APPLE.test(h),h);
+ for(const h of ['notapple.com','apple.com.evil.test','example.com'])assert.ok(!APPLE.test(h),h);
+ assert.match(src,/active\(url,privateMode=false\)\{return this\.enabled&&!APPLE\.test\(site\(url\)\)/);});
