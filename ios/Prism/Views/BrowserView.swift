@@ -21,6 +21,7 @@ struct BrowserView: View {
 
             VStack(spacing: 10) {
                 ToastView()
+                if !showBeam && !showSidebar { PasswordBanner() }
                 BottomBar(showSidebar: $showSidebar, showBeam: $showBeam, beamNewTab: $beamNewTab, showSettings: $showSettings)
             }
 

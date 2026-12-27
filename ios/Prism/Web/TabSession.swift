@@ -115,6 +115,7 @@ final class TabSession: NSObject {
         c.preferences.javaScriptCanOpenWindowsAutomatically = false
         c.applicationNameForUserAgent = "Version/26.0 Mobile/15E148 Safari/604.1"
         PageScripts.install(in: c.userContentController, session: self)
+        PasswordVault.shared.install(in: c.userContentController, handler: PasswordMessages(session: self))
         shieldOn = store?.shieldEnabled(for: url) ?? true
         Shield.shared.apply(to: c.userContentController, enabled: shieldOn)
         return c
@@ -244,6 +245,7 @@ extension TabSession: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         readerAvailable = false
+        if PasswordVault.shared.fillTarget === webView { PasswordVault.shared.fillChoices = [] }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

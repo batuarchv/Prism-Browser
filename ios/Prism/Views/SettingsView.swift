@@ -21,6 +21,10 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    NavigationLink { PasswordsView() } label: { Label(T("Passwords"), systemImage: "key") }
+                }
+
+                Section {
                     Toggle(T("Prism Shield"), isOn: $store.settings.shield)
                     if !store.settings.shieldOffHosts.isEmpty {
                         NavigationLink(T("Sites without Shield")) {
