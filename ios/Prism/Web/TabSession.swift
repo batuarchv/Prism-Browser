@@ -167,7 +167,8 @@ final class TabSession: NSObject {
     func goBack() { webView?.goBack() }
     func goForward() { webView?.goForward() }
     func reload() {
-        if let wv = webView { isLoading ? wv.stopLoading() : wv.reload() } else { wake() }
+        guard let wv = webView else { wake(); return }
+        if isLoading { wv.stopLoading() } else { wv.reload() }
     }
 
     func toggleDesktopMode() {
