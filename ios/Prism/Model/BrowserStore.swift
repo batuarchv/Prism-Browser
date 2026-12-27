@@ -18,6 +18,10 @@ final class BrowserStore {
     var history: [HistoryEntry] = []
     var picks: [LearnedPick] = []
     let spectrum = Spectrum()
+    /// A link being read in Lens, over the page.
+    var lensURL: URL?
+    /// The page shown in Reader.
+    var readerSession: TabSession?
 
     @ObservationIgnored private var sessions: [UUID: TabSession] = [:]
     @ObservationIgnored private var saveTask: Task<Void, Never>?
@@ -42,6 +46,33 @@ final class BrowserStore {
         if spaces.isEmpty { seed() }
         if activeSpaceID == nil || !spaces.contains(where: { $0.id == activeSpaceID }) { activeSpaceID = spaces.first?.id }
         if let scene = screenshotScene { ScreenshotScenes.prepare(scene, store: self) }
+        Shield.shared.onReady = { [weak self] in self?.sessions.values.forEach { $0.refreshShield(reload: false) } }
+        Shield.shared.prepare()
+    }
+
+    // MARK: Shield
+
+    func shieldEnabled(for url: URL?) -> Bool {
+        guard settings.shield else { return false }
+        guard let host = url?.displayHost else { return true }
+        return !settings.shieldOffHosts.contains(host)
+    }
+
+    func setShield(_ on: Bool, forHost host: String) {
+        settings.shieldOffHosts.removeAll { $0 == host }
+        if !on { settings.shieldOffHosts.append(host) }
+        for s in sessions.values where s.url?.displayHost == host { s.refreshShield(reload: true) }
+        scheduleSave()
+    }
+
+    func shieldSettingChanged() {
+        for s in sessions.values { s.refreshShield(reload: false) }
+    }
+
+    /// A page for Lens or other glances: same space and sign-ins as the tab in front, but not a tab.
+    func glanceSession(url: URL) -> TabSession {
+        let space = activeSpace ?? spaces[0]
+        return TabSession(id: UUID(), url: url, title: "", dataStore: dataStore(for: space), isPrivate: space.isPrivate, store: self)
     }
 
     private func seed() {

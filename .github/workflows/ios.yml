@@ -5,9 +5,9 @@ name: iOS
 on:
   push:
     branches: [main]
-    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
   pull_request:
-    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 concurrency:
@@ -31,6 +31,9 @@ jobs:
           [ -n "$XC" ] || XC=/Applications/Xcode.app
           sudo xcode-select -s "$XC"
           xcodebuild -version
+
+      - name: Make Prism Shield's rules
+        run: node ../scripts/ios-content-rules.cjs
 
       - name: Generate the Xcode project
         run: |

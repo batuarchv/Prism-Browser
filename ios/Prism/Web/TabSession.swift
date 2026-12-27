@@ -21,6 +21,8 @@ final class TabSession: NSObject {
     var isSecure = true
     var themeColor: UIColor?
     var desktopMode = false
+    var readerAvailable = false
+    var shieldOn = true
     var isAwake: Bool { webView != nil }
 
     @ObservationIgnored private(set) var webView: WKWebView?
@@ -113,6 +115,8 @@ final class TabSession: NSObject {
         c.preferences.javaScriptCanOpenWindowsAutomatically = false
         c.applicationNameForUserAgent = "Version/26.0 Mobile/15E148 Safari/604.1"
         PageScripts.install(in: c.userContentController, session: self)
+        shieldOn = store?.shieldEnabled(for: url) ?? true
+        Shield.shared.apply(to: c.userContentController, enabled: shieldOn)
         return c
     }
 
@@ -171,6 +175,17 @@ final class TabSession: NSObject {
         if isLoading { wv.stopLoading() } else { wv.reload() }
     }
 
+    /// Shield is turned on or off for a site (or Shield's lists finished compiling): the rules change for this tab.
+    func refreshShield(reload: Bool) {
+        let on = store?.shieldEnabled(for: url) ?? true
+        guard let wv = webView else { shieldOn = on; return }
+        if on != shieldOn || !reload {
+            shieldOn = on
+            Shield.shared.apply(to: wv.configuration.userContentController, enabled: on)
+            if reload { wv.reload() }
+        }
+    }
+
     func toggleDesktopMode() {
         desktopMode.toggle()
         webView?.reload()
@@ -197,6 +212,10 @@ extension TabSession: WKNavigationDelegate {
         guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased() else { return (.allow, preferences) }
         if ["http", "https", "about", "data", "blob", "file"].contains(scheme) {
             if navigationAction.shouldPerformDownload { return (.download, preferences) }
+            if navigationAction.targetFrame?.isMainFrame == true, let store {
+                let on = store.shieldEnabled(for: url)
+                if on != shieldOn { shieldOn = on; Shield.shared.apply(to: webView.configuration.userContentController, enabled: on) }
+            }
             return (.allow, preferences)
         }
         // mailto:, tel:, maps, App Store and other apps' links open outside.
@@ -223,8 +242,13 @@ extension TabSession: WKNavigationDelegate {
         download.delegate = Downloads.shared
     }
 
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        readerAvailable = false
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         store?.pageFinished(self)
+        Reader.probe(in: webView) { [weak self] ok in self?.readerAvailable = ok }
         PageScripts.readFavicon(in: webView) { [weak self] icon in
             guard let self, let icon, let host = self.url?.host() else { return }
             self.store?.setFavicon(icon, for: host)
@@ -278,7 +302,10 @@ extension TabSession: WKUIDelegate {
             let favorite = UIAction(title: T("Add to Favorites"), image: UIImage(systemName: "star")) { _ in
                 self.store?.addFavorite(url: link, title: link.displayHost)
             }
-            let ours = UIMenu(options: .displayInline, children: [newTab, background, copy, favorite])
+            let lens = UIAction(title: T("Open in Lens"), image: UIImage(systemName: "circle.circle")) { _ in
+                self.store?.lensURL = link
+            }
+            let ours = UIMenu(options: .displayInline, children: [lens, newTab, background, copy, favorite])
             let rest = suggested.filter { ($0 as? UIAction)?.identifier.rawValue.contains("Open") != true }
             return UIMenu(children: [ours] + rest)
         }
@@ -304,3 +331,5 @@ extension TabSession: WKUIDelegate {
         await Dialogs.prompt(message: prompt, defaultText: defaultText, host: frame.securityOrigin.host)
     }
 }
+
+extension TabSession: Identifiable {}

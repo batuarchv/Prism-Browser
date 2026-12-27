@@ -114,6 +114,11 @@ struct PrismSettings: Codable, Equatable {
     var search: SearchEngine = .google
     var openLinksInBackground = false
     var showSpectrum = true
+    var shield = true
+    var shieldOffHosts: [String] = []
+    var readerTheme = "original"
+    var readerSize = 19
+    var readerPages = true
 }
 
 /// Everything saved to disk in one file. New fields must be optional or have defaults in `init(from:)`.
@@ -151,6 +156,11 @@ extension PrismSettings {
         search = (try? c.decode(SearchEngine.self, forKey: .search)) ?? d.search
         openLinksInBackground = (try? c.decode(Bool.self, forKey: .openLinksInBackground)) ?? d.openLinksInBackground
         showSpectrum = (try? c.decode(Bool.self, forKey: .showSpectrum)) ?? d.showSpectrum
+        shield = (try? c.decode(Bool.self, forKey: .shield)) ?? d.shield
+        shieldOffHosts = (try? c.decode([String].self, forKey: .shieldOffHosts)) ?? d.shieldOffHosts
+        readerTheme = (try? c.decode(String.self, forKey: .readerTheme)) ?? d.readerTheme
+        readerSize = (try? c.decode(Int.self, forKey: .readerSize)) ?? d.readerSize
+        readerPages = (try? c.decode(Bool.self, forKey: .readerPages)) ?? d.readerPages
     }
 }
 

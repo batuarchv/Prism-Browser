@@ -40,7 +40,16 @@ struct BrowserView: View {
         .sheet(isPresented: $showSettings) {
             SettingsView().environment(store)
         }
-        .onChange(of: store.settings) { _, _ in store.scheduleSave() }
+        .sheet(item: Binding(get: { store.lensURL.map(IdentifiedURL.init) }, set: { store.lensURL = $0?.url })) { item in
+            LensView(url: item.url).environment(store)
+        }
+        .fullScreenCover(item: Binding(get: { store.readerSession }, set: { store.readerSession = $0 })) { session in
+            ReaderView(session: session).environment(store)
+        }
+        .onChange(of: store.settings) { old, new in
+            store.scheduleSave()
+            if old.shield != new.shield { store.shieldSettingChanged() }
+        }
         .onReceive(spectrumTimer) { _ in
             guard let s = store.activeSession, !s.isPrivate, !showBeam else { return }
             store.spectrum.tick(url: s.url, title: s.title)
@@ -141,6 +150,16 @@ struct BottomBar: View {
                     }
                 }
                 Section {
+                    if session.readerAvailable {
+                        Button { store.readerSession = session } label: { Label(T("Reader"), systemImage: "book") }
+                    }
+                    if store.settings.shield, let host = url.host().map({ _ in url.displayHost }) {
+                        let on = store.shieldEnabled(for: url)
+                        Button { store.setShield(!on, forHost: host) } label: {
+                            Label(on ? T("Turn Off Shield for This Site") : T("Turn On Shield for This Site"),
+                                  systemImage: on ? "shield.slash" : "checkmark.shield")
+                        }
+                    }
                     Button { session.findOnPage() } label: { Label(T("Find on Page"), systemImage: "text.magnifyingglass") }
                     Button { session.toggleDesktopMode() } label: {
                         Label(session.desktopMode ? T("Request Mobile Site") : T("Request Desktop Site"),
@@ -191,6 +210,14 @@ struct AddressPill: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity)
+            if let session, session.readerAvailable {
+                Button { store.readerSession = session } label: {
+                    Image(systemName: "book").font(.system(size: 14, weight: .semibold)).frame(width: 30, height: 30)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(store.theme.secondary)
+                .accessibilityLabel(T("Reader"))
+            }
             if let session, url != nil {
                 Button { session.reload() } label: {
                     Image(systemName: session.isLoading ? "xmark" : "arrow.clockwise")
@@ -249,4 +276,9 @@ struct AddressPill: View {
         if let q = store.settings.search.query(in: url) { return q }
         return url.displayHost
     }
+}
+
+struct IdentifiedURL: Identifiable {
+    let url: URL
+    var id: String { url.absoluteString }
 }

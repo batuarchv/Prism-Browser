@@ -20,6 +20,23 @@ struct SettingsView: View {
                     themes
                 }
 
+                Section {
+                    Toggle(T("Prism Shield"), isOn: $store.settings.shield)
+                    if !store.settings.shieldOffHosts.isEmpty {
+                        NavigationLink(T("Sites without Shield")) {
+                            List {
+                                ForEach(store.settings.shieldOffHosts, id: \.self) { Text($0) }
+                                    .onDelete { store.settings.shieldOffHosts.remove(atOffsets: $0) }
+                            }
+                            .navigationTitle(T("Sites without Shield"))
+                        }
+                    }
+                } header: {
+                    Text(T("Shield"))
+                } footer: {
+                    Text(T("Blocks ads and trackers with the same EasyList and uBlock Origin lists as Prism for Mac."))
+                }
+
                 Section(T("Browsing")) {
                     Picker(T("Search Engine"), selection: $store.settings.search) {
                         ForEach(SearchEngine.allCases) { Text($0.name).tag($0) }
