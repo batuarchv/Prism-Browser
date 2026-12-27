@@ -30,6 +30,7 @@ Prism leaves alpha. This is the first public beta, with everything from the last
 - **Site shortcuts in Beam.** Type yt, ig, gh, wiki, maps, gpt and about 30 more to go straight to the site, or add words to search there ("yt lofi", "wiki istanbul", "amz kulaklık"). If the site is already open, Beam switches to its tab. The result under a resting mouse pointer no longer gets selected by itself.
 - **Beam learns your shortcuts.** When you pick the same page twice after typing the same word, that word opens it first from then on. They're listed under Settings → AI & assistants → What Prism remembers, where × removes one. Never from Private, and off when "Learn from how I use Prism" is off.
 - **Export your passwords.** Settings → Passwords → Export passwords saves a CSV that Chrome, Safari and password managers can import, after Touch ID.
+- **Apple Sign-in from Safari.** Apple can lock your Apple Account when you sign in from Prism, so when Apple's sign-in opens, Prism offers to bring the sign-in you already have in Safari instead (also File → Import From → Apple Sign-in from Safari…). Only Apple's cookies are copied, and Prism needs Full Disk Access to read them.
 
 ## Improved
 - Calmer screens. Setup, Settings, Discover Prism, tips and Spectrum say less: repeated settings, explanations and leftover test controls are gone, and buttons with nothing to act on stay hidden.
