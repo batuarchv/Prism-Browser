@@ -18,6 +18,10 @@ exports.run=async({app,win,action})=>{const js=code=>win.webContents.executeJava
   if(process.env.PRISM_SHOT){await js(`(()=>{const l=[...PrismLive.logos].find(x=>x.img.classList.contains('welcome-logo'));l.follow(.42);})()`);await wait(700);fs.writeFileSync(path.join(__dirname,'../reports',process.env.PRISM_SHOT+'.png'),(await win.webContents.capturePage()).toPNG());await js(`[...PrismLive.logos].forEach(l=>l.follow(null))`);}
   await wait(3000);await js(`new Promise(r=>setTimeout(r,12500))`);const gone=await js(`({gl:!!PrismLive.shared.gl,n:${other}})`);ok('graphics memory is given back 12 s after the last move',!gone.gl&&!gone.n,gone);
   const again=await js(`prismSpaceLogo.turn(-1)`);ok('and it starts again on the next move',again,again);
+  // On battery it still turns; Low Power Mode keeps it still (PRISM_TEST_POWER=battery|low runs the main-process side).
+  const mode=process.env.PRISM_TEST_POWER;if(mode==='battery'||mode==='low'){const p=await js('document.documentElement.dataset.power');ok('power state reaches the window ('+mode+')',p===(mode==='low'?'saving':'battery'),p);}
+  const power=await js(`(async()=>{const d=document.documentElement.dataset,was=d.power,out={};d.power='battery';out.battery=prismSpaceLogo.turn(1);await new Promise(r=>setTimeout(r,2500));d.power='saving';out.low=prismSpaceLogo.turn(1);d.power=was;return out;})()`);
+  ok('on battery the logo still turns, in Low Power Mode it rests',power.battery===true&&power.low===false,power);
   await action('set-setting',{key:'reduceMotion',value:true});await wait(300);ok('Reduce motion keeps it still',await js(`prismSpaceLogo.turn(1)===false`));await action('set-setting',{key:'reduceMotion',value:false});
  }catch(e){ok('flow ran',false,e.stack);}
  console.log(JSON.stringify({passed:!failed,checks:checks.length}));app.exit(failed?1:0);};

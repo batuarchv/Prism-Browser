@@ -3,7 +3,8 @@
 // colours are part of the same picture, without a mesh, a library or extra textures.
 // Memory and battery: all logos in a window share one WebGL context, made when the first one moves and released
 // 12 s after the last one rests. At rest a logo is a still picture from the same shader (the <img>), so an idle window draws nothing.
-// Reduce Motion, battery saving and a missing WebGL leave the still image in place.
+// Reduce Motion, Low Power Mode (or a Mac running hot) and a missing WebGL leave the still image in place. Plain battery
+// power does not: the logo kept resting whenever the Mac was unplugged, which looked like a flat picture (0.70).
 (function(root){
  'use strict';
  // The logo's pyramid and camera (assets/prism-pyramid.json): base side 1 on z=0, z up; camera x right, y down, z forward.
