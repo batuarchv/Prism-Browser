@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build:
     runs-on: ${{ vars.IOS_RUNNER || 'macos-26-intel' }}
-    timeout-minutes: 45
+    timeout-minutes: 70
     defaults:
       run:
         working-directory: ios
@@ -62,12 +62,12 @@ jobs:
 
       - name: Build for the simulator
         run: |
-          xcodebuild -project Prism.xcodeproj -scheme Prism -configuration Debug -sdk iphonesimulator \
+          xcodebuild -project Prism.xcodeproj -scheme Prism -configuration Debug -sdk iphonesimulator ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
             CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -E "error:" sim.log | sort -u | head -80; exit 1; }
 
       - name: Take screenshots
-        timeout-minutes: 20
+        timeout-minutes: 35
         run: |
           t() { local s=$1; shift; "$@" & local p=$!; ( sleep $s; kill $p 2>/dev/null && echo "timed out: $*" ) & local w=$!; wait $p; local r=$?; kill $w 2>/dev/null; return $r; }
           DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']];l=l or [x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')];print(l[-1]['udid'])")
@@ -75,7 +75,7 @@ jobs:
           xcrun simctl boot "$DEVICE"
           t 400 xcrun simctl bootstatus "$DEVICE" -b; echo booted
           xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
-          t 120 xcrun simctl install "$DEVICE" build/sim/Build/Products/Debug-iphonesimulator/Prism.app
+          sleep 30; t 600 xcrun simctl install "$DEVICE" build/sim/Build/Products/Debug-iphonesimulator/Prism.app
           mkdir -p screens
           for appearance in light dark; do
             xcrun simctl ui "$DEVICE" appearance $appearance
