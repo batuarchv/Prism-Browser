@@ -22,6 +22,11 @@ final class BrowserStore {
     var lensURL: URL?
     /// The page shown in Reader.
     var readerSession: TabSession?
+    /// The page tool that is on (Pick Color, Inspect Fonts, Save Image).
+    var pageTool: PageToolState?
+    var summarySession: TabSession?
+    /// A file Prism just made, waiting in the share sheet.
+    var sharedFile: URL?
 
     @ObservationIgnored private var sessions: [UUID: TabSession] = [:]
     @ObservationIgnored private var saveTask: Task<Void, Never>?

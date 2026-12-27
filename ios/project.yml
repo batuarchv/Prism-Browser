@@ -1,5 +1,5 @@
 # Prism for iPhone and iPad. Generate the Xcode project with `xcodegen` (brew install xcodegen), then open Prism.xcodeproj.
-# The Beam conversions, the theme presets and Reader's extractor are the Mac app's own files in ../src, bundled as
+# The Beam conversions, theme presets, Reader's extractor, color maths and image finder are the Mac app's own files in ../src, bundled as
 # they are. Prism Shield's rules are made from assets/blocker first: node ../scripts/ios-content-rules.cjs
 name: Prism
 options:
@@ -25,6 +25,10 @@ targets:
       - path: ../src/theme-presets.js
         buildPhase: resources
       - path: ../src/reader-extract.js
+        buildPhase: resources
+      - path: ../src/image-pick.cjs
+        buildPhase: resources
+      - path: ../src/color-tools.cjs
         buildPhase: resources
     info:
       path: Info.plist

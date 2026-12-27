@@ -196,10 +196,11 @@ final class TabSession: NSObject {
         webView?.findInteraction?.presentFindNavigator(showingReplace: false)
     }
 
-    func snapshot() async -> UIImage? {
+    /// The visible page as a picture, 390 points wide, or at full size (for picking colors).
+    func snapshot(full: Bool = false) async -> UIImage? {
         guard let wv = webView else { return nil }
         let config = WKSnapshotConfiguration()
-        config.snapshotWidth = 390
+        if !full { config.snapshotWidth = 390 }
         return try? await wv.takeSnapshot(configuration: config)
     }
 }

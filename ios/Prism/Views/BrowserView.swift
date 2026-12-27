@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 
 /// The whole browser: the page edge to edge, a glass bar at the bottom, the sidebar from the left and Beam on top.
 struct BrowserView: View {
@@ -21,8 +22,12 @@ struct BrowserView: View {
 
             VStack(spacing: 10) {
                 ToastView()
-                if !showBeam && !showSidebar { PasswordBanner() }
-                BottomBar(showSidebar: $showSidebar, showBeam: $showBeam, beamNewTab: $beamNewTab, showSettings: $showSettings)
+                if let tool = store.pageTool {
+                    PageToolPanel(state: tool)
+                } else {
+                    if !showBeam && !showSidebar { PasswordBanner() }
+                    BottomBar(showSidebar: $showSidebar, showBeam: $showBeam, beamNewTab: $beamNewTab, showSettings: $showSettings)
+                }
             }
 
             if showSidebar {
@@ -47,6 +52,14 @@ struct BrowserView: View {
         .fullScreenCover(item: Binding(get: { store.readerSession }, set: { store.readerSession = $0 })) { session in
             ReaderView(session: session).environment(store)
         }
+        .sheet(item: Binding(get: { store.summarySession }, set: { store.summarySession = $0 })) { session in
+            SummaryView(session: session).environment(store)
+        }
+        .sheet(item: Binding(get: { store.sharedFile.map(IdentifiedURL.init) }, set: { store.sharedFile = $0?.url })) { item in
+            ShareSheet(url: item.url).presentationDetents([.medium, .large])
+        }
+        .onChange(of: store.activeSession?.id) { store.pageTool = nil }
+        .onChange(of: store.activeSession?.url) { store.pageTool = nil }
         .onChange(of: store.settings) { old, new in
             store.scheduleSave()
             if old.shield != new.shield { store.shieldSettingChanged() }
@@ -66,6 +79,9 @@ struct BrowserView: View {
     private var content: some View {
         if let session = store.activeSession, session.url != nil || session.isAwake {
             WebContainer(session: session, bottomInset: Self.barHeight + 14)
+                .overlay {
+                    if let tool = store.pageTool, tool.session === session { PageToolLayer(state: tool).id(tool.tool) }
+                }
                 .ignoresSafeArea(edges: .bottom)
                 .id(session.id)
         } else {
@@ -161,6 +177,8 @@ struct BottomBar: View {
                                   systemImage: on ? "shield.slash" : "checkmark.shield")
                         }
                     }
+                    Button { store.summarySession = session } label: { Label(T("Summarize Page"), systemImage: "sparkles") }
+                    pageTools(session)
                     Button { session.findOnPage() } label: { Label(T("Find on Page"), systemImage: "text.magnifyingglass") }
                     Button { session.toggleDesktopMode() } label: {
                         Label(session.desktopMode ? T("Request Mobile Site") : T("Request Desktop Site"),
@@ -183,6 +201,27 @@ struct BottomBar: View {
                 .prismGlass(in: Circle(), style: store.settings.glass, interactive: true)
         }
         .accessibilityLabel(T("More"))
+    }
+
+    private func pageTools(_ session: TabSession) -> some View {
+        Menu {
+            Button { store.pageTool = PageToolState(tool: .image, session: session) } label: { Label(T("Save Image"), systemImage: "photo.badge.arrow.down") }
+            Button { store.pageTool = PageToolState(tool: .color, session: session) } label: { Label(T("Pick Color"), systemImage: "eyedropper") }
+            Button { store.pageTool = PageToolState(tool: .fonts, session: session) } label: { Label(T("Inspect Fonts"), systemImage: "textformat") }
+            Section {
+                Button { makeFile(session) { await PageTools.fullPageImage($0) } } label: { Label(T("Full-Page Screenshot"), systemImage: "camera.viewfinder") }
+                Button { makeFile(session) { await PageTools.fullPagePDF($0) } } label: { Label(T("Save as PDF"), systemImage: "doc.richtext") }
+            }
+        } label: { Label(T("Page Tools"), systemImage: "wand.and.stars") }
+    }
+
+    private func makeFile(_ session: TabSession, _ make: @escaping (WKWebView) async -> URL?) {
+        guard let wv = session.webView else { return }
+        Toast.show(T("Capturing the whole page…"), symbol: "camera.viewfinder")
+        Task {
+            if let url = await make(wv) { store.sharedFile = url }
+            else { Toast.show(T("Couldn't capture this page"), symbol: "exclamationmark.triangle") }
+        }
     }
 }
 
