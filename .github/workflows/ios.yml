@@ -4,6 +4,7 @@ name: iOS
 # with your own Apple ID) and real screenshots from the simulator. No Apple Developer account needed.
 on:
   push:
+    branches: [main]
     paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', '.github/workflows/ios.yml']
   pull_request:
     paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', '.github/workflows/ios.yml']
@@ -15,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ${{ vars.IOS_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 45
     defaults:
       run:
