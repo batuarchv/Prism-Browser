@@ -24,3 +24,18 @@ test('the 40 space icons match the icon picker and are drawable paths',()=>{
 test('tabs in any of the user\'s spaces survive a restart; Private never does',()=>{
  const snap=normalizeSnapshot({tabs:[{url:'https://a.example/',title:'A',space:'s-ab12'},{url:'https://b.example/',title:'B',space:'private'},{url:'https://c.example/',title:'C'}],activeIndex:0});
  assert.deepEqual(snap.tabs.map(t=>t.space),['s-ab12','personal']);assert.equal(snap.space,'s-ab12');});
+test('space routing (0.71): hosts are cleaned, matched by parent domain and belong to one space only',()=>{
+ assert.deepEqual(spaces.routes(['https://www.Figma.com/files','figma.com','*.notion.so','bad host','',null,'localhost:3000/x']),['figma.com','notion.so','localhost']);
+ assert.deepEqual(spaces.routes('github.com, linear.app  gitlab.com'),['github.com','linear.app','gitlab.com']);
+ let list=spaces.normalizeSpaces([{id:'personal',name:'P',routes:['youtube.com']},{id:'work',name:'W',routes:['figma.com','docs.figma.com'],locked:true}]);
+ assert.deepEqual(list[1],{id:'work',name:'W',icon:'star',color:'',routes:['figma.com','docs.figma.com'],locked:true});
+ assert.equal(spaces.routeSpace(list,'https://www.figma.com/file/abc'),'work');
+ assert.equal(spaces.routeSpace(list,'https://m.youtube.com/watch?v=1'),'personal');
+ assert.equal(spaces.routeSpace(list,'https://notyoutube.com/'),null);
+ assert.equal(spaces.routeSpace(list,'mailto:a@b.c'),null);
+ list=spaces.updateSpace(list,'personal',{routes:['figma.com','youtube.com']});
+ assert.deepEqual(list[0].routes,['figma.com','youtube.com']);assert.deepEqual(list[1].routes,['docs.figma.com']);
+ assert.equal(spaces.routeSpace(list,'https://figma.com/'),'personal');assert.equal(spaces.routeSpace(list,'https://docs.figma.com/a'),'work');
+ list=spaces.updateSpace(list,'work',{locked:false,routes:[]});assert.deepEqual(list[1],{id:'work',name:'W',icon:'star',color:''});
+ const added=spaces.addSpace(list,{name:'Studio',routes:['youtube.com'],locked:true},()=>'abc12345');
+ assert.deepEqual(added.space.routes,['youtube.com']);assert.equal(added.space.locked,true);assert.deepEqual(added.spaces[0].routes,['figma.com']);});

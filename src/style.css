@@ -1549,3 +1549,15 @@ header>#fill-password,header>#protect,#address-form>kbd{display:none}
 :root #preferences #prefs-content [data-pane=spaces] .space-profile-action.danger{color:#c94848!important}
 :root #preferences #prefs-content [data-pane=spaces] .space-profile-tools.confirm{justify-content:space-between;gap:10px;padding:6px 6px 6px 10px;border-radius:16px;background:color-mix(in srgb,#c94848 7%,transparent)}
 :root #preferences #prefs-content [data-pane=spaces] .space-profile-tools.confirm .space-cancel,:root #preferences #prefs-content [data-pane=spaces] .space-profile-tools.confirm .space-confirm-delete{height:30px;border-radius:15px!important}
+/* Space Routing and Lock in the space editor (0.71). */
+:root #preferences #prefs-content [data-pane=spaces] .space-routes-input{box-sizing:border-box;width:100%;height:32px;padding:0 12px;border:0;border-radius:16px;background:color-mix(in srgb,var(--ink) 4.5%,transparent);color:var(--ink);font:inherit;font-size:12.5px;outline:none}
+:root #preferences #prefs-content [data-pane=spaces] .space-routes-input:focus{box-shadow:0 0 0 2px color-mix(in srgb,var(--chip) 60%,transparent)}
+:root #preferences #prefs-content [data-pane=spaces] .space-routes-note{margin:5px 8px 0;color:var(--muted);font-size:11px;line-height:1.35}
+/* Site look in the site popover (0.71). */
+.site-tint-row{flex-wrap:wrap}.site-swatches{display:flex;gap:6px;margin-left:auto}
+.site-swatch{width:18px;height:18px;padding:0;border:0;border-radius:50%;background:var(--swatch,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 16%,transparent);cursor:default}
+.site-swatch.none{background:linear-gradient(135deg,transparent 45%,color-mix(in srgb,var(--ink) 45%,transparent) 45% 55%,transparent 55%)}
+.site-swatch[aria-checked=true]{box-shadow:0 0 0 2px var(--surface,#fff),0 0 0 3.5px var(--swatch,var(--accent))}
+.site-swatch:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.site-css-row{padding:4px 8px 8px}.site-css{box-sizing:border-box;width:100%;min-height:96px;max-height:220px;resize:vertical;padding:8px 10px;border:0;border-radius:8px;background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--ink);font:11.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;outline:none}
+.site-css:focus{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent)}

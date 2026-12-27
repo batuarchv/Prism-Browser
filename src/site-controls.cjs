@@ -1,7 +1,7 @@
 // Per-site controls behind the site icon in the address bar (site-controls-ui.js): the permissions a site has asked
 // for, its cookies and site data, its cache, a per-site page zoom, and elements hidden with Erase. Hidden elements
 // are stored as CSS selectors per origin and re-applied with insertCSS on every page of that origin.
-const {origin}=require('./site-permissions.cjs');
+const {origin}=require('./site-permissions.cjs');const siteLook=require('./site-look.cjs');
 
 // Erase mode, injected into the page's isolated world. Hovering outlines the element under the pointer with a label;
 // click hides it, ⌥-click hides every element with the same structure (the count is in the label); Esc ends the mode.
@@ -27,19 +27,24 @@ function eraseScript(labels){return `new Promise(done=>{if(window.__prismErase)r
  addEventListener('mousemove',move,true);addEventListener('click',click,true);addEventListener('keydown',key,true);addEventListener('keyup',key,true);for(const t of ['mousedown','mouseup','pointerdown','pointerup'])addEventListener(t,block,true);addEventListener('pagehide',finish);
 })`;}
 
-function createSiteControls({permissions,devices=null,privateKeep=null,activeTab,settings,saveSettings,readHidden,writeHidden,confirm,translate=t=>t,defaultZoom=()=>1}){
+function createSiteControls({permissions,devices=null,privateKeep=null,activeTab,settings,saveSettings,readHidden,writeHidden,confirm,translate=t=>t,defaultZoom=()=>1,systemDark=()=>false,pages=()=>[]}){
  let hidden=readHidden()||{};const applied=new WeakMap();
  const siteOf=t=>t?.view?.webContents&&!t.view.webContents.isDestroyed()?origin(t.view.webContents.getURL()):null;
  const zoomFor=site=>{const z=settings.siteZoom?.[site];return Number.isFinite(z)?z:defaultZoom();};
  async function cookies(wc,site){try{const list=await wc.session.cookies.get({url:site});return list;}catch{return [];}}
  // Re-applies this origin's hidden elements and zoom after each navigation (called from main.cjs).
  async function apply(wc){const site=origin(wc.getURL());if(!site)return;try{wc.setZoomFactor(zoomFor(site));}catch{}
-  const css=(hidden[site]||[]).map(s=>s+'{display:none!important}').join('\n');const old=applied.get(wc);if(old){wc.removeInsertedCSS(old).catch(()=>{});applied.delete(wc);}
+  // Erased elements and the site's look (0.71, site-look.cjs) go in as one user style sheet, replaced on each apply.
+  const look=settings.siteLook?.[site]||null,dark=look&&(look.dark==='on'||look.dark==='auto'&&systemDark());
+  const css=[(hidden[site]||[]).map(s=>s+'{display:none!important}').join('\n'),siteLook.lookCSS(look,systemDark())].filter(Boolean).join('\n');const old=applied.get(wc);if(old){wc.removeInsertedCSS(old).catch(()=>{});applied.delete(wc);}
+  if(dark){const check=()=>{if(!wc.isDestroyed()&&origin(wc.getURL())===site)wc.executeJavaScriptInIsolatedWorld(997,[{code:siteLook.darkCheck}]).catch(()=>{});};check();setTimeout(check,1500).unref?.();}
   if(css)applied.set(wc,await wc.insertCSS(css,{cssOrigin:'user'}).catch(()=>null));}
+ // Every open page of a site (or every page, for "auto" after the Mac's appearance changes) takes the new look.
+ function reapply(site=null){for(const wc of pages())if(!wc.isDestroyed()&&(!site||origin(wc.getURL())===site))apply(wc).catch(()=>{});}
  // In Private (0.63) the popover has one choice: stay signed in to this site (private-keep.cjs).
  function privateInfo(site){if(!site||!privateKeep||!/^https?:/.test(site))return {site:null,private:true};const host=new URL(site).host;return {site,host,private:true,secure:site.startsWith('https:'),keep:privateKeep.keeps(site),keepSite:require('./private-keep.cjs').base(host)};}
  async function info(){const t=activeTab(),site=siteOf(t);if(t?.space==='private')return privateInfo(site);if(!site)return {site:null};const wc=t.view.webContents;
-  return {site,host:new URL(site).host,secure:site.startsWith('https:'),permissions:permissions.forSite(site),cookies:(await cookies(wc,site)).length,zoom:Math.round(wc.getZoomFactor()*100),hidden:(hidden[site]||[]).length,devices:devices?.forSite(site)||[]};}
+  return {site,host:new URL(site).host,secure:site.startsWith('https:'),permissions:permissions.forSite(site),cookies:(await cookies(wc,site)).length,zoom:Math.round(wc.getZoomFactor()*100),hidden:(hidden[site]||[]).length,devices:devices?.forSite(site)||[],look:settings.siteLook?.[site]||{}};}
  async function handle(name,value){const t=activeTab(),site=siteOf(t);if(t?.space==='private'&&name==='site-private-keep'&&site&&privateKeep){privateKeep.set(site,!!value?.on);return privateInfo(site);}
   if(!site||t.space==='private')return {error:'Site settings are unavailable here.'};const wc=t.view.webContents;
   if(name==='site-permission'){permissions.set(site,value?.permission,value?.decision);return info();}
@@ -53,8 +58,11 @@ function createSiteControls({permissions,devices=null,privateKeep=null,activeTab
    settings.siteZoom={...(settings.siteZoom||{})};if(Math.abs(next-defaultZoom())<.001)delete settings.siteZoom[site];else settings.siteZoom[site]=next;saveSettings();wc.setZoomFactor(next);return info();}
   if(name==='site-erase'){wc.focus();const found=await wc.executeJavaScriptInIsolatedWorld(998,[{code:eraseScript({hint:translate('Click to hide · ⌥-click hides all similar · Esc when done'),similar:translate('{n} similar'),all:translate('hide all {n}')})}],true).catch(()=>[]);
    if(Array.isArray(found)&&found.length&&origin(wc.getURL())===site){hidden={...hidden,[site]:[...new Set([...(hidden[site]||[]),...found.map(String).filter(s=>s.length<600)])].slice(-200)};writeHidden(hidden);await apply(wc);}return info();}
+  if(name==='site-look'){const key=String(value?.key||'');if(!['dark','font','tint','css'].includes(key))return info();
+   const next=siteLook.patchLook(settings.siteLook?.[site],key,value?.value);settings.siteLook={...(settings.siteLook||{})};if(next)settings.siteLook[site]=next;else delete settings.siteLook[site];saveSettings();reapply(site);return info();}
+  if(name==='site-look-reset'){if(settings.siteLook?.[site]){settings.siteLook={...settings.siteLook};delete settings.siteLook[site];saveSettings();reapply(site);}return info();}
   if(name==='site-erase-restore'){delete hidden[site];hidden={...hidden};writeHidden(hidden);await apply(wc);wc.reload();return info();}
   return null;}
- return {info,handle,apply,zoomFor,hiddenFor:site=>hidden[site]||[]};
+ return {info,handle,apply,reapply,zoomFor,hiddenFor:site=>hidden[site]||[]};
 }
 module.exports={createSiteControls,eraseScript};
