@@ -1,0 +1,88 @@
+name: iOS
+
+# Builds Prism for iPhone on a cloud Mac: an unsigned .ipa to sideload (Sideloadly, SideStore or AltStore sign it
+# with your own Apple ID) and real screenshots from the simulator. No Apple Developer account needed.
+on:
+  push:
+    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick the newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$XC" ] || XC=/Applications/Xcode.app
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen >/dev/null
+          xcodegen generate
+
+      - name: Build for iPhone (unsigned)
+        run: |
+          xcodebuild -project Prism.xcodeproj -scheme Prism -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > device.log 2>&1 || \
+            { grep -E "error:|warning: .*unavailable" device.log | sort -u | head -80; tail -30 device.log; exit 1; }
+          grep -c "warning:" device.log || true
+
+      - name: Package the .ipa
+        run: |
+          mkdir -p out/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/Prism.app out/Payload/
+          cd out && zip -qry Prism-iOS-unsigned.ipa Payload && ls -lh Prism-iOS-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Prism-iOS-ipa
+          path: ios/out/Prism-iOS-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project Prism.xcodeproj -scheme Prism -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -E "error:" sim.log | sort -u | head -80; exit 1; }
+
+      - name: Take screenshots
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']];l=l or [x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')];print(l[-1]['udid'])")
+          echo "Simulator $DEVICE"
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+          xcrun simctl install "$DEVICE" build/sim/Build/Products/Debug-iphonesimulator/Prism.app
+          mkdir -p screens
+          for appearance in light dark; do
+            xcrun simctl ui "$DEVICE" appearance $appearance
+            for scene in start page sidebar beam settings private; do
+              xcrun simctl terminate "$DEVICE" local.prism.browser.ios 2>/dev/null || true
+              xcrun simctl launch "$DEVICE" local.prism.browser.ios -PrismScreenshot $scene -AppleLanguages "(tr)" -AppleLocale tr_TR
+              if [ "$scene" = page ] || [ "$scene" = sidebar ]; then sleep 14; else sleep 6; fi
+              xcrun simctl io "$DEVICE" screenshot "screens/$appearance-$scene.png"
+            done
+          done
+          ls -l screens
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Prism-iOS-screens
+          path: ios/screens

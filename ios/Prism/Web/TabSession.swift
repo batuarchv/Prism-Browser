@@ -1,0 +1,305 @@
+import Foundation
+import UIKit
+import WebKit
+import Observation
+
+/// The live side of one tab: its WKWebView, made only when the tab is shown, and what the bar needs to know.
+/// A tab that has not been looked at for a while goes to sleep: the page is dropped and its back/forward history kept,
+/// so waking it reloads the page where it was.
+@MainActor
+@Observable
+final class TabSession: NSObject {
+    let id: UUID
+    let isPrivate: Bool
+
+    var url: URL?
+    var title: String = ""
+    var progress: Double = 0
+    var isLoading = false
+    var canGoBack = false
+    var canGoForward = false
+    var isSecure = true
+    var themeColor: UIColor?
+    var desktopMode = false
+    var isAwake: Bool { webView != nil }
+
+    @ObservationIgnored private(set) var webView: WKWebView?
+    @ObservationIgnored weak var store: BrowserStore?
+    @ObservationIgnored private let dataStore: WKWebsiteDataStore
+    @ObservationIgnored private var pendingConfiguration: WKWebViewConfiguration?
+    @ObservationIgnored private var observations: [NSKeyValueObservation] = []
+    /// Back/forward history while asleep (WKWebView.interactionState), also saved between launches.
+    @ObservationIgnored var interactionState: Data?
+    @ObservationIgnored var lastShown = Date()
+
+    init(id: UUID, url: URL?, title: String, dataStore: WKWebsiteDataStore, isPrivate: Bool, store: BrowserStore) {
+        self.id = id
+        self.url = url
+        self.title = title
+        self.dataStore = dataStore
+        self.isPrivate = isPrivate
+        self.store = store
+        super.init()
+    }
+
+    /// A tab a page opened itself (target=_blank, window.open): WebKit hands over the configuration to use.
+    convenience init(id: UUID, opener configuration: WKWebViewConfiguration, isPrivate: Bool, store: BrowserStore) {
+        self.init(id: id, url: nil, title: "", dataStore: configuration.websiteDataStore, isPrivate: isPrivate, store: store)
+        pendingConfiguration = configuration
+    }
+
+    // MARK: Web view
+
+    @discardableResult
+    func wake() -> WKWebView {
+        if let webView { return webView }
+        let config = pendingConfiguration ?? makeConfiguration()
+        pendingConfiguration = nil
+        let wv = WKWebView(frame: .zero, configuration: config)
+        wv.navigationDelegate = self
+        wv.uiDelegate = self
+        wv.allowsBackForwardNavigationGestures = true
+        wv.allowsLinkPreview = true
+        wv.isFindInteractionEnabled = true
+        wv.scrollView.keyboardDismissMode = .interactive
+        wv.isOpaque = false
+        wv.backgroundColor = .systemBackground
+        #if DEBUG
+        if #available(iOS 16.4, *) { wv.isInspectable = true }
+        #endif
+        observe(wv)
+        webView = wv
+        if let interactionState {
+            wv.interactionState = interactionState as NSData
+            self.interactionState = nil
+            if wv.url == nil, let url { wv.load(URLRequest(url: url)) }
+        } else if let url {
+            wv.load(URLRequest(url: url))
+        }
+        return wv
+    }
+
+    /// Opener-made tabs must return their web view to WebKit straight away.
+    func webViewForOpener() -> WKWebView { wake() }
+
+    func sleep() {
+        guard let wv = webView, store?.activeSession !== self else { return }
+        if let state = wv.interactionState as? Data { interactionState = state }
+        observations.removeAll()
+        wv.stopLoading()
+        wv.navigationDelegate = nil
+        wv.uiDelegate = nil
+        wv.removeFromSuperview()
+        webView = nil
+        isLoading = false
+        progress = 0
+    }
+
+    func savedInteractionState() -> Data? {
+        if let wv = webView, let state = wv.interactionState as? Data { return state }
+        return interactionState
+    }
+
+    private func makeConfiguration() -> WKWebViewConfiguration {
+        let c = WKWebViewConfiguration()
+        c.websiteDataStore = dataStore
+        c.allowsInlineMediaPlayback = true
+        c.mediaTypesRequiringUserActionForPlayback = .audio
+        c.allowsPictureInPictureMediaPlayback = true
+        c.allowsAirPlayForMediaPlayback = true
+        c.dataDetectorTypes = [.phoneNumber, .link, .address, .calendarEvent]
+        c.defaultWebpagePreferences.allowsContentJavaScript = true
+        c.preferences.isFraudulentWebsiteWarningEnabled = true
+        c.preferences.javaScriptCanOpenWindowsAutomatically = false
+        c.applicationNameForUserAgent = "Version/26.0 Mobile/15E148 Safari/604.1"
+        PageScripts.install(in: c.userContentController, session: self)
+        return c
+    }
+
+    private func observe(_ wv: WKWebView) {
+        observations = [
+            wv.observe(\.title, options: [.new]) { [weak self] wv, _ in
+                MainActor.assumeIsolated { self?.titleChanged(wv.title ?? "") }
+            },
+            wv.observe(\.url, options: [.new]) { [weak self] wv, _ in
+                MainActor.assumeIsolated { self?.urlChanged(wv.url) }
+            },
+            wv.observe(\.estimatedProgress, options: [.new]) { [weak self] wv, _ in
+                MainActor.assumeIsolated { self?.progress = wv.estimatedProgress }
+            },
+            wv.observe(\.isLoading, options: [.new]) { [weak self] wv, _ in
+                MainActor.assumeIsolated { self?.isLoading = wv.isLoading }
+            },
+            wv.observe(\.canGoBack, options: [.new]) { [weak self] wv, _ in
+                MainActor.assumeIsolated { self?.canGoBack = wv.canGoBack }
+            },
+            wv.observe(\.canGoForward, options: [.new]) { [weak self] wv, _ in
+                MainActor.assumeIsolated { self?.canGoForward = wv.canGoForward }
+            },
+            wv.observe(\.hasOnlySecureContent, options: [.new]) { [weak self] wv, _ in
+                MainActor.assumeIsolated { self?.isSecure = wv.hasOnlySecureContent }
+            },
+            wv.observe(\.themeColor, options: [.new]) { [weak self] wv, _ in
+                MainActor.assumeIsolated { self?.themeColor = wv.themeColor ?? wv.underPageBackgroundColor }
+            },
+        ]
+    }
+
+    private func titleChanged(_ t: String) {
+        guard !t.isEmpty else { return }
+        title = t
+        store?.tabChanged(self)
+    }
+
+    private func urlChanged(_ u: URL?) {
+        guard let u else { return }
+        url = u
+        store?.tabChanged(self)
+    }
+
+    // MARK: Actions
+
+    func load(_ target: URL) {
+        url = target
+        wake().load(URLRequest(url: target))
+    }
+
+    func goBack() { webView?.goBack() }
+    func goForward() { webView?.goForward() }
+    func reload() {
+        if let wv = webView { isLoading ? wv.stopLoading() : wv.reload() } else { wake() }
+    }
+
+    func toggleDesktopMode() {
+        desktopMode.toggle()
+        webView?.reload()
+    }
+
+    func findOnPage() {
+        webView?.findInteraction?.presentFindNavigator(showingReplace: false)
+    }
+
+    func snapshot() async -> UIImage? {
+        guard let wv = webView else { return nil }
+        let config = WKSnapshotConfiguration()
+        config.snapshotWidth = 390
+        return try? await wv.takeSnapshot(configuration: config)
+    }
+}
+
+// MARK: - WKNavigationDelegate
+
+extension TabSession: WKNavigationDelegate {
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 preferences: WKWebpagePreferences) async -> (WKNavigationActionPolicy, WKWebpagePreferences) {
+        preferences.preferredContentMode = desktopMode ? .desktop : .mobile
+        guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased() else { return (.allow, preferences) }
+        if ["http", "https", "about", "data", "blob", "file"].contains(scheme) {
+            if navigationAction.shouldPerformDownload { return (.download, preferences) }
+            return (.allow, preferences)
+        }
+        // mailto:, tel:, maps, App Store and other apps' links open outside.
+        if scheme == "prism" { store?.handleOpenURL(url); return (.cancel, preferences) }
+        if navigationAction.navigationType == .linkActivated || navigationAction.targetFrame?.isMainFrame == true {
+            await UIApplication.shared.open(url)
+        }
+        return (.cancel, preferences)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if let http = navigationResponse.response as? HTTPURLResponse,
+           let disposition = http.value(forHTTPHeaderField: "Content-Disposition"), disposition.lowercased().hasPrefix("attachment") {
+            return .download
+        }
+        return navigationResponse.canShowMIMEType ? .allow : .download
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = Downloads.shared
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = Downloads.shared
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        store?.pageFinished(self)
+        PageScripts.readFavicon(in: webView) { [weak self] icon in
+            guard let self, let icon, let host = self.url?.host() else { return }
+            self.store?.setFavicon(icon, for: host)
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        isLoading = false
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        isLoading = false
+        let e = error as NSError
+        guard e.code != NSURLErrorCancelled, e.domain != "WebKitErrorDomain" || e.code != 102 else { return }
+        let failed = (e.userInfo[NSURLErrorFailingURLErrorKey] as? URL) ?? url
+        webView.loadHTMLString(ErrorPage.html(for: e, url: failed), baseURL: failed)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        // iOS took the page's memory back; load it again the next time it is shown.
+        webView.reload()
+    }
+}
+
+// MARK: - WKUIDelegate
+
+extension TabSession: WKUIDelegate {
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        guard let store else { return nil }
+        return store.openFromPage(configuration: configuration, opener: self)
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        store?.close(tabID: id)
+    }
+
+    func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo) async -> UIContextMenuConfiguration? {
+        guard let link = elementInfo.linkURL else { return nil }
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] suggested in
+            guard let self else { return UIMenu(children: suggested) }
+            let newTab = UIAction(title: T("Open in New Tab"), image: UIImage(systemName: "plus.square.on.square")) { _ in
+                self.store?.newTab(url: link, background: false)
+            }
+            let background = UIAction(title: T("Open in Background"), image: UIImage(systemName: "square.on.square.dashed")) { _ in
+                self.store?.newTab(url: link, background: true)
+            }
+            let copy = UIAction(title: T("Copy Link"), image: UIImage(systemName: "link")) { _ in
+                UIPasteboard.general.url = link
+            }
+            let favorite = UIAction(title: T("Add to Favorites"), image: UIImage(systemName: "star")) { _ in
+                self.store?.addFavorite(url: link, title: link.displayHost)
+            }
+            let ours = UIMenu(options: .displayInline, children: [newTab, background, copy, favorite])
+            let rest = suggested.filter { ($0 as? UIAction)?.identifier.rawValue.contains("Open") != true }
+            return UIMenu(children: [ours] + rest)
+        }
+    }
+
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision {
+        .prompt
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo) async {
+        await Dialogs.alert(message: message, host: frame.securityOrigin.host)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo) async -> Bool {
+        await Dialogs.confirm(message: message, host: frame.securityOrigin.host)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
+                 initiatedByFrame frame: WKFrameInfo) async -> String? {
+        await Dialogs.prompt(message: prompt, defaultText: defaultText, host: frame.securityOrigin.host)
+    }
+}

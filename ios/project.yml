@@ -1,0 +1,66 @@
+# Prism for iPhone and iPad. Generate the Xcode project with `xcodegen` (brew install xcodegen), then open Prism.xcodeproj.
+# The Beam conversions and the theme presets are the Mac app's own files in ../src, bundled as they are.
+name: Prism
+options:
+  bundleIdPrefix: local.prism
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+targets:
+  Prism:
+    type: application
+    platform: iOS
+    sources:
+      - path: Prism
+      - path: ../src/convert.cjs
+        buildPhase: resources
+      - path: ../src/theme-presets.js
+        buildPhase: resources
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Prism
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoadsInWebContent: true
+        NSCameraUsageDescription: Sites you allow can use the camera, for example for video calls.
+        NSMicrophoneUsageDescription: Sites you allow can use the microphone, for example for video calls.
+        NSLocationWhenInUseUsageDescription: Sites you allow can see your location, for example maps.
+        NSPhotoLibraryAddUsageDescription: Prism saves the images you choose to your photo library.
+        NSFaceIDUsageDescription: Prism uses Face ID to open your saved passwords.
+        CFBundleURLTypes:
+          - CFBundleURLName: local.prism.browser
+            CFBundleURLSchemes: [prism]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.prism.browser.ios
+        PRODUCT_NAME: Prism
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_PREVIEWS: YES
+        CODE_SIGN_STYLE: Automatic
