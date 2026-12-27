@@ -67,26 +67,29 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -E "error:" sim.log | sort -u | head -80; exit 1; }
 
       - name: Take screenshots
+        timeout-minutes: 20
         run: |
+          t() { local s=$1; shift; "$@" & local p=$!; ( sleep $s; kill $p 2>/dev/null && echo "timed out: $*" ) & local w=$!; wait $p; local r=$?; kill $w 2>/dev/null; return $r; }
           DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']];l=l or [x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')];print(l[-1]['udid'])")
           echo "Simulator $DEVICE"
           xcrun simctl boot "$DEVICE"
-          xcrun simctl bootstatus "$DEVICE" -b
+          t 400 xcrun simctl bootstatus "$DEVICE" -b; echo booted
           xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
-          xcrun simctl install "$DEVICE" build/sim/Build/Products/Debug-iphonesimulator/Prism.app
+          t 120 xcrun simctl install "$DEVICE" build/sim/Build/Products/Debug-iphonesimulator/Prism.app
           mkdir -p screens
           for appearance in light dark; do
             xcrun simctl ui "$DEVICE" appearance $appearance
             for scene in start page sidebar beam settings private; do
               xcrun simctl terminate "$DEVICE" local.prism.browser.ios 2>/dev/null || true
-              xcrun simctl launch "$DEVICE" local.prism.browser.ios -PrismScreenshot $scene -AppleLanguages "(tr)" -AppleLocale tr_TR
+              t 60 xcrun simctl launch "$DEVICE" local.prism.browser.ios -PrismScreenshot $scene -AppleLanguages "(tr)" -AppleLocale tr_TR
               if [ "$scene" = page ] || [ "$scene" = sidebar ]; then sleep 14; else sleep 6; fi
-              xcrun simctl io "$DEVICE" screenshot "screens/$appearance-$scene.png"
+              t 60 xcrun simctl io "$DEVICE" screenshot "screens/$appearance-$scene.png"; echo "shot $appearance-$scene"
             done
           done
           ls -l screens
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Prism-iOS-screens
           path: ios/screens
