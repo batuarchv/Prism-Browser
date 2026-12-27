@@ -18,7 +18,7 @@ function signIn(url){try{const u=new URL(url);return SIGN_IN.test(u.hostname+u.p
 function run(info){const {app,BaseWindow,WebContentsView,Menu,dialog,shell,session,nativeTheme,systemPreferences,ipcMain}=require('electron');
  const {execFile}=require('node:child_process');
  app.setName(info.name);
- app.userAgentFallback=app.userAgentFallback.replace(/ Electron\/\S+/,'').replace(/ Prism\/\S+/i,'');
+ app.userAgentFallback=require('./user-agent.cjs').siteUserAgent(app.userAgentFallback);
  const data=info.data||path.join(app.getPath('appData'),'Prism Web Apps',info.id);app.setPath('userData',data);app.setPath('sessionData',data);
  if(!app.requestSingleInstanceLock()){app.quit();return;}
  const status=process.env.PRISM_WEB_APP_STATUS||'';const report=extra=>{if(status)try{fs.writeFileSync(status,JSON.stringify({name:app.getName(),id:info.id,userData:app.getPath('userData'),pid:process.pid,...extra}));}catch{}};
