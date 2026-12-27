@@ -1,6 +1,10 @@
 const fs=require('node:fs'),path=require('node:path');
 const {FiltersEngine,Request}=require('@ghostery/adblocker');
 const TYPES={mainFrame:'main_frame',subFrame:'sub_frame',xhr:'xmlhttprequest'};
+// Apple's pages (apple.com, icloud.com) are never filtered: Apple's sign-in checks the browser with its own scripts and
+// logging (lists block idmsa.apple.com/appleauth/jslog, securemetrics), and an Apple Account locked "for security reasons"
+// after a correct password in Prism, so Shield stays out of the way there entirely.
+const APPLE=/(^|\.)(apple\.com|icloud\.com)$/i;
 function site(url){try{const u=new URL(url);return /^https?:$/.test(u.protocol)?u.hostname:'';}catch{return '';}}
 // Prism Shield (0.33). Network rules (with uBlock's harmless stand-ins instead of a hard block where a list asks for one,
 // so pages that expect an analytics script keep working), tracking parameters stripped from links, Global Privacy
@@ -21,7 +25,7 @@ class Blocker {
   try{const saved=JSON.parse(fs.readFileSync(file));this.enabled=saved.enabled!==false;this.exceptions=new Set((saved.exceptions||[]).filter(s=>typeof s==='string'&&site('https://'+s)===s).slice(0,1000));if(Number.isFinite(saved.stats?.blocked))this.stats={blocked:saved.stats.blocked,cleaned:Number(saved.stats.cleaned)||0};}catch{}
   this.engine=engine||FiltersEngine.deserialize(fs.readFileSync(path.join(__dirname,'../assets/blocker/engine.bin')));
  }
- active(url,privateMode=false){return this.enabled&&!(privateMode?this.privateExceptions:this.exceptions).has(site(url));}
+ active(url,privateMode=false){return this.enabled&&!APPLE.test(site(url))&&!(privateMode?this.privateExceptions:this.exceptions).has(site(url));}
  save(clear=true){if(clear)this.frames.clear();if(this.file){fs.writeFileSync(this.file+'.tmp',JSON.stringify({enabled:this.enabled,exceptions:[...this.exceptions],stats:this.stats}),{mode:0o600});fs.renameSync(this.file+'.tmp',this.file);}this.changed();}
  toggle(enabled){if(typeof enabled!=='boolean')throw Error('Invalid protection setting');this.enabled=enabled;this.save();}
  toggleSite(url,privateMode=false){const host=site(url);if(!host)throw Error('Open a website first.');const list=privateMode?this.privateExceptions:this.exceptions;if(list.has(host))list.delete(host);else{if(list.size>=1000)throw Error('Too many site exceptions.');list.add(host);}if(privateMode){this.frames.clear();this.changed();}else this.save();}
