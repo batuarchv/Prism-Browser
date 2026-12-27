@@ -82,7 +82,7 @@ app.setName('Prism');
 // A standard Chrome user agent: sign-in pages (Apple, Google) treat an "Electron/…" token as an unsupported browser.
 // Electron's own user agent is kept for Google's sign-in pages only (src/google-identity.cjs, 0.61).
 const electronUserAgent=app.userAgentFallback;const googleIdentity=require('./google-identity.cjs').createGoogleIdentity({electronUA:electronUserAgent});
-app.userAgentFallback=app.userAgentFallback.replace(/ Electron\/\S+/,'').replace(/ Prism\/\S+/i,'');
+app.userAgentFallback=require('./user-agent.cjs').siteUserAgent(app.userAgentFallback);
 if(smoke&&process.env.PRISM_TEST_COMPATIBILITY==='1')app.commandLine.appendSwitch('use-fake-device-for-media-stream');
 app.setPath('userData', path.join(smoke ? app.getPath('temp') : app.getPath('appData'), smoke ? (restartTest?'prism-restart-'+process.env.PRISM_TEST_RESTART_ID:'prism-smoke-' + process.pid) : 'Prism Prototype'));
 const settingsFile=path.join(app.getPath('userData'),'settings.json');

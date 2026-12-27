@@ -1,4 +1,9 @@
 const {ipcRenderer}=require('electron');
+// Apple Account: Apple's sign-in pages (music.apple.com's sign-in frame from idmsa.apple.com, appleid, account,
+// iforgot) get neither Prism's passkey answer nor the automatic saved-account picker. With the passkey shim Apple chose
+// its passkey / iPhone route, which Prism can't finish, and repeated failed attempts locked the Apple Account. Without
+// it Apple uses its own password + two-factor sign-in. The key button still fills a saved login when asked.
+const appleSignIn=/(^|\.)apple\.com$/i.test(location.hostname);
 // No bridge is exposed to websites. Only user-submitted HTTPS forms qualify, on the page or in a sign-in frame (Apple
 // Account's form lives in a frame from idmsa.apple.com); the login is saved for that frame's own origin.
 {const visible=el=>!!el.getClientRects().length&&!el.disabled&&getComputedStyle(el).visibility!=='hidden';
@@ -60,7 +65,7 @@ if(process.isMainFrame){
  let gesture=0,open=false,selected=false,timer;
  // 0.60: when a sign-in form is on screen, ask once per address for the saved-account picker. Prism decides whether to
  // show it (saved logins for this site, tab in front); the page learns nothing either way.
- {let asked='',watch=null,wait;const look=()=>{if(location.protocol!=='https:'||asked===location.href||document.visibilityState!=='visible')return;
+ {let asked='',watch=null,wait;const look=()=>{if(appleSignIn||location.protocol!=='https:'||asked===location.href||document.visibilityState!=='visible')return;
    const shown=e=>!e.disabled&&!e.readOnly&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
    const p=[...document.querySelectorAll('input[type=password]')].some(e=>shown(e)&&!/new-password|one-time-code/.test(e.autocomplete));
    const u=!p&&[...document.querySelectorAll('input')].some(e=>shown(e)&&userField(e)&&(e.autocomplete.includes('username')||/(sign.?in|log.?in|login|signin|giri[sş]|oturum|anmelden|connexion|iniciar|entrar|accedi|вход|увійти)/i.test(location.pathname+' '+document.title)));
@@ -99,7 +104,7 @@ if(process.isMainFrame){
 // (which can't finish in Electron on the Mac). The main-world shim hands the request to this isolated world, which
 // checks a recent user gesture (or, for autofill-style requests, focus on a "webauthn" field) and asks the browser;
 // Prism then asks for Touch ID and answers with real WebAuthn data, rebuilt here as PublicKeyCredential objects.
-{ // every frame (0.61.1): Meta and others ask from a sign-in frame
+if(!appleSignIn){ // every frame (0.61.1): Meta and others ask from a sign-in frame
 
  require('electron').webFrame.executeJavaScript(`(()=>{const c=navigator.credentials,P=window.PublicKeyCredential;if(!c||!P)return;let next=0;const pending=new Map();
   // Electron says "no passkeys here", so sites never offered one. Prism is the authenticator, so it says yes.

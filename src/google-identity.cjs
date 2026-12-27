@@ -5,6 +5,7 @@
 // Electron browsers on Electron 43 and 45.2.1 (Orca PR #36519, Freedom issue #1326), header alone is enough.
 // So only requests to Google's two sign-in hosts carry Electron's own user agent; every other site keeps the
 // Chrome-shaped one. PRISM_GOOGLE_UA=chrome turns it off (for comparing).
+// Since 0.1 Beta every site gets Electron's own user agent (src/user-agent.cjs), so this only matters with PRISM_UA=chrome.
 const HOSTS=new Set(['accounts.google.com','accounts.youtube.com']);
 function isSignInHost(url){try{const u=new URL(url);return u.protocol==='https:'&&HOSTS.has(u.hostname);}catch{return false;}}
 function createGoogleIdentity({electronUA,enabled=()=>process.env.PRISM_GOOGLE_UA!=='chrome'}){
