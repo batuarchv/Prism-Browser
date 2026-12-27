@@ -896,9 +896,14 @@ async function closeTab(id) {
   if(t.pip)await within(pip?.end('close'),1500);media?.forget(t.id);reader?.close(t.id);
   recentlyClosed.push(t,tabs.indexOf(t));lastCloseAt=Date.now();if(t.pinned)feedback('pinned-removed');if(id===activeId)closeFind(false);
   if(split?.ids.includes(id))split=null;tabSelection.remove(id);const index=tabs.indexOf(t); dispose(t); tabs.splice(index,1);
-  if(activeId===id){const remaining=tabs.filter(x=>inSpace(x,space));if(remaining.length)selectTab(tabSelection.previous(remaining).id);else makeTab();}
+  if(activeId===id)afterActiveClosed();
   emit(); persist();
 }
+// After the active tab is closed (×, ⌘W, or a pinned tab parked), go back to the tab used just before it in this space.
+// Closed pinned tabs are not woken up again, and no blank tab is made: an empty space shows the start page with no tab
+// row, and typing an address or opening a favorite there makes the tab.
+function afterActiveClosed(){const remaining=tabs.filter(x=>inSpace(x,space)&&!x.parked&&x.id!==activeId);if(remaining.length){selectTab(tabSelection.previous(remaining).id);return;}showEmptySpace();}
+function showEmptySpace(){const old=tabs.find(t=>t.id===activeId);if(old){old.lastUsed=Date.now();captureScroll(old);}closeFind(false);activeId=null;delete selectedInSpace[space];toolWindows?.closeAll();sidePanels?.sync();layout();emit();persist();}
 // Sorted downloads (0.71, download-folders.cjs): after the name is settled, a file saved straight into the download
 // folder moves into a type folder or one of your own folders there. Files saved elsewhere (Save As) stay put.
 async function sortDownload(id){if(!settings.sortDownloads||space==='private')return;const record=services?.downloads().find(d=>d.id===id);if(!record||record.state!=='completed'||!record.path||record.folder!==undefined)return;
@@ -1020,7 +1025,7 @@ async function parkTab(t){
  if(!tabs.includes(t))return;if(t.pip)await within(pip?.end('close'),1500);media?.forget(t.id);if(split?.ids.includes(t.id))split=null;
  const wasActive=t.id===activeId;if(wasActive)closeFind(false);dispose(t);
  if(t.home){t.url=t.home;t.title=t.homeTitle||t.title;}t.recovery=null;t.parked=true;t.error='';
- if(wasActive){const remaining=tabs.filter(x=>inSpace(x,space)&&x!==t&&!x.parked);if(remaining.length)selectTab(tabSelection.previous(remaining).id);else makeTab();}
+ if(wasActive)afterActiveClosed();
  emit();persist();feedback('pinned-closed');
 }
 const sidebarEdit=require('./sidebar-edit.cjs');
@@ -1173,7 +1178,7 @@ async function action(name,value) {
  if(name==='tab-to-folder'){const target=tabs.find(t=>t.id===value?.id&&inSpace(t,space));if(!target?.url||space==='private')return;const folder=String(value.folder||'').slice(0,200);if(folder&&!library.folders.includes(folder))return;library.bookmarks.push(bookmark({url:target.url,title:target.customTitle||target.title,folder}));saveLibrary();emit();feedback('added-to-folder',folder);return;}
  if(name==='tabs-close'){const anchor=value?.mode==='all'?null:tabs.find(t=>t.id===value?.id&&inSpace(t,space));if(!anchor&&value?.mode!=='all')return;const ids=sidebarEdit.closeTargets(tabs,anchor?.id,value.mode,space,new Set(library.bookmarks.map(b=>b.id))).sort((x,y)=>(x===activeId)-(y===activeId));let closed=0;for(const id of ids){const before=tabs.length;await closeTab(id);if(tabs.length<before)closed++;}
   // Close all lands on the new tab page (logo, wordmark, recently closed), even when favourites or pinned tabs stay open.
-  if(value.mode==='all'&&closed){const blank=tabs.find(x=>inSpace(x,space)&&!x.url);if(blank)selectTab(blank.id);else makeTab();}
+  if(value.mode==='all'&&closed){const blank=tabs.find(x=>inSpace(x,space)&&!x.url);if(blank)selectTab(blank.id);else if(!tabs.some(x=>x.id===activeId))showEmptySpace();}
   if(closed)offerUndo('{n} tabs closed',async()=>{for(let i=0;i<closed;i++)await action('reopen');},closed);return;}
  // Toolbar Extensions: open an extension's own panel (action popup) under the Extensions button, as Chrome does.
  if(name==='extension-action'){const id=String(value?.id||'');const ext=services.extensionRows().find(e=>e.id===id&&e.loaded);if(!ext)return {error:'Turn the extension on first.'};toolWindows.closeAll();
@@ -1330,7 +1335,7 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   if(name==='space-preview')return settings.spaces.filter(s=>s.id!==space).map(s=>{const list=tabs.filter(t=>inSpace(t,s.id)&&!library.bookmarks.some(b=>b.id===t.favoriteId));return {id:s.id,activeId:selectedInSpace[s.id]??list[0]?.id??null,tabs:list.slice(0,60).map(t=>({id:t.id,title:t.customTitle||t.title,url:t.url,sleeping:!t.view&&!!t.url,loading:!!t.loading,keepAwake:t.keepAwake,pinned:t.pinned,parked:t.parked,group:t.group,groupName:t.groupName,groupColor:t.groupColor}))};});
   // The icons of up to three sites open in each space, for the spaces popover (0.69). Nothing in or about Private.
   if(name==='space-sites'){if(space==='private')return [];const images=services?.images()||{};return settings.spaces.map(s=>{const icons=new Map();for(const t of tabs){if(icons.size===3)break;if(!inSpace(t,s.id)||!/^https?:/.test(t.url||''))continue;let origin='';try{origin=new URL(t.url).origin;}catch{continue;}const icon=images[t.url]?.icon||images[origin]?.icon;if(icon&&!icons.has(origin))icons.set(origin,icon);}return {id:s.id,icons:[...icons.values()]};});}
-  if(name==='space'){pageAssistant?.cancel();split=null;inspector?.close();if(!validSpace(settings.spaces,value))throw Error('Invalid space');if(instagramApp?.isOpen()&&instagramApp.isPrivate()!==(value==='private'))instagramApp.close();space=value;const next=tabs.find(x=>x.id===selectedInSpace[space])||tabs.find(x=>inSpace(x,space));if(next)selectTab(next.id);else makeTab();return;}
+  if(name==='space'){pageAssistant?.cancel();split=null;inspector?.close();if(!validSpace(settings.spaces,value))throw Error('Invalid space');if(instagramApp?.isOpen()&&instagramApp.isPrivate()!==(value==='private'))instagramApp.close();space=value;const next=tabs.find(x=>x.id===selectedInSpace[space]&&inSpace(x,space))||tabs.find(x=>inSpace(x,space)&&!x.parked)||tabs.find(x=>inSpace(x,space));if(next)selectTab(next.id);else showEmptySpace();return;}
   // Spaces (src/spaces.cjs): up to 40 of the user's own, each with a name, an icon and a colour; the spaces popover
   // (spaces-ui.js) switches, creates, customizes and deletes them. Deleting one closes its tabs.
   if(name==='space-add'){const r=addSpace(settings.spaces,value||{});settings.spaces=profilesLib.cleanSpaces(r.spaces,settings.profiles);saveSettings();setupMenu();await action('space',r.space.id);emit();return {id:r.space.id};}
@@ -1499,6 +1504,7 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   if (name==='navigate' && typeof value==='string' && value.length<8192) {
     const url=normalizeAddress(value); if (!url) return {error:'Use an HTTP or HTTPS address, or enter a search.'};
     if(opensNewFavoriteTab(t,library.bookmarks.find(b=>b.id===t?.favoriteId),url)){makeTab(url,true,t.space);persist();return;}
+    if(!t){makeTab(url,true,space);persist();return;}
     if (t) {t.url=url;t.error=''; if(t.view&&crossesKept(t,url,t.kept)){dispose(t);attach(t);}else if (t.view)t.view.webContents.loadURL(url).catch(()=>{});else attach(t);emit();persist();}
   }
   if (name==='back' && t?.view?.webContents.navigationHistory.canGoBack()) t.view.webContents.navigationHistory.goBack();
