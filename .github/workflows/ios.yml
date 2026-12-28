@@ -96,7 +96,9 @@ jobs:
           mkdir -p screens; R=0
           # The Mac's own sync code, waiting for the phone in the simulator to read its code.
           node Tests/link-mac.cjs link > link.log 2>&1 & MAC=$!
-          for i in 1 2 3 4 5 6 7 8 9 10; do [ -s link/code.txt ] && break; sleep 1; done
+          # Node can take a while to start next to the booting simulator. Without a code the test would skip itself.
+          for i in $(seq 120); do [ -s link/code.txt ] && break; sleep 1; done
+          [ -s link/code.txt ] || { echo "The stand-in Mac never showed a code"; cat link.log; exit 1; }
           export TEST_RUNNER_PRISM_LINK=$(cat link/code.txt)
           # A second try, because the slow simulator sometimes fails to answer at all.
           # A line "Tests: one two" in the commit message runs only those, while a gesture is being fixed.
