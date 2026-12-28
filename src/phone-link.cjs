@@ -27,7 +27,7 @@ function cleanDoc(doc,device){
  const index=(value,keep)=>Object.fromEntries(Object.entries(value&&typeof value==='object'?value:{}).filter(([k,r])=>r&&Number.isFinite(r.t)&&(r.deleted===true||typeof r.h==='string'&&keep(k,r.data))));
  return {v:VERSION,device,bookmarks:index(doc.bookmarks,(k,b)=>cleanBookmark(b)?.id===k),folders:index(doc.folders,(k,f)=>f===k&&k.length<=200),passwords:{},tabs:cleanTabs(doc.tabs),at:Number(doc.at)||0};}
 
-function createPhoneLink({stateFile,exchange,drop=async()=>{},onChange=()=>{},macName=async()=>'Mac',hostName=async()=>os.hostname(),now=Date.now,listAddresses=addresses,createServer=net.createServer,timeout=20000}={}){
+function createPhoneLink({stateFile,exchange,drop=async()=>{},onChange=()=>{},macName=async()=>'Mac',hostName=async()=>os.hostname(),now=Date.now,listAddresses=addresses,createServer=net.createServer,timeout=20000,codeMinutes=CODE_MINUTES}={}){
  let state=null,server=null,wanted=false,retry=null,code=null,expiry=null,queue=Promise.resolve();const sockets=new Set();
  async function load(){if(state)return state;try{state=JSON.parse(await fs.promises.readFile(stateFile,'utf8'));}catch{state={};}
   if(!Number.isInteger(state.port)||state.port<1024||state.port>65535)state.port=20000+crypto.randomInt(25000);
@@ -77,7 +77,7 @@ function createPhoneLink({stateFile,exchange,drop=async()=>{},onChange=()=>{},ma
  async function start(){await load();settle();}
  function stop(){wanted=false;hideCode();clearTimeout(retry);for(const socket of sockets)socket.destroy();try{server?.close();}catch{}server=null;}
  async function showCode(){await load();hideCode();
-  code={id:b64(crypto.randomBytes(16)),key:crypto.randomBytes(32),until:now()+CODE_MINUTES*60000};expiry=setTimeout(()=>{hideCode();onChange();},CODE_MINUTES*60000);expiry.unref?.();settle();await save();
+  code={id:b64(crypto.randomBytes(16)),key:crypto.randomBytes(32),until:now()+codeMinutes*60000};expiry=setTimeout(()=>{hideCode();onChange();},codeMinutes*60000);expiry.unref?.();settle();await save();
   const mac=await me(),text='prism://link?'+new URLSearchParams({h:mac.host,p:String(mac.port),a:mac.addresses.join(','),i:code.id,k:b64(code.key),n:mac.name});onChange();
   return {text,until:code.until};}
  function hideCode(){clearTimeout(expiry);if(!code)return;code=null;if(wanted)settle();}

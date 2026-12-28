@@ -104,8 +104,14 @@ jobs:
           # A line "Tests: one two" in the commit message runs only those, while a gesture is being fixed.
           ONLY=(); for name in $(git log -1 --format=%B "$HEAD" | sed -n 's/^Tests: //p'); do ONLY+=("-only-testing:PrismUITests/GestureTests/$name"); done
           echo "ONLY=${ONLY[*]}" >> "$GITHUB_ENV"
-          xcodebuild test-without-building "${ONLY[@]}" -project Prism.xcodeproj -scheme Prism -sdk iphonesimulator -destination "id=$DEVICE" ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
-            -derivedDataPath build/sim -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -resultBundlePath gestures.xcresult > test.log 2>&1 || R=$?
+          for try in 1 2; do
+            R=0; rm -rf gestures.xcresult
+            xcodebuild test-without-building "${ONLY[@]}" -project Prism.xcodeproj -scheme Prism -sdk iphonesimulator -destination "id=$DEVICE" ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
+              -derivedDataPath build/sim -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -resultBundlePath gestures.xcresult > test.log 2>&1 || R=$?
+            # Once more only when the simulator stopped the test runner before any test began.
+            grep -q "never finished bootstrapping" test.log && ! grep -q "Test Case .* started" test.log || break
+            echo "The test runner never started (try $try)"
+          done
           grep -E "Test Case .*(passed|failed)|error:" test.log | sort -u | head -60 || tail -40 test.log
           cp test.log screens/test.txt
           kill $MAC 2>/dev/null || true

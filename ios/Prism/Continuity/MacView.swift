@@ -67,7 +67,7 @@ struct MacView: View {
 
     private func trouble(_ problem: MacSync.Problem?) -> String? {
         switch problem {
-        case .away: T("Couldn't reach your Mac. Are both on the same Wi-Fi?")
+        case .away: T("Couldn't reach your Mac. Check that both are on the same Wi-Fi and the code is still showing.")
         case .notAllowed: T("iOS isn't letting Prism look for your Mac. Turn on Local Network for Prism.")
         case .unknownLink: T("That code has run out. Show a new one on your Mac.")
         case .unreachable: T("The folder can't be reached. Check that iCloud Drive is on, or pick it again.")

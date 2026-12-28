@@ -7,7 +7,8 @@ fs.mkdirSync(path.join(dir, 'data'), {recursive: true});
 const mac = createIntegrations({
   app: {}, userData: path.join(dir, 'data'), settings: () => ({}), readLibrary: () => structuredClone(lib), writeLibrary: next => Object.assign(lib, next), platform: 'darwin',
   tabs: () => [{title: 'Open on the Mac', url: 'https://example.org/', space: 'personal'}], signing: {current: () => ({signed: false}), check: async () => {}}, syncRoot: path.join(dir, 'Drive', 'Prism', 'Sync'),
-  name: async () => 'Test Mac', linkOptions: {listAddresses: () => [...addresses().slice(0, 2), '127.0.0.1']},
+  // The gesture tests can take an hour, and the code has to last until the phone's turn.
+  name: async () => 'Test Mac', linkOptions: {codeMinutes: 120, listAddresses: () => [...addresses().slice(0, 2), '127.0.0.1']},
 });
 (async () => {
   await mac.start();

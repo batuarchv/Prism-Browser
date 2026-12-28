@@ -114,7 +114,7 @@ final class MacSync {
         try? await Task.sleep(for: .milliseconds(500))
         guard await Dialogs.confirm(message: T("Bookmarks and open tabs will sync with this Mac. Continue only if you just scanned the code on your own Mac."), host: TF("Connect to {name}?", ["name": link.name])) else { return }
         if await connect(link) { Toast.show(TF("Connected to {name}", ["name": linkedName ?? link.name]), symbol: "laptopcomputer.and.iphone") }
-        else { Toast.show(T("Couldn't reach your Mac. Are both on the same Wi-Fi?"), symbol: "wifi.exclamationmark") }
+        else { Toast.show(T("Couldn't reach your Mac. Check that both are on the same Wi-Fi and the code is still showing."), symbol: "wifi.exclamationmark") }
     }
 
     @discardableResult

@@ -193,7 +193,7 @@ enum L10n {
         "Scan the Code": "Kodu Okut",
         "Use iCloud Drive Too…": "iCloud Drive'ı da Kullan…",
         "Syncs away from home as well. Turn on Sync with iCloud in Prism on your Mac, then pick iCloud Drive → Prism → Sync here.": "Evden uzaktayken de eşitlenir. Mac'indeki Prism'de iCloud ile Eşitle'yi aç, sonra burada iCloud Drive → Prism → Sync klasörünü seç.",
-        "Couldn't reach your Mac. Are both on the same Wi-Fi?": "Mac'ine ulaşılamadı. İkisi de aynı Wi-Fi'da mı?",
+        "Couldn't reach your Mac. Check that both are on the same Wi-Fi and the code is still showing.": "Mac'ine ulaşılamadı. İkisinin aynı Wi-Fi'da olduğuna ve kodun hâlâ ekranda durduğuna bak.",
         "iOS isn't letting Prism look for your Mac. Turn on Local Network for Prism.": "iOS, Prism'in Mac'ini aramasına izin vermiyor. Prism için Yerel Ağ'ı aç.",
         "That code has run out. Show a new one on your Mac.": "Bu kodun süresi dolmuş. Mac'inde yeni bir kod göster.",
         "Your Mac isn't on this Wi-Fi, or Prism isn't open there. It syncs by itself when it is.": "Mac'in bu Wi-Fi'da değil ya da orada Prism açık değil. Açılınca kendiliğinden eşitlenir.",
