@@ -71,6 +71,21 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(element("sidebar-gearshape").waitForNonExistence(timeout: slow))
     }
 
+    func testASwipeInTheSidebarChangesTheSpace() {
+        open("sidebar")
+        XCTAssertTrue(element("sidebar-gearshape").waitForExistence(timeout: slow))
+        let work = app.buttons["Work"].firstMatch
+        XCTAssertTrue(work.waitForExistence(timeout: slow))
+        XCTAssertFalse(work.isSelected)
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.65))
+        from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.65)), withVelocity: 900, thenHoldForDuration: 0)
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: work)], timeout: slow)
+        picture("next-space")
+        app.buttons["Personal"].firstMatch.tap()
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == false"), evaluatedWith: work)], timeout: slow)
+        picture("space-from-its-name")
+    }
+
     func testReadingDownMakesTheBarSmall() {
         open("page")
         waitForPage()

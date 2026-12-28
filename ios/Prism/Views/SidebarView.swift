@@ -8,9 +8,18 @@ struct SidebarView: View {
     let width: CGFloat
     @State private var editing: Space?
     @State private var creating = false
-    @State private var position: CGFloat = 0
-    @State private var page: UUID?
+    /// Which space is showing, as a fraction while the pages move.
+    @State private var position: CGFloat
+    @State private var scroll: ScrollPosition
+    @State private var moving = false
     private let ui = BrowserUI.shared
+
+    init(width: CGFloat) {
+        self.width = width
+        let store = BrowserStore.shared
+        _position = State(initialValue: CGFloat(store.activeSpaceIndex ?? 0))
+        _scroll = State(initialValue: store.activeSpaceID.map { ScrollPosition(id: $0) } ?? ScrollPosition(idType: UUID.self))
+    }
 
     var body: some View {
         ZStack(alignment: .leading) {
@@ -28,10 +37,11 @@ struct SidebarView: View {
                 .background { glass }
                 .offset(x: (ui.sidebar - 1) * (width + 34))
         }
-        .onAppear {
-            page = store.activeSpaceID
-            position = CGFloat(store.activeSpaceIndex ?? 0)
-            store.spectrum.refresh()
+        .onAppear { store.spectrum.refresh() }
+        .task {
+            // Opening the sidebar can catch the pages between two spaces.
+            try? await Task.sleep(for: .milliseconds(450))
+            align()
         }
         .sheet(item: $editing) { space in SpaceEditor(space: space, isNew: false).environment(store) }
         .sheet(isPresented: $creating) {
@@ -104,20 +114,34 @@ struct SidebarView: View {
         }
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $page)
+        .scrollPosition($scroll)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x / max(1, $0.containerSize.width) } action: { _, now in position = now }
-        .onScrollPhaseChange { _, phase in
+        .onScrollPhaseChange { before, phase in
+            guard phase == .idle else { return moving = true }
+            moving = false
             // The page underneath changes once the swipe has come to rest, so the swipe itself stays light.
-            if phase == .idle, let page, page != store.activeSpaceID { Haptics.tick(); store.selectSpace(page) }
+            if before != .animating, let space = store.spaces[safe: Int(position.rounded())], space.id != store.activeSpaceID {
+                Haptics.tick()
+                store.selectSpace(space.id)
+            }
+            align()
         }
-        .onChange(of: store.activeSpaceID) { _, now in if page != now { withAnimation(.snappy(duration: 0.32)) { page = now } } }
+        .onChange(of: store.activeSpaceID) { _, now in
+            guard let now, let i = store.activeSpaceIndex, abs(position - CGFloat(i)) > 0.5 else { return }
+            withAnimation(.snappy(duration: 0.32)) { scroll.scrollTo(id: now) }
+        }
         .frame(maxHeight: .infinity)
     }
 
     private func go(to space: Space) {
         Haptics.tick()
-        withAnimation(.snappy(duration: 0.34)) { page = space.id }
         store.selectSpace(space.id)
+    }
+
+    /// Puts the pages exactly on the open space when they rest a little beside it.
+    private func align() {
+        guard !moving, let id = store.activeSpaceID, let i = store.activeSpaceIndex, abs(position - CGFloat(i)) > 0.005 else { return }
+        scroll.scrollTo(id: id)
     }
 
     // MARK: Foot

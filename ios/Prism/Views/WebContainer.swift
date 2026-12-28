@@ -138,7 +138,7 @@ final class PageGestures: NSObject, UIGestureRecognizerDelegate {
             let v = spaces.velocity(in: container)
             return settings.twoFingerSpaces && whole && abs(v.x) > abs(v.y) * 1.6 && abs(pinch.scale - 1) < 0.08
         }
-        if g === pinch { return settings.pinchOverview && whole && pinch.scale < 1 }
+        if g === pinch { return settings.pinchOverview && whole }
         return true
     }
 
