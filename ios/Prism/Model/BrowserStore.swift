@@ -510,6 +510,18 @@ final class BrowserStore {
         bookmarksChanged()
     }
 
+    /// From another browser's file; pages already here are left as they are.
+    func importBookmarks(_ html: String) -> Int {
+        var known = Set(bookmarks.map(\.url)), count = 0
+        for entry in BookmarkFile.read(html) where known.insert(entry.url).inserted {
+            bookmarks.append(Bookmark(url: entry.url, title: entry.title.isEmpty ? entry.url.displayHost : entry.title, folder: entry.folder, favorite: false))
+            if !entry.folder.isEmpty, !folders.contains(entry.folder) { folders.append(entry.folder) }
+            count += 1
+        }
+        if count > 0 { bookmarksChanged() }
+        return count
+    }
+
     func moveFavorite(_ id: String, before other: String) {
         guard id != other, let from = bookmarks.firstIndex(where: { $0.id == id }) else { return }
         let item = bookmarks.remove(at: from)

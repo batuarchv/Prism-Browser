@@ -38,3 +38,8 @@ struct ToastView: View {
         }
     }
 }
+
+extension View {
+    /// Sheets lie over the browser's own notes, so each shows them itself.
+    func showsToasts() -> some View { overlay(alignment: .bottom) { ToastView().padding(.bottom, 64) } }
+}

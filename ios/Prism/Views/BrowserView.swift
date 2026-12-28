@@ -152,11 +152,11 @@ private struct BrowserSheets: ViewModifier {
     private func own(_ content: Content) -> some View {
         @Bindable var ui = ui
         return content
-            .sheet(isPresented: $ui.settings) { SettingsView().environment(store) }
-            .sheet(isPresented: $ui.spectrumCard) { SpectrumCard().environment(store) }
+            .sheet(isPresented: $ui.settings) { SettingsView().showsToasts().environment(store) }
+            .sheet(isPresented: $ui.spectrumCard) { SpectrumCard().showsToasts().environment(store) }
             .sheet(isPresented: $ui.downloads) { DownloadsView().environment(store) }
-            .sheet(isPresented: $ui.library) { LibraryView().environment(store) }
-            .sheet(isPresented: $ui.boards) { BoardsView().environment(store) }
+            .sheet(isPresented: $ui.library) { LibraryView().showsToasts().environment(store) }
+            .sheet(isPresented: $ui.boards) { BoardsView().showsToasts().environment(store) }
     }
 
     /// What belongs to the page in front.
@@ -169,7 +169,7 @@ private struct BrowserSheets: ViewModifier {
             }
             .sheet(item: Binding(get: { store.lensURL.map(IdentifiedURL.init) }, set: { store.lensURL = $0?.url })) { LensView(url: $0.url).environment(store) }
             .fullScreenCover(item: $store.readerSession) { ReaderView(session: $0).environment(store) }
-            .sheet(item: $store.summarySession) { SummaryView(session: $0).environment(store) }
+            .sheet(item: $store.summarySession) { SummaryView(session: $0).showsToasts().environment(store) }
             .sheet(item: Binding(get: { store.sharedFile.map(IdentifiedURL.init) }, set: { store.sharedFile = $0?.url })) {
                 ShareSheet(url: $0.url).presentationDetents([.medium, .large])
             }

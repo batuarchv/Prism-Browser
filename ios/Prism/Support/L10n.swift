@@ -291,6 +291,9 @@ enum L10n {
         "Mark as Read": "Okundu Yap",
         "Mark as Unread": "Okunmadı Yap",
         "Yesterday": "Dün",
+        "Import Bookmarks…": "Yer İşaretlerini İçe Aktar…",
+        "Export Bookmarks…": "Yer İşaretlerini Dışa Aktar…",
+        "{n} bookmarks added": "{n} yer işareti eklendi",
         "Add to Reading List": "Okuma Listesi'ne Ekle",
         "Thinking…": "Düşünüyor…",
     ]

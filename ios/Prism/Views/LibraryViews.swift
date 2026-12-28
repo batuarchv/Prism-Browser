@@ -21,6 +21,8 @@ struct LibraryView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("library-part") private var part = Part.bookmarks
     @State private var search = ""
+    @State private var importing = false
+    @State private var file: IdentifiedURL?
     private let library = Library.shared
 
     var body: some View {
@@ -46,7 +48,26 @@ struct LibraryView: View {
             }
             .navigationTitle(part.title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(T("Done")) { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button(T("Done")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    if part == .bookmarks {
+                        Menu {
+                            Button { importing = true } label: { Label(T("Import Bookmarks…"), systemImage: "square.and.arrow.down") }
+                            Button(action: export) { Label(T("Export Bookmarks…"), systemImage: "square.and.arrow.up") }.disabled(store.bookmarks.isEmpty)
+                        } label: { Image(systemName: "ellipsis.circle") }
+                        .accessibilityLabel(T("More"))
+                    }
+                }
+            }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.html]) { result in
+                guard case .success(let url) = result else { return }
+                let open = url.startAccessingSecurityScopedResource()
+                defer { if open { url.stopAccessingSecurityScopedResource() } }
+                let count = (try? String(contentsOf: url, encoding: .utf8)).map(store.importBookmarks) ?? 0
+                Toast.show(TF("{n} bookmarks added", ["n": "\(count)"]), symbol: "bookmark")
+            }
+            .sheet(item: $file) { ShareSheet(url: $0.url) }
             .onChange(of: part) { Haptics.tick() }
         }
     }
@@ -63,6 +84,10 @@ struct LibraryView: View {
         case .history: visits.isEmpty
         case .notes: written.isEmpty
         }
+    }
+
+    private func export() {
+        file = PageTools.write(Data(BookmarkFile.write(store.bookmarks).utf8), name: "Prism " + T("Bookmarks"), ext: "html").map(IdentifiedURL.init)
     }
 
     private func go(_ url: URL) {
