@@ -13,10 +13,18 @@ enum Persistence {
 
     private static func file(_ name: String) -> URL { folder.appendingPathComponent(name) }
 
+    /// Whole lists are written, so it happens away from the main thread, one after the other.
+    private static let queue = DispatchQueue(label: "prism.files", qos: .utility)
+
     private static func write<T: Encodable>(_ value: T, to name: String) {
-        guard let data = try? JSONEncoder().encode(value) else { return }
-        try? data.write(to: file(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        queue.async {
+            guard let data = try? JSONEncoder().encode(value) else { return }
+            try? data.write(to: file(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
     }
+
+    /// Waits for what is still being written, before iOS puts Prism to sleep.
+    static func flush() { queue.sync {} }
 
     private static func read<T: Decodable>(_ type: T.Type, from name: String) -> T? {
         guard let data = try? Data(contentsOf: file(name)) else { return nil }
@@ -46,11 +54,13 @@ enum Persistence {
     }
 
     static func saveSealed<T: Encodable>(_ value: T, _ name: String) {
-        guard let key = sealKey(make: true), let plain = try? JSONEncoder().encode(value), let data = try? AES.GCM.seal(plain, using: key).combined else { return }
-        try? data.write(to: file(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        queue.async {
+            guard let key = sealKey(make: true), let plain = try? JSONEncoder().encode(value), let data = try? AES.GCM.seal(plain, using: key).combined else { return }
+            try? data.write(to: file(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
     }
 
-    static func remove(_ name: String) { try? FileManager.default.removeItem(at: file(name)) }
+    static func remove(_ name: String) { queue.async { try? FileManager.default.removeItem(at: file(name)) } }
 
     private static func sealKey(make: Bool) -> SymmetricKey? {
         let item: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "local.prism.browser.seal", kSecAttrAccount as String: "files"]

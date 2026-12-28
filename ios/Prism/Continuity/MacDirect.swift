@@ -37,10 +37,13 @@ final class MacDirect {
 
     @ObservationIgnored private var saved = Saved()
     @ObservationIgnored private weak var store: BrowserStore?
-    @ObservationIgnored private var runtime: JSRuntime?
+    /// A new one for every link, so an answer that belongs to the last link is recognised and dropped.
+    @ObservationIgnored private var worker: JSWorker?
     @ObservationIgnored private var device = ""
     @ObservationIgnored private var active = false
     @ObservationIgnored private var epoch = ""
+    /// Counts clearings of history, so one made while the Mac answers isn't taken for sent.
+    @ObservationIgnored private var clearings = 0
     /// History is long, so only what is newer than the last answered question is looked at again.
     @ObservationIgnored private var historySince = Date.distantPast
     @ObservationIgnored private var askedAt = Date.distantPast
@@ -78,7 +81,7 @@ final class MacDirect {
         self.device = device
         active = linked
         saved = Saved(off: saved.off)
-        runtime = nil
+        worker = nil
         epoch = ""
         historySince = .distantPast
         talks = false
@@ -103,14 +106,18 @@ final class MacDirect {
             passwords = .off
         } else if on { saved.off.remove(kind) } else { saved.off.insert(kind) }
         // Switched on again later, the two are joined anew.
-        for list in kind.lists {
-            js.call("PrismDirect", "forget", Self.json(["kind": list]) ?? "")
-            saved.gone[list] = nil
-        }
+        let lists = kind.lists, engine = engine
+        for list in lists { saved.gone[list] = nil }
         if kind == .history { saved.cleared = false; historySince = .distantPast }
-        saved.ledger = js.call("PrismDirect", "save")
         keep()
         show()
+        let ledger = await engine.run { call in
+            for list in lists { _ = call("PrismDirect", "forget", Self.json(["kind": list]) ?? "") }
+            return call("PrismDirect", "save", "")
+        }
+        guard engine === worker else { return }
+        if let ledger { saved.ledger = ledger }
+        keep()
         store?.mac.syncSoon(after: 0.2)
     }
 
@@ -131,6 +138,7 @@ final class MacDirect {
 
     func historyCleared() {
         guard active, sending.contains("history") else { return }
+        clearings += 1
         saved.cleared = true
         saved.gone["history"] = nil
         keep()
@@ -141,50 +149,78 @@ final class MacDirect {
 
     private var sending: [String] { Kind.allCases.filter { kinds.contains($0) && ($0 != .passwords || saved.agreed && PasswordVault.shared.readable()) }.flatMap(\.lists) }
 
-    private var js: JSRuntime {
-        if let runtime { return runtime }
-        let made = JSRuntime(storage: { _ in nil }, save: { _, _ in })
-        made.run("direct.js")
-        made.call("PrismDirect", "start", saved.ledger ?? "null")
-        runtime = made
+    // The rules run away from the main thread, because history and passwords can be long. Meanwhile the person goes on:
+    // what they delete or switch in that time is kept for the next question.
+
+    private var engine: JSWorker {
+        if let worker { return worker }
+        let ledger = saved.ledger ?? "null"
+        let made = JSWorker("direct.js") { call in _ = call("PrismDirect", "start", ledger) }
+        worker = made
         return made
     }
 
-    private func run(_ name: String, _ input: Row) -> Row? {
-        guard let text = Self.json(input), let answer = js.call("PrismDirect", name, text) else { return nil }
-        return Self.object(answer) as? Row
+    nonisolated private static func run(_ call: JSWorker.Call, _ name: String, _ input: Row) -> Row? {
+        guard let text = json(input), let answer = call("PrismDirect", name, text) else { return nil }
+        return object(answer) as? Row
     }
 
-    private func input(quiet: Bool = false) -> Row {
-        var out: Row = [:]
-        for list in sending {
-            var part: Row = ["values": quiet ? [] : rows(list)]
-            if list == "history", saved.cleared { part["gone"] = "all" } else { part["gone"] = (saved.gone[list] ?? []).compactMap(Self.object) }
-            out[list] = part
+    /// A copy of what the phone has now. Calling it, which turns that into rows, is the slow part and is left to the worker.
+    private func input(quiet: Bool = false) -> @Sendable () -> Row {
+        let gone = saved.gone, cleared = saved.cleared
+        let parts = sending.map { list in (list: list, values: quiet ? nil : rows(list)) }
+        return {
+            var out: Row = [:]
+            for part in parts {
+                let deleted: Any = part.list == "history" && cleared ? "all" : (gone[part.list] ?? []).compactMap(Self.object)
+                out[part.list] = ["values": part.values?() ?? [], "gone": deleted] as Row
+            }
+            return ["kinds": out]
         }
-        return ["kinds": out]
+    }
+
+    private struct Deletions {
+        let gone: [String: [String]]
+        let cleared: Bool
+        let clearings: Int
+    }
+    private var deletions: Deletions { Deletions(gone: saved.gone, cleared: saved.cleared, clearings: clearings) }
+
+    /// These deletions are in the ledger now.
+    private func noted(_ done: Deletions, ledger: String?) {
+        guard let ledger else { return }
+        for (list, rows) in done.gone {
+            let rows = Set(rows), left = (saved.gone[list] ?? []).filter { !rows.contains($0) }
+            saved.gone[list] = left.isEmpty ? nil : left
+        }
+        if done.cleared, done.clearings == clearings { saved.cleared = false }
+        saved.ledger = ledger
+        keep()
     }
 
     /// Goes into the sync message as `more`. `quiet`: nothing changed here, only ask for news.
-    func question(quiet: Bool) -> Row? {
+    func question(quiet: Bool) async -> Row? {
         guard active, !kinds.isEmpty else { return nil }
         let quiet = quiet && saved.gone.isEmpty && !saved.cleared
         askedAt = Date()
         // A tile goes once the Mac has its picture.
         let hold = quiet ? [] : Boards.shared.pictures.keys.filter { !onMac.contains($0) }
-        guard let answer = run("ask", ["input": input(quiet: quiet), "quiet": quiet, "hold": Array(hold)]), var more = answer["more"] as? Row else { return nil }
-        if !quiet {
-            saved.gone = [:]
-            saved.cleared = false
-            saved.ledger = js.call("PrismDirect", "save")
-            keep()
+        let engine = engine, input = input(quiet: quiet), deletions = deletions
+        let (answer, ledger) = await engine.run { call -> (Row?, String?) in
+            let answer = Self.run(call, "ask", ["input": input(), "quiet": quiet, "hold": Array(hold)])
+            return (answer, quiet || answer == nil ? nil : call("PrismDirect", "save", ""))
         }
+        guard engine === worker, var more = answer?["more"] as? Row else { return nil }
+        noted(deletions, ledger: ledger)
+        // Nothing of a list that was switched off in the meantime.
+        let on = Set(sending)
+        more["kinds"] = (more["kinds"] as? Row ?? [:]).filter { on.contains($0.key) }
         more["passwords"] = saved.token
         return more
     }
 
     /// The Mac's `more`, or nil when it had none. True when there is more to trade right away.
-    func answered(_ more: Row?, quiet: Bool) -> Bool {
+    func answered(_ more: Row?, quiet: Bool) async -> Bool {
         guard active else { return false }
         guard let more, let lists = more["kinds"] as? [String: Row] else { outdated = !kinds.isEmpty; return false }
         outdated = false
@@ -211,18 +247,24 @@ final class MacDirect {
         if quiet, !news, same { return again }
         epoch = more["epoch"] as? String ?? ""
         if !same { historySince = .distantPast }
-        guard let taken = run("take", ["input": input(), "more": more]) else { return again }
-        let changes = taken["changes"] as? [String: Row] ?? [:], next = taken["next"] as? Bool == true
+        let engine = engine, before = input(), deletions = deletions
+        let taken = await engine.run { call in Self.run(call, "take", ["input": before(), "more": more]) }
+        guard engine === worker else { return false }
+        guard let taken else { return again }
+        let on = Set(sending)
+        let changes = (taken["changes"] as? [String: Row] ?? [:]).filter { on.contains($0.key) }, next = taken["next"] as? Bool == true
         for list in ["passwords", "history", "reading", "notes", "boards", "items", "spectrum"] {
             guard let change = changes[list] else { continue }
             write(list, put: change["put"] as? [Row] ?? [], gone: change["gone"] as? [String] ?? [], cleared: (change["cleared"] as? NSNumber)?.doubleValue ?? 0)
         }
-        if !changes.isEmpty { run("settle", ["changes": changes, "input": input()]) }
+        let after = input()
+        let ledger = await engine.run { call -> String? in
+            if !changes.isEmpty { _ = Self.run(call, "settle", ["changes": changes, "input": after()]) }
+            return call("PrismDirect", "save", "")
+        }
+        guard engine === worker else { return false }
         if same, !next, !quiet { historySince = askedAt }
-        saved.gone = [:]
-        saved.cleared = false
-        saved.ledger = js.call("PrismDirect", "save")
-        keep()
+        noted(deletions, ledger: ledger)
         return again || next
     }
 
@@ -267,16 +309,30 @@ final class MacDirect {
 
     // MARK: The phone's own lists
 
-    private func rows(_ list: String) -> [Row] {
+    private func rows(_ list: String) -> @Sendable () -> [Row] {
         switch list {
-        case "passwords": PasswordVault.shared.logins.map(\.row)
-        case "history": (store?.history ?? []).filter { $0.lastVisit > historySince }.sorted { $0.lastVisit > $1.lastVisit }.prefix(2000).map(\.row)
-        case "reading": Library.shared.reading.map(\.row)
-        case "notes": Library.shared.notes.values.map(\.row)
-        case "boards": Boards.shared.all.map { ["id": $0.id, "name": $0.name] }
-        case "items": Boards.shared.all.flatMap { board in board.items.map { $0.row(on: board.id) } }
-        case "spectrum": store?.spectrum.records(device: device).compactMap { Self.object($0) as? Row } ?? []
-        default: []
+        case "passwords":
+            let logins = PasswordVault.shared.logins
+            return { logins.map(\.row) }
+        case "history":
+            let history = store?.history ?? [], since = historySince
+            return { history.filter { $0.lastVisit > since }.sorted { $0.lastVisit > $1.lastVisit }.prefix(2000).map(\.row) }
+        case "reading":
+            let reading = Library.shared.reading
+            return { reading.map(\.row) }
+        case "notes":
+            let notes = Library.shared.notes
+            return { notes.values.map(\.row) }
+        case "boards":
+            let boards = Boards.shared.all
+            return { boards.map { ["id": $0.id, "name": $0.name] } }
+        case "items":
+            let boards = Boards.shared.all
+            return { boards.flatMap { board in board.items.map { $0.row(on: board.id) } } }
+        case "spectrum":
+            let records = store?.spectrum.records(device: device) ?? []
+            return { records.compactMap { Self.object($0) as? Row } }
+        default: return { [] }
         }
     }
 

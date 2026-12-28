@@ -42,7 +42,7 @@ final class MacSync {
 
     @ObservationIgnored private var saved = Saved()
     @ObservationIgnored private weak var store: BrowserStore?
-    @ObservationIgnored private var js: JSRuntime?
+    @ObservationIgnored private let worker = JSWorker("sync.js")
     @ObservationIgnored private var soon: Task<Void, Never>?
     @ObservationIgnored private var working = false
     @ObservationIgnored private var again = false
@@ -109,6 +109,7 @@ final class MacSync {
             let time = UIApplication.shared.beginBackgroundTask()
             Task {
                 await sync(quiet: true)
+                Persistence.flush()
                 UIApplication.shared.endBackgroundTask(time)
             }
         }
@@ -253,6 +254,8 @@ final class MacSync {
         }
         let folder = pickedFolder(), own = saved.device
         var trouble: Problem?
+        // Disconnected, or connected anew, while this was going on.
+        var over: Bool { !connected || saved.device != own }
 
         if quiet, !stale, folder == nil, let link = saved.link {
             do {
@@ -261,23 +264,31 @@ final class MacSync {
                     problem = nil
                     return
                 }
-            } catch { problem = Self.problem(error); return }
+            } catch {
+                if !over { problem = Self.problem(error) }
+                return
+            }
         }
+        guard !over else { return }
         stale = false
 
         var files: [Any] = []
         if saved.folder != nil {
-            if let folder, let texts = await Self.inFolder(folder, { Self.read($0, except: own + ".json") }) { files = texts.compactMap(Self.object) }
+            if let folder, let texts = await Self.inFolder(folder, { Self.read($0, except: own + ".json").compactMap(Self.object) }) { files = texts }
             else { trouble = .unreachable }
         }
-        let sent = store.bookmarks, removed = saved.removed, now = (Date().timeIntervalSince1970 * 1000).rounded()
-        guard var pass = self.pass(files + linkDocs, bookmarks: sent, removed: removed, now: now) else { problem = .unreachable; return }
+        let sent = store.bookmarks, folders = store.folders, removed = saved.removed, now = (Date().timeIntervalSince1970 * 1000).rounded()
+        let first = await self.pass(files + linkDocs, bookmarks: sent, removed: removed, now: now)
+        guard !over else { return }
+        guard var pass = first else { problem = .unreachable; return }
         if let link = saved.link {
             do {
                 // The Mac joins the phone's list with its own before it answers, so one round is enough.
                 let news = try await ask(link, for: pass)
                 if news {
-                    guard let joined = self.pass(files + linkDocs, bookmarks: sent, removed: removed, now: now) else { problem = .unreachable; return }
+                    let joined = await self.pass(files + linkDocs, bookmarks: sent, removed: removed, now: now)
+                    guard !over else { return }
+                    guard let joined else { problem = .unreachable; return }
                     pass = joined
                 }
             } catch {
@@ -285,9 +296,12 @@ final class MacSync {
                 stale = true
             }
         }
+        guard !over else { return }
         // The time changes on every pass, so it is left out when deciding whether there is something to write.
-        if let folder, trouble != .unreachable, pass.comparable != lastText || Date().timeIntervalSince(lastWrite) > 600, let out = Self.json(pass.doc) {
+        if let folder, trouble != .unreachable, pass.comparable != lastText || Date().timeIntervalSince(lastWrite) > 600 {
+            let doc = pass.doc
             let wrote = await Self.inFolder(folder) { folder -> Bool in
+                guard let out = Self.json(doc) else { return false }
                 var ok = false
                 Self.coordinate(writing: folder.appending(path: own + ".json")) { ok = (try? Data(out.utf8).write(to: $0, options: .atomic)) != nil }
                 return ok
@@ -297,8 +311,7 @@ final class MacSync {
                 lastWrite = Date()
             } else { trouble = .unreachable }
         }
-        // Unlinked while the Mac was answering.
-        guard connected else { return }
+        guard !over else { return }
         saved.state = pass.state
         saved.removed.removeAll { removed.contains($0) }
         keep()
@@ -306,8 +319,8 @@ final class MacSync {
         problem = trouble
         if trouble == nil { lastSync = Date() }
         // Something changed on the phone meanwhile: keep it, and let the next pass join the two.
-        guard store.bookmarks == sent else { again = true; return }
-        take(pass.result, records: pass.records, into: store)
+        guard store.bookmarks == sent, store.folders == folders else { again = true; return }
+        take(pass, into: store)
     }
 
     /// Trades with the linked Mac; `pass` is the phone's own list, left out when only looking. True when there is news to join.
@@ -315,7 +328,8 @@ final class MacSync {
         let quiet = pass == nil
         if !quiet { try await direct.sendPictures(over: link) }
         var message: [String: Any] = ["op": "sync", "have": linkHave]
-        if let more = direct.question(quiet: quiet) { message["more"] = more }
+        if let more = await direct.question(quiet: quiet) { message["more"] = more }
+        guard saved.link?.id == link.id else { throw MacLink.Failure.away }
         if let pass, pass.comparable != linkSent { message["doc"] = pass.doc }
         let reply = try await link.ask(message, patience: 6)
         guard saved.link?.id == link.id else { throw MacLink.Failure.away }
@@ -327,7 +341,8 @@ final class MacSync {
             settled()
         }
         if let pass, message["doc"] != nil { linkSent = pass.comparable }
-        if direct.answered(reply["more"] as? [String: Any], quiet: quiet) { again = true }
+        if await direct.answered(reply["more"] as? [String: Any], quiet: quiet) { again = true }
+        guard saved.link?.id == link.id else { throw MacLink.Failure.away }
         direct.fetchPictures(over: fresh)
         let wanted = reply["want"] as? Bool == true
         if wanted {
@@ -343,19 +358,24 @@ final class MacSync {
 
     private struct Pass {
         let result: Result
-        let records: [Any]
+        let bookmarks: [Bookmark]
         let doc: [String: Any]
         let comparable: String
         let state: String
     }
 
-    /// Joins the phone's bookmarks with other devices' lists, by the Mac's rules.
-    private func pass(_ docs: [Any], bookmarks: [Bookmark], removed: [String], now: Double) -> Pass? {
+    /// Joins the phone's bookmarks with other devices' lists, by the Mac's rules. Only the copying happens on the main thread.
+    private func pass(_ docs: [Any], bookmarks: [Bookmark], removed: [String], now: Double) async -> Pass? {
         guard let store else { return nil }
-        if js == nil {
-            js = JSRuntime(storage: { _ in nil }, save: { _, _ in })
-            js?.run("sync.js")
+        let device = device, state = saved.state, folders = store.folders
+        let tabs = store.spaces.filter { !$0.isPrivate }.flatMap(\.tabs)
+        return await worker.run { call in
+            Self.pass(docs, device: device, state: state, bookmarks: bookmarks, folders: folders, tabs: tabs, removed: removed, now: now, call: call)
         }
+    }
+
+    nonisolated private static func pass(_ docs: [Any], device: [String: Any], state: String?, bookmarks: [Bookmark], folders: [String], tabs: [TabState],
+                                         removed: [String], now: Double, call: JSWorker.Call) -> Pass? {
         // A device can come both ways, from the folder and from the linked Mac: the later one counts.
         var latest: [String: [String: Any]] = [:]
         for case let doc as [String: Any] in docs {
@@ -364,30 +384,30 @@ final class MacSync {
         }
         let input: [String: Any] = [
             "device": device,
-            "state": saved.state.flatMap(Self.object) ?? NSNull(),
-            "bookmarks": bookmarks.filter { $0.starter != true }.map(Self.record),
-            "folders": store.folders,
+            "state": state.flatMap(object) ?? NSNull(),
+            "bookmarks": bookmarks.filter { $0.starter != true }.map(record),
+            "folders": folders,
             "removed": removed,
             "docs": Array(latest.values),
-            "tabs": store.spaces.filter { !$0.isPrivate }.flatMap(\.tabs).compactMap { t in t.url.map { ["title": t.title, "url": $0.absoluteString] } },
+            "tabs": tabs.compactMap { t in t.url.map { ["title": t.title, "url": $0.absoluteString] } },
             "now": now,
         ]
-        guard let text = Self.json(input), let answer = js?.call("PrismSync", "pass", text), let raw = Self.object(answer) as? [String: Any],
+        guard let text = json(input), let answer = call("PrismSync", "pass", text), let raw = object(answer) as? [String: Any],
               let result = try? JSONDecoder().decode(Result.self, from: Data(answer.utf8)), let doc = raw["doc"] as? [String: Any],
-              let state = raw["state"].flatMap(Self.json) else { return nil }
-        return Pass(result: result, records: raw["bookmarks"] as? [Any] ?? [], doc: doc, comparable: Self.json(doc.filter { $0.key != "at" }) ?? "", state: state)
+              let next = raw["state"].flatMap(json) else { return nil }
+        let arrived = zip(result.bookmarks, raw["bookmarks"] as? [Any] ?? []).compactMap { r, record -> Bookmark? in
+            guard let url = URL(string: r.url) else { return nil }
+            return Bookmark(id: r.id, url: url, title: r.title, folder: r.folder ?? "", favorite: r.favorite ?? false, record: json(record))
+        }
+        return Pass(result: result, bookmarks: arrived, doc: doc, comparable: json(doc.filter { $0.key != "at" }) ?? "", state: next)
     }
 
-    private func take(_ result: Result, records: [Any], into store: BrowserStore) {
-        let arrived = zip(result.bookmarks, records).compactMap { r, record -> Bookmark? in
-            guard let url = URL(string: r.url) else { return nil }
-            return Bookmark(id: r.id, url: url, title: r.title, folder: r.folder ?? "", favorite: r.favorite ?? false, record: Self.json(record))
-        }
-        let starters = arrived.contains(where: \.favorite) ? [] : store.bookmarks.filter { $0.starter == true }
-        let next = starters + arrived
-        if next != store.bookmarks || result.folders != store.folders {
+    private func take(_ pass: Pass, into store: BrowserStore) {
+        let starters = pass.bookmarks.contains(where: \.favorite) ? [] : store.bookmarks.filter { $0.starter == true }
+        let next = starters + pass.bookmarks
+        if next != store.bookmarks || pass.result.folders != store.folders {
             store.bookmarks = next
-            store.folders = result.folders
+            store.folders = pass.result.folders
             store.scheduleSave()
         }
     }
