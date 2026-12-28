@@ -46,6 +46,7 @@ struct BottomBar: View {
                     .onEnded { v in if ui.sidebarMounted { ui.releaseSidebar(open: v.predictedEndTranslation.width > SidebarWidth.of(width) * 0.4) } }
             )
             .accessibilityElement()
+            .accessibilityIdentifier("sidebar-button")
             .accessibilityLabel(T("Sidebar"))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { ui.openSidebar() }
@@ -104,6 +105,7 @@ struct SmallAddress: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint(T("Shows the bar"))
+        .accessibilityIdentifier("small-address")
     }
 }
 
@@ -269,6 +271,7 @@ struct AddressPill: View {
             }
         }
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("address")
         .accessibilityLabel(url.map { $0.displayHost } ?? T("Search or enter address"))
         .accessibilityAction { ui.openBeam() }
         .accessibilityAction(named: T("Next Tab")) { store.selectNeighbourTab(1) }

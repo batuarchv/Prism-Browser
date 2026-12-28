@@ -146,6 +146,7 @@ struct SidebarView: View {
         .buttonStyle(.plain)
         .foregroundStyle(store.theme.secondary)
         .accessibilityLabel(label)
+        .accessibilityIdentifier("sidebar-" + symbol)
     }
 
     private func open(_ url: URL) {

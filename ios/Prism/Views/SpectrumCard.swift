@@ -36,6 +36,7 @@ struct SpectrumCard: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(32)
+        .presentationBackground(store.theme.canvas)
         .onAppear {
             load()
             withAnimation(.spring(duration: 0.6, bounce: 0.2).delay(0.08)) { grown = true }

@@ -45,7 +45,9 @@ final class BeamConverter {
         if let url = Bundle.main.url(forResource: "convert", withExtension: "cjs"), let src = try? String(contentsOf: url, encoding: .utf8) {
             ctx?.evaluateScript(src)
         }
-        ctx?.evaluateScript("function __beam(q,o){try{return JSON.stringify(module.exports.convert(q,JSON.parse(o)));}catch(e){return '[]';}}")
+        let words: @convention(block) (String) -> String = { T($0) }
+        ctx?.setObject(unsafeBitCast(words, to: AnyObject.self), forKeyedSubscript: "__t" as NSString)
+        ctx?.evaluateScript("function __beam(q,o){try{return JSON.stringify(module.exports.convert(q,{...JSON.parse(o),t:__t}));}catch(e){return '[]';}}")
         rates = Persistence.load(Rates.self, "rates.json")
     }
 

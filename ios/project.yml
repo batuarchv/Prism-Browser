@@ -14,7 +14,23 @@ settings:
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
+schemes:
+  Prism:
+    build:
+      targets: {Prism: all, PrismUITests: [test]}
+    test:
+      config: Debug
+      targets: [PrismUITests]
 targets:
+  PrismUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{target: Prism}]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.prism.browser.ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
   Prism:
     type: application
     platform: iOS

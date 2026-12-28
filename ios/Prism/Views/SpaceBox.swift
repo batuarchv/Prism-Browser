@@ -9,6 +9,7 @@ struct SpaceBox: View {
     let edit: (Space) -> Void
     let create: () -> Void
     @State private var widths: [UUID: CGFloat] = [:]
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let spaces = store.spaces, at = Int(position.rounded())
@@ -62,7 +63,7 @@ struct SpaceBox: View {
         Button { if current { edit(space) } else { choose(space) } } label: {
             HStack(spacing: 7) {
                 Image(systemName: space.symbol).font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(current ? AnyShapeStyle(Color(hex: space.colorHex)) : AnyShapeStyle(store.theme.secondary))
+                    .foregroundStyle(current ? AnyShapeStyle(OKLCH.ink(space.colorHex, dark: scheme == .dark)) : AnyShapeStyle(store.theme.secondary))
                 Text(space.name).font(.system(size: 17, weight: current ? .semibold : .medium))
                     .foregroundStyle(current ? store.theme.text : store.theme.secondary)
             }

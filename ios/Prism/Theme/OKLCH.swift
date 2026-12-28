@@ -36,6 +36,13 @@ struct OKLCH {
     }
 
     var color: Color { Color(uiColor) }
+
+    /// A space's colour for a small symbol, light enough to read in the dark.
+    static func ink(_ hex: String, dark: Bool) -> Color {
+        var tone = OKLCH(UIColor(hex: hex))
+        if dark { tone.l = max(tone.l, 0.78) }
+        return tone.color
+    }
 }
 
 /// Each kind of site has its own hue, in the order light leaves a prism (src/spectrum-ui.js and spectrum.css).

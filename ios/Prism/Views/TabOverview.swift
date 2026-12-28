@@ -86,6 +86,7 @@ struct TabOverview: View {
             .foregroundStyle(store.theme.text)
             .prismGlass(in: Circle(), style: store.settings.glass, interactive: true)
             .accessibilityLabel(label)
+            .accessibilityIdentifier("overview-" + symbol)
     }
 
     @ViewBuilder

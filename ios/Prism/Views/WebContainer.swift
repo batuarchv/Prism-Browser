@@ -171,7 +171,12 @@ struct FaviconView: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
-        .task(id: address) { icon = await address.asyncFlatMap { await IconCache.shared.load($0) } }
+        .task(id: address ?? url) {
+            if let address { icon = await IconCache.shared.load(address) } else if let url, store.activeSpace?.isPrivate != true, let found = await IconCache.shared.find(for: url) {
+                icon = found.image
+                if let host = url.host() { store.setFavicon(found.url, for: host) }
+            }
+        }
         .accessibilityHidden(true)
     }
 
@@ -180,13 +185,6 @@ struct FaviconView: View {
             RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(store.theme.accent.opacity(0.16))
             Text(letter).font(.system(size: size * 0.5, weight: .semibold, design: .rounded)).foregroundStyle(store.theme.accent)
         }
-    }
-}
-
-private extension Optional {
-    func asyncFlatMap<T>(_ transform: (Wrapped) async -> T?) async -> T? {
-        guard let self else { return nil }
-        return await transform(self)
     }
 }
 
@@ -214,6 +212,16 @@ final class IconCache {
         guard let image = UIImage(data: data), let small = await image.byPreparingThumbnail(ofSize: fitted(image.size)) else { missing.insert(url); return nil }
         memory.setObject(small, forKey: url as NSURL)
         return small
+    }
+
+    /// The icon of a site that hasn't been opened here yet, from the two places sites keep one.
+    func find(for page: URL) async -> (url: URL, image: UIImage)? {
+        guard page.scheme == "https", let host = page.host() else { return nil }
+        for path in ["apple-touch-icon.png", "favicon.ico"] {
+            guard let url = URL(string: "https://\(host)/\(path)"), let image = await load(url) else { continue }
+            return (url, image)
+        }
+        return nil
     }
 
     private func fitted(_ size: CGSize) -> CGSize {

@@ -69,7 +69,7 @@ jobs:
         run: |
           xcodebuild -project Prism.xcodeproj -scheme Prism -configuration Debug -sdk iphonesimulator ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
-            CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -E "error:" sim.log | sort -u | head -80; exit 1; }
+            CODE_SIGN_IDENTITY=- build-for-testing > sim.log 2>&1 || { grep -E "error:" sim.log | sort -u | head -80; exit 1; }
 
       - name: Take screenshots
         timeout-minutes: 35
@@ -90,13 +90,23 @@ jobs:
             for scene in start page sidebar spectrum overview beam settings private; do
               xcrun simctl terminate "$DEVICE" local.prism.browser.ios 2>/dev/null || true
               t 60 xcrun simctl launch "$DEVICE" local.prism.browser.ios -PrismScreenshot $scene -AppleLanguages "(tr)" -AppleLocale tr_TR
-              case $scene in overview) sleep 34;; page|sidebar|spectrum) sleep 14;; *) sleep 6;; esac
+              case $scene in overview) sleep 34;; page|sidebar|spectrum) sleep 14;; start) sleep 12;; *) sleep 7;; esac
               t 60 xcrun simctl io "$DEVICE" screenshot "screens/$appearance-$scene.png"; echo "shot $appearance-$scene"
             done
           done
           # What a crash left behind, if there was one.
           cp ~/Library/Logs/DiagnosticReports/Prism*.ips screens/ 2>/dev/null || true
           ls -l screens
+
+      - name: Try the gestures
+        timeout-minutes: 15
+        run: |
+          DEVICE=$(xcrun simctl list devices booted -j | python3 -c "import json,sys;print([x['udid'] for v in json.load(sys.stdin)['devices'].values() for x in v][0])")
+          xcodebuild test-without-building -project Prism.xcodeproj -scheme Prism -sdk iphonesimulator -destination "id=$DEVICE" ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
+            -derivedDataPath build/sim -parallel-testing-enabled NO -resultBundlePath gestures.xcresult > test.log 2>&1; R=$?
+          grep -E "Test Case .*(passed|failed)|error:" test.log | sort -u | head -60
+          xcrun xcresulttool export attachments --path gestures.xcresult --output-path screens/gestures || true
+          exit $R
 
       - uses: actions/upload-artifact@v4
         if: always()
