@@ -56,3 +56,14 @@
 @keyframes gm-in{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
 @keyframes gm-shimmer{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){#preferences #prefs-content .gm-reader,#preferences #prefs-content .gm-r-body.gm-loading::after{animation:none}#preferences #prefs-content .gm-row{transition:none}}
+/* Glance (0.71): the same popover for Calendar, Notion, Figma and GitHub favorites (glance-ui.js). */
+:root[data-tool] #preferences[data-mode=glance] .prefs-heading{display:none}
+:root[data-tool] #preferences[data-mode=glance] #prefs-content{padding:0;display:flex;flex-direction:column;height:100%;overflow:hidden}
+:root[data-tool] #preferences[data-mode=glance] [data-pane=glance]{display:flex;flex-direction:column;height:100%;min-height:0}
+:root[data-tool] #preferences[data-mode=glance] [data-pane=glance][hidden]{display:none}
+#preferences #prefs-content .glance-mark{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:12px;color:var(--muted);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+#preferences #prefs-content [data-kind=github] .glance-row.is-merged .glance-mark{color:#a371f7}
+#preferences #prefs-content [data-kind=github] .glance-row.is-open .glance-mark{color:#3fb950}
+#preferences #prefs-content [data-kind=github] .glance-row.is-closed .glance-mark{color:#f85149}
+#preferences #prefs-content [data-kind=github] .glance-row.is-unread .glance-mark{color:var(--accent)}
+#preferences #prefs-content .glance-detail{-webkit-line-clamp:1}

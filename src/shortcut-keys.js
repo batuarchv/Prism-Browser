@@ -13,6 +13,8 @@ const COMMANDS=[
  ['private-tab','New Private Tab','File','CmdOrCtrl+Shift+N'],
  ['beam','Beam','View','CmdOrCtrl+T'],
  ['lens-window','New Lens Window','File','CmdOrCtrl+Alt+N'],
+ // Works from any app (0.71): registered with the system, so it opens a Lens window while another app is in front.
+ ['lens-anywhere','Lens From Any App','File','CmdOrCtrl+Control+Alt+N'],
  ['board','Open Board','File','CmdOrCtrl+Alt+B'],
  ['close-tab','Close tab','File','CmdOrCtrl+W'],
  ['reopen-tab','Reopen closed tab','File','CmdOrCtrl+Shift+T'],
