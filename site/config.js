@@ -10,7 +10,7 @@ window.PrismSite = {
   contribute: "https://github.com/batuarchv/Prism-Browser#build-it-with-us",
   // The film: the full one behind "Watch the film", and a small silent copy for the film slide. While film is null both
   // stay hidden. Files: assets/video/prism-film.mp4, prism-film-loop.mp4, prism-film-poster.jpg.
-  film: null,
-  filmLoop: null,
-  filmPoster: null
+  film: "assets/video/prism-film.mp4",
+  filmLoop: "assets/video/prism-film-loop.mp4",
+  filmPoster: "assets/video/prism-film-poster.jpg"
 };
