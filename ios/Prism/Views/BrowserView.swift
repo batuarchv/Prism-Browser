@@ -11,7 +11,7 @@ struct BrowserView: View {
     static let tabGap: CGFloat = 18
 
     var body: some View {
-        GeometryReader { geo in layers(geo.size.width) }
+        GeometryReader { geo in layers(geo.size.width, safe: geo.safeAreaInsets) }
             .modifier(BrowserSheets())
             .modifier(BrowserEvents())
             .background { KeyboardShortcuts() }
@@ -23,11 +23,13 @@ struct BrowserView: View {
             }
     }
 
-    private func layers(_ width: CGFloat) -> some View {
+    private func layers(_ width: CGFloat, safe: EdgeInsets) -> some View {
         let sidebar = SidebarWidth.of(width)
         return ZStack(alignment: .bottom) {
             store.theme.canvas.ignoresSafeArea()
             Stage(width: width)
+            // The page runs under the clock and under the bar, as in Safari; Prism's blur softens it at both edges.
+            PrismEdgeBlur(top: safe.top, bottom: safe.bottom)
             bar(width)
             covers(sidebar)
         }
@@ -128,11 +130,55 @@ private struct Stage: View {
                 .overlay {
                     if let tool = store.pageTool, tool.session === session { PageToolLayer(state: tool).id(tool.tool) }
                 }
-                .ignoresSafeArea(edges: .bottom)
+                // Edge to edge: the page scrolls under the clock and the bar, and its own insets keep the text clear of both.
+                .ignoresSafeArea()
                 .id(session.id)
         } else {
             StartPage().id(store.activeSpaceID).transition(.opacity)
         }
+    }
+}
+
+/// Prism's blur at the screen's edges, over a page: frosted glass that fades out towards the page, tinted a little with
+/// the site's own colour, behind the clock and behind the bar. The page is never cut off; it only goes soft where
+/// something lies over it. Nothing is drawn on the start page, in the overview or while the page moves aside.
+private struct PrismEdgeBlur: View {
+    @Environment(BrowserStore.self) private var store
+    let top: CGFloat
+    let bottom: CGFloat
+    private let ui = BrowserUI.shared
+
+    var body: some View {
+        let session = store.activeSession, onPage = session?.url != nil && !ui.overview
+        let tint = session?.themeColor.map { Color($0) } ?? store.theme.canvas
+        let bar: CGFloat = ui.smallBar ? 50 : BrowserView.barHeight + 26
+        ZStack {
+            if onPage {
+                VStack(spacing: 0) {
+                    edge(height: top + 14, tint: tint, fadeTo: .bottom)
+                    Spacer(minLength: 0)
+                    edge(height: bottom + bar, tint: tint, fadeTo: .top)
+                }
+                .ignoresSafeArea()
+                .opacity(1 - min(1, max(ui.sidebar, ui.pull * 2)))
+                .transition(.opacity)
+            }
+        }
+        .animation(PrismMotion.spring(0.34, bounce: 0), value: ui.smallBar)
+        .animation(.easeOut(duration: 0.2), value: onPage)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// One edge: the blur strongest at the screen's edge, gone where the page is clear.
+    private func edge(height: CGFloat, tint: Color, fadeTo: UnitPoint) -> some View {
+        let from: UnitPoint = fadeTo == .bottom ? .top : .bottom
+        return Rectangle()
+            .fill(.ultraThinMaterial)
+            .overlay(tint.opacity(0.28))
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.85), location: 0.45), .init(color: .clear, location: 1)],
+                                 startPoint: from, endPoint: fadeTo))
+            .frame(height: max(0, height))
     }
 }
 

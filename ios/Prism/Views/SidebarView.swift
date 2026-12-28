@@ -60,7 +60,7 @@ struct SidebarView: View {
     private var closing: some Gesture {
         DragGesture(minimumDistance: 8)
             .onChanged { v in if v.translation.width < 0 { ui.pullSidebar(1 + v.translation.width / width) } }
-            .onEnded { v in ui.releaseSidebar(open: v.predictedEndTranslation.width > -width * 0.35) }
+            .onEnded { v in ui.releaseSidebar(open: v.predictedEndTranslation.width > -width * 0.35, velocity: v.velocity.width / width) }
     }
 
     /// Over the address and the favorites a swipe changes the space too, as it does over the tabs.

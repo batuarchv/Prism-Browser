@@ -79,7 +79,7 @@ struct StartPage: View {
                 .onEnded { v in
                     if edge {
                         edge = false
-                        ui.releaseSidebar(open: v.predictedEndTranslation.width > 140)
+                        ui.releaseSidebar(open: v.predictedEndTranslation.width > 140, velocity: v.velocity.width / SidebarWidth.of(UIScreen.main.bounds.width))
                     } else if !logo.contains(v.startLocation), abs(v.translation.width) > 70, abs(v.translation.width) > abs(v.translation.height) * 2 {
                         store.swipeToSpace(v.translation.width < 0 ? 1 : -1)
                     }

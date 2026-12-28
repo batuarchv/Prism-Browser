@@ -28,6 +28,8 @@ final class BrowserUI {
     var pull: CGFloat = 0
     /// The page following a sideways swipe on the address bar, in points.
     var tabDrag: CGFloat = 0
+    /// How far the bar follows a finger pulling it down, before it shrinks.
+    var barDrop: CGFloat = 0
 
     func openBeam(newTab: Bool = false) {
         beamNewTab = newTab
@@ -58,23 +60,34 @@ final class BrowserUI {
         sidebar = share > 1 ? 1 + min(0.05, (share - 1) * 0.12) : max(0.001, share)
     }
 
-    func releaseSidebar(open: Bool) {
+    /// Let go: the sidebar carries on at the finger's speed (`velocity` in sidebar widths per second) and settles.
+    func releaseSidebar(open: Bool, velocity: CGFloat = 0) {
         if open {
             Haptics.tap()
-            withAnimation(PrismMotion.spring(0.42, bounce: sidebar > 1 ? 0.3 : 0.14)) { sidebar = 1 }
+            withAnimation(PrismMotion.fling(from: sidebar, to: 1, velocity: velocity, duration: 0.46, bounce: sidebar > 1 ? 0.3 : 0.16)) { sidebar = 1 }
         } else {
-            closeSidebar()
+            withAnimation(PrismMotion.fling(from: sidebar, to: 0, velocity: velocity, duration: 0.36)) { sidebar = 0 } completion: {
+                if self.sidebar == 0 { self.sidebarMounted = false }
+            }
         }
     }
 
-    func openOverview() {
+    /// The page goes on shrinking into the overview from wherever the finger left it, like an app into the app
+    /// switcher, and the overview grows in around it.
+    func openOverview(velocity: CGFloat = 0) {
         guard !overview else { return }
         Haptics.tap()
-        withAnimation(.spring(duration: 0.38, bounce: 0.1)) { overview = true; pull = 0; smallBar = false }
+        withAnimation(PrismMotion.fling(from: pull, to: 1, velocity: velocity, duration: 0.42, bounce: 0.08)) { overview = true; pull = 1; smallBar = false } completion: {
+            // Hidden under the overview by now.
+            if self.overview { self.pull = 0 }
+        }
     }
 
+    /// The other way: the page grows back out of the overview to fill the screen.
     func closeOverview() {
-        withAnimation(.spring(duration: 0.34, bounce: 0.06)) { overview = false }
+        guard overview else { return }
+        pull = 0.85
+        withAnimation(PrismMotion.spring(0.4, bounce: 0.08)) { overview = false; pull = 0 }
     }
 }
 

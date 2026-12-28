@@ -118,7 +118,9 @@ final class PageGestures: NSObject, UIGestureRecognizerDelegate {
         let width = SidebarWidth.of(view.bounds.width), x = g.translation(in: view).x
         switch g.state {
         case .began, .changed: ui.pullSidebar(x / width)
-        case .ended: ui.releaseSidebar(open: x + g.velocity(in: view).x * 0.2 > width * 0.4)
+        case .ended:
+            let v = g.velocity(in: view).x
+            ui.releaseSidebar(open: x + v * 0.2 > width * 0.4, velocity: v / width)
         case .cancelled, .failed: ui.releaseSidebar(open: false)
         default: break
         }
