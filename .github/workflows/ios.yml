@@ -5,9 +5,9 @@ name: iOS
 on:
   push:
     branches: [main]
-    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'src/image-pick.cjs', 'src/color-tools.cjs', 'src/spectrum.cjs', 'src/focus.cjs', 'src/icloud-sync.cjs', 'src/locales.js', 'src/page-translate.cjs', 'src/password-health.cjs', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'src/image-pick.cjs', 'src/color-tools.cjs', 'src/spectrum.cjs', 'src/focus.cjs', 'src/icloud-sync.cjs', 'src/phone-link.cjs', 'src/integrations.cjs', 'src/locales.js', 'src/page-translate.cjs', 'src/password-health.cjs', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
   pull_request:
-    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'src/image-pick.cjs', 'src/color-tools.cjs', 'src/spectrum.cjs', 'src/focus.cjs', 'src/icloud-sync.cjs', 'src/locales.js', 'src/page-translate.cjs', 'src/password-health.cjs', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'src/image-pick.cjs', 'src/color-tools.cjs', 'src/spectrum.cjs', 'src/focus.cjs', 'src/icloud-sync.cjs', 'src/phone-link.cjs', 'src/integrations.cjs', 'src/locales.js', 'src/page-translate.cjs', 'src/password-health.cjs', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 concurrency:
@@ -94,6 +94,10 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           mkdir -p screens; R=0
+          # The Mac's own sync code, waiting for the phone in the simulator to read its code.
+          node Tests/link-mac.cjs link > link.log 2>&1 & MAC=$!
+          for i in 1 2 3 4 5 6 7 8 9 10; do [ -s link/code.txt ] && break; sleep 1; done
+          export TEST_RUNNER_PRISM_LINK=$(cat link/code.txt)
           # A second try, because the slow simulator sometimes fails to answer at all.
           # A line "Tests: one two" in the commit message runs only those, while a gesture is being fixed.
           ONLY=(); for name in $(git log -1 --format=%B "$HEAD" | sed -n 's/^Tests: //p'); do ONLY+=("-only-testing:PrismUITests/GestureTests/$name"); done
@@ -102,6 +106,9 @@ jobs:
             -derivedDataPath build/sim -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -resultBundlePath gestures.xcresult > test.log 2>&1 || R=$?
           grep -E "Test Case .*(passed|failed)|error:" test.log | sort -u | head -60 || tail -40 test.log
           cp test.log screens/test.txt
+          kill $MAC 2>/dev/null || true
+          echo "The Mac got: $(cat link/result.txt 2>/dev/null || echo nothing)" | tee screens/link.txt; cat link.log
+          case "${ONLY[*]}" in ''|*LinksWithAMac*) [ -s link/result.txt ] || R=1;; esac
           xcrun xcresulttool export attachments --path gestures.xcresult --output-path screens/gestures || true
           exit $R
 

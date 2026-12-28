@@ -1,6 +1,62 @@
-// iCloud sync, Handoff and password app strings (0.1 Beta, src/integrations-ui.js). Kept in their own file like
+// iCloud and iPhone sync, Handoff and password app strings (0.1 Beta, src/integrations-ui.js). Kept in their own file like
 // first-run-locales.js; they only fill in keys the main catalog doesn't already have.
 (function(){const add={
+"iPhone": {
+"tr": "iPhone",
+"es": "iPhone",
+"pt": "iPhone",
+"fr": "iPhone",
+"uk": "iPhone"
+},
+"Connect iPhone": {
+"tr": "iPhone’u Bağla",
+"es": "Conectar iPhone",
+"pt": "Ligar iPhone",
+"fr": "Connecter l’iPhone",
+"uk": "Під’єднати iPhone"
+},
+"Show Code": {
+"tr": "Kodu Göster",
+"es": "Mostrar código",
+"pt": "Mostrar código",
+"fr": "Afficher le code",
+"uk": "Показати код"
+},
+"Hide Code": {
+"tr": "Kodu Gizle",
+"es": "Ocultar código",
+"pt": "Ocultar código",
+"fr": "Masquer le code",
+"uk": "Сховати код"
+},
+"Disconnect": {
+"tr": "Bağlantıyı Kes",
+"es": "Desconectar",
+"pt": "Desligar",
+"fr": "Déconnecter",
+"uk": "Від’єднати"
+},
+"Code for the iPhone’s camera": {
+"tr": "iPhone’un kamerası için kod",
+"es": "Código para la cámara del iPhone",
+"pt": "Código para a câmara do iPhone",
+"fr": "Code pour l’appareil photo de l’iPhone",
+"uk": "Код для камери iPhone"
+},
+"Point your iPhone’s camera at the code and open it in Prism. Both need to be on the same Wi-Fi.": {
+"tr": "iPhone’unun kamerasını koda tut ve Prism’de aç. İkisi de aynı Wi-Fi’da olmalı.",
+"es": "Apunta la cámara del iPhone al código y ábrelo en Prism. Ambos deben estar en la misma red Wi-Fi.",
+"pt": "Aponta a câmara do iPhone para o código e abre-o no Prism. Ambos têm de estar na mesma rede Wi-Fi.",
+"fr": "Pointez l’appareil photo de l’iPhone vers le code et ouvrez-le dans Prism. Les deux doivent être sur le même réseau Wi-Fi.",
+"uk": "Наведіть камеру iPhone на код і відкрийте його в Prism. Обидва пристрої мають бути в одній мережі Wi-Fi."
+},
+"Bookmarks and open tabs sync by themselves while both are on the same Wi-Fi. Passwords, history and Private never leave this Mac.": {
+"tr": "İkisi de aynı Wi-Fi’dayken yer işaretleri ve açık sekmeler kendiliğinden eşitlenir. Parolalar, geçmiş ve Gizli sekmeler bu Mac’ten çıkmaz.",
+"es": "Los marcadores y las pestañas abiertas se sincronizan solos mientras ambos estén en la misma red Wi-Fi. Las contraseñas, el historial y lo privado nunca salen de este Mac.",
+"pt": "Os favoritos e os separadores abertos sincronizam sozinhos enquanto ambos estiverem na mesma rede Wi-Fi. As palavras-passe, o histórico e o Privado nunca saem deste Mac.",
+"fr": "Les favoris et les onglets ouverts se synchronisent tout seuls quand les deux sont sur le même réseau Wi-Fi. Les mots de passe, l’historique et la navigation privée ne quittent jamais ce Mac.",
+"uk": "Закладки й відкриті вкладки синхронізуються самі, коли обидва пристрої в одній мережі Wi-Fi. Паролі, історія та приватні вкладки ніколи не залишають цей Mac."
+},
 "Not synced yet": {
 "tr": "Henüz eşitlenmedi",
 "es": "Aún no sincronizado",

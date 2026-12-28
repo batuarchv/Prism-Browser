@@ -14,7 +14,7 @@ function run(href){
  sandbox.window=sandbox;sandbox.globalThis=sandbox;
  vm.runInNewContext(source,sandbox,{filename:'page-preload.cjs'});
  for(const fn of listeners.DOMContentLoaded||[])fn();for(const fn of listeners.load||[])fn();for(const fn of timers.splice(0))try{fn();}catch{}
- return {passkeyShim:scripts.some(c=>c.includes('isUserVerifyingPlatformAuthenticatorAvailable')),noWebAuthn:scripts.some(c=>c.includes('delete window.PublicKeyCredential')),picker:sent.includes('prism-autofill-login')};}
+ return {scripts:scripts.length,listeners:Object.values(listeners).reduce((n,l)=>n+l.length,0),passkeyShim:scripts.some(c=>c.includes('isUserVerifyingPlatformAuthenticatorAvailable')),noWebAuthn:scripts.some(c=>c.includes('delete window.PublicKeyCredential')),picker:sent.includes('prism-autofill-login')};}
 
 test('Apple sign-in pages get no passkey shim and no automatic account picker',()=>{
  for(const href of ['https://idmsa.apple.com/appleauth/auth/signin','https://appleid.apple.com/sign-in','https://account.apple.com/','https://music.apple.com/tr/login','https://www.icloud.com/']){
@@ -29,3 +29,8 @@ test('Prism Shield never filters Apple\'s pages',()=>{
  for(const h of ['apple.com','idmsa.apple.com','music.apple.com','www.icloud.com'])assert.ok(APPLE.test(h),h);
  for(const h of ['notapple.com','apple.com.evil.test','example.com'])assert.ok(!APPLE.test(h),h);
  assert.match(src,/active\(url,privateMode=false\)\{return this\.enabled&&!APPLE\.test\(site\(url\)\)/);});
+
+test('Apple\'s sign-in frames get nothing from Prism but the removed PublicKeyCredential',()=>{
+ for(const href of ['https://idmsa.apple.com/appleauth/auth/authorize/signin','https://appleid.apple.com/sign-in','https://authorize.music.apple.com/woa']){
+  const r=run(href);assert.equal(r.scripts,1,href);assert.equal(r.listeners,0,href);}
+ const page=run('https://music.apple.com/tr/browse');assert.ok(page.scripts>1);assert.ok(page.listeners>0);});

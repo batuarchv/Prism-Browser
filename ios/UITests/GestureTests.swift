@@ -139,6 +139,22 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(logo.exists)
     }
 
+    /// Needs a Mac to talk to: ios/Tests/link-mac.cjs, whose code the workflow hands over.
+    func testLinksWithAMacAndSyncsByItself() throws {
+        guard let code = ProcessInfo.processInfo.environment["PRISM_LINK"], !code.isEmpty else { throw XCTSkip("No Mac to link with") }
+        app.launchArguments = ["-PrismLink", code, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(element("sidebar-button").waitForExistence(timeout: slow))
+        element("sidebar-button").tap()
+        XCTAssertTrue(element("sidebar-gearshape").waitForExistence(timeout: slow))
+        picture("mac-tabs-in-the-sidebar")
+        element("sidebar-gearshape").tap()
+        XCTAssertTrue(app.buttons["Your Mac"].waitForExistence(timeout: slow))
+        app.buttons["Your Mac"].tap()
+        XCTAssertTrue(app.staticTexts["Test Mac"].waitForExistence(timeout: slow))
+        picture("your-mac")
+    }
+
     func testPinchShowsAllTabs() {
         open("page")
         waitForPage()

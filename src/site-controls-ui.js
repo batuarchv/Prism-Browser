@@ -15,7 +15,7 @@
  // round badge. A permission's badge shows its state: filled when allowed, tinted when it asks, grey when blocked.
  const NAMES={camera:'Camera',microphone:'Microphone',geolocation:'Location',pip:'Picture in Picture',notifications:'Notifications',clipboard:'Clipboard',midi:'MIDI devices'};
  const TILES={camera:['camera','#34c759'],microphone:['mic','#ff9500'],geolocation:['location','#007aff'],pip:['pip','#5856d6'],notifications:['bell','#ff3b30'],clipboard:['clipboard','#8e8e93'],midi:['music','#af52de'],
-  hid:['keyboard','#30b0c7'],usb:['usb','#30b0c7'],serial:['chip','#30b0c7'],bluetooth:['bluetooth','#0a84ff'],zoom:['zoom','#8e8e93'],cookies:['cookie','#a2845e'],cache:['archive','#8e8e93'],erase:['eraser','#ff2d55'],keep:['key','#9275b5'],reload:['reload','#007aff']};
+  hid:['keyboard','#30b0c7'],usb:['usb','#30b0c7'],serial:['chip','#30b0c7'],bluetooth:['bluetooth','#0a84ff'],zoom:['zoom','#8e8e93'],cookies:['cookie','#a2845e'],cache:['archive','#8e8e93'],erase:['eraser','#ff2d55'],keep:['key','#9275b5'],reload:['reload','#007aff'],dark:['moon','#3a3a3c'],font:['edit','#ff9f0a'],tint:['brush','#bf5af2'],css:['command','#636366']};
  const DEVICE_KIND={hid:'Input device',usb:'USB device',serial:'Serial port',bluetooth:'Bluetooth device'};
  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
  function tile(kind){const [name,color]=TILES[kind]||['star','#8e8e93'],box=el('span','site-tile');box.style.setProperty('--tile',color);box.append(icon(name));return box;}
@@ -55,8 +55,30 @@
   if(info.hidden)rows.push(row('erase',t('Hidden elements'),String(info.hidden),button(t('Restore'),()=>run('site-erase-restore'))));
   const erase=actionRow('erase',t('Erase elements'),t('Click parts of the page to hide them'),()=>{act('site-erase');act('close-tool');});erase.append(icon('chevron'));rows.push(erase);
   parts.push(group(t('This site'),rows));
+  parts.push(group(t('Look'),lookRows(info)));
   if(info.permissions.some(p=>p.decision!=='ask'||!['camera','microphone'].includes(p.permission))||info.devices?.length){const reset=actionRow('reload',t('Reset permissions'),'',async()=>{changed='all';await act('site-permissions-reset');for(const d of info.devices||[])await act('device-remove',{origin:info.site,key:d.key});const fresh=await act('site-info');if(fresh)render(fresh);});reset.classList.add('site-reset');parts.push(group(t('Reset permissions'),[reset]));}
   pane.replaceChildren(...parts);fit();}
+
+ // Look (0.71, site-look.cjs): dark mode, a typeface, a tint and the person's own CSS for this site. Each change is
+ // applied to the site's open pages at once and remembered for the site.
+ const FONT_CHOICES=[['','Site’s own'],['system','System'],['serif','Serif'],['rounded','Rounded'],['mono','Monospaced'],['readable','Easy to read']];
+ const TINTS=['#ff6482','#ff9f0a','#ffd60a','#30d158','#64d2ff','#5e5ce6','#bf5af2'];
+ let cssOpen=false;
+ function select(label,choices,value,onchange){const box=el('select','site-popup');box.setAttribute('aria-label',label);for(const [v,text] of choices){const o=el('option',null,t(text));o.value=v;o.selected=v===value;box.append(o);}box.onchange=()=>onchange(box.value);return box;}
+ function lookRows(info){const look=info.look||{},set=(key,value)=>run('site-look',{key,value});
+  const dark=row('dark',t('Dark mode'),'',select(t('Dark mode'),[['','Off'],['auto','Match the Mac'],['on','Always']],look.dark||'',v=>set('dark',v)));
+  const fonts=FONT_CHOICES.some(([v])=>v===(look.font||''))?FONT_CHOICES:[...FONT_CHOICES,[look.font,look.font.replace(/^family:/,'')]];
+  const font=row('font',t('Typeface'),'',select(t('Typeface'),fonts,look.font||'',v=>set('font',v)));
+  const swatches=el('div','site-swatches');swatches.setAttribute('role','radiogroup');swatches.setAttribute('aria-label',t('Tint'));
+  for(const c of ['',...TINTS]){const b=button('',()=>set('tint',c),'site-swatch'+(c?'':' none'));b.setAttribute('role','radio');b.setAttribute('aria-checked',String((look.tint||'')===c));b.setAttribute('aria-label',c||t('No tint'));b.title=c||t('No tint');if(c)b.style.setProperty('--swatch',c);swatches.append(b);}
+  const tint=row('tint',t('Tint'),'');tint.classList.add('site-tint-row');tint.append(swatches);
+  const css=actionRow('css',t('Custom CSS'),look.css?t('On'):'',()=>{cssOpen=!cssOpen;render(info);});css.append(icon('chevron'));css.setAttribute('aria-expanded',String(cssOpen));
+  const rows=[dark,font,tint,css];
+  if(cssOpen){const area=el('textarea','site-css');area.spellcheck=false;area.value=look.css||'';area.placeholder='body { letter-spacing: .01em }';area.setAttribute('aria-label',t('Custom CSS'));area.maxLength=20000;
+   let timer;const save=()=>{clearTimeout(timer);if(area.value!==(look.css||''))act('site-look',{key:'css',value:area.value});};area.oninput=()=>{clearTimeout(timer);timer=setTimeout(save,500);};area.onblur=save;
+   area.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();save();}};const wrap=el('div','site-css-row');wrap.append(area);rows.push(wrap);requestAnimationFrame(()=>area.focus());}
+  if(Object.keys(look).length){const reset=actionRow('reload',t('Reset look'),'',()=>{cssOpen=false;run('site-look-reset');});reset.classList.add('site-reset');rows.push(reset);}
+  return rows;}
  // The popover takes the height of its content.
  function fit(){requestAnimationFrame(()=>{const prefs=$('preferences'),head=document.querySelector('.prefs-heading');act('panel-fit',(head?.offsetHeight||0)+pane.scrollHeight+14);});}
  async function refresh(){const info=await act('site-info');if(info)render(info);}

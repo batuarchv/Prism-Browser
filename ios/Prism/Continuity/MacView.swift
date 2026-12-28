@@ -1,9 +1,12 @@
+import AVFoundation
 import SwiftUI
+import VisionKit
 
-/// Settings → Your Mac: point at the folder the Mac shares, and see what came over.
+/// Settings → Your Mac: scan the Mac's code once, and see what comes over from then on.
 struct MacView: View {
     @Environment(BrowserStore.self) private var store
     @State private var picking = false
+    @State private var scanning = false
 
     var body: some View {
         @Bindable var store = store
@@ -19,19 +22,26 @@ struct MacView: View {
                     }
                     Button(T("Sync Now")) { Task { await mac.sync() } }.disabled(mac.busy)
                     Button(T("Disconnect"), role: .destructive) { Task { await mac.disconnect() } }
-                } footer: {
-                    if mac.problem != nil { Text(T("The folder can't be reached. Check that iCloud Drive is on, or pick it again.")).foregroundStyle(.red) }
-                    else { Text(T("Bookmarks and open tabs. Private tabs, passwords and history are never shared.")) }
-                }
-                if mac.problem != nil { Section { Button(T("Pick the Folder Again")) { picking = true } } }
+                } footer: { connectedNote(mac) }
+                if mac.problem == .notAllowed { Section { allowButton } }
+                if mac.problem == .unreachable { Section { Button(T("Pick the Folder Again")) { picking = true } } }
+                if mac.linkedName == nil || mac.problem == .unknownLink { Section { scanButton(mac) } }
             } else {
                 Section {
-                    step(1, T("On your Mac, open Prism's Settings → Imports → iCloud and turn on Sync with iCloud."))
-                    step(2, T("Here, pick iCloud Drive → Prism → Sync."))
-                    Button(T("Pick the Folder")) { picking = true }.fontWeight(.semibold)
+                    step(1, T("On your Mac, open Prism's Settings → General → Imports and press Show Code next to Connect iPhone."))
+                    step(2, T("Scan the code. From then on the two sync by themselves on the same Wi-Fi."))
+                    scanButton(mac)
+                } footer: {
+                    if let trouble = trouble(mac.problem) { Text(trouble).foregroundStyle(.red) } else { Text(privacy) }
+                }
+                if mac.problem == .notAllowed { Section { allowButton } }
+            }
+            if !mac.usesFolder {
+                Section {
+                    Button(T("Use iCloud Drive Too…")) { picking = true }
                 } footer: {
                     if mac.problem == .notPrism { Text(T("Prism's folder isn't there. Pick iCloud Drive → Prism → Sync.")).foregroundStyle(.red) }
-                    else { Text(T("Bookmarks and open tabs. Private tabs, passwords and history are never shared.")) }
+                    else { Text(T("Syncs away from home as well. Turn on Sync with iCloud in Prism on your Mac, then pick iCloud Drive → Prism → Sync here.")) }
                 }
             }
             Section {
@@ -45,9 +55,111 @@ struct MacView: View {
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { Task { await store.mac.connect(url) } }
         }
+        .sheet(isPresented: $scanning) {
+            CodeScanner { link in
+                scanning = false
+                Task { await store.mac.connect(link) }
+            }
+        }
+    }
+
+    private var privacy: String { T("Bookmarks and open tabs. Private tabs, passwords and history are never shared.") }
+
+    private func trouble(_ problem: MacSync.Problem?) -> String? {
+        switch problem {
+        case .away: T("Couldn't reach your Mac. Are both on the same Wi-Fi?")
+        case .notAllowed: T("iOS isn't letting Prism look for your Mac. Turn on Local Network for Prism.")
+        case .unknownLink: T("That code has run out. Show a new one on your Mac.")
+        case .unreachable: T("The folder can't be reached. Check that iCloud Drive is on, or pick it again.")
+        case .notPrism, nil: nil
+        }
+    }
+
+    @ViewBuilder
+    private func connectedNote(_ mac: MacSync) -> some View {
+        switch mac.problem {
+        case .away: Text(T("Your Mac isn't on this Wi-Fi, or Prism isn't open there. It syncs by itself when it is."))
+        case .unknownLink: Text(T("Your Mac no longer knows this iPhone. Scan its code again.")).foregroundStyle(.red)
+        case let problem: if let text = trouble(problem) { Text(text).foregroundStyle(.red) } else { Text(privacy) }
+        }
+    }
+
+    private func scanButton(_ mac: MacSync) -> some View {
+        Button { scanning = true } label: {
+            HStack {
+                Label(T("Scan the Code"), systemImage: "qrcode.viewfinder").fontWeight(.semibold)
+                Spacer()
+                if mac.linking { ProgressView() }
+            }
+        }
+        .disabled(mac.linking)
+        .accessibilityIdentifier("mac-scan")
+    }
+
+    private var allowButton: some View {
+        Button(T("Open iPhone Settings")) {
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        }
     }
 
     private func step(_ n: Int, _ text: String) -> some View {
         Label { Text(text) } icon: { Image(systemName: "\(n).circle.fill").foregroundStyle(store.theme.accent) }
+    }
+}
+
+/// The camera, looking only for the code Prism shows on the Mac.
+private struct CodeScanner: View {
+    let found: (MacLink) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var ready: Bool?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                switch ready {
+                case true: Camera(found: found).ignoresSafeArea()
+                case false:
+                    ContentUnavailableView(T("Prism can't use the camera"), systemImage: "qrcode.viewfinder",
+                                           description: Text(T("Point the iPhone's own Camera app at the code instead, and open it in Prism.")))
+                default: Color.clear
+                }
+            }
+            .navigationTitle(T("Scan the Code"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(T("Cancel")) { dismiss() } } }
+        }
+        .task { ready = DataScannerViewController.isSupported ? await AVCaptureDevice.requestAccess(for: .video) : false }
+    }
+
+    private struct Camera: UIViewControllerRepresentable {
+        let found: (MacLink) -> Void
+
+        func makeUIViewController(context: Context) -> DataScannerViewController {
+            let camera = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])], qualityLevel: .balanced, isHighlightingEnabled: true)
+            camera.delegate = context.coordinator
+            return camera
+        }
+
+        func updateUIViewController(_ camera: DataScannerViewController, context: Context) {
+            if !camera.isScanning { try? camera.startScanning() }
+        }
+
+        static func dismantleUIViewController(_ camera: DataScannerViewController, coordinator: Coordinator) { camera.stopScanning() }
+
+        func makeCoordinator() -> Coordinator { Coordinator(found: found) }
+
+        final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+            private var found: ((MacLink) -> Void)?
+            init(found: @escaping (MacLink) -> Void) { self.found = found }
+
+            func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
+                for case .barcode(let code) in addedItems {
+                    guard let text = code.payloadStringValue, let url = URL(string: text), let link = MacLink(code: url), let found else { continue }
+                    self.found = nil
+                    Haptics.tick()
+                    found(link)
+                }
+            }
+        }
     }
 }
