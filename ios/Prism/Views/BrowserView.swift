@@ -11,7 +11,12 @@ struct BrowserView: View {
     static let tabGap: CGFloat = 18
 
     var body: some View {
-        GeometryReader { geo in layers(geo.size.width, safe: geo.safeAreaInsets) }
+        ZStack {
+            // Beam's keyboard moves nothing under Beam: the bar keeps its place, so the field leaves from it and comes back to it.
+            GeometryReader { geo in layers(geo.size.width, safe: geo.safeAreaInsets) }
+                .ignoresSafeArea(ui.still ? .keyboard : [], edges: .bottom)
+            if ui.beam { BeamView(newTab: ui.beamNewTab).transition(.identity) }
+        }
             .modifier(BrowserSheets())
             .modifier(BrowserEvents())
             .background { KeyboardShortcuts() }
@@ -36,8 +41,7 @@ struct BrowserView: View {
             }
             PageFlight()
             PrismEdgeBlur(top: safe.top, bottom: safe.bottom)
-            // Beam's keyboard doesn't lift the bar, or Beam's field would go back to a place the bar has left.
-            bar(width).modifier(LeavesForOverview()).ignoresSafeArea(ui.beam ? .keyboard : [], edges: .bottom)
+            bar(width).modifier(LeavesForOverview())
             covers(sidebar)
         }
         .onChange(of: safe, initial: true) { ui.safe = safe }
@@ -60,11 +64,6 @@ struct BrowserView: View {
     private func covers(_ sidebar: CGFloat) -> some View {
         if ui.sidebarMounted {
             SidebarView(width: sidebar).transition(.identity).zIndex(2)
-        }
-        if ui.beam {
-            BeamView(newTab: ui.beamNewTab)
-                .transition(.identity)
-                .zIndex(3)
         }
     }
 
@@ -126,9 +125,9 @@ private struct Stage: View {
             WebContainer(session: session, bottomInset: BrowserView.barHeight + 14, main: true)
                 .overlay {
                     // A sleeping tab shows how it looked until its page is back, and a page that has just slid or grown into
-                    // place keeps its picture until it has painted.
-                    if session.isWaking || ui.cover == session.id, let picture = session.picture {
-                        Color.clear.overlay(alignment: .top) { Image(uiImage: picture).resizable().scaledToFill() }.clipped().transition(.opacity)
+                    // place keeps the picture it came as until it has painted.
+                    if session.isWaking || ui.cover == session.id, let tab = store.activeTab {
+                        TabPicture(tab: tab).allowsHitTesting(false).transition(.opacity)
                     }
                 }
                 .animation(.easeOut(duration: 0.2), value: session.isWaking)

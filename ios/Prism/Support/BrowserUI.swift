@@ -1,6 +1,7 @@
 import Observation
 import SwiftUI
 import UIKit
+import WebKit
 
 /// What is open on screen and where the fingers have it right now. Kept apart from the store, which is what is saved.
 ///
@@ -48,9 +49,12 @@ final class BrowserUI {
     /// Grown out of the address; changes inside an animation.
     private(set) var beamOpen = false
     private(set) var beamNewTab = false
+    /// The browser under Beam doesn't move for the keyboard, until that keyboard has gone.
+    private(set) var still = false
 
     func openBeam(newTab: Bool = false) {
         beamNewTab = newTab
+        still = true
         if beam { growBeam() } else { beam = true }
     }
 
@@ -61,7 +65,12 @@ final class BrowserUI {
 
     func closeBeam() {
         withAnimation(PrismMotion.spring(0.34, bounce: 0.04)) { beamOpen = false } completion: {
-            if !self.beamOpen { self.beam = false }
+            guard !self.beamOpen else { return }
+            self.beam = false
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                if !self.beam { self.still = false }
+            }
         }
     }
 
@@ -316,10 +325,29 @@ final class BrowserUI {
         guard cover != nil else { return }
         coverTask?.cancel()
         coverTask = Task {
-            try? await Task.sleep(for: .milliseconds(220))
+            await painted()
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.16)) { cover = nil }
         }
+    }
+
+    /// Until the page in front has drawn itself in its new place, and not a guess at how long that takes: a page put on
+    /// screen is blank until then. At most a second and a half.
+    private func painted() async {
+        let end = Date.now.addingTimeInterval(1.5)
+        func wait(until done: () -> Bool) async {
+            while !done(), Date.now < end, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(16)) }
+        }
+        await wait { store.activeSession?.webView?.window != nil }
+        guard let page = store.activeSession?.webView, page.window != nil else { return }
+        final class Mark { var drawn = false }
+        let mark = Mark()
+        page.callAsyncJavaScript("await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))", arguments: [:], in: nil, in: .defaultClient) { _ in
+            mark.drawn = true
+        }
+        await wait { mark.drawn }
+        // What the page drew still has to reach the screen.
+        try? await Task.sleep(for: .milliseconds(50))
     }
 
     // MARK: Sideways, to the next tab or the next space

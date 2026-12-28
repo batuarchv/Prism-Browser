@@ -38,17 +38,21 @@ enum ScreenshotScenes {
         func check(_ name: String, _ before: CGFloat, _ after: CGFloat, halfway: Bool) {
             found.append("\(name) \(!halfway ? "NOT HALFWAY" : abs(before - after) < 1 ? "caught" : "JUMPED") \(Int(before)) \(Int(after))")
         }
+        /// The simulator can need seconds to start a move, so this looks for the middle of it instead of counting on a time.
+        func halfway(_ reached: () -> Bool) async {
+            for _ in 0..<1200 where !reached() { await pause(0.008) }
+        }
         await pause(3)
         let step = ui.screen.width + BrowserView.tabGap
         ui.dragSide(.tabs, by: 0); ui.dragSide(.tabs, by: -200); ui.releaseSide(velocity: -600)
-        await pause(1.2)
+        await halfway { ui.seen.tabDrag < -230 }
         var before = ui.seen.tabDrag
         ui.dragSide(.tabs, by: 0)
         check("tab", before + step, ui.tabDrag, halfway: before < -200 && before > -step)
         ui.releaseSide(velocity: 0)
         await pause(8)
         ui.openSidebar()
-        await pause(1.2)
+        await halfway { ui.seen.sidebar > 0.2 }
         before = ui.seen.sidebar * 1000
         ui.dragSidebar(by: 0)
         check("sidebar", before, ui.sidebar * 1000, halfway: before > 1 && before < 999)
@@ -56,8 +60,9 @@ enum ScreenshotScenes {
         await pause(8)
         ui.openOverview()
         await pause(9)
+        let card = ui.seen.page.width
         ui.closeOverview()
-        await pause(1.2)
+        await halfway { ui.seen.page.width > card + 40 }
         before = ui.seen.page.width
         ui.lift(); ui.raise(up: 0, aside: 0)
         check("page", before, ui.page.width, halfway: before > 100 && before < ui.screen.width)

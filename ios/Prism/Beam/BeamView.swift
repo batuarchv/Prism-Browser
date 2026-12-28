@@ -24,7 +24,8 @@ struct BeamView: View {
                 field(results)
                 if !results.isEmpty {
                     list(results)
-                        .opacity(ui.beamOpen ? 1 : 0)
+                        // The field passes here on its way: the list comes in behind it, and is gone before it goes back.
+                        .animation(shows(after: 0.14)) { $0.opacity(ui.beamOpen ? 1 : 0) }
                         .offset(y: ui.beamOpen ? 0 : 60)
                         .scaleEffect(ui.beamOpen ? 1 : 0.94, anchor: .bottom)
                 }
@@ -42,22 +43,34 @@ struct BeamView: View {
             focused = true
             if store.settings.spectralEdges { DispatchQueue.main.async { lit = true } }
         }
+        // As in Safari, the address is selected, so the first letter replaces it.
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+            guard let field = note.object as? UITextField else { return }
+            DispatchQueue.main.async { field.selectAll(nil) }
+        }
         .onChange(of: results.first?.url) { _, top in
             guard let space = store.activeSpace, !space.isPrivate, space.profile == nil, !text.isEmpty else { return }
             Warmup.shared.connect(to: top)
         }
     }
 
+    /// Beam's own content: in after a moment on the way up, out at once on the way back.
+    private func shows(after delay: Double) -> Animation {
+        ui.beamOpen ? .easeOut(duration: 0.18 * PrismMotion.pace).delay(delay * PrismMotion.pace) : .easeOut(duration: 0.1 * PrismMotion.pace)
+    }
+
     private func field(_ results: [BeamResult]) -> some View {
         let open = ui.beamOpen, from = ui.address.width > 1 ? ui.address : CGRect(x: ui.screen.midX - 120, y: ui.screen.maxY - ui.safe.bottom - 54, width: 240, height: 50)
         let shape = RoundedRectangle(cornerRadius: Self.height / 2, style: .continuous)
         // From the address's place and size to its own at the top.
+        // The address and what Beam has in its place never show through each other: one is gone before the other comes.
         return entry(results)
-            .opacity(open ? 1 : 0)
+            .animation(shows(after: 0.08)) { $0.opacity(open ? 1 : 0) }
             .overlay {
                 Text(store.activeSession?.url?.displayHost ?? T("Search or enter address"))
                     .font(.system(size: 16, weight: .medium)).lineLimit(1).foregroundStyle(store.theme.text).padding(.horizontal, 16)
-                    .opacity(open ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
+                    .animation(open ? .easeOut(duration: 0.08 * PrismMotion.pace) : .easeIn(duration: 0.12 * PrismMotion.pace).delay(0.1 * PrismMotion.pace)) { $0.opacity(open ? 0 : 1) }
+                    .allowsHitTesting(false).accessibilityHidden(true)
             }
             .frame(width: open ? max(80, ui.screen.width - Self.side * 2) : from.width, height: open ? Self.height : from.height)
             .clipShape(shape)
