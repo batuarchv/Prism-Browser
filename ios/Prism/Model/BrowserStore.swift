@@ -60,7 +60,7 @@ final class BrowserStore {
     }
 
     func makingSpacesChanged() {
-        spectrum.setMakingSpaces(spaces.filter { $0.making == true }.map(\.id.uuidString))
+        spectrum.setSpaces(making: spaces.filter { $0.making == true }.map(\.id.uuidString), names: Dictionary(spaces.map { ($0.id.uuidString, $0.name) }, uniquingKeysWith: { a, _ in a }))
     }
 
     // MARK: Shield
@@ -472,13 +472,37 @@ final class BrowserStore {
         scheduleSave()
     }
 
+    /// Visits on the Mac join the phone's: the most visits, the latest time and its title.
+    func takeHistory(_ rows: [MacDirect.Row], gone: Set<String>, before: Date?) {
+        var known: [String: HistoryEntry] = [:]
+        for entry in history {
+            let key = MacDirect.address(entry.url)
+            if gone.contains(key) || before.map({ entry.lastVisit <= $0 }) == true { continue }
+            known[key] = entry
+        }
+        for row in rows {
+            guard let key = row["url"] as? String, let url = URL(string: key), let at = MacDirect.date(row["at"]) else { continue }
+            let title = row["title"] as? String ?? "", visits = (row["visits"] as? NSNumber)?.intValue ?? 1
+            guard var entry = known[key] else { known[key] = HistoryEntry(url: url, title: title, visits: visits, lastVisit: at); continue }
+            if at >= entry.lastVisit, !title.isEmpty { entry.title = title }
+            entry.visits = max(entry.visits, visits)
+            entry.lastVisit = max(entry.lastVisit, at)
+            known[key] = entry
+        }
+        history = Array(known.values.sorted { $0.lastVisit > $1.lastVisit }.prefix(5000))
+        if before != nil { picks.removeAll() }
+        scheduleSave()
+    }
+
     func forget(_ url: URL) {
+        MacDirect.shared.deleted("history", [["url": url.absoluteString]])
         history.removeAll { $0.url == url }
         picks.removeAll { $0.url == url }
         scheduleSave()
     }
 
     func clearHistory() {
+        MacDirect.shared.historyCleared()
         history.removeAll()
         picks.removeAll()
         closed.removeAll()

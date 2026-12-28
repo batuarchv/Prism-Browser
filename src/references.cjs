@@ -249,6 +249,7 @@ function createReferences({dir,thumb=()=>null,analyze=()=>{},onChange=()=>{}}={}
   list.unshift(ref);if(list.length>LIMIT)for(const gone of list.splice(LIMIT))removeFiles(gone);save();try{analyze(ref,filePath(ref));}catch{}return {ref,existed:false};}
  function removeFiles(r){for(const f of [r.file,r.thumb].filter(Boolean))try{fs.rmSync(path.join(dir,f),{force:true});}catch{}if(features&&features[r.id]){delete features[r.id];}}
  function get(id){return load().find(r=>r.id===id)||null;}
+ const bySha=sha=>load().find(r=>r.sha===sha)||null;
  // What people can edit by hand, plus what the analysers fill in.
  const EDITABLE=['title','artist','artistUrl','site','page','credit','tags','license','alt'],ANALYSIS=['labels','text','colors','fp','vision','width','height','aesthetic','utility','focus'];
  function update(id,patch={},{analysis=false}={}){const r=get(id);if(!r)throw Error('This reference is gone.');const keys=analysis?ANALYSIS:EDITABLE;const next=normalizeRef({...r,...Object.fromEntries(Object.entries(patch).filter(([k])=>keys.includes(k)))});
@@ -261,7 +262,7 @@ function createReferences({dir,thumb=()=>null,analyze=()=>{},onChange=()=>{}}={}
  function print(id){return decodeVector(loadFeatures()[id]);}
  function similar(id,limit=12){return similarReferences(load(),id,{features:loadFeatures(),limit});}
  function read(r,kind='file'){try{return fs.readFileSync(kind==='thumb'?thumbPath(r):filePath(r));}catch{return null;}}
- return {load,get,add,update,remove,search,similar,print,setThumb,setFeatures,read,filePath,thumbPath,flush:()=>{if(timer)save(true);},dir};}
+ return {load,get,bySha,add,update,remove,search,similar,print,setThumb,setFeatures,read,filePath,thumbPath,flush:()=>{if(timer)save(true);},dir};}
 
 module.exports={LICENSES,licenseById,licenseFrom,siteLicense,fileMeta,xmpValue,commonsFile,commonsApi,commonsMeta,artistFromText,siteName,mergeCredit,creditLine,usage,colorFamily,rgbOf,
  searchReferences,similarReferences,conceptFor,fold,hamming,sniff,fetchBest,normalizeRef,createReferences,MAX_BYTES};

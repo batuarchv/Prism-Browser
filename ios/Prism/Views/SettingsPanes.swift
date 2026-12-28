@@ -312,13 +312,15 @@ struct PrivacySettings: View {
                     Task { await store.clearWebsiteData(); Toast.show(T("Website data cleared"), symbol: "trash") }
                 }
             } footer: {
-                Text(T("History, Spectrum and what Beam learns stay on this iPhone. Private tabs are never saved."))
+                Text(T("History and Spectrum stay on this iPhone and the Mac you connect. What Beam learns stays here. Private tabs are never saved."))
             }
         }
         .navigationTitle(T("Privacy"))
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(T("Clear history, Spectrum and what Beam learned?"), isPresented: $confirmClear, titleVisibility: .visible) {
             Button(T("Clear History"), role: .destructive) { store.clearHistory() }
+        } message: {
+            if MacDirect.shared.sharesHistory { Text(T("History is cleared on your Mac too.")) }
         }
     }
 }

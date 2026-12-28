@@ -7,6 +7,7 @@ struct MacView: View {
     @Environment(BrowserStore.self) private var store
     @State private var picking = false
     @State private var scanning = false
+    private let direct = MacDirect.shared
 
     var body: some View {
         @Bindable var store = store
@@ -23,6 +24,7 @@ struct MacView: View {
                     Button(T("Sync Now")) { Task { await mac.sync() } }.disabled(mac.busy)
                     Button(T("Disconnect"), role: .destructive) { Task { await mac.disconnect() } }
                 } footer: { connectedNote(mac) }
+                if mac.linkedName != nil { kinds(mac) }
                 if mac.problem == .notAllowed { Section { allowButton } }
                 if mac.problem == .unreachable { Section { Button(T("Pick the Folder Again")) { picking = true } } }
                 if mac.linkedName == nil || mac.problem == .unknownLink { Section { scanButton(mac) } }
@@ -63,7 +65,50 @@ struct MacView: View {
         }
     }
 
-    private var privacy: String { T("Bookmarks and open tabs. Private tabs, passwords and history are never shared.") }
+    private var privacy: String { T("They sync straight with each other, encrypted. Private tabs are never shared.") }
+
+    /// Bookmarks and tabs always sync; the rest each has a switch.
+    private func kinds(_ mac: MacSync) -> some View {
+        Section {
+            ForEach(MacDirect.Kind.allCases) { kind in
+                Toggle(isOn: Binding(get: { direct.kinds.contains(kind) }, set: { on in Task { await direct.set(kind, on: on) } })) {
+                    Label(Self.name(kind), systemImage: Self.symbol(kind))
+                }
+                .accessibilityIdentifier("sync-" + kind.rawValue)
+            }
+        } header: { Text(T("Also Sync")) } footer: {
+            if direct.outdated { Text(T("Update Prism on your Mac to sync these.")).foregroundStyle(.red) }
+            else {
+                switch direct.passwords {
+                case .asking: Text(T("Passwords start once you approve them on your Mac. It is asking now."))
+                case .refused: Text(T("Passwords weren't approved on your Mac. Turn them on again when you're at it.")).foregroundStyle(.red)
+                default: Text(T("Passwords go only from one device to the other, never through iCloud. Payment cards and sign-ins stay where they are."))
+                }
+            }
+        }
+    }
+
+    private static func name(_ kind: MacDirect.Kind) -> String {
+        switch kind {
+        case .passwords: T("Passwords")
+        case .history: T("History")
+        case .reading: T("Reading List")
+        case .notes: T("Notes")
+        case .boards: T("Boards")
+        case .spectrum: "Spectrum"
+        }
+    }
+
+    private static func symbol(_ kind: MacDirect.Kind) -> String {
+        switch kind {
+        case .passwords: "key"
+        case .history: "clock"
+        case .reading: "eyeglasses"
+        case .notes: "note.text"
+        case .boards: "square.grid.2x2"
+        case .spectrum: "chart.bar.xaxis"
+        }
+    }
 
     private func trouble(_ problem: MacSync.Problem?) -> String? {
         switch problem {

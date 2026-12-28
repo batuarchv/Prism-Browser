@@ -21,7 +21,7 @@ struct PageNote: Codable, Hashable {
     var updated = Date()
 }
 
-/// Reading List and page notes, on this iPhone. Private never adds to either.
+/// Reading List and page notes, on this iPhone and the linked Mac (MacDirect). Private never adds to either.
 @MainActor
 @Observable
 final class Library {
@@ -40,7 +40,11 @@ final class Library {
         notes = saved.notes
     }
 
-    private func save() { if persist { Persistence.save(Saved(reading: reading, notes: notes), "library.json") } }
+    private func save(fromMac: Bool = false) {
+        guard persist else { return }
+        Persistence.save(Saved(reading: reading, notes: notes), "library.json")
+        if !fromMac { MacDirect.shared.changed() }
+    }
 
     // MARK: Reading List
 
@@ -81,8 +85,32 @@ final class Library {
         save()
     }
 
-    func removeReading(_ id: UUID) { reading.removeAll { $0.id == id }; save() }
-    func clearRead() { reading.removeAll { $0.read != nil }; save() }
+    func removeReading(_ id: UUID) { remove { $0.id == id } }
+    func clearRead() { remove { $0.read != nil } }
+
+    private func remove(_ which: (ReadItem) -> Bool) {
+        MacDirect.shared.deleted("reading", reading.filter(which).map { ["url": $0.url.absoluteString] })
+        reading.removeAll(where: which)
+        save()
+    }
+
+    func takeReading(_ rows: [MacDirect.Row], gone: Set<String>) {
+        var known: [String: ReadItem] = [:]
+        for item in reading { known[MacDirect.address(item.url)] = item }
+        for key in gone { known[key] = nil }
+        for row in rows {
+            guard let key = row["url"] as? String, let url = URL(string: key) else { continue }
+            var item = known[key] ?? ReadItem(url: url, title: "")
+            item.title = row["title"] as? String ?? url.displayHost
+            item.excerpt = row["excerpt"] as? String ?? ""
+            item.minutes = (row["minutes"] as? NSNumber)?.intValue ?? 0
+            item.added = MacDirect.date(row["at"]) ?? Date()
+            item.read = MacDirect.date(row["readAt"])
+            known[key] = item
+        }
+        reading = Array(known.values.sorted { $0.added > $1.added }.prefix(500))
+        save(fromMac: true)
+    }
 
     // MARK: Notes
 
@@ -105,7 +133,17 @@ final class Library {
         guard let key = Self.key(url) else { return }
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard notes[key]?.text != clean else { return }
+        if clean.isEmpty, let note = notes[key] { MacDirect.shared.deleted("notes", [["url": note.url.absoluteString]]) }
         notes[key] = clean.isEmpty ? nil : PageNote(url: url, title: title.isEmpty ? url.displayHost : title, text: clean)
         save()
+    }
+
+    func takeNotes(_ rows: [MacDirect.Row], gone: [String]) {
+        for key in gone { if let key = Self.key(URL(string: key)) { notes[key] = nil } }
+        for row in rows {
+            guard let url = (row["url"] as? String).flatMap(URL.init(string:)), let key = Self.key(url), let text = row["text"] as? String else { continue }
+            notes[key] = PageNote(url: url, title: row["title"] as? String ?? "", text: text)
+        }
+        save(fromMac: true)
     }
 }

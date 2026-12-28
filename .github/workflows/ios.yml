@@ -5,9 +5,9 @@ name: iOS
 on:
   push:
     branches: [main]
-    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'src/image-pick.cjs', 'src/color-tools.cjs', 'src/spectrum.cjs', 'src/focus.cjs', 'src/icloud-sync.cjs', 'src/phone-link.cjs', 'src/integrations.cjs', 'src/locales.js', 'src/page-translate.cjs', 'src/password-health.cjs', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'src/image-pick.cjs', 'src/color-tools.cjs', 'src/spectrum.cjs', 'src/focus.cjs', 'src/icloud-sync.cjs', 'src/phone-link.cjs', 'src/integrations.cjs', 'src/direct-sync.cjs', 'src/direct-stores.cjs', 'src/moodboard.cjs', 'test/direct-mac.cjs', 'src/locales.js', 'src/page-translate.cjs', 'src/password-health.cjs', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
   pull_request:
-    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'src/image-pick.cjs', 'src/color-tools.cjs', 'src/spectrum.cjs', 'src/focus.cjs', 'src/icloud-sync.cjs', 'src/phone-link.cjs', 'src/integrations.cjs', 'src/locales.js', 'src/page-translate.cjs', 'src/password-health.cjs', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'src/image-pick.cjs', 'src/color-tools.cjs', 'src/spectrum.cjs', 'src/focus.cjs', 'src/icloud-sync.cjs', 'src/phone-link.cjs', 'src/integrations.cjs', 'src/direct-sync.cjs', 'src/direct-stores.cjs', 'src/moodboard.cjs', 'test/direct-mac.cjs', 'src/locales.js', 'src/page-translate.cjs', 'src/password-health.cjs', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 concurrency:
@@ -115,7 +115,7 @@ jobs:
           grep -E "Test Case .*(passed|failed)|error:" test.log | sort -u | head -60 || tail -40 test.log
           cp test.log screens/test.txt
           kill $MAC 2>/dev/null || true
-          echo "The Mac got: $(cat link/result.txt 2>/dev/null || echo nothing)" | tee screens/link.txt; cat link.log
+          echo "The Mac got: $(cat link/got.txt 2>/dev/null || echo nothing)" | tee screens/link.txt; cat link.log
           case "${ONLY[*]}" in ''|*LinksWithAMac*) [ -s link/result.txt ] || R=1;; esac
           xcrun xcresulttool export attachments --path gestures.xcresult --output-path screens/gestures || true
           exit $R

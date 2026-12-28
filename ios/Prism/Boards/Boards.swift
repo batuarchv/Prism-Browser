@@ -1,13 +1,16 @@
+import CryptoKit
 import Observation
 import SwiftUI
 
-/// Boards: pictures, colours, links and notes gathered while browsing, as on the Mac. They stay on this iPhone.
+/// Boards: pictures, colours, links and notes gathered while browsing, as on the Mac. They stay on this iPhone and on
+/// the linked Mac (MacDirect), which also brings palettes and fonts.
 struct Board: Codable, Identifiable, Hashable {
     struct Item: Codable, Identifiable, Hashable {
-        enum Kind: String, Codable { case image, color, link, note }
-        var id = UUID()
+        enum Kind: String, Codable { case image, color, link, note, palette, font }
+        /// The Mac's ids are lowercase, so these are too.
+        var id = UUID().uuidString.lowercased()
         var kind: Kind
-        /// The colour's hex, the link's title or the note itself.
+        /// The colour's hex, the link's title, the font's name or the note itself.
         var text = ""
         /// Where a picture came from, or where a link goes.
         var url: URL?
@@ -15,8 +18,12 @@ struct Board: Codable, Identifiable, Hashable {
         var file: String?
         var shape: Double = 1
         var added = Date()
+        var colors: [String]?
+        /// The picture's fingerprint, the same on both devices, and the tile as the Mac sent it.
+        var pic: String?
+        var record: String?
     }
-    var id = UUID()
+    var id = UUID().uuidString.lowercased()
     var name: String
     var items: [Item] = []
 }
@@ -35,32 +42,47 @@ final class Boards {
         return dir
     }()
 
-    private init() { if persist { all = Persistence.load([Board].self, "boards.json") ?? [] } }
-    private func save() { if persist { Persistence.save(all, "boards.json") } }
+    private init() {
+        guard persist else { return }
+        all = Persistence.load([Board].self, "boards.json") ?? []
+        // Until 0.6 these were written in capitals.
+        for b in all.indices {
+            all[b].id = all[b].id.lowercased()
+            for i in all[b].items.indices { all[b].items[i].id = all[b].items[i].id.lowercased() }
+        }
+    }
+
+    private func save(fromMac: Bool = false) {
+        guard persist else { return }
+        Persistence.save(all, "boards.json")
+        if !fromMac { MacDirect.shared.changed() }
+    }
 
     @discardableResult
-    func create(_ name: String) -> UUID {
+    func create(_ name: String) -> String {
         let board = Board(name: name.trimmingCharacters(in: .whitespaces).isEmpty ? T("Board") : name)
         all.insert(board, at: 0)
         save()
         return board.id
     }
 
-    func rename(_ id: UUID, to name: String) {
+    func rename(_ id: String, to name: String) {
         guard let i = all.firstIndex(where: { $0.id == id }), !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         all[i].name = name
         save()
     }
 
-    func delete(_ id: UUID) {
+    func delete(_ id: String) {
         guard let i = all.firstIndex(where: { $0.id == id }) else { return }
-        for item in all[i].items { removeFile(item) }
-        all.remove(at: i)
+        MacDirect.shared.deleted("items", all[i].items.map { ["board": id, "id": $0.id] })
+        MacDirect.shared.deleted("boards", [["id": id]])
+        let gone = all.remove(at: i)
+        for item in gone.items { removeFile(item) }
         save()
     }
 
     /// Into the board used last, which comes to the front; the first save makes one.
-    func add(_ item: Board.Item, to id: UUID? = nil) {
+    func add(_ item: Board.Item, to id: String? = nil) {
         if all.isEmpty { create(T("My Board")) }
         let i = id.flatMap { id in all.firstIndex { $0.id == id } } ?? 0
         all[i].items.insert(item, at: 0)
@@ -71,20 +93,87 @@ final class Boards {
         Toast.show(TF("Added to {name}", ["name": board.name]), symbol: "square.grid.2x2")
     }
 
-    func addPicture(_ data: Data, size: CGSize, ext: String, from url: URL?, to id: UUID? = nil) {
+    func addPicture(_ data: Data, size: CGSize, ext: String, from url: URL?, to id: String? = nil) {
         let file = UUID().uuidString + "." + ext
         guard (try? data.write(to: Self.folder.appending(path: file), options: .atomic)) != nil else { return }
-        add(.init(kind: .image, url: url, file: file, shape: size.width > 0 ? size.height / size.width : 1), to: id)
+        add(.init(kind: .image, url: url, file: file, shape: size.width > 0 ? size.height / size.width : 1, pic: Self.print(of: data)), to: id)
     }
 
-    func remove(_ item: UUID, from board: UUID) {
+    func remove(_ item: String, from board: String) {
         guard let b = all.firstIndex(where: { $0.id == board }), let i = all[b].items.firstIndex(where: { $0.id == item }) else { return }
-        removeFile(all[b].items[i])
-        all[b].items.remove(at: i)
+        MacDirect.shared.deleted("items", [["board": board, "id": item]])
+        removeFile(all[b].items.remove(at: i))
         save()
     }
 
-    private func removeFile(_ item: Board.Item) { if let url = Self.file(item) { try? FileManager.default.removeItem(at: url) } }
+    // MARK: With the Mac
+
+    /// What src/references.cjs calls a picture's sha.
+    nonisolated private static func print(of data: Data) -> String { SHA256.hash(data: data).prefix(16).map { String(format: "%02x", $0) }.joined() }
+
+    var hasPictures: Bool { all.contains { $0.items.contains { $0.file != nil } } }
+
+    /// Pictures whose file is here, by fingerprint.
+    var pictures: [String: Board.Item] {
+        Dictionary(all.flatMap(\.items).filter { $0.kind == .image && $0.file != nil }.compactMap { item in item.pic.map { ($0, item) } }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// Fingerprints of pictures whose file hasn't come over yet.
+    var missing: [String] { Array(Set(all.flatMap(\.items).filter { $0.kind == .image && $0.file == nil }.compactMap(\.pic))) }
+
+    /// Pictures saved before 0.6 get their fingerprint once.
+    func fingerprint() async {
+        let files = Set(all.flatMap(\.items).filter { $0.kind == .image && $0.pic == nil }.compactMap(\.file))
+        guard !files.isEmpty else { return }
+        let folder = Self.folder
+        let prints = await Task.detached { files.reduce(into: [String: String]()) { out, file in out[file] = (try? Data(contentsOf: folder.appending(path: file))).map(Self.print) } }.value
+        for b in all.indices { for i in all[b].items.indices { if let file = all[b].items[i].file, all[b].items[i].pic == nil { all[b].items[i].pic = prints[file] } } }
+        save(fromMac: true)
+    }
+
+    func received(_ data: Data, ext: String, pic: String) {
+        let file = pic + "." + ext
+        guard (try? data.write(to: Self.folder.appending(path: file), options: .atomic)) != nil else { return }
+        for b in all.indices { for i in all[b].items.indices where all[b].items[i].pic == pic && all[b].items[i].file == nil { all[b].items[i].file = file } }
+        save(fromMac: true)
+    }
+
+    func takeBoards(_ rows: [MacDirect.Row], gone: Set<String>) {
+        for board in all where gone.contains(board.id) { all.removeAll { $0.id == board.id }; board.items.forEach(removeFile) }
+        for row in rows {
+            guard let id = row["id"] as? String, let name = row["name"] as? String else { continue }
+            if let i = all.firstIndex(where: { $0.id == id }) { all[i].name = name } else { all.append(Board(id: id, name: name)) }
+        }
+        save(fromMac: true)
+    }
+
+    /// `gone` holds "board/tile".
+    func takeItems(_ rows: [MacDirect.Row], gone: Set<String>) {
+        var dropped: [Board.Item] = []
+        for b in all.indices {
+            let board = all[b].id
+            dropped += all[b].items.filter { gone.contains(board + "/" + $0.id) }
+            all[b].items.removeAll { gone.contains(board + "/" + $0.id) }
+        }
+        for (board, list) in Dictionary(grouping: rows, by: { $0["board"] as? String ?? "" }) {
+            guard let b = all.firstIndex(where: { $0.id == board }) else { continue }
+            for var item in list.compactMap(Board.Item.init(row:)) {
+                if let i = all[b].items.firstIndex(where: { $0.id == item.id }) {
+                    if all[b].items[i].pic == item.pic { item.file = all[b].items[i].file }
+                    all[b].items[i] = item
+                } else { all[b].items.append(item) }
+            }
+            all[b].items.sort { $0.added > $1.added }
+        }
+        dropped.forEach(removeFile)
+        save(fromMac: true)
+    }
+
+    /// Two tiles can show the same file; it goes with the last one.
+    private func removeFile(_ item: Board.Item) {
+        guard let file = item.file, !all.contains(where: { $0.items.contains { $0.file == file } }) else { return }
+        try? FileManager.default.removeItem(at: Self.folder.appending(path: file))
+    }
 
     static func file(_ item: Board.Item) -> URL? { item.file.map { folder.appending(path: $0) } }
 
@@ -131,7 +220,7 @@ struct BoardsView: View {
                     ContentUnavailableView(T("No boards yet"), systemImage: "square.grid.2x2", description: Text(T("Save pictures, colors and links from the … menu.")))
                 }
             }
-            .navigationDestination(for: UUID.self) { BoardView(id: $0) }
+            .navigationDestination(for: String.self) { BoardView(id: $0) }
             .navigationTitle(T("Boards"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -150,7 +239,7 @@ struct BoardsView: View {
 /// One board as a wall: two columns (more on an iPad), each picture at its own height.
 struct BoardView: View {
     @Environment(BrowserStore.self) private var store
-    let id: UUID
+    let id: String
     @State private var renaming = false
     @State private var writing = false
     @State private var text = ""
@@ -216,6 +305,8 @@ struct BoardView: View {
         case .color: 1.1
         case .link: 0.62
         case .note: min(1.6, 0.4 + CGFloat(item.text.count) / 130)
+        case .palette: 0.7
+        case .font: 0.62
         }
     }
 
@@ -234,7 +325,7 @@ struct BoardView: View {
         switch item.kind {
         case .image: file = Boards.file(item).map(IdentifiedURL.init)
         case .link: visit(item)
-        case .color, .note: copy(item)
+        case .color, .note, .palette, .font: copy(item)
         }
     }
 
@@ -246,7 +337,7 @@ struct BoardView: View {
     }
 
     private func copy(_ item: Board.Item) {
-        UIPasteboard.general.string = item.text
+        UIPasteboard.general.string = item.colors?.joined(separator: " ") ?? item.text
         Toast.show(T("Copied"), symbol: "doc.on.doc")
     }
 
@@ -282,7 +373,7 @@ struct BoardTile: View {
             store.theme.surface
                 .overlay { if let shown = image ?? Boards.shared.ready(item) { Image(uiImage: shown).resizable().scaledToFill() } }
                 .clipped()
-                .task(id: item.id) { image = await Boards.shared.picture(item) }
+                .task(id: [item.id, item.file]) { image = await Boards.shared.picture(item) }
                 .accessibilityLabel(T("Image"))
         case .color:
             Color(hex: item.text).overlay(alignment: .bottomLeading) {
@@ -301,6 +392,19 @@ struct BoardTile: View {
                     }
                 }
                 .multilineTextAlignment(.leading)
+                .padding(small ? 4 : 14)
+            }
+        case .palette:
+            HStack(spacing: 0) { ForEach(Array((item.colors ?? []).enumerated()), id: \.offset) { Color(hex: $1) } }
+                .accessibilityLabel((item.colors ?? []).joined(separator: " "))
+        case .font:
+            store.theme.surface.overlay(alignment: small ? .center : .topLeading) {
+                VStack(alignment: .leading, spacing: 6) {
+                    // The font itself when iOS has it.
+                    Text("Aa").font(.custom(item.text, size: small ? 16 : 34))
+                    if !small { Text(item.text).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                }
+                .foregroundStyle(store.theme.text)
                 .padding(small ? 4 : 14)
             }
         case .note:

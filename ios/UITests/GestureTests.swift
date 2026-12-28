@@ -152,7 +152,27 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(app.buttons["Your Mac"].waitForExistence(timeout: slow))
         app.buttons["Your Mac"].tap()
         XCTAssertTrue(app.staticTexts["Test Mac"].waitForExistence(timeout: slow))
+        // Passwords wait for a yes on both sides; the simulator has no passcode, and the stand-in Mac says yes.
+        let passwords = app.switches["sync-passwords"]
+        for _ in 0..<4 where !passwords.isHittable { app.swipeUp() }
+        passwords.switches.firstMatch.exists ? passwords.switches.firstMatch.tap() : passwords.tap()
         picture("your-mac")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Passwords"].waitForExistence(timeout: slow))
+        app.buttons["Passwords"].tap()
+        XCTAssertTrue(app.staticTexts["login.example"].waitForExistence(timeout: slow))
+        // Everything else is on from the start: the Mac's board, with its picture.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element("sidebar-button").waitForExistence(timeout: slow))
+        element("sidebar-button").tap()
+        XCTAssertTrue(element("sidebar-square.grid.2x2").waitForExistence(timeout: slow))
+        element("sidebar-square.grid.2x2").tap()
+        let board = app.staticTexts["Board from the Mac"]
+        XCTAssertTrue(board.waitForExistence(timeout: slow))
+        board.tap()
+        XCTAssertTrue(element("Image").waitForExistence(timeout: slow))
+        picture("board-from-the-mac")
     }
 
     func testPinchShowsAllTabs() {

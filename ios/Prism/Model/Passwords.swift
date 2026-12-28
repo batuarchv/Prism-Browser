@@ -11,9 +11,12 @@ struct Login: Codable, Identifiable, Hashable {
     var username: String
     var password: String
     var created = Date()
+    /// The site exactly as the Mac keeps it, for logins that came from there.
+    var origin: String?
 }
 
-/// Passwords in one encrypted Keychain item on this iPhone (never synced, never in backups).
+/// Passwords in one encrypted Keychain item on this iPhone, never in backups. With a linked Mac they can sync, straight
+/// to it and only when switched on (MacDirect).
 /// Filling a saved login needs no Face ID, as on the Mac since 0.60; opening the list does.
 @MainActor
 @Observable
@@ -29,11 +32,16 @@ final class PasswordVault {
     private let service = "local.prism.browser.vault"
     private let account = "logins"
 
+    /// The Keychain couldn't be read, as when the phone is still locked: an empty list then means nothing.
+    @ObservationIgnored private(set) var closed = false
+
     init() { logins = load() }
 
     func logins(for host: String) -> [Login] {
         let h = Self.site(host)
-        return logins.filter { Self.site($0.host) == h }
+        // The Mac keeps www.site.com and login.site.com apart; the same account is offered once.
+        var seen = Set<[String]>()
+        return logins.filter { Self.site($0.host) == h && seen.insert([$0.username, $0.password]).inserted }
     }
 
     /// apple.com for www.apple.com and appleid.apple.com, so a login works across one site's hosts.
@@ -49,15 +57,27 @@ final class PasswordVault {
     }
 
     func save(_ login: Login) {
-        if let i = logins.firstIndex(where: { Self.site($0.host) == Self.site(login.host) && $0.username == login.username }) {
-            logins[i].password = login.password
-        } else {
-            logins.append(login)
-        }
+        let same = logins.indices.filter { Self.site(logins[$0].host) == Self.site(login.host) && logins[$0].username == login.username }
+        for i in same { logins[i].password = login.password }
+        if same.isEmpty { logins.append(login) }
+        persist()
+        MacDirect.shared.changed()
+    }
+
+    func replace(_ change: (inout [Login]) -> Void) {
+        guard readable() else { return }
+        change(&logins)
         persist()
     }
 
+    /// Reads the Keychain again when it was closed at launch.
+    func readable() -> Bool {
+        if closed { logins = load() }
+        return !closed
+    }
+
     func delete(_ ids: Set<UUID>) {
+        MacDirect.shared.deleted("passwords", logins.filter { ids.contains($0.id) }.map { ["origin": $0.site, "username": $0.username] })
         logins.removeAll { ids.contains($0.id) }
         persist()
     }
@@ -93,12 +113,14 @@ final class PasswordVault {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account, kSecReturnData as String: true]
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return [] }
+        let status = SecItemCopyMatching(q as CFDictionary, &out)
+        closed = status != errSecSuccess && status != errSecItemNotFound
+        guard status == errSecSuccess, let data = out as? Data else { return [] }
         return (try? JSONDecoder().decode([Login].self, from: data)) ?? []
     }
 
     private func persist() {
-        guard let data = try? JSONEncoder().encode(logins) else { return }
+        guard !closed, let data = try? JSONEncoder().encode(logins) else { return }
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account]
         let attrs: [String: Any] = [kSecValueData as String: data,

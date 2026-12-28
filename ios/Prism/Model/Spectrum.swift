@@ -3,7 +3,7 @@ import SwiftUI
 import UserNotifications
 
 /// Spectrum: the day as light. The Mac app's own engine (src/spectrum.cjs) keeps the count: stretches per site, chapters,
-/// the usual day and the week. It stays on the phone; private tabs are never counted.
+/// the usual day and the week. It stays on the phone and the linked Mac, whose own day joins in; private tabs are never counted.
 struct SpectrumDay: Decodable {
     struct Segment: Decodable { let from, to: Double; let host, kind: String; let making: Bool? }
     struct Site: Decodable { let host: String; let ms: Double }
@@ -116,10 +116,17 @@ final class Spectrum {
 
     func tabs(at time: Double, space: String) -> SpectrumMoment? { js.decode(SpectrumMoment.self, "PrismDay", "at", time, space) }
 
-    func setMakingSpaces(_ ids: [String]) {
-        guard let data = try? JSONEncoder().encode(ids), let text = String(data: data, encoding: .utf8) else { return }
-        js.call("PrismDay", "making", text)
+    func setSpaces(making: [String], names: [String: String]) {
+        guard let making = MacDirect.json(making), let names = MacDirect.json(names) else { return }
+        js.call("PrismDay", "names", names)
+        js.call("PrismDay", "making", making)
     }
+
+    // MARK: The Mac's day
+
+    func records(device: String) -> [String] { js.decode([String].self, "PrismDay", "records", device) ?? [] }
+    func setOther(_ device: String, _ record: String) { js.call("PrismDay", "setOther", device, record); refresh() }
+    func forgetOthers() { js.call("PrismDay", "forgetOthers"); refresh() }
 
     func clear() { js.call("PrismDay", "clear"); refresh() }
     func save() { js.call("PrismDay", "flush") }

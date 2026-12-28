@@ -3,6 +3,7 @@ import Observation
 import UIKit
 
 /// Bookmarks and open tabs shared with Prism on the Mac. The rules are the Mac's own (sync.js over src/icloud-sync.cjs).
+/// Everything else the two share goes along on the same line, but never into a folder (MacDirect).
 /// Normally over the home network (MacLink): the Mac's code is scanned once, and from then on the two find each other.
 /// Or through the folder Macs use between them, iCloud Drive/Prism/Sync, one file per device, which also works away from
 /// home. Prism has no iCloud entitlement on the phone yet, so that folder is picked once in Files and iOS remembers it.
@@ -57,8 +58,9 @@ final class MacSync {
 
     func start(store: BrowserStore) {
         self.store = store
-        saved = Persistence.load(Saved.self, "mac-sync.json") ?? Saved()
+        saved = Persistence.loadSealed(Saved.self, Self.file) ?? Persistence.load(Saved.self, "mac-sync.json") ?? Saved()
         settled()
+        direct.start(store: store, device: saved.device, linked: saved.link != nil)
         syncSoon(after: 1)
         #if DEBUG
         // The simulator has no camera to point at a Mac: -PrismLink <the code's address> (ios/Tests/link-mac.cjs).
@@ -72,7 +74,14 @@ final class MacSync {
         #endif
     }
 
-    private func keep() { Persistence.save(saved, "mac-sync.json") }
+    private let direct = MacDirect.shared
+    private static let file = "mac-sync.sealed"
+
+    /// It holds the link's key, which opens the way to the Mac's passwords. Until 0.6 it was a plain file.
+    private func keep() {
+        Persistence.saveSealed(saved, Self.file)
+        Persistence.remove("mac-sync.json")
+    }
 
     private func settled() {
         linkedName = saved.link?.name
@@ -90,7 +99,7 @@ final class MacSync {
                 while !Task.isCancelled {
                     guard let self else { return }
                     // A Mac that isn't here is looked for less often.
-                    try? await Task.sleep(for: .seconds(problem == nil ? 15 : 60))
+                    try? await Task.sleep(for: .seconds(problem != nil ? 60 : direct.passwords == .asking ? 3 : 15))
                     if !Task.isCancelled, saved.link != nil { await sync(quiet: true) }
                 }
             }
@@ -112,7 +121,7 @@ final class MacSync {
         guard let link = MacLink(code: url) else { Toast.show(T("That isn't a Prism code"), symbol: "qrcode"); return }
         // The window may still be on its way in.
         try? await Task.sleep(for: .milliseconds(500))
-        guard await Dialogs.confirm(message: T("Bookmarks and open tabs will sync with this Mac. Continue only if you just scanned the code on your own Mac."), host: TF("Connect to {name}?", ["name": link.name])) else { return }
+        guard await Dialogs.confirm(message: T("Bookmarks, tabs, history and boards will sync with this Mac. Continue only if you just scanned the code on your own Mac."), host: TF("Connect to {name}?", ["name": link.name])) else { return }
         if await connect(link) { Toast.show(TF("Connected to {name}", ["name": linkedName ?? link.name]), symbol: "laptopcomputer.and.iphone") }
         else { Toast.show(T("Couldn't reach your Mac. Check that both are on the same Wi-Fi and the code is still showing."), symbol: "wifi.exclamationmark") }
     }
@@ -130,6 +139,7 @@ final class MacSync {
             link.update(from: reply)
             guard link.key != code.key else { throw MacLink.Failure.broken }
             saved.link = link
+            direct.linked(device: saved.device)
         } catch {
             problem = Self.problem(error)
             return false
@@ -182,6 +192,7 @@ final class MacSync {
             await Self.inFolder(root) { folder in Self.coordinate(writing: folder.appending(path: id + ".json")) { try? FileManager.default.removeItem(at: $0) } }
         }
         saved = Saved()
+        direct.unlinked(device: saved.device)
         keep()
         settled()
         forgetAnswers()
@@ -238,7 +249,7 @@ final class MacSync {
         defer {
             working = false
             busy = false
-            if again { again = false; syncSoon() }
+            if again { again = false; syncSoon(after: 1) }
         }
         let folder = pickedFolder(), own = saved.device
         var trouble: Problem?
@@ -301,7 +312,10 @@ final class MacSync {
 
     /// Trades with the linked Mac; `pass` is the phone's own list, left out when only looking. True when there is news to join.
     private func ask(_ link: MacLink, for pass: Pass?) async throws -> Bool {
+        let quiet = pass == nil
+        if !quiet { try await direct.sendPictures(over: link) }
         var message: [String: Any] = ["op": "sync", "have": linkHave]
+        if let more = direct.question(quiet: quiet) { message["more"] = more }
         if let pass, pass.comparable != linkSent { message["doc"] = pass.doc }
         let reply = try await link.ask(message, patience: 6)
         guard saved.link?.id == link.id else { throw MacLink.Failure.away }
@@ -313,6 +327,8 @@ final class MacSync {
             settled()
         }
         if let pass, message["doc"] != nil { linkSent = pass.comparable }
+        if direct.answered(reply["more"] as? [String: Any], quiet: quiet) { again = true }
+        direct.fetchPictures(over: fresh)
         let wanted = reply["want"] as? Bool == true
         if wanted {
             linkSent = ""

@@ -13,6 +13,8 @@
 // are kept in it; the last 28 days are kept.
 // 0.70: focus mode. Each stretch also notes whether it was making (focus.cjs decides: a focus session or a making
 // space, on a site that is not a distraction) or browsing, so the day, its record and the week show the two apart.
+// 0.72: a linked iPhone's (or, on the phone, the Mac's) day joins this one (direct-sync.cjs). The two are kept apart and
+// only laid over each other when shown: where they overlap, the stretch that began last counts. Spaces match by name.
 const HISTORY_DAYS=28,FLOW_GAP=120000,HOUR=3600000;
 const MIN_SEGMENT=15000,MOMENT_GAP=60000,MAX_SEGMENTS=1500,MAX_MOMENTS=240,MAX_TABS=60,CHAPTER_GAP=20*60000,MAX_HABITS=400,HABIT_FADE=.94;
 const dayKey=time=>{const d=new Date(time);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();};
@@ -56,6 +58,20 @@ function normalizeHistory(raw){if(!Array.isArray(raw))return [];const out=[];
    by[k]={active:num(p.active,1440),making:num(p.making,1440),hours:p.hours.map(v=>num(v,60)),kinds:Object.fromEntries(Object.entries(p.kinds||{}).filter(([kind])=>KIND_NAMES.includes(kind)).map(([kind,v])=>[kind,num(v,1440)])),focus:num(p.focus,1440),switches:num(p.switches,100000)};}
   if(by[''])out.push({day:h.day,by});}
  return out.filter((h,i)=>out.findIndex(x=>x.day===h.day)===i).slice(-HISTORY_DAYS);}
+// Another device's record, as direct-sync.cjs sends it.
+function normalizeOthers(raw){const out={};for(const [id,o] of Object.entries(raw&&typeof raw==='object'?raw:{}).slice(0,8)){if(!/^[0-9a-f-]{36}$/.test(id)||!o||!DAY.test(o.day||''))continue;
+  out[id]={day:o.day,segments:(Array.isArray(o.segments)?o.segments:[]).filter(s=>Array.isArray(s)&&Number.isFinite(s[0])&&s[1]>=s[0]&&typeof s[2]==='string'&&s[2].length<=253).slice(-MAX_SEGMENTS).map(s=>[s[0],s[1],s[2],String(s[3]||'').slice(0,60),s[4]?1:0]),
+   days:(Array.isArray(o.days)?o.days:[]).filter(d=>d&&DAY.test(d.day||'')&&d.by&&typeof d.by==='object').slice(-HISTORY_DAYS)};}
+ return out;}
+// The spaces every Prism starts with, whatever language they were named in.
+const FIRST_SPACES={'kişisel':'personal','iş':'work'},fold=name=>{const n=String(name||'').trim().toLocaleLowerCase('tr').replace(/ı/g,'i').replace(/i̇/g,'i');return FIRST_SPACES[n]||n;};
+// Stretches from two devices as one day without overlaps.
+function weave(own,more){if(!more.length)return own;const queue=[...own,...more].map(s=>({...s})).sort((a,b)=>a.from-b.from||b.to-a.to),out=[];
+ while(queue.length){const s=queue.shift(),last=out.at(-1);
+  if(last&&last.to>s.from){if(last.to>s.to){const rest={...last,from:s.to};let i=queue.findIndex(q=>q.from>rest.from);if(i<0)i=queue.length;queue.splice(i,0,rest);}last.to=s.from;if(last.to-last.from<1000)out.pop();}
+  if(s.to-s.from>=1000||!last)out.push(s);}
+ return out;}
+const addRecords=(a,b)=>({active:num(a.active+b.active,1440),making:num(a.making+b.making,1440),hours:a.hours.map((m,i)=>num(m+b.hours[i],60)),kinds:Object.fromEntries([...new Set([...Object.keys(a.kinds),...Object.keys(b.kinds)])].map(k=>[k,num((a.kinds[k]||0)+(b.kinds[k]||0),1440)])),focus:Math.max(a.focus,b.focus),switches:num(a.switches+b.switches,100000)});
 const weekdayOf=day=>{const [y,m,d]=day.split('-').map(Number);return new Date(y,m-1,d).getDay();};
 // Your usual day by this time: the average of earlier days (the same kind of day, weekday or weekend, when there are
 // three or more of them), up to this minute. Days a space was not used count as nothing for it.
@@ -83,12 +99,12 @@ function fadeHabits(habits,days){const factor=Math.pow(HABIT_FADE,Math.max(1,Mat
 const daysBetween=(from,to)=>{const [y,m,d]=String(from).split('-').map(Number);const start=new Date(y,m-1,d).getTime();return Number.isFinite(start)?Math.round((new Date(to).setHours(0,0,0,0)-start)/86400000):1;};
 const segmentsOf=raw=>(Array.isArray(raw?.segments)?raw.segments:[]).filter(s=>Number.isFinite(s?.from)&&Number.isFinite(s?.to)&&s.to>=s.from&&typeof s.host==='string'&&s.host.length<=253).map(s=>({from:s.from,to:s.to,host:s.host,...(typeof s.space==='string'&&/^[\w-]{1,64}$/.test(s.space)?{space:s.space}:{}),...(typeof s.title==='string'&&s.title?{title:s.title.slice(0,120)}:{}),...(s.mk===true?{mk:true}:{})})).slice(-MAX_SEGMENTS);
 function normalize(raw,now){
- const day=dayKey(now);const habits=normalizeHabits(raw?.habits);let history=normalizeHistory(raw?.history);
+ const day=dayKey(now),others=normalizeOthers(raw?.others);const habits=normalizeHabits(raw?.habits);let history=normalizeHistory(raw?.history);
  if(!raw||raw.day!==day){if(raw?.day&&DAY.test(raw.day)){const record=dayRecord(raw.day,segmentsOf(raw));if(record)history=[...history.filter(h=>h.day!==raw.day),record].slice(-HISTORY_DAYS);}
-  return {day,segments:[],moments:[],habits:raw?.day?fadeHabits(habits,daysBetween(raw.day,now)):habits,history};}
+  return {day,segments:[],moments:[],habits:raw?.day?fadeHabits(habits,daysBetween(raw.day,now)):habits,history,others};}
  const segments=segmentsOf(raw);
  const moments=(Array.isArray(raw.moments)?raw.moments:[]).filter(m=>Number.isFinite(m?.at)&&Array.isArray(m.tabs)).map(m=>({at:m.at,tabs:m.tabs.filter(t=>/^https?:\/\//.test(t?.url||'')&&typeof t.space==='string'&&t.space!=='private').slice(0,MAX_TABS).map(t=>({url:String(t.url).slice(0,4096),title:String(t.title||'').slice(0,200),space:t.space}))})).slice(-MAX_MOMENTS);
- return {day,segments,moments,habits,history};
+ return {day,segments,moments,habits,history,others};
 }
 // Chapters: runs of segments without a 20-minute pause. Each gets its sites by time and a kind from what they are for.
 function chaptersOf(segments){
@@ -98,10 +114,10 @@ function chaptersOf(segments){
   const titles=[...new Set(c.parts.map(p=>p.title).filter(Boolean))].slice(0,8);
   return {from:c.from,to:c.to,active:sites.reduce((n,s)=>n+s.ms,0),kind,sites:sites.slice(0,6),titles};});
 }
-function createSpectrum({load=()=>null,save=()=>{},now=Date.now,making=()=>false}={}){
+function createSpectrum({load=()=>null,save=()=>{},now=Date.now,making=()=>false,spaceName=id=>id}={}){
  let data=normalize(load(),now()),open=null,front=null,focused=true,revision=0,saveTimer=null,insights=new Map();
  const changed=()=>{revision++;clearTimeout(saveTimer);saveTimer=setTimeout(()=>save(data),10000);saveTimer.unref?.();};
- function roll(t){if(data.day!==dayKey(t)){close(t);const previous=data.day,record=dayRecord(previous,data.segments),history=record?[...(data.history||[]).filter(h=>h.day!==previous),record].slice(-HISTORY_DAYS):data.history||[];data={day:dayKey(t),segments:[],moments:[],habits:fadeHabits(data.habits||blankHabits(),daysBetween(previous,t)),history};insights.clear();changed();}}
+ function roll(t){if(data.day!==dayKey(t)){close(t);const previous=data.day,record=dayRecord(previous,data.segments),history=record?[...(data.history||[]).filter(h=>h.day!==previous),record].slice(-HISTORY_DAYS):data.history||[];data={day:dayKey(t),segments:[],moments:[],habits:fadeHabits(data.habits||blankHabits(),daysBetween(previous,t)),history,others:data.others||{}};insights.clear();changed();}}
  // Minutes on a site go into its hour of the day, weekdays (0-23) and weekends (24-47) apart.
  function learn(seg){const habits=data.habits||(data.habits=blankHabits());if(!habits[seg.host]){const hosts=Object.keys(habits);if(hosts.length>=MAX_HABITS){const smallest=hosts.reduce((a,b)=>habits[a].reduce((x,y)=>x+y,0)<habits[b].reduce((x,y)=>x+y,0)?a:b);delete habits[smallest];}habits[seg.host]=Array(48).fill(0);}
   let t=seg.from;while(t<seg.to){const d=new Date(t),next=Math.min(seg.to,new Date(d).setMinutes(60,0,0)),slot=d.getHours()+(d.getDay()===0||d.getDay()===6?24:0);habits[seg.host][slot]=Math.min(600,habits[seg.host][slot]+(next-t)/60000);t=next;}}
@@ -116,7 +132,18 @@ function createSpectrum({load=()=>null,save=()=>{},now=Date.now,making=()=>false
  function moment(tabs){const t=now();roll(t);const list=tabs.filter(x=>x.space!=='private'&&/^https?:\/\//.test(x.url||'')).slice(0,MAX_TABS).map(x=>({url:x.url,title:String(x.customTitle||x.title||'').slice(0,200),space:x.space}));
   const last=data.moments.at(-1),key=JSON.stringify(list.map(x=>x.url));if(last&&JSON.stringify(last.tabs.map(x=>x.url))===key)return;
   if(last&&t-last.at<MOMENT_GAP)data.moments.pop();if(list.length)data.moments.push({at:t,tabs:list});if(data.moments.length>MAX_MOMENTS)data.moments.shift();changed();}
- function segmentsNow(t,space){const all=[...data.segments,...(open&&t-open.from>=1000?[{...open,to:t}]:[])];return space?all.filter(s=>(s.space||'personal')===space):all;}
+ const inScope=(name,space)=>!space||fold(name)===fold(spaceName(space));
+ function segmentsNow(t,space){const all=[...data.segments,...(open&&t-open.from>=1000?[{...open,to:t}]:[])],own=space?all.filter(s=>(s.space||'personal')===space):all;
+  return weave(own,Object.values(data.others||{}).filter(o=>o.day===data.day).flatMap(o=>o.segments).filter(s=>inScope(s[3],space)).map(([from,to,host,,mk])=>({from,to,host,...(mk?{mk:true}:{})})));}
+ // Finished days, with the other devices' minutes added to this one's.
+ function pastDays(scope){const by=new Map((data.history||[]).map(h=>[h.day,h]));
+  for(const o of Object.values(data.others||{}))for(const d of o.days){if(d.day===data.day)continue;const name=scope?Object.keys(d.by).find(n=>n&&inScope(n,scope)):'',p=d.by[name??''];if(name===undefined||!p)continue;
+   const h=by.get(d.day)||{day:d.day,by:{}};by.set(d.day,{day:d.day,by:{...h.by,[scope]:h.by[scope]?addRecords(h.by[scope],p):p}});}
+  const order=day=>{const [y,m,n]=day.split('-').map(Number);return y*400+m*32+n;};return [...by.values()].sort((a,b)=>order(a.day)-order(b.day)).slice(-HISTORY_DAYS);}
+ // What this device tells the others: sites and minutes of its finished stretches, no pages or titles. `hidden` spaces stay out.
+ function own(device,hidden=()=>false){roll(now());const named=k=>k===''?'':String(spaceName(k)||k).slice(0,60);
+  return {device,day:data.day,segments:data.segments.filter(s=>!hidden(s.space)).map(s=>[s.from,s.to,s.host,named(s.space||'personal'),s.mk?1:0]),days:(data.history||[]).map(h=>({day:h.day,by:Object.fromEntries(Object.entries(h.by).filter(([k])=>!k||!hidden(k)).map(([k,p])=>[named(k),p]))}))};}
+ function setOther(device,record){const others={...(data.others||{})};if(record)others[device]=record;else delete others[device];data.others=normalizeOthers(others);changed();}
  // Sites you usually open around this hour (this hour counts most, its neighbours half), leaving out what is open.
  function usual({openHosts=[],limit=3}={}){const t=new Date(now()),weekend=t.getDay()===0||t.getDay()===6,h=t.getHours(),base=weekend?24:0,skip=new Set(openHosts.map(x=>String(x).replace(/^www\./,'')));
   return Object.entries(data.habits||{}).filter(([host])=>!skip.has(host)).map(([host,row])=>({host,score:row[base+h]+.5*(row[base+(h+23)%24]+row[base+(h+1)%24])})).filter(x=>x.score>=6).sort((a,b)=>b.score-a.score).slice(0,limit).map(({host,score})=>({host,url:'https://'+host+'/',minutes:Math.round(score)}));}
@@ -131,10 +158,10 @@ function createSpectrum({load=()=>null,save=()=>{},now=Date.now,making=()=>false
    chapters:list.map((c,i)=>({from:c.from,to:c.to,active:c.active,kind:c.kind,sites:c.sites,title:titles[i]||''})),summary:fresh?saved.summary:'',space:scope,insightsKey:key,insightsFresh:!!fresh,
    active:list.reduce((n,c)=>n+c.active,0),usual:options.usual===false?[]:usual(options),...glance(segments,scope,t)};}
  // 0.49: the day at a glance, your usual day by now, a few notes and the week.
- function glance(segments,scope,t){const stats=statsOf(segments,t),typical=typicalOf(data.history||[],scope,t);
-  return {glance:{making:stats.making,browsing:stats.active-stats.making,hours:stats.hours,kinds:stats.kinds.slice(0,5),top:stats.top,focus:stats.focus,switches:stats.switches,typical:typical&&{soFar:Math.round(typical.soFar*60000),day:Math.round(typical.active*60000),days:typical.days,weekend:typical.weekend,hours:typical.hours}},notes:notesOf(stats,typical),week:weekOf(data.history||[],scope,t,stats)};}
+ function glance(segments,scope,t){const stats=statsOf(segments,t),past=pastDays(scope),typical=typicalOf(past,scope,t);
+  return {glance:{making:stats.making,browsing:stats.active-stats.making,hours:stats.hours,kinds:stats.kinds.slice(0,5),top:stats.top,focus:stats.focus,switches:stats.switches,typical:typical&&{soFar:Math.round(typical.soFar*60000),day:Math.round(typical.active*60000),days:typical.days,weekend:typical.weekend,hours:typical.hours}},notes:notesOf(stats,typical),week:weekOf(past,scope,t,stats)};}
  function at(time,space){const list=data.moments.filter(m=>m.at<=time);const m=list.at(-1)||data.moments[0];return m?{at:m.at,tabs:m.tabs.filter(x=>!space||x.space===space)}:null;}
  function flush(){clearTimeout(saveTimer);close(now());save(data);}
- return {presence,focus,recheck,moment,view,at,flush,chapters,chapterKey,setInsights,usual,revision:()=>revision};
+ return {presence,focus,recheck,moment,view,at,flush,chapters,chapterKey,setInsights,usual,own,setOther,others:()=>JSON.parse(JSON.stringify(data.others||{})),revision:()=>revision};
 }
-module.exports={createSpectrum,hostOf,dayKey,normalize,kindOf,chaptersOf,statsOf,dayRecord,typicalOf,notesOf,normalizeHistory};
+module.exports={createSpectrum,hostOf,dayKey,normalize,kindOf,chaptersOf,statsOf,dayRecord,typicalOf,notesOf,normalizeHistory,weave};

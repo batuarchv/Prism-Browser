@@ -22,6 +22,14 @@ test('Spectrum: the day, chapters and hours come out of the Mac engine', () => {
   assert.deepEqual(all.glance.kinds.map(k => k.kind), ['work', 'video']); assert.equal(all.glance.hours.length, 24); assert.equal(all.week.length, 7); assert.equal(all.chapters.length, 1);
   PrismDay.clear(); assert.equal(JSON.parse(PrismDay.view('', '[]')).active, 0); assert.equal(p.files['day.json'], 'null');
 });
+test('Spectrum: the day of the Mac joins this one, by the name of the space, and leaves with the Mac', () => {
+  const noon = new Date(); noon.setHours(0, 5, 0, 0); const at = m => noon.getTime() + m * 60000, day = noon.getFullYear() + '-' + (noon.getMonth() + 1) + '-' + noon.getDate();
+  const p = phone({'day.json': JSON.stringify({day, segments: [{from: at(0), to: at(10), host: 'figma.com', space: 'AB-1'}], moments: [], habits: {}, history: []})}), {PrismDay} = p.load('Model/day.js');
+  PrismDay.names(JSON.stringify({'AB-1': 'İş'})); const own = JSON.parse(JSON.parse(PrismDay.records('11111111-2222-3333-4444-555555555555'))[0]); assert.deepEqual(own.segments, [[at(0), at(10), 'figma.com', 'İş', 0]]);
+  PrismDay.setOther('00000000-0000-0000-0000-000000000000', JSON.stringify({day, segments: [[at(10), at(30), 'github.com', 'Work', 0], [at(30), at(40), 'x.com', 'Personal', 0]], days: []}));
+  assert.equal(JSON.parse(PrismDay.view('AB-1', '[]')).active, 30 * 60000); assert.equal(JSON.parse(PrismDay.view('', '[]')).active, 40 * 60000); assert.equal(JSON.parse(PrismDay.records('1')).length, 2);
+  PrismDay.forgetOthers(); assert.equal(JSON.parse(PrismDay.view('', '[]')).active, 10 * 60000);
+});
 test('Spectrum: private pages are never counted', () => {
   const p = phone(), {PrismDay} = p.load('Model/day.js');
   PrismDay.presence('https://example.com/', 'private', 'secret'); PrismDay.moment(JSON.stringify([{url: 'https://example.com/', space: 'private', title: 'secret'}])); PrismDay.flush();
