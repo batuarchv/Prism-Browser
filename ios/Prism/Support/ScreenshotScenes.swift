@@ -68,7 +68,18 @@ enum ScreenshotScenes {
         check("page", before, ui.page.width, halfway: before > 100 && before < ui.screen.width)
         ui.drop()
         await pause(8)
-        found.append(ui.overviewMounted || ui.flying != nil || ui.sidebarMounted ? "LEFTOVERS" : "all put away")
+        // Beam's keyboard goes with Beam, once, and doesn't come up again behind it.
+        var keyboards = 0
+        let watch = NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { _ in keyboards += 1 }
+        ui.openBeam()
+        await halfway { keyboards > 0 }
+        await pause(8)
+        let shown = keyboards
+        ui.closeBeam()
+        await pause(8)
+        NotificationCenter.default.removeObserver(watch)
+        found.append(shown == 0 ? "NO KEYBOARD" : keyboards == shown ? "keyboard gone" : "KEYBOARD CAME BACK")
+        found.append(ui.beam || ui.overviewMounted || ui.flying != nil || ui.sidebarMounted ? "LEFTOVERS" : "all put away")
         ui.report = found.joined(separator: ", ")
     }
 

@@ -92,9 +92,10 @@ final class GestureTests: XCTestCase {
         app.launchArguments = ["-PrismScreenshot", "catch", "-PrismSlow", "10", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         let report = element("motion-report")
-        XCTAssertTrue(report.waitForExistence(timeout: slow * 3))
+        XCTAssertTrue(report.waitForExistence(timeout: slow * 4))
         print("Caught: \(report.label)")
         for name in ["tab", "sidebar", "page"] { XCTAssertTrue(report.label.contains("\(name) caught"), report.label) }
+        XCTAssertTrue(report.label.contains("keyboard gone"), report.label)
         XCTAssertTrue(report.label.contains("all put away"), report.label)
     }
 

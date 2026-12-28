@@ -11,6 +11,8 @@ struct BeamView: View {
     @FocusState private var focused: Bool
     /// Set once Beam is up, for the one sweep of spectral light round its field (the Mac's Beam opens the same way).
     @State private var lit = false
+    /// On its way back into the bar. The field takes no focus then, or the keyboard comes up once more behind it.
+    @State private var leaving = false
 
     var body: some View {
         let results = BeamRanker.results(for: text, store: store)
@@ -25,7 +27,7 @@ struct BeamView: View {
                 if !results.isEmpty {
                     list(results)
                         // The field passes here on its way: the list comes in behind it, and is gone before it goes back.
-                        .animation(shows(after: 0.14)) { $0.opacity(ui.beamOpen ? 1 : 0) }
+                        .animation(shows(after: 0.2)) { $0.opacity(ui.beamOpen ? 1 : 0) }
                         .offset(y: ui.beamOpen ? 0 : 60)
                         .scaleEffect(ui.beamOpen ? 1 : 0.94, anchor: .bottom)
                 }
@@ -46,7 +48,11 @@ struct BeamView: View {
         // As in Safari, the address is selected, so the first letter replaces it.
         .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
             guard let field = note.object as? UITextField else { return }
-            DispatchQueue.main.async { field.selectAll(nil) }
+            DispatchQueue.main.async { if ui.beamOpen, field.isFirstResponder { field.selectAll(nil) } }
+        }
+        .onChange(of: ui.beamOpen) { _, open in
+            leaving = !open
+            focused = open
         }
         .onChange(of: results.first?.url) { _, top in
             guard let space = store.activeSpace, !space.isPrivate, space.profile == nil, !text.isEmpty else { return }
@@ -88,6 +94,7 @@ struct BeamView: View {
             TextField(T("Search or enter address"), text: $text)
                 .font(.system(size: 18))
                 .focused($focused)
+                .disabled(leaving)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.webSearch)
@@ -179,8 +186,5 @@ struct BeamView: View {
         close()
     }
 
-    private func close() {
-        focused = false
-        ui.closeBeam()
-    }
+    private func close() { ui.closeBeam() }
 }
