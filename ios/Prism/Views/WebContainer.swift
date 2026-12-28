@@ -121,7 +121,7 @@ final class PageGestures: NSObject, UIGestureRecognizerDelegate {
         DispatchQueue.main.async { [weak self] in
             guard let self, let small = wanted else { return }
             wanted = nil
-            withAnimation(PrismMotion.spring(0.34, bounce: 0.1)) { ui.smallBar = small }
+            withAnimation(PrismMotion.spring(0.34, bounce: 0.1)) { self.ui.smallBar = small }
         }
     }
 
