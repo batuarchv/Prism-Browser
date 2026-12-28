@@ -152,14 +152,16 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(app.buttons["Your Mac"].waitForExistence(timeout: slow))
         app.buttons["Your Mac"].tap()
         XCTAssertTrue(app.staticTexts["Test Mac"].waitForExistence(timeout: slow))
-        // Passwords wait for a yes on both sides; the simulator has no passcode, and the stand-in Mac says yes.
+        // Passwords wait for a yes on both sides: the passcode here, and the stand-in Mac says yes.
         let passwords = app.switches["sync-passwords"]
         for _ in 0..<4 where !passwords.isHittable { app.swipeUp() }
         passwords.switches.firstMatch.exists ? passwords.switches.firstMatch.tap() : passwords.tap()
+        passcode()
         picture("your-mac")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons["Passwords"].waitForExistence(timeout: slow))
         app.buttons["Passwords"].tap()
+        passcode()
         XCTAssertTrue(app.staticTexts["login.example"].waitForExistence(timeout: slow))
         // Everything else is on from the start: the Mac's board, with its picture.
         app.terminate()
@@ -173,6 +175,15 @@ final class GestureTests: XCTestCase {
         board.tap()
         XCTAssertTrue(element("Image").waitForExistence(timeout: slow))
         picture("board-from-the-mac")
+    }
+
+    /// The system asks for the passcode over the app. The simulator has none and takes any.
+    private func passcode() {
+        let field = XCUIApplication(bundleIdentifier: "com.apple.springboard").secureTextFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: slow))
+        field.tap()
+        field.typeText("1\n")
+        XCTAssertTrue(field.waitForNonExistence(timeout: slow))
     }
 
     func testPinchShowsAllTabs() {
