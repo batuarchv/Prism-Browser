@@ -33,6 +33,8 @@ final class BrowserStore {
 
     @ObservationIgnored private var sessions: [UUID: TabSession] = [:]
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// In front at the last save.
+    @ObservationIgnored private var usedTabs: Set<UUID> = []
     @ObservationIgnored private let persist: Bool
     @ObservationIgnored private let privateStore = WKWebsiteDataStore.nonPersistent()
 
@@ -629,8 +631,12 @@ final class BrowserStore {
         }
     }
 
-    func saveNow() {
+    /// `leaving`: every open page's back and forward list, not only those of the tabs just used. WebKit answers for one
+    /// on the main thread.
+    func saveNow(leaving: Bool = false) {
         guard persist else { return }
+        let front = Set([activeTab?.id].compactMap { $0 }), used = usedTabs.union(front)
+        usedTabs = front
         // Private tabs are never written to disk.
         let kept = spaces.map { s -> Space in var c = s; if c.isPrivate { c.tabs = []; c.activeTab = nil }; return c }
         Persistence.saveState(SavedState(spaces: kept, activeSpace: activeSpaceID, bookmarks: bookmarks, folders: folders, settings: settings,
@@ -638,7 +644,7 @@ final class BrowserStore {
         Persistence.saveHistory(history)
         Persistence.savePicks(picks)
         for space in spaces where !space.isPrivate {
-            for tab in space.tabs { if let data = sessions[tab.id]?.savedInteractionState() { Persistence.saveInteraction(data, for: tab.id) } }
+            for tab in space.tabs where leaving || used.contains(tab.id) { if let data = sessions[tab.id]?.savedInteractionState() { Persistence.saveInteraction(data, for: tab.id) } }
         }
         spectrum.moment(spaces.filter { !$0.isPrivate }.flatMap { space in
             space.tabs.compactMap { tab in tab.url.map { SpectrumMoment.Tab(url: $0.absoluteString, title: tab.title, space: space.id.uuidString) } }

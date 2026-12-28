@@ -18,7 +18,7 @@ struct PrismApp: App {
                 }
         }
         .onChange(of: phase) { _, now in
-            if now != .active { store.saveNow() }
+            if now != .active { store.saveNow(leaving: true) }
             if now == .background { Persistence.flush() }
         }
     }
