@@ -208,7 +208,7 @@ final class BrowserStore {
     func appIsInFront(_ on: Bool) {
         let f = front
         spectrum.window(on, url: f.url, space: f.space, title: f.title)
-        if on { mac.syncSoon(after: 0.5) }
+        mac.inFront(on)
     }
 
     /// Opens the tabs a moment of the day had, asleep, leaving out what is already open.
@@ -570,6 +570,7 @@ final class BrowserStore {
         switch url.host() {
         case "open": if let s = item("url"), let u = URLResolver.url(from: s) { open(u, newTab: true) }
         case "search": if let q = item("q") { open(settings.search.url(for: q), newTab: true) }
+        case "link": Task { await mac.offer(url) }
         case "tab": BrowserUI.shared.openBeam(newTab: true)
         case "space": if let name = item("name"), let s = spaces.first(where: { $0.name.lowercased() == name.lowercased() }) { selectSpace(s.id) }
         default: break

@@ -2,10 +2,10 @@ import Foundation
 import Observation
 import UIKit
 
-/// Bookmarks and open tabs shared with Prism on the Mac, through the folder the Mac already uses:
-/// iCloud Drive/Prism/Sync, one file per device. The rules are the Mac's own (sync.js over src/icloud-sync.cjs).
-/// Prism has no iCloud entitlement on the phone yet, so the person points at the folder once in the Files picker and iOS
-/// remembers the permission.
+/// Bookmarks and open tabs shared with Prism on the Mac. The rules are the Mac's own (sync.js over src/icloud-sync.cjs).
+/// Normally over the home network (MacLink): the Mac's code is scanned once, and from then on the two find each other.
+/// Or through the folder Macs use between them, iCloud Drive/Prism/Sync, one file per device, which also works away from
+/// home. Prism has no iCloud entitlement on the phone yet, so that folder is picked once in Files and iOS remembers it.
 @MainActor
 @Observable
 final class MacSync {
@@ -16,13 +16,17 @@ final class MacSync {
         let tabs: [Tab]
         var seen: Date { Date(timeIntervalSince1970: at / 1000) }
     }
-    enum Problem: Error { case notPrism, unreachable }
+    enum Problem: Error { case notPrism, unreachable, away, notAllowed, unknownLink }
 
     private(set) var devices: [Device] = []
     private(set) var connected = false
     private(set) var lastSync: Date?
     private(set) var problem: Problem?
     private(set) var busy = false
+    /// The Mac linked by its code, and the one being linked right now.
+    private(set) var linkedName: String?
+    private(set) var linking = false
+    private(set) var usesFolder = false
 
     /// Macs seen in the last two weeks with something open, like the Mac's own list.
     var openElsewhere: [Device] { devices.filter { !$0.tabs.isEmpty && $0.seen > Date().addingTimeInterval(-14 * 86400) } }
@@ -30,6 +34,7 @@ final class MacSync {
     private struct Saved: Codable {
         var device = UUID().uuidString.lowercased()
         var folder: Data?
+        var link: MacLink?
         var state: String?
         var removed: [String] = []
     }
@@ -38,20 +43,121 @@ final class MacSync {
     @ObservationIgnored private weak var store: BrowserStore?
     @ObservationIgnored private var js: JSRuntime?
     @ObservationIgnored private var soon: Task<Void, Never>?
+    @ObservationIgnored private var working = false
     @ObservationIgnored private var again = false
     @ObservationIgnored private var lastText = ""
     @ObservationIgnored private var lastWrite = Date.distantPast
+    /// What the linked Mac sent last, its name for that state, and what it has from this phone.
+    @ObservationIgnored private var linkDocs: [Any] = []
+    @ObservationIgnored private var linkHave = ""
+    @ObservationIgnored private var linkSent = ""
+    /// Something may have changed on the phone since the last full pass.
+    @ObservationIgnored private var stale = true
+    @ObservationIgnored private var watch: Task<Void, Never>?
 
     func start(store: BrowserStore) {
         self.store = store
         saved = Persistence.load(Saved.self, "mac-sync.json") ?? Saved()
-        connected = saved.folder != nil
+        settled()
         syncSoon(after: 1)
+        #if DEBUG
+        // The simulator has no camera to point at a Mac: -PrismLink <the code's address> (ios/Tests/link-mac.cjs).
+        let args = ProcessInfo.processInfo.arguments
+        if saved.link == nil, let i = args.firstIndex(of: "-PrismLink"), args.indices.contains(i + 1), let link = URL(string: args[i + 1]).flatMap(MacLink.init(code:)) {
+            Task {
+                store.open(URL(string: "https://example.com/")!, newTab: true)
+                await connect(link)
+            }
+        }
+        #endif
     }
 
     private func keep() { Persistence.save(saved, "mac-sync.json") }
 
+    private func settled() {
+        linkedName = saved.link?.name
+        usesFolder = saved.folder != nil
+        connected = usesFolder || linkedName != nil
+    }
+
+    /// In front, the phone asks the Mac every little while whether something is new; the answer is a few bytes when nothing is.
+    func inFront(_ on: Bool) {
+        watch?.cancel()
+        watch = nil
+        if on {
+            syncSoon(after: 0.5)
+            watch = Task { [weak self] in
+                while !Task.isCancelled {
+                    guard let self else { return }
+                    // A Mac that isn't here is looked for less often.
+                    try? await Task.sleep(for: .seconds(problem == nil ? 15 : 60))
+                    if !Task.isCancelled, saved.link != nil { await sync(quiet: true) }
+                }
+            }
+        } else if connected, stale {
+            // The tabs as they were left, before iOS puts Prism to sleep.
+            soon?.cancel()
+            let time = UIApplication.shared.beginBackgroundTask()
+            Task {
+                await sync(quiet: true)
+                UIApplication.shared.endBackgroundTask(time)
+            }
+        }
+    }
+
     // MARK: Connecting
+
+    /// A code opened from the Camera app, or by a page: the person has to say yes first.
+    func offer(_ url: URL) async {
+        guard let link = MacLink(code: url) else { Toast.show(T("That isn't a Prism code"), symbol: "qrcode"); return }
+        // The window may still be on its way in.
+        try? await Task.sleep(for: .milliseconds(500))
+        guard await Dialogs.confirm(message: T("Bookmarks and open tabs will sync with this Mac. Continue only if you just scanned the code on your own Mac."), host: TF("Connect to {name}?", ["name": link.name])) else { return }
+        if await connect(link) { Toast.show(TF("Connected to {name}", ["name": linkedName ?? link.name]), symbol: "laptopcomputer.and.iphone") }
+        else { Toast.show(T("Couldn't reach your Mac. Are both on the same Wi-Fi?"), symbol: "wifi.exclamationmark") }
+    }
+
+    @discardableResult
+    func connect(_ code: MacLink) async -> Bool {
+        guard !linking else { return false }
+        linking = true
+        problem = nil
+        defer { linking = false }
+        do {
+            // Long enough to answer iOS's question about the local network.
+            let reply = try await code.ask(["op": "link", "device": device], patience: 45)
+            var link = code
+            link.update(from: reply)
+            guard link.key != code.key else { throw MacLink.Failure.broken }
+            saved.link = link
+        } catch {
+            problem = Self.problem(error)
+            return false
+        }
+        keep()
+        forgetAnswers()
+        settled()
+        await sync()
+        if problem == nil { Haptics.done() }
+        return true
+    }
+
+    private var device: [String: Any] { ["id": saved.device, "name": UIDevice.current.name] }
+
+    private func forgetAnswers() {
+        linkDocs = []
+        linkHave = ""
+        linkSent = ""
+        stale = true
+    }
+
+    private static func problem(_ error: Error) -> Problem {
+        switch error as? MacLink.Failure {
+        case .notAllowed: .notAllowed
+        case .unknown, .broken: .unknownLink
+        default: .away
+        }
+    }
 
     /// The folder picked in Files: Sync itself, the Prism folder around it, or the drive around that.
     func connect(_ picked: URL) async {
@@ -60,7 +166,8 @@ final class MacSync {
         guard await Self.syncFolder(in: picked) != nil, let bookmark = try? picked.bookmarkData() else { problem = .notPrism; return }
         saved.folder = bookmark
         keep()
-        connected = true
+        settled()
+        stale = true
         problem = nil
         await sync()
         if problem == nil { Haptics.done() }
@@ -70,12 +177,14 @@ final class MacSync {
     func disconnect() async {
         soon?.cancel()
         let id = saved.device
+        if let link = saved.link { Task { _ = try? await link.ask(["op": "unlink"], patience: 5) } }
         if let root = pickedFolder() {
             await Self.inFolder(root) { folder in Self.coordinate(writing: folder.appending(path: id + ".json")) { try? FileManager.default.removeItem(at: $0) } }
         }
         saved = Saved()
         keep()
-        connected = false
+        settled()
+        forgetAnswers()
         devices = []
         lastSync = nil
         problem = nil
@@ -104,6 +213,7 @@ final class MacSync {
 
     func syncSoon(after seconds: Double = 3) {
         guard connected else { return }
+        stale = true
         soon?.cancel()
         soon = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
@@ -119,57 +229,137 @@ final class MacSync {
         let bookmarks: [Record]
     }
 
-    func sync() async {
+    /// `quiet` is the regular look at the Mac: nothing on screen, and nothing to do when neither side has changed.
+    func sync(quiet: Bool = false) async {
         guard connected, let store else { return }
-        if busy { again = true; return }
-        busy = true
+        if working { again = true; return }
+        working = true
+        if !quiet { busy = true }
         defer {
+            working = false
             busy = false
             if again { again = false; syncSoon() }
         }
-        let own = saved.device
-        guard let root = pickedFolder(), let files = await Self.inFolder(root, { Self.read($0, except: own + ".json") }) else { problem = .unreachable; return }
+        let folder = pickedFolder(), own = saved.device
+        var trouble: Problem?
 
-        if js == nil {
-            js = JSRuntime(storage: { _ in nil }, save: { _, _ in })
-            js?.run("sync.js")
+        if quiet, !stale, folder == nil, let link = saved.link {
+            do {
+                if try await !ask(link, for: nil) {
+                    lastSync = Date()
+                    problem = nil
+                    return
+                }
+            } catch { problem = Self.problem(error); return }
         }
-        let sent = store.bookmarks, removed = saved.removed
-        let input: [String: Any] = [
-            "device": ["id": own, "name": UIDevice.current.name],
-            "state": saved.state.flatMap(Self.object) ?? NSNull(),
-            "bookmarks": sent.filter { $0.starter != true }.map(Self.record),
-            "folders": store.folders,
-            "removed": removed,
-            "docs": files.compactMap(Self.object),
-            "tabs": store.spaces.filter { !$0.isPrivate }.flatMap(\.tabs).compactMap { t in t.url.map { ["title": t.title, "url": $0.absoluteString] } },
-            "now": (Date().timeIntervalSince1970 * 1000).rounded(),
-        ]
-        guard let text = Self.json(input), let answer = js?.call("PrismSync", "pass", text), let raw = Self.object(answer) as? [String: Any],
-              let result = try? JSONDecoder().decode(Result.self, from: Data(answer.utf8)), let doc = raw["doc"] as? [String: Any],
-              let state = raw["state"].flatMap(Self.json) else { problem = .unreachable; return }
+        stale = false
 
+        var files: [Any] = []
+        if saved.folder != nil {
+            if let folder, let texts = await Self.inFolder(folder, { Self.read($0, except: own + ".json") }) { files = texts.compactMap(Self.object) }
+            else { trouble = .unreachable }
+        }
+        let sent = store.bookmarks, removed = saved.removed, now = (Date().timeIntervalSince1970 * 1000).rounded()
+        guard var pass = self.pass(files + linkDocs, bookmarks: sent, removed: removed, now: now) else { problem = .unreachable; return }
+        if let link = saved.link {
+            do {
+                // The Mac joins the phone's list with its own before it answers, so one round is enough.
+                let news = try await ask(link, for: pass)
+                if news {
+                    guard let joined = self.pass(files + linkDocs, bookmarks: sent, removed: removed, now: now) else { problem = .unreachable; return }
+                    pass = joined
+                }
+            } catch {
+                trouble = Self.problem(error)
+                stale = true
+            }
+        }
         // The time changes on every pass, so it is left out when deciding whether there is something to write.
-        let comparable = Self.json(doc.filter { $0.key != "at" }) ?? ""
-        if comparable != lastText || Date().timeIntervalSince(lastWrite) > 600, let out = Self.json(doc) {
-            let wrote = await Self.inFolder(root) { folder -> Bool in
+        if let folder, trouble != .unreachable, pass.comparable != lastText || Date().timeIntervalSince(lastWrite) > 600, let out = Self.json(pass.doc) {
+            let wrote = await Self.inFolder(folder) { folder -> Bool in
                 var ok = false
                 Self.coordinate(writing: folder.appending(path: own + ".json")) { ok = (try? Data(out.utf8).write(to: $0, options: .atomic)) != nil }
                 return ok
             }
-            guard wrote == true else { problem = .unreachable; return }
-            lastText = comparable
-            lastWrite = Date()
+            if wrote == true {
+                lastText = pass.comparable
+                lastWrite = Date()
+            } else { trouble = .unreachable }
         }
-        saved.state = state
+        // Unlinked while the Mac was answering.
+        guard connected else { return }
+        saved.state = pass.state
         saved.removed.removeAll { removed.contains($0) }
         keep()
-        devices = result.devices
-        lastSync = Date()
-        problem = nil
-        // Something changed on the phone while the files were read: keep it, and let the next pass join the two.
+        devices = pass.result.devices
+        problem = trouble
+        if trouble == nil { lastSync = Date() }
+        // Something changed on the phone meanwhile: keep it, and let the next pass join the two.
         guard store.bookmarks == sent else { again = true; return }
-        take(result, records: raw["bookmarks"] as? [Any] ?? [], into: store)
+        take(pass.result, records: pass.records, into: store)
+    }
+
+    /// Trades with the linked Mac; `pass` is the phone's own list, left out when only looking. True when there is news to join.
+    private func ask(_ link: MacLink, for pass: Pass?) async throws -> Bool {
+        var message: [String: Any] = ["op": "sync", "have": linkHave]
+        if let pass, pass.comparable != linkSent { message["doc"] = pass.doc }
+        let reply = try await link.ask(message, patience: 6)
+        guard saved.link?.id == link.id else { throw MacLink.Failure.away }
+        var fresh = link
+        fresh.update(from: reply)
+        if fresh != link {
+            saved.link = fresh
+            keep()
+            settled()
+        }
+        if let pass, message["doc"] != nil { linkSent = pass.comparable }
+        let wanted = reply["want"] as? Bool == true
+        if wanted {
+            linkSent = ""
+            stale = true
+            // Only looking: go on to a full pass. Otherwise the next look sends it.
+        }
+        guard let docs = reply["docs"] as? [Any] else { return wanted && pass == nil }
+        linkDocs = docs
+        linkHave = reply["have"] as? String ?? ""
+        return true
+    }
+
+    private struct Pass {
+        let result: Result
+        let records: [Any]
+        let doc: [String: Any]
+        let comparable: String
+        let state: String
+    }
+
+    /// Joins the phone's bookmarks with other devices' lists, by the Mac's rules.
+    private func pass(_ docs: [Any], bookmarks: [Bookmark], removed: [String], now: Double) -> Pass? {
+        guard let store else { return nil }
+        if js == nil {
+            js = JSRuntime(storage: { _ in nil }, save: { _, _ in })
+            js?.run("sync.js")
+        }
+        // A device can come both ways, from the folder and from the linked Mac: the later one counts.
+        var latest: [String: [String: Any]] = [:]
+        for case let doc as [String: Any] in docs {
+            guard let id = (doc["device"] as? [String: Any])?["id"] as? String else { continue }
+            if (latest[id]?["at"] as? Double ?? -1) < (doc["at"] as? Double ?? 0) { latest[id] = doc }
+        }
+        let input: [String: Any] = [
+            "device": device,
+            "state": saved.state.flatMap(Self.object) ?? NSNull(),
+            "bookmarks": bookmarks.filter { $0.starter != true }.map(Self.record),
+            "folders": store.folders,
+            "removed": removed,
+            "docs": Array(latest.values),
+            "tabs": store.spaces.filter { !$0.isPrivate }.flatMap(\.tabs).compactMap { t in t.url.map { ["title": t.title, "url": $0.absoluteString] } },
+            "now": now,
+        ]
+        guard let text = Self.json(input), let answer = js?.call("PrismSync", "pass", text), let raw = Self.object(answer) as? [String: Any],
+              let result = try? JSONDecoder().decode(Result.self, from: Data(answer.utf8)), let doc = raw["doc"] as? [String: Any],
+              let state = raw["state"].flatMap(Self.json) else { return nil }
+        return Pass(result: result, records: raw["bookmarks"] as? [Any] ?? [], doc: doc, comparable: Self.json(doc.filter { $0.key != "at" }) ?? "", state: state)
     }
 
     private func take(_ result: Result, records: [Any], into store: BrowserStore) {

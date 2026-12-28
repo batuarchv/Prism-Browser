@@ -11,7 +11,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
-    MARKETING_VERSION: "0.1"
+    MARKETING_VERSION: "0.5"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
 schemes:
@@ -84,7 +84,8 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsInWebContent: true
-        NSCameraUsageDescription: Sites you allow can use the camera, for example for video calls.
+        NSCameraUsageDescription: Prism scans the code on your Mac to connect to it. Sites you allow can use the camera too, for example for video calls.
+        NSLocalNetworkUsageDescription: Prism finds your Mac on this Wi-Fi to sync bookmarks and open tabs.
         NSMicrophoneUsageDescription: Sites you allow can use the microphone, for example for video calls.
         NSLocationWhenInUseUsageDescription: Sites you allow can see your location, for example maps.
         NSPhotoLibraryAddUsageDescription: Prism saves the images you choose to your photo library.

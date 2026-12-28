@@ -61,6 +61,28 @@ test('Sync: a phone that lost its data never deletes on the Mac; a deletion on t
   mac.bookmarks = []; tick(); await sync.syncNow(); tick(); ios.sync(); assert.equal(ios.bookmarks.length, 0);
 });
 
+test('Sync over Wi-Fi: scan, trade, and go quiet once both sides have everything', async () => {
+  const {createIntegrations} = require('../../src/integrations.cjs'), {ask, readCode, raw} = require('../../test/phone-client.cjs'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-link-'));
+  const lib = {bookmarks: [{id: 'm1', title: 'Figma', url: 'https://www.figma.com/', folder: 'Work', favorite: true, icon: 'custom'}], folders: ['Work']};
+  const mac = createIntegrations({app: {}, userData: dir, settings: () => ({}), readLibrary: () => structuredClone(lib), writeLibrary: next => Object.assign(lib, next), platform: 'darwin', tabs: () => [{title: 'Leica', url: 'https://leica-camera.com/', space: 'personal'}],
+    signing: {current: () => ({signed: false}), check: async () => {}}, syncRoot: path.join(dir, 'Drive', 'Prism', 'Sync'), name: async () => 'MacBook'});
+  await mac.start(); const code = await readCode(() => mac.action('integration-phone-code')); await new Promise(r => setTimeout(r, 50));
+  const {PrismSync} = phone().load('Continuity/sync.js'), device = {id: crypto.randomUUID(), name: 'iPhone'}, link = await ask(+code.p, raw(code.i), raw(code.k), {op: 'link', device});
+  const ios = {state: null, bookmarks: [{id: 'p1', title: 'Phone', url: 'https://phone.example/', folder: '', favorite: false}], folders: [], removed: [], docs: [], have: '', sent: ''}, bare = d => JSON.stringify({...d, at: 0});
+  // As MacSync.swift does it: work out the phone's list, trade, join what came back.
+  const round = async () => {
+    const now = Date.now(), pass = () => JSON.parse(PrismSync.pass(JSON.stringify({device, state: ios.state, bookmarks: ios.bookmarks, folders: ios.folders, removed: ios.removed, docs: ios.docs, tabs: [], now})));
+    let out = pass(); const doc = bare(out.doc) === ios.sent ? null : out.doc, r = await ask(+code.p, raw(link.id), raw(link.key), {op: 'sync', have: ios.have, doc}); if (doc) ios.sent = bare(doc);
+    if (r.docs) { ios.docs = r.docs; ios.have = r.have; out = pass(); } Object.assign(ios, {state: out.state, bookmarks: out.bookmarks, folders: out.folders, removed: []}); return {doc: !!doc, docs: !!r.docs};
+  };
+  try {
+    assert.deepEqual(await round(), {doc: true, docs: true}); assert.deepEqual(ios.bookmarks.map(b => b.id).sort(), ['m1', 'p1']); assert.equal(ios.bookmarks.find(b => b.id === 'm1').icon, 'custom'); assert.deepEqual(lib.bookmarks.map(b => b.id).sort(), ['m1', 'p1']);
+    await round(); assert.deepEqual(await round(), {doc: false, docs: false}, 'nothing new, nothing sent');
+    ios.removed = ['m1']; ios.bookmarks = ios.bookmarks.filter(b => b.id !== 'm1'); await round(); assert.deepEqual(lib.bookmarks.map(b => b.id), ['p1']);
+    lib.bookmarks[0].title = 'Renamed on the Mac'; await mac.action('integration-sync-now'); await round(); assert.equal(ios.bookmarks[0].title, 'Renamed on the Mac');
+  } finally { mac.stop(); }
+});
+
 test('Turkish: every text in the app has one translation, from the Mac list or the phone\'s own', () => {
   // Two lines with the same key in a Swift dictionary stop the app at launch.
   const own = [...read('ios/Prism/Support/L10n.swift').matchAll(/^\s*"((?:[^"\\]|\\.)*)":/gm)].map(m => m[1]);
