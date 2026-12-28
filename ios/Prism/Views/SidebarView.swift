@@ -1,264 +1,337 @@
 import SwiftUI
 
-/// Prism's sidebar, from the left: favorites, then the tabs of the space you're in. Swipe sideways between spaces.
+/// Prism's sidebar as on the Mac, sized for a thumb: the spaces box with its light, the address, favorites, open tabs,
+/// tabs from the Mac, and Spectrum's ribbon at the foot. Swipe across it to move between spaces.
 struct SidebarView: View {
     @Environment(BrowserStore.self) private var store
-    @Binding var isShown: Bool
-    @Binding var showBeam: Bool
-    @Binding var beamNewTab: Bool
-    @Binding var showSettings: Bool
-    @State private var appeared = false
-    @State private var drag: CGFloat = 0
+    @Environment(\.colorScheme) private var scheme
+    let width: CGFloat
     @State private var editing: Space?
-    @State private var creatingSpace = false
+    @State private var creating = false
+    @State private var position: CGFloat = 0
+    @State private var page: UUID?
+    private let ui = BrowserUI.shared
 
     var body: some View {
-        GeometryReader { geo in
-            let width = min(geo.size.width * 0.88, 380)
-            ZStack(alignment: .leading) {
-                Color.black.opacity(appeared ? 0.18 : 0)
-                    .ignoresSafeArea()
-                    .onTapGesture { dismiss() }
+        ZStack(alignment: .leading) {
+            Color.black.opacity(0.22 * ui.sidebar)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { ui.closeSidebar() }
+                .gesture(closing)
+                .accessibilityLabel(T("Close"))
+                .accessibilityAddTraits(.isButton)
 
-                panel
-                    .frame(width: width)
-                    .frame(maxHeight: .infinity)
-                    .background(store.theme.sidebar.opacity(store.settings.glass == .clear ? 0.35 : 0.6))
-                    .prismGlass(in: UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0,
-                                                           bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous),
-                                style: store.settings.glass)
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0,
-                                                      bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous))
-                    .shadow(color: .black.opacity(0.18), radius: 24, x: 6)
-                    .ignoresSafeArea(edges: .vertical)
-                    .offset(x: appeared ? min(0, drag) : -width - 30)
-                    .gesture(
-                        DragGesture()
-                            .onChanged { v in if v.translation.width < 0, abs(v.translation.width) > abs(v.translation.height) { drag = v.translation.width } }
-                            .onEnded { v in if v.translation.width < -90 || v.predictedEndTranslation.width < -200 { dismiss() } else { withAnimation(.spring) { drag = 0 } } }
-                    )
-            }
+            panel
+                .frame(width: width)
+                .frame(maxHeight: .infinity)
+                .background { glass }
+                .offset(x: (ui.sidebar - 1) * (width + 34))
         }
-        .onAppear { withAnimation(.spring(duration: 0.42, bounce: 0.16)) { appeared = true } }
+        .onAppear {
+            page = store.activeSpaceID
+            position = CGFloat(store.activeSpaceIndex ?? 0)
+            store.spectrum.refresh()
+        }
         .sheet(item: $editing) { space in SpaceEditor(space: space, isNew: false).environment(store) }
-        .sheet(isPresented: $creatingSpace) {
-            SpaceEditor(space: Space(name: "", symbol: "circle.hexagongrid", colorHex: SpaceColors.all.randomElement() ?? "#386f9d"), isNew: true)
-                .environment(store)
+        .sheet(isPresented: $creating) {
+            SpaceEditor(space: Space(name: "", symbol: "circle.hexagongrid", colorHex: SpaceColors.all.randomElement() ?? "#386f9d"), isNew: true).environment(store)
         }
     }
 
-    private func dismiss() {
-        withAnimation(.spring(duration: 0.34, bounce: 0.05)) { appeared = false }
-        Task { try? await Task.sleep(for: .milliseconds(300)); isShown = false; drag = 0 }
+    /// The glass, with a breath of the open site's colour over it, as on the Mac.
+    private var glass: some View {
+        let shape = UnevenRoundedRectangle(bottomTrailingRadius: 34, topTrailingRadius: 34, style: .continuous)
+        let light = store.activeSession?.themeColor.map { Color($0) } ?? .clear
+        return shape.fill(store.theme.sidebar.opacity(store.settings.glass == .clear ? 0.35 : 0.62))
+            .overlay(shape.fill(light.opacity(scheme == .dark ? 0.16 : 0.11)))
+            .prismGlass(in: shape, style: store.settings.glass)
+            .shadow(color: .black.opacity(0.2 * ui.sidebar), radius: 24, x: 6)
+            .ignoresSafeArea()
+    }
+
+    private var closing: some Gesture {
+        DragGesture(minimumDistance: 8)
+            .onChanged { v in if v.translation.width < 0 { ui.pullSidebar(1 + v.translation.width / width) } }
+            .onEnded { v in ui.releaseSidebar(open: v.predictedEndTranslation.width > -width * 0.35) }
     }
 
     private var panel: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            header
-            if !store.favorites.isEmpty { favorites }
-            spacesPager
-            footer
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(spacing: 10) {
+                SpaceBox(position: position, choose: { go(to: $0) }, edit: { editing = $0 }, create: { creating = true })
+                address
+                if !store.favorites.isEmpty { FavoritesGrid(open: open) }
+            }
+            .padding(.horizontal, 14)
+            pages
+            foot.padding(.horizontal, 18)
         }
-        .padding(.top, 62)
-        .padding(.bottom, 30)
-        .padding(.horizontal, 14)
+        .padding(.top, 8)
+        .padding(.bottom, 6)
     }
 
-    private var header: some View {
-        let space = store.activeSpace
-        return HStack(spacing: 10) {
-            Menu {
-                ForEach(store.spaces) { s in
-                    Button { store.selectSpace(s.id) } label: { Label(s.name, systemImage: s.symbol) }
-                }
-                Divider()
-                if let space {
-                    Button { editing = space } label: { Label(T("Edit Space…"), systemImage: "pencil") }
-                }
-                Button { creatingSpace = true } label: { Label(T("New Space…"), systemImage: "plus") }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: space?.symbol ?? "circle")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color(hex: space?.colorHex ?? "#386f9d"))
-                    Text(space?.name ?? "").font(.system(size: 20, weight: .semibold, design: .rounded))
-                        .foregroundStyle(store.theme.text)
-                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(store.theme.secondary)
+    private var address: some View {
+        let url = store.activeSession?.url
+        return Button {
+            ui.closeSidebar()
+            ui.openBeam()
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: url == nil ? "magnifyingglass" : "lock").font(.system(size: 15, weight: .medium)).foregroundStyle(store.theme.secondary).frame(width: 28)
+                Text(url?.displayHost ?? T("Search or enter address")).font(.system(size: 16)).foregroundStyle(url == nil ? store.theme.secondary : store.theme.text).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 46)
+            .background(store.theme.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: Spaces side by side
+
+    private var pages: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(store.spaces) { space in
+                    TabsList(space: space, onPick: { ui.closeSidebar() })
+                        .containerRelativeFrame(.horizontal)
+                        .id(space.id)
                 }
             }
-            Spacer()
-            Button {
-                beamNewTab = true
-                dismiss()
-                Task { try? await Task.sleep(for: .milliseconds(200)); showBeam = true }
-            } label: {
-                Image(systemName: "plus").font(.system(size: 17, weight: .semibold)).frame(width: 38, height: 38)
+            .scrollTargetLayout()
+        }
+        .scrollIndicators(.hidden)
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $page)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x / max(1, $0.containerSize.width) } action: { _, now in position = now }
+        .onScrollPhaseChange { _, phase in
+            // The page underneath changes once the swipe has come to rest, so the swipe itself stays light.
+            if phase == .idle, let page, page != store.activeSpaceID { Haptics.tick(); store.selectSpace(page) }
+        }
+        .onChange(of: store.activeSpaceID) { _, now in if page != now { withAnimation(.snappy(duration: 0.32)) { page = now } } }
+        .frame(maxHeight: .infinity)
+    }
+
+    private func go(to space: Space) {
+        Haptics.tick()
+        withAnimation(.snappy(duration: 0.34)) { page = space.id }
+        store.selectSpace(space.id)
+    }
+
+    // MARK: Foot
+
+    private var foot: some View {
+        VStack(spacing: 4) {
+            if store.settings.showSpectrum, let day = store.spectrum.today, !day.segments.isEmpty || store.spectrum.focus != nil {
+                SpectrumBand(day: day, focus: store.spectrum.focus) { Haptics.tap(); ui.spectrumCard = true }
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(store.theme.text)
-            .prismGlass(in: Circle(), style: store.settings.glass, interactive: true)
-            .accessibilityLabel(T("New Tab"))
+            HStack(spacing: 0) {
+                button("gearshape", T("Settings")) { ui.settings = true }
+                Spacer()
+                if store.settings.showSpectrum { button("chart.bar.xaxis", "Spectrum") { ui.spectrumCard = true } }
+                button("bookmark", T("Bookmarks")) { ui.bookmarks = true }
+                button("arrow.down.to.line", T("Downloads")) { ui.downloads = true }
+            }
+            .padding(.horizontal, -8)
         }
     }
 
-    private var favorites: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
-            ForEach(store.favorites) { fav in
-                Button {
-                    open(fav.url)
-                } label: {
+    private func button(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 18, weight: .regular)).frame(width: 46, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(store.theme.secondary)
+        .accessibilityLabel(label)
+    }
+
+    private func open(_ url: URL) {
+        store.openOrSwitch(url)
+        ui.closeSidebar()
+    }
+}
+
+/// Favorites as a row of icons, four across. Hold one and drag it onto another to move it.
+struct FavoritesGrid: View {
+    @Environment(BrowserStore.self) private var store
+    let open: (URL) -> Void
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+            ForEach(store.favorites.prefix(12)) { fav in
+                Button { open(fav.url) } label: {
                     FaviconView(url: fav.url, size: 26)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 52)
-                        .background(store.theme.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .frame(height: 50)
+                        .background(store.theme.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
-                    Button(role: .destructive) { store.removeFavorite(fav.id) } label: { Label(T("Remove from Favorites"), systemImage: "star.slash") }
+                    Button { store.open(fav.url, newTab: true); BrowserUI.shared.closeSidebar() } label: { Label(T("Open in New Tab"), systemImage: "plus.square.on.square") }
+                    Button(role: .destructive) { withAnimation { store.removeFavorite(fav.id) } } label: { Label(T("Remove from Favorites"), systemImage: "star.slash") }
+                }
+                .draggable(fav.id)
+                .dropDestination(for: String.self) { ids, _ in
+                    guard let id = ids.first, store.bookmarks.contains(where: { $0.id == id }) else { return false }
+                    withAnimation(.snappy) { store.moveFavorite(id, before: fav.id) }
+                    return true
                 }
                 .accessibilityLabel(fav.title)
             }
         }
     }
-
-    /// One page per space; swiping changes the space.
-    private var spacesPager: some View {
-        TabView(selection: Binding(get: { store.activeSpaceID ?? UUID() }, set: { store.selectSpace($0) })) {
-            ForEach(store.spaces) { space in
-                TabsList(space: space, onPick: { dismiss() })
-                    .tag(space.id)
-            }
-        }
-        .tabViewStyle(.page(indexDisplayMode: .never))
-        .frame(maxHeight: .infinity)
-    }
-
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if store.settings.showSpectrum, !(store.activeSpace?.isPrivate ?? false) {
-                SpectrumBand(spectrum: store.spectrum, height: 6)
-                if let first = store.spectrum.todayTotals.first {
-                    Text("\(first.0.label) · \(Self.duration(first.1))")
-                        .font(.caption).foregroundStyle(store.theme.secondary)
-                }
-            }
-            HStack(spacing: 18) {
-                Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                    .accessibilityLabel(T("Settings"))
-                Button { creatingSpace = true } label: { Image(systemName: "rectangle.stack.badge.plus") }
-                    .accessibilityLabel(T("New Space…"))
-                Spacer()
-                if !store.closed.isEmpty {
-                    Button { store.reopenClosedTab(); dismiss() } label: { Image(systemName: "arrow.uturn.backward") }
-                        .accessibilityLabel(T("Reopen Closed Tab"))
-                }
-            }
-            .font(.system(size: 18))
-            .foregroundStyle(store.theme.secondary)
-            .buttonStyle(.plain)
-        }
-    }
-
-    private func open(_ url: URL) {
-        store.open(url, newTab: true)
-        dismiss()
-    }
-
-    static func duration(_ minutes: Int) -> String {
-        minutes < 60 ? "\(minutes) \(T("min"))" : String(format: "%d \(T("h")) %02d", minutes / 60, minutes % 60)
-    }
 }
 
-/// The tabs of one space: pinned first, newest on top, swipe to close.
+/// The tabs of one space: pinned first, then Open tabs, then what is open on the Mac. Swipe a tab left to close it,
+/// right to pin it.
 struct TabsList: View {
     @Environment(BrowserStore.self) private var store
     let space: Space
     let onPick: () -> Void
 
     var body: some View {
-        let pinned = space.tabs.filter(\.pinned)
-        let normal = space.tabs.filter { !$0.pinned }
+        let pinned = space.tabs.filter(\.pinned), normal = space.tabs.filter { !$0.pinned }
         List {
-            if space.tabs.isEmpty {
-                Text(space.isPrivate ? T("Private tabs are erased when you close them.") : T("No tabs yet"))
-                    .font(.subheadline)
-                    .foregroundStyle(store.theme.secondary)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+            if !pinned.isEmpty { ForEach(pinned) { row($0) } }
+            header(space.isPrivate ? T("Private") : T("Open tabs")) {
+                Button {
+                    store.selectSpace(space.id)
+                    onPick()
+                    BrowserUI.shared.openBeam(newTab: true)
+                } label: {
+                    Image(systemName: "plus").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 36).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(T("New Tab"))
             }
-            if !pinned.isEmpty {
-                Section {
-                    ForEach(pinned) { row($0) }
-                } footer: { Divider().padding(.top, 4) }
+            if normal.isEmpty {
+                Text(space.isPrivate ? T("Private tabs are erased when you close them.") : T("No tabs yet"))
+                    .font(.subheadline).foregroundStyle(store.theme.secondary).padding(.horizontal, 12).plainRow()
             }
             ForEach(normal) { row($0) }
                 .onMove { from, to in
                     let offset = pinned.count
                     store.moveTabs(in: space.id, from: IndexSet(from.map { $0 + offset }), to: to + offset)
                 }
+            if !space.isPrivate {
+                ForEach(store.mac.openElsewhere) { device in
+                    header(device.name) { EmptyView() }
+                    ForEach(Array(device.tabs.prefix(8).enumerated()), id: \.offset) { _, tab in remote(tab) }
+                }
+            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .environment(\.defaultMinListRowHeight, 44)
+        .environment(\.defaultMinListRowHeight, 36)
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private func header<Trailing: View>(_ title: String, @ViewBuilder trailing: () -> Trailing) -> some View {
+        HStack {
+            Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+            Spacer()
+            trailing()
+        }
+        .foregroundStyle(store.theme.secondary)
+        .padding(.leading, 12)
+        .frame(height: 36)
+        .plainRow()
+    }
+
+    private func remote(_ tab: MacSync.Device.Tab) -> some View {
+        let url = URL(string: tab.url)
+        return Button {
+            if let url { store.open(url, newTab: true) }
+            onPick()
+        } label: {
+            HStack(spacing: 12) {
+                FaviconView(url: url, size: 22)
+                Text(tab.title.isEmpty ? url?.displayHost ?? "" : tab.title).font(.system(size: 16)).foregroundStyle(store.theme.text).lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: "laptopcomputer").font(.system(size: 12)).foregroundStyle(store.theme.secondary)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .plainRow()
     }
 
     private func row(_ tab: TabState) -> some View {
-        let active = tab.id == space.activeTab && space.id == store.activeSpaceID
+        let active = tab.id == space.activeTab, asleep = store.existingSession(tab.id)?.isAwake != true
         return Button {
+            Haptics.tick()
             store.select(tabID: tab.id)
             onPick()
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 if tab.url == nil {
-                    Image(systemName: "sparkle").frame(width: 20, height: 20).foregroundStyle(store.theme.accent)
+                    Image(systemName: "plus").frame(width: 22, height: 22).foregroundStyle(store.theme.secondary)
                 } else {
-                    FaviconView(url: tab.url, size: 20)
+                    FaviconView(url: tab.url, size: 22).opacity(asleep && !active ? 0.75 : 1)
                 }
-                Text(tab.title.isEmpty ? (tab.url?.displayHost ?? T("Start Page")) : tab.title)
-                    .font(.system(size: 15, weight: active ? .semibold : .regular))
-                    .foregroundStyle(store.theme.text)
+                Text(tab.title.isEmpty ? tab.url?.displayHost ?? T("New Tab") : tab.title)
+                    .font(.system(size: 16, weight: active ? .semibold : .regular))
+                    .foregroundStyle(asleep && !active ? store.theme.secondary : store.theme.text)
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                if tab.pinned {
-                    Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(store.theme.secondary)
-                }
+                if tab.pinned { Image(systemName: "pin.fill").font(.system(size: 11)).foregroundStyle(store.theme.secondary) }
             }
-            .padding(.horizontal, 10)
-            .frame(height: 42)
+            .padding(.horizontal, 12)
+            .frame(height: 46)
             .background {
                 if active {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(store.theme.surface.opacity(0.85))
-                        .shadow(color: .black.opacity(0.06), radius: 4, y: 1)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous).fill(store.theme.surface.opacity(0.85)).shadow(color: .black.opacity(0.07), radius: 5, y: 1)
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowInsets(EdgeInsets(top: 1, leading: 0, bottom: 1, trailing: 0))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
+        .plainRow()
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button(role: .destructive) { withAnimation { store.close(tabID: tab.id) } } label: { Label(T("Close"), systemImage: "xmark") }
+            Button(role: .destructive) { Haptics.soften(); withAnimation { store.close(tabID: tab.id) } } label: { Label(T("Close"), systemImage: "xmark") }
         }
         .swipeActions(edge: .leading) {
-            Button { store.togglePin(tabID: tab.id) } label: { Label(tab.pinned ? T("Unpin") : T("Pin"), systemImage: tab.pinned ? "pin.slash" : "pin") }
+            Button { Haptics.tick(); withAnimation { store.togglePin(tabID: tab.id) } } label: { Label(tab.pinned ? T("Unpin") : T("Pin"), systemImage: tab.pinned ? "pin.slash" : "pin") }
                 .tint(store.theme.accent)
         }
-        .contextMenu {
-            Button { store.togglePin(tabID: tab.id) } label: { Label(tab.pinned ? T("Unpin") : T("Pin"), systemImage: "pin") }
-            Button { store.duplicate(tabID: tab.id) } label: { Label(T("Duplicate"), systemImage: "plus.square.on.square") }
-            if let url = tab.url {
-                Button { UIPasteboard.general.url = url } label: { Label(T("Copy Link"), systemImage: "link") }
-                Button { store.addFavorite(url: url, title: tab.title) } label: { Label(T("Add to Favorites"), systemImage: "star") }
-            }
-            Menu {
-                ForEach(store.spaces.filter { $0.id != space.id && !$0.isPrivate }) { other in
-                    Button { store.moveTab(tab.id, to: other.id) } label: { Label(other.name, systemImage: other.symbol) }
-                }
-            } label: { Label(T("Move to Space"), systemImage: "arrow.right.square") }
-            Divider()
-            Button(role: .destructive) { store.close(tabID: tab.id) } label: { Label(T("Close Tab"), systemImage: "xmark") }
-            Button(role: .destructive) { store.closeAllTabs(in: space.id) } label: { Label(T("Close All Tabs"), systemImage: "xmark.square") }
+        .contextMenu { TabMenu(tab: tab, space: space) }
+    }
+}
+
+/// What holding a tab offers, the same in the sidebar and the overview.
+struct TabMenu: View {
+    @Environment(BrowserStore.self) private var store
+    let tab: TabState
+    let space: Space
+
+    var body: some View {
+        if let url = tab.url {
+            ShareLink(item: url) { Label(T("Share"), systemImage: "square.and.arrow.up") }
+            Button { UIPasteboard.general.url = url; Toast.show(T("Link copied"), symbol: "link") } label: { Label(T("Copy Link"), systemImage: "link") }
+            Button { store.addFavorite(url: url, title: tab.title) } label: { Label(T("Add to Favorites"), systemImage: "star") }
         }
+        Button { withAnimation { store.togglePin(tabID: tab.id) } } label: { Label(tab.pinned ? T("Unpin") : T("Pin"), systemImage: tab.pinned ? "pin.slash" : "pin") }
+        Button { store.duplicate(tabID: tab.id) } label: { Label(T("Duplicate"), systemImage: "plus.square.on.square") }
+        let others = store.spaces.filter { $0.id != space.id && !$0.isPrivate }
+        if !others.isEmpty {
+            Menu {
+                ForEach(others) { other in Button { store.moveTab(tab.id, to: other.id) } label: { Label(other.name, systemImage: other.symbol) } }
+            } label: { Label(T("Move to Space"), systemImage: "arrow.right.square") }
+        }
+        Divider()
+        Button(role: .destructive) { withAnimation { store.close(tabID: tab.id) } } label: { Label(T("Close Tab"), systemImage: "xmark") }
+        if space.tabs.count > 1 {
+            Button(role: .destructive) { withAnimation { store.closeOtherTabs(than: tab.id, in: space.id) } } label: { Label(T("Close Other Tabs"), systemImage: "xmark.square") }
+        }
+    }
+}
+
+private extension View {
+    func plainRow() -> some View {
+        listRowInsets(EdgeInsets(top: 1, leading: 14, bottom: 1, trailing: 14)).listRowBackground(Color.clear).listRowSeparator(.hidden)
     }
 }

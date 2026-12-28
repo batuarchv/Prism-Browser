@@ -1,14 +1,27 @@
 import Foundation
+import JavaScriptCore
 
-/// The interface text in the phone's language. English is the key; Turkish ships now, the Mac app's other
-/// languages (Español, Português, Français, Українська) follow from src/locales.js.
+/// The interface text in the phone's language. English is the key. Turkish comes from the Mac app's own list
+/// (src/locales.js), so both apps say the same thing, with the phone's extra lines below.
 func T(_ key: String) -> String {
     L10n.table[key] ?? key
 }
 
+/// The same with values: TF("{m} min", ["m": "5"]).
+func TF(_ key: String, _ values: [String: String]) -> String {
+    values.reduce(T(key)) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
+}
+
 enum L10n {
-    static let language: String = Locale.preferredLanguages.first.map { String($0.prefix(2)) } ?? "en"
-    static let table: [String: String] = language == "tr" ? turkish : [:]
+    static let language: String = Locale.preferredLanguages.first.map { String($0.prefix(2)) } == "tr" ? "tr" : "en"
+    static let table: [String: String] = language == "tr" ? mac.merging(turkish) { _, phone in phone } : [:]
+
+    private static let mac: [String: String] = {
+        guard let source = JSRuntime.resource("locales.js"), let context = JSContext() else { return [:] }
+        context.evaluateScript(source)
+        let json = context.evaluateScript("JSON.stringify(Object.fromEntries(Object.entries(PrismLanguages.catalog).filter(([, v]) => v.tr).map(([k, v]) => [k, v.tr])))")?.toString() ?? ""
+        return (try? JSONDecoder().decode([String: String].self, from: Data(json.utf8))) ?? [:]
+    }()
 
     static let turkish: [String: String] = [
         "About": "Hakkında",
@@ -24,7 +37,7 @@ enum L10n {
         "Clear History": "Geçmişi Temizle",
         "Clear History…": "Geçmişi Temizle…",
         "Clear Website Data": "Web Sitesi Verilerini Temizle",
-        "Clear history, Spectrum and what Beam learned?": "Geçmiş, Spectrum ve Beam'in öğrendikleri silinsin mi?",
+        "Clear history, Spectrum and what Beam learned?": "Geçmiş, Spectrum ve Işın'ın öğrendikleri silinsin mi?",
         "Clear": "Şeffaf",
         "Close All Tabs": "Tüm Sekmeleri Kapat",
         "Close Tab": "Sekmeyi Kapat",
@@ -48,7 +61,7 @@ enum L10n {
         "Frequently Visited": "Sık Ziyaret Edilenler",
         "Glass": "Cam",
         "History, Spectrum and what Beam learns stay on this iPhone. Private tabs are never saved.":
-            "Geçmiş, Spectrum ve Beam'in öğrendikleri bu iPhone'da kalır. Gizli sekmeler hiç kaydedilmez.",
+            "Geçmiş, Spectrum ve Işın'ın öğrendikleri bu iPhone'da kalır. Gizli sekmeler hiç kaydedilmez.",
         "Light": "Açık",
         "Link copied": "Bağlantı kopyalandı",
         "Look": "Görünüm",
@@ -176,7 +189,60 @@ enum L10n {
         "Tap a picture to save its biggest version": "En büyük halini kaydetmek için bir görsele dokun",
         "No text there. Tap another spot.": "Orada metin yok. Başka bir yere dokun.",
         "No picture found there. Tap another one.": "Orada görsel bulunamadı. Başka birine dokun.",
-        "With own sign-ins, this space keeps its own cookies and accounts, separate from your other spaces.": "Kendi oturumlarıyla bu alan, çerezlerini ve hesaplarını diğer alanlarından ayrı tutar.",
-        "History, Spectrum and what Beam learns stay on this iPhone. Private tabs are never saved.": "Geçmiş, Spectrum ve Beam'in öğrendikleri bu iPhone'da kalır. Gizli sekmeler hiç kaydedilmez.",
+        "Last sync": "Son eşitleme",
+        "Not yet": "Henüz yok",
+        "{n} tabs": "{n} sekme",
+        "1 tab": "1 sekme",
+        "Sync Now": "Şimdi Eşitle",
+        "Disconnect": "Bağlantıyı Kes",
+        "The folder can't be reached. Check that iCloud Drive is on, or pick it again.": "Klasöre ulaşılamıyor. iCloud Drive'ın açık olduğuna bak ya da klasörü yeniden seç.",
+        "Bookmarks and open tabs. Private tabs, passwords and history are never shared.": "Yer işaretleri ve açık sekmeler. Gizli sekmeler, parolalar ve geçmiş hiç paylaşılmaz.",
+        "Pick the Folder Again": "Klasörü Yeniden Seç",
+        "On your Mac, open Prism's Settings → Imports → iCloud and turn on Sync with iCloud.": "Mac'inde Prism'in Ayarlar → İçe aktarma → iCloud bölümünü aç ve iCloud ile eşitlemeyi aç.",
+        "Here, pick iCloud Drive → Prism → Sync.": "Burada iCloud Drive → Prism → Sync klasörünü seç.",
+        "Pick the Folder": "Klasörü Seç",
+        "Prism's folder isn't there. Pick iCloud Drive → Prism → Sync.": "Prism'in klasörü orada değil. iCloud Drive → Prism → Sync klasörünü seç.",
+        "Handoff": "Handoff",
+        "The page you're on shows in your Mac's Dock, and opens there in its default browser.": "Açık olan sayfa Mac'inin Dock'unda görünür ve orada varsayılan tarayıcıda açılır.",
+        "Your Mac": "Mac'in",
+        "Close Other Tabs": "Diğer Sekmeleri Kapat",
+        "Gestures": "Hareketler",
+        "Hand": "El",
+        "Left": "Sol",
+        "Right": "Sağ",
+        "Haptics": "Titreşim",
+        "Swipe sideways": "Yana kaydır",
+        "Next or previous tab": "Sonraki ya da önceki sekme",
+        "Swipe up": "Yukarı kaydır",
+        "All tabs": "Tüm sekmeler",
+        "All Tabs": "Tüm Sekmeler",
+        "Hold Back": "Geri'yi basılı tut",
+        "Pages behind this one": "Önceki sayfalar",
+        "Shrink while reading": "Okurken küçülsün",
+        "Page": "Sayfa",
+        "Swipe from the left edge": "Sol kenardan kaydır",
+        "Back, or the sidebar on the first page": "Geri, ilk sayfada kenar çubuğu",
+        "Pull down to reload": "Aşağı çekince yenile",
+        "Two fingers sideways changes the space": "İki parmakla yana kaydırınca alan değişsin",
+        "Pinch in for all tabs": "Kıstırınca tüm sekmeler",
+        "Swipe across": "Yana kaydır",
+        "Next space": "Sonraki alan",
+        "Swipe a tab left": "Sekmeyi sola kaydır",
+        "Swipe a tab right": "Sekmeyi sağa kaydır",
+        "Time here counts as making in Spectrum.": "Burada geçen süre Spectrum'da üretme sayılır.",
+        "Shows the bar": "Çubuğu gösterir",
+        "Recently Closed": "Son Kapatılanlar",
+        "Larger Text": "Daha Büyük Yazı",
+        "Next Tab": "Sonraki Sekme",
+        "Previous Tab": "Önceki Sekme",
+        "Not secure": "Güvenli değil",
+        "No bookmarks yet": "Henüz yer işareti yok",
+        "Nothing found": "Bir şey bulunamadı",
+        "Search bookmarks": "Yer işaretlerinde ara",
+        "No downloads yet": "Henüz indirme yok",
+        "Search tabs": "Sekmelerde ara",
+        "These tabs are already open": "Bu sekmeler zaten açık",
+        "{n} tabs are back": "{n} sekme geri geldi",
+        "Focus done · {m} min": "Odak bitti · {m} dk",
     ]
 }

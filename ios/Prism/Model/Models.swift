@@ -10,10 +10,17 @@ struct TabState: Codable, Identifiable, Hashable {
     var lastActive = Date()
 }
 
-struct Favorite: Codable, Identifiable, Hashable {
-    var id = UUID()
+/// A bookmark, in the Mac app's own shape so both can keep one list. Favorites are the ones with `favorite` on.
+struct Bookmark: Codable, Identifiable, Hashable {
+    var id = UUID().uuidString.lowercased()
     var url: URL
     var title: String
+    var folder = ""
+    var favorite = true
+    /// The Mac's record as it came, so fields the phone doesn't know (a custom icon) and the exact address go back unchanged.
+    var record: String?
+    /// One of the sites Prism starts with. These stay on the phone and leave when real favorites arrive.
+    var starter: Bool?
 }
 
 /// A space is a room for one part of the day: its own tabs, colour and, if chosen, its own sign-ins.
@@ -23,6 +30,8 @@ struct Space: Codable, Identifiable, Hashable {
     var symbol: String
     var colorHex: String
     var isPrivate = false
+    /// Time here counts as making in Spectrum, without a focus timer.
+    var making: Bool?
     /// Own cookies and site data (WKWebsiteDataStore(forIdentifier:)). nil = the shared store.
     var profile: UUID?
     var tabs: [TabState] = []
@@ -119,19 +128,30 @@ struct PrismSettings: Codable, Equatable {
     var readerTheme = "original"
     var readerSize = 19
     var readerPages = true
+    var haptics = true
+    /// Which thumb holds the phone: the … button and Back trade places.
+    var leftHanded = false
+    var shrinkBar = true
+    var pullToRefresh = true
+    var twoFingerSpaces = true
+    var pinchOverview = true
+    var handoff = true
+    /// Text size per site, 1 = as the site made it.
+    var zoom: [String: Double] = [:]
 }
 
 /// Everything saved to disk in one file. New fields must be optional or have defaults in `init(from:)`.
 struct SavedState: Codable {
     var spaces: [Space]
     var activeSpace: UUID?
-    var favorites: [Favorite]
+    var bookmarks: [Bookmark]
+    var folders: [String]
     var settings: PrismSettings
     var closed: [TabState]
     var favicons: [String: URL]
 
-    init(spaces: [Space], activeSpace: UUID?, favorites: [Favorite], settings: PrismSettings, closed: [TabState], favicons: [String: URL]) {
-        self.spaces = spaces; self.activeSpace = activeSpace; self.favorites = favorites
+    init(spaces: [Space], activeSpace: UUID?, bookmarks: [Bookmark], folders: [String], settings: PrismSettings, closed: [TabState], favicons: [String: URL]) {
+        self.spaces = spaces; self.activeSpace = activeSpace; self.bookmarks = bookmarks; self.folders = folders
         self.settings = settings; self.closed = closed; self.favicons = favicons
     }
 
@@ -139,7 +159,8 @@ struct SavedState: Codable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         spaces = try c.decode([Space].self, forKey: .spaces)
         activeSpace = try c.decodeIfPresent(UUID.self, forKey: .activeSpace)
-        favorites = (try? c.decode([Favorite].self, forKey: .favorites)) ?? []
+        bookmarks = (try? c.decode([Bookmark].self, forKey: .bookmarks)) ?? []
+        folders = (try? c.decode([String].self, forKey: .folders)) ?? []
         settings = (try? c.decode(PrismSettings.self, forKey: .settings)) ?? PrismSettings()
         closed = (try? c.decode([TabState].self, forKey: .closed)) ?? []
         favicons = (try? c.decode([String: URL].self, forKey: .favicons)) ?? [:]
@@ -161,6 +182,14 @@ extension PrismSettings {
         readerTheme = (try? c.decode(String.self, forKey: .readerTheme)) ?? d.readerTheme
         readerSize = (try? c.decode(Int.self, forKey: .readerSize)) ?? d.readerSize
         readerPages = (try? c.decode(Bool.self, forKey: .readerPages)) ?? d.readerPages
+        haptics = (try? c.decode(Bool.self, forKey: .haptics)) ?? d.haptics
+        leftHanded = (try? c.decode(Bool.self, forKey: .leftHanded)) ?? d.leftHanded
+        shrinkBar = (try? c.decode(Bool.self, forKey: .shrinkBar)) ?? d.shrinkBar
+        pullToRefresh = (try? c.decode(Bool.self, forKey: .pullToRefresh)) ?? d.pullToRefresh
+        twoFingerSpaces = (try? c.decode(Bool.self, forKey: .twoFingerSpaces)) ?? d.twoFingerSpaces
+        pinchOverview = (try? c.decode(Bool.self, forKey: .pinchOverview)) ?? d.pinchOverview
+        handoff = (try? c.decode(Bool.self, forKey: .handoff)) ?? d.handoff
+        zoom = (try? c.decode([String: Double].self, forKey: .zoom)) ?? d.zoom
     }
 }
 

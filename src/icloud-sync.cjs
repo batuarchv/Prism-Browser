@@ -94,4 +94,4 @@ function createICloudSync({root=path.join(driveRoot(),'Prism','Sync'),stateFile,
  // Stops this Mac from syncing: its own file goes, so the other Macs stop showing its tabs. Their data stays.
  async function forget(){stop();const s=await load();await fsp.rm(path.join(root,s.device+'.json'),{force:true});await fsp.rm(stateFile,{force:true});state=null;lastWritten='';remote=[];status={at:0,error:'',devices:[]};onChange();}
  return {start,stop,syncNow,changed,remoteTabs,forget,available,running:()=>running,status:()=>({...status,running})};}
-module.exports={createICloudSync,track,merge,apply,newer,seal,unseal,hmac,cleanTabs,driveRoot,VERSION};
+module.exports={createICloudSync,track,merge,apply,newer,seal,unseal,hmac,cleanBookmark,cleanTabs,driveRoot,VERSION};

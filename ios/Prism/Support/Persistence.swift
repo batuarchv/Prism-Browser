@@ -30,10 +30,21 @@ enum Persistence {
     static func load<T: Decodable>(_ type: T.Type, _ name: String) -> T? { read(type, from: name) }
     static func save<T: Encodable>(_ value: T, _ name: String) { write(value, to: name) }
 
+    static func text(_ name: String) -> String? { try? String(contentsOf: file(name), encoding: .utf8) }
+    static func saveText(_ text: String, _ name: String) {
+        try? Data(text.utf8).write(to: file(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// The last look of a tab, for the overview and for swiping between tabs.
+    static func loadPicture(_ id: UUID) -> Data? { try? Data(contentsOf: file("Tabs/\(id.uuidString).jpg")) }
+    static func savePicture(_ data: Data, for id: UUID) { try? data.write(to: file("Tabs/\(id.uuidString).jpg"), options: .atomic) }
+
     /// A tab's back/forward list, so it survives sleep and relaunch.
     static func loadInteraction(_ id: UUID) -> Data? { try? Data(contentsOf: file("Tabs/\(id.uuidString).bin")) }
     static func saveInteraction(_ data: Data, for id: UUID) { try? data.write(to: file("Tabs/\(id.uuidString).bin"), options: .atomic) }
-    static func deleteInteraction(_ id: UUID) { try? FileManager.default.removeItem(at: file("Tabs/\(id.uuidString).bin")) }
+    static func deleteInteraction(_ id: UUID) {
+        for kind in ["bin", "jpg"] { try? FileManager.default.removeItem(at: file("Tabs/\(id.uuidString).\(kind)")) }
+    }
 }
 
 /// Launch arguments used by the cloud build to take real screenshots in the simulator.

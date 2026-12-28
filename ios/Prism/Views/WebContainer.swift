@@ -1,15 +1,19 @@
 import SwiftUI
 import WebKit
 
-/// Shows the tab's web view. One container; the web view inside is swapped when the tab changes, so pages keep
-/// their state while you look at another tab.
+/// Shows the tab's web view, and listens to the gestures that belong to the page area. The page in front (`main`) moves
+/// the bar and the sidebar; Lens uses the same container without them.
 struct WebContainer: UIViewRepresentable {
     let session: TabSession
     var bottomInset: CGFloat
+    var main = false
+
+    func makeCoordinator() -> PageGestures { PageGestures() }
 
     func makeUIView(context: Context) -> UIView {
         let v = UIView()
         v.backgroundColor = .clear
+        if main { context.coordinator.install(on: v) }
         return v
     }
 
@@ -21,6 +25,7 @@ struct WebContainer: UIViewRepresentable {
             wv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             container.addSubview(wv)
         }
+        if main { context.coordinator.follow(session) }
         if wv.scrollView.contentInset.bottom != bottomInset {
             wv.scrollView.contentInset.bottom = bottomInset
             wv.scrollView.verticalScrollIndicatorInsets.bottom = bottomInset
@@ -28,29 +33,146 @@ struct WebContainer: UIViewRepresentable {
     }
 }
 
+/// Safari's page gestures, with Prism's added: the left edge goes back, and opens the sidebar when there is nothing to
+/// go back to; two fingers sideways change the space, as on a Mac trackpad; pinching a page that is already at its
+/// smallest shows every tab; reading down makes the bar small.
+@MainActor
+final class PageGestures: NSObject, UIGestureRecognizerDelegate {
+    private weak var session: TabSession?
+    private weak var container: UIView?
+    private var scrolling: NSKeyValueObservation?
+    private var turn: CGFloat = 0
+    private var last: CGFloat = 0
+    private var picture: Task<Void, Never>?
+    private var lastPicture = Date.distantPast
+    private lazy var edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(pullSidebar))
+    private lazy var spaces = UIPanGestureRecognizer(target: self, action: #selector(changeSpace))
+    private lazy var pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched))
+    private var ui: BrowserUI { .shared }
+    private var settings: PrismSettings { BrowserStore.shared.settings }
+
+    func install(on view: UIView) {
+        container = view
+        edge.edges = .left
+        spaces.minimumNumberOfTouches = 2
+        spaces.maximumNumberOfTouches = 2
+        for g in [edge, spaces, pinch] as [UIGestureRecognizer] {
+            g.delegate = self
+            view.addGestureRecognizer(g)
+        }
+    }
+
+    func follow(_ session: TabSession) {
+        guard self.session !== session || scrolling == nil, let scroll = session.webView?.scrollView else { return }
+        self.session = session
+        last = scroll.contentOffset.y
+        turn = last
+        scrolling = scroll.observe(\.contentOffset, options: [.new]) { [weak self] scroll, _ in
+            MainActor.assumeIsolated { self?.scrolled(scroll) }
+        }
+    }
+
+    // MARK: The bar follows the reading
+
+    private func scrolled(_ scroll: UIScrollView) {
+        let y = scroll.contentOffset.y
+        defer { last = y }
+        guard scroll.isDragging || scroll.isDecelerating else { return }
+        keepPicture()
+        guard settings.shrinkBar else { return }
+        let top = -scroll.adjustedContentInset.top, end = scroll.contentSize.height - scroll.bounds.height
+        guard end > 200 else { return set(small: false) }
+        // `turn` is where the finger last changed direction.
+        if (y - last) * (last - turn) < 0 { turn = last }
+        if y < top + 30 { set(small: false) } else if y > end { return } else if y - turn > 40 { set(small: true) } else if turn - y > 24 { set(small: false) }
+    }
+
+    private func set(small: Bool) {
+        guard ui.smallBar != small else { return }
+        withAnimation(.snappy(duration: 0.28)) { ui.smallBar = small }
+    }
+
+    /// A fresh picture of the page once scrolling settles, so the overview shows where you were.
+    private func keepPicture() {
+        picture?.cancel()
+        picture = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled, let self, Date().timeIntervalSince(lastPicture) > 3 else { return }
+            lastPicture = Date()
+            await session?.takePicture()
+        }
+    }
+
+    // MARK: Fingers
+
+    @objc private func pullSidebar(_ g: UIScreenEdgePanGestureRecognizer) {
+        guard let view = container else { return }
+        let width = SidebarWidth.of(view.bounds.width), x = g.translation(in: view).x
+        switch g.state {
+        case .began, .changed: ui.pullSidebar(x / width)
+        case .ended: ui.releaseSidebar(open: x + g.velocity(in: view).x * 0.2 > width * 0.4)
+        case .cancelled, .failed: ui.releaseSidebar(open: false)
+        default: break
+        }
+    }
+
+    @objc private func changeSpace(_ g: UIPanGestureRecognizer) {
+        guard g.state == .ended, let view = container else { return }
+        let x = g.translation(in: view).x + g.velocity(in: view).x * 0.15
+        if abs(x) > 90 { BrowserStore.shared.swipeToSpace(x < 0 ? 1 : -1) }
+    }
+
+    @objc private func pinched(_ g: UIPinchGestureRecognizer) {
+        guard g.state == .ended, g.scale < 0.72 else { return }
+        Task {
+            await session?.takePicture()
+            ui.openOverview()
+        }
+    }
+
+    func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        guard let wv = session?.webView else { return false }
+        let whole = wv.scrollView.zoomScale <= wv.scrollView.minimumZoomScale + 0.01
+        if g === edge { return !wv.canGoBack }
+        if g === spaces {
+            let v = spaces.velocity(in: container)
+            return settings.twoFingerSpaces && whole && abs(v.x) > abs(v.y) * 1.6 && abs(pinch.scale - 1) < 0.08
+        }
+        if g === pinch { return settings.pinchOverview && whole && pinch.scale < 1 }
+        return true
+    }
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { g !== edge }
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        g === edge && other is UIPanGestureRecognizer && !(session?.webView?.canGoBack ?? false)
+    }
+}
+
+enum SidebarWidth {
+    static func of(_ screen: CGFloat) -> CGFloat { min(screen * 0.86, 380) }
+}
+
 /// A site's icon, or its first letter on a soft tile while there is none.
 struct FaviconView: View {
     @Environment(BrowserStore.self) private var store
     let url: URL?
     var size: CGFloat = 20
+    @State private var icon: UIImage?
 
     var body: some View {
-        let letter = String(url?.displayHost.first.map { String($0).uppercased() } ?? "•")
+        let address = store.favicon(for: url)
         Group {
-            if let icon = store.favicon(for: url) {
-                AsyncImage(url: icon) { phase in
-                    if let image = phase.image {
-                        image.resizable().interpolation(.high).scaledToFit()
-                    } else {
-                        letterTile(letter)
-                    }
-                }
+            if let shown = icon ?? address.flatMap(IconCache.shared.ready) {
+                Image(uiImage: shown).resizable().interpolation(.high).scaledToFit()
             } else {
-                letterTile(letter)
+                letterTile(String(url?.displayHost.first.map { String($0).uppercased() } ?? "•"))
             }
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+        .task(id: address) { icon = await address.asyncFlatMap { await IconCache.shared.load($0) } }
+        .accessibilityHidden(true)
     }
 
     private func letterTile(_ letter: String) -> some View {
@@ -58,5 +180,44 @@ struct FaviconView: View {
             RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(store.theme.accent.opacity(0.16))
             Text(letter).font(.system(size: size * 0.5, weight: .semibold, design: .rounded)).foregroundStyle(store.theme.accent)
         }
+    }
+}
+
+private extension Optional {
+    func asyncFlatMap<T>(_ transform: (Wrapped) async -> T?) async -> T? {
+        guard let self else { return nil }
+        return await transform(self)
+    }
+}
+
+/// Icons already decoded, so lists draw them at once instead of asking again on every appearance.
+@MainActor
+final class IconCache {
+    static let shared = IconCache()
+    private let memory = NSCache<NSURL, UIImage>()
+    private var missing = Set<URL>()
+    private let net: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.urlCache = URLCache(memoryCapacity: 2 << 20, diskCapacity: 40 << 20)
+        c.requestCachePolicy = .returnCacheDataElseLoad
+        c.httpShouldSetCookies = false
+        c.httpCookieAcceptPolicy = .never
+        c.timeoutIntervalForRequest = 10
+        return URLSession(configuration: c)
+    }()
+
+    func ready(_ url: URL) -> UIImage? { memory.object(forKey: url as NSURL) }
+
+    func load(_ url: URL) async -> UIImage? {
+        if let known = ready(url) { return known }
+        guard !missing.contains(url), let (data, _) = try? await net.data(from: url) else { return nil }
+        guard let image = UIImage(data: data), let small = await image.byPreparingThumbnail(ofSize: fitted(image.size)) else { missing.insert(url); return nil }
+        memory.setObject(small, forKey: url as NSURL)
+        return small
+    }
+
+    private func fitted(_ size: CGSize) -> CGSize {
+        let scale = min(1, 132 / max(size.width, size.height, 1))
+        return CGSize(width: max(1, size.width * scale), height: max(1, size.height * scale))
     }
 }

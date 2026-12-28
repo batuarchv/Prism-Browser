@@ -3,8 +3,8 @@ import SwiftUI
 /// The start page: the "prism." wordmark, a search capsule, favorites and the sites you visit most.
 struct StartPage: View {
     @Environment(BrowserStore.self) private var store
-    @Binding var showBeam: Bool
-    @Binding var beamNewTab: Bool
+    @State private var edge = false
+    private let ui = BrowserUI.shared
 
     var body: some View {
         let isPrivate = store.activeSpace?.isPrivate == true
@@ -34,8 +34,7 @@ struct StartPage: View {
                 }
 
                 Button {
-                    beamNewTab = false
-                    showBeam = true
+                    ui.openBeam()
                 } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "magnifyingglass")
@@ -53,13 +52,13 @@ struct StartPage: View {
 
                 if !store.favorites.isEmpty, !isPrivate {
                     section(T("Favorites")) {
-                        grid(store.favorites.map { ($0.url, $0.title) })
+                        grid(store.favorites.map { ($0.url, $0.title) }, open: store.openOrSwitch)
                     }
                 }
                 let frequent = isPrivate ? [] : Array(store.history.filter { $0.url.path.count <= 1 }.sorted { $0.visits > $1.visits }.prefix(8))
                 if !frequent.isEmpty {
                     section(T("Frequently Visited")) {
-                        grid(frequent.map { ($0.url, $0.title) })
+                        grid(frequent.map { ($0.url, $0.title) }) { store.open($0) }
                     }
                 }
                 Spacer(minLength: 120)
@@ -67,7 +66,24 @@ struct StartPage: View {
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
-        .scrollDismissesKeyboard(.interactively)
+        .scrollBounceBehavior(.basedOnSize)
+        // The left edge pulls the sidebar, as it does over a page; two fingers aren't needed here, a plain swipe changes the space.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 12, coordinateSpace: .global)
+                .onChanged { v in
+                    guard v.startLocation.x < 26 || edge, v.translation.width > 0 else { return }
+                    edge = true
+                    ui.pullSidebar(v.translation.width / SidebarWidth.of(UIScreen.main.bounds.width))
+                }
+                .onEnded { v in
+                    if edge {
+                        edge = false
+                        ui.releaseSidebar(open: v.predictedEndTranslation.width > 140)
+                    } else if abs(v.translation.width) > 70, abs(v.translation.width) > abs(v.translation.height) * 2 {
+                        store.swipeToSpace(v.translation.width < 0 ? 1 : -1)
+                    }
+                }
+        )
     }
 
     private var wordmark: some View {
@@ -87,11 +103,11 @@ struct StartPage: View {
         .padding(.horizontal, 22)
     }
 
-    private func grid(_ items: [(URL, String)]) -> some View {
+    private func grid(_ items: [(URL, String)], open: @escaping (URL) -> Void) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 4), spacing: 18) {
             ForEach(items, id: \.0) { url, title in
                 Button {
-                    store.open(url)
+                    open(url)
                 } label: {
                     VStack(spacing: 7) {
                         FaviconView(url: url, size: 34)

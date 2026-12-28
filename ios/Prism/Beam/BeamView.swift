@@ -31,6 +31,10 @@ struct BeamView: View {
             }
             focused = true
         }
+        .onChange(of: results.first?.url) { _, top in
+            guard let space = store.activeSpace, !space.isPrivate, space.profile == nil, !text.isEmpty else { return }
+            Warmup.shared.connect(to: top)
+        }
     }
 
     private func field(_ results: [BeamResult]) -> some View {
@@ -80,7 +84,7 @@ struct BeamView: View {
     private func row(_ r: BeamResult, first: Bool) -> some View {
         let isConversion: Bool = { if case .conversion = r.kind { return true }; return false }()
         HStack(spacing: 12) {
-            if let url = r.url, r.symbol == "globe" || r.symbol == "star" || r.symbol == "square.on.square" {
+            if let url = r.url, r.symbol == "globe" || r.symbol == "star" || r.symbol == "square.on.square" || r.symbol == "bookmark" || r.symbol == "laptopcomputer" {
                 FaviconView(url: url, size: 24)
             } else {
                 Image(systemName: r.symbol)
@@ -128,6 +132,8 @@ struct BeamView: View {
             store.open(store.settings.search.url(for: q), newTab: newTab, typed: true)
         case .reopen:
             store.reopenClosedTab()
+        case .focus(let minutes):
+            store.startFocus(minutes)
         }
         close()
     }

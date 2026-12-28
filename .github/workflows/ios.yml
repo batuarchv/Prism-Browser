@@ -5,9 +5,9 @@ name: iOS
 on:
   push:
     branches: [main]
-    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'src/image-pick.cjs', 'src/color-tools.cjs', 'src/spectrum.cjs', 'src/focus.cjs', 'src/icloud-sync.cjs', 'src/locales.js', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
   pull_request:
-    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'src/image-pick.cjs', 'src/color-tools.cjs', 'src/spectrum.cjs', 'src/focus.cjs', 'src/icloud-sync.cjs', 'src/locales.js', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 concurrency:
@@ -32,13 +32,18 @@ jobs:
           sudo xcode-select -s "$XC"
           xcodebuild -version
 
+      - name: Test Spectrum, focus and sync against the Mac app's code
+        run: node --test Tests/glue.test.cjs
+
       - name: Make Prism Shield's rules
         run: node ../scripts/ios-content-rules.cjs
 
       - name: Generate the Xcode project
         run: |
-          brew install xcodegen >/dev/null
-          xcodegen generate
+          curl -fsSL --retry 3 -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip
+          echo "a2e905fb68446e9bb4008cdfe2e13e3f176d0cbcca828b71770f8e53fca91b73  /tmp/xcodegen.zip" | shasum -a 256 -c
+          unzip -q /tmp/xcodegen.zip -d /tmp
+          /tmp/xcodegen/bin/xcodegen generate
 
       - name: Build for iPhone (unsigned)
         run: |
@@ -77,15 +82,20 @@ jobs:
           xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
           sleep 30; t 600 xcrun simctl install "$DEVICE" build/sim/Build/Products/Debug-iphonesimulator/Prism.app
           mkdir -p screens
+          # The app gets a time zone where it is early evening, so Spectrum has a day to show.
+          O=$((18 - $(date -u +%-H))); [ $O -gt 14 ] && O=$((O - 24)); [ $O -ge 0 ] && Z="Etc/GMT-$O" || Z="Etc/GMT+$((-O))"
+          export SIMCTL_CHILD_TZ=$Z
           for appearance in light dark; do
             xcrun simctl ui "$DEVICE" appearance $appearance
-            for scene in start page sidebar beam settings private; do
+            for scene in start page sidebar spectrum overview beam settings private; do
               xcrun simctl terminate "$DEVICE" local.prism.browser.ios 2>/dev/null || true
               t 60 xcrun simctl launch "$DEVICE" local.prism.browser.ios -PrismScreenshot $scene -AppleLanguages "(tr)" -AppleLocale tr_TR
-              if [ "$scene" = page ] || [ "$scene" = sidebar ]; then sleep 14; else sleep 6; fi
+              case $scene in overview) sleep 34;; page|sidebar|spectrum) sleep 14;; *) sleep 6;; esac
               t 60 xcrun simctl io "$DEVICE" screenshot "screens/$appearance-$scene.png"; echo "shot $appearance-$scene"
             done
           done
+          # What a crash left behind, if there was one.
+          cp ~/Library/Logs/DiagnosticReports/Prism*.ips screens/ 2>/dev/null || true
           ls -l screens
 
       - uses: actions/upload-artifact@v4

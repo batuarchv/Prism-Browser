@@ -1,9 +1,35 @@
 import Foundation
 
 /// States for the screenshots the cloud build takes in the simulator (launch argument -PrismScreenshot <scene>).
-/// They use real sites, nothing drawn: start, page, beam, sidebar, settings, private.
+/// They use real sites, nothing drawn: start, page, sidebar, spectrum, overview, beam, settings, private.
 @MainActor
 enum ScreenshotScenes {
+    static let space = UUID(uuidString: "5B0C6E0A-58C4-4F0F-9B3B-0C6B6F0E7A11")!
+
+    /// A day of browsing up to now, with a week behind it, in the engine's own format.
+    static var day: String {
+        let calendar = Calendar.current, now = Date(), id = space.uuidString
+        let key = { (d: Date) in let c = calendar.dateComponents([.year, .month, .day], from: d); return "\(c.year!)-\(c.month!)-\(c.day!)" }
+        let midnight = calendar.startOfDay(for: now).timeIntervalSince1970
+        let parts: [(Double, Double, String, String)] = [
+            (9.1, 9.35, "mail.google.com", ""), (9.35, 9.6, "nytimes.com", ""), (9.6, 10.7, "figma.com", "making"), (10.72, 11.3, "github.com", "making"),
+            (11.3, 11.45, "x.com", ""), (11.45, 12.2, "figma.com", "making"), (13.3, 13.7, "youtube.com", ""), (13.7, 14.9, "github.com", "making"),
+            (14.9, 15.1, "claude.ai", ""), (15.1, 16.2, "docs.google.com", "making"), (16.7, 17.0, "en.wikipedia.org", ""), (17.0, 17.5, "open.spotify.com", ""), (17.5, 17.9, "x.com", ""),
+        ]
+        let segments = parts.map { p -> [String: Any] in
+            var s: [String: Any] = ["from": (midnight + p.0 * 3600) * 1000, "to": (midnight + p.1 * 3600) * 1000, "host": p.2, "space": id]
+            if p.3 == "making" { s["mk"] = true }
+            return s
+        }.filter { ($0["to"] as! Double) < now.timeIntervalSince1970 * 1000 }
+        let history = (1...7).reversed().map { back -> [String: Any] in
+            let hours = (0..<24).map { h in (9..<22).contains(h) ? (h * 17 + back * 23) % 46 : 0 }, active = hours.reduce(0, +)
+            let record: [String: Any] = ["active": active, "making": active * (30 + back * 5) / 100, "hours": hours, "kinds": ["work": active / 2, "code": active / 4, "social": active / 8], "focus": 34, "switches": 60]
+            return ["day": key(calendar.date(byAdding: .day, value: -back, to: now)!), "by": ["": record, id: record]]
+        }
+        let data: [String: Any] = ["day": key(now), "segments": segments, "moments": [] as [Any], "habits": [String: Any](), "history": history]
+        return (try? JSONSerialization.data(withJSONObject: data)).flatMap { String(data: $0, encoding: .utf8) } ?? "null"
+    }
+
     static func prepare(_ scene: String, store: BrowserStore) {
         let personal = store.spaces[0].id
         let sites = ["https://www.apple.com/iphone/", "https://en.wikipedia.org/wiki/Prism", "https://github.com/batuarchv/Prism-Browser",
@@ -29,6 +55,25 @@ enum ScreenshotScenes {
         if scene == "private", let priv = store.spaces.first(where: \.isPrivate) {
             store.activeSpaceID = priv.id
         }
-        Toast.shared.text = nil
+        // Once the store is there to be used.
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            let ui = BrowserUI.shared
+            switch scene {
+            case "sidebar": ui.openSidebar()
+            case "spectrum": ui.spectrumCard = true
+            case "beam", "beam-page": ui.openBeam()
+            case "settings": ui.settings = true
+            case "overview":
+                // Each page is opened and pictured, as it is in use.
+                for tab in (store.activeSpace?.tabs ?? []).reversed() {
+                    store.select(tabID: tab.id)
+                    try? await Task.sleep(for: .seconds(5))
+                    await store.activeSession?.takePicture()
+                }
+                ui.openOverview()
+            default: break
+            }
+        }
     }
 }

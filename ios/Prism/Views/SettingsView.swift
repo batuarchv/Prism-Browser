@@ -22,6 +22,8 @@ struct SettingsView: View {
 
                 Section {
                     NavigationLink { PasswordsView() } label: { Label(T("Passwords"), systemImage: "key") }
+                    NavigationLink { MacView() } label: { Label(T("Your Mac"), systemImage: "laptopcomputer.and.iphone") }
+                    NavigationLink { GesturesView() } label: { Label(T("Gestures"), systemImage: "hand.draw") }
                 }
 
                 Section {
@@ -108,6 +110,51 @@ struct SettingsView: View {
     }
 }
 
+/// What the fingers can do, with a switch for each one that can get in the way.
+struct GesturesView: View {
+    @Environment(BrowserStore.self) private var store
+
+    var body: some View {
+        @Bindable var store = store
+        Form {
+            Section(T("Hand")) {
+                Picker(T("Hand"), selection: $store.settings.leftHanded) {
+                    Text(T("Left")).tag(true)
+                    Text(T("Right")).tag(false)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                Toggle(T("Haptics"), isOn: $store.settings.haptics)
+            }
+            Section(T("Address bar")) {
+                line("arrow.left.and.right", T("Swipe sideways"), T("Next or previous tab"))
+                line("arrow.up", T("Swipe up"), T("All tabs"))
+                line("hand.tap", T("Hold Back"), T("Pages behind this one"))
+                Toggle(isOn: $store.settings.shrinkBar) { label("arrow.down.right.and.arrow.up.left", T("Shrink while reading")) }
+            }
+            Section(T("Page")) {
+                line("chevron.backward.2", T("Swipe from the left edge"), T("Back, or the sidebar on the first page"))
+                Toggle(isOn: $store.settings.pullToRefresh) { label("arrow.clockwise", T("Pull down to reload")) }
+                Toggle(isOn: $store.settings.twoFingerSpaces) { label("hand.draw", T("Two fingers sideways changes the space")) }
+                Toggle(isOn: $store.settings.pinchOverview) { label("arrow.up.left.and.arrow.down.right", T("Pinch in for all tabs")) }
+            }
+            Section(T("Sidebar")) {
+                line("arrow.left.and.right", T("Swipe across"), T("Next space"))
+                line("arrow.left", T("Swipe a tab left"), T("Close"))
+                line("arrow.right", T("Swipe a tab right"), T("Pin"))
+            }
+        }
+        .navigationTitle(T("Gestures"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func line(_ symbol: String, _ gesture: String, _ result: String) -> some View {
+        LabeledContent { Text(result).multilineTextAlignment(.trailing) } label: { label(symbol, gesture) }
+    }
+
+    private func label(_ symbol: String, _ text: String) -> some View { Label(text, systemImage: symbol) }
+}
+
 /// Name, symbol and colour of a space. Own sign-ins can only be chosen when the space is made.
 struct SpaceEditor: View {
     @Environment(BrowserStore.self) private var store
@@ -164,6 +211,13 @@ struct SpaceEditor: View {
                 } else if space.profile != nil {
                     Section { Label(T("This space has its own sign-ins."), systemImage: "person.crop.circle.badge.checkmark") }
                 }
+                if !space.isPrivate {
+                    Section {
+                        Toggle(T("Making space"), isOn: Binding(get: { space.making == true }, set: { space.making = $0 ? true : nil }))
+                    } footer: {
+                        Text(T("Time here counts as making in Spectrum."))
+                    }
+                }
                 if !isNew, store.spaces.count > 1 {
                     Section { Button(T("Delete Space"), role: .destructive) { confirmDelete = true } }
                 }
@@ -177,7 +231,7 @@ struct SpaceEditor: View {
                         let name = space.name.trimmingCharacters(in: .whitespaces)
                         if isNew {
                             store.addSpace(name: name.isEmpty ? T("Space") : name, symbol: space.symbol, colorHex: space.colorHex,
-                                           ownSignIns: ownSignIns, isPrivate: space.isPrivate)
+                                           ownSignIns: ownSignIns, isPrivate: space.isPrivate, making: space.making)
                         } else {
                             var s = space
                             s.name = name.isEmpty ? T("Space") : name

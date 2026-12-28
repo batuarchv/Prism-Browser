@@ -11,13 +11,16 @@ final class BrowserStore {
 
     var spaces: [Space] = []
     var activeSpaceID: UUID?
-    var favorites: [Favorite] = []
+    var bookmarks: [Bookmark] = []
+    var folders: [String] = []
+    var favorites: [Bookmark] { bookmarks.filter(\.favorite) }
     var settings = PrismSettings()
     var closed: [TabState] = []
     var favicons: [String: URL] = [:]
     var history: [HistoryEntry] = []
     var picks: [LearnedPick] = []
-    let spectrum = Spectrum()
+    let spectrum: Spectrum
+    let mac = MacSync()
     /// A link being read in Lens, over the page.
     var lensURL: URL?
     /// The page shown in Reader.
@@ -38,10 +41,12 @@ final class BrowserStore {
 
     init(screenshotScene: String?) {
         persist = screenshotScene == nil
+        spectrum = Spectrum(sample: screenshotScene == nil ? nil : ScreenshotScenes.day)
         if persist, let saved = Persistence.loadState() {
             spaces = saved.spaces
             activeSpaceID = saved.activeSpace
-            favorites = saved.favorites
+            bookmarks = saved.bookmarks
+            folders = saved.folders
             settings = saved.settings
             closed = saved.closed
             favicons = saved.favicons
@@ -53,6 +58,12 @@ final class BrowserStore {
         if let scene = screenshotScene { ScreenshotScenes.prepare(scene, store: self) }
         Shield.shared.onReady = { [weak self] in self?.sessions.values.forEach { $0.refreshShield(reload: false) } }
         Shield.shared.prepare()
+        makingSpacesChanged()
+        if persist { mac.start(store: self) }
+    }
+
+    func makingSpacesChanged() {
+        spectrum.setMakingSpaces(spaces.filter { $0.making == true }.map(\.id.uuidString))
     }
 
     // MARK: Shield
@@ -70,6 +81,10 @@ final class BrowserStore {
         scheduleSave()
     }
 
+    func refreshSettingChanged() {
+        for s in sessions.values { s.installRefresh() }
+    }
+
     func shieldSettingChanged() {
         for s in sessions.values { s.refreshShield(reload: false) }
     }
@@ -82,15 +97,15 @@ final class BrowserStore {
 
     private func seed() {
         spaces = [
-            Space(name: T("Personal"), symbol: "sun.max", colorHex: "#386f9d"),
+            Space(id: persist ? UUID() : ScreenshotScenes.space, name: T("Personal"), symbol: "sun.max", colorHex: "#386f9d"),
             Space(name: T("Work"), symbol: "briefcase", colorHex: "#805ba4"),
             Space(name: T("Private"), symbol: "eye.slash", colorHex: "#5e6570", isPrivate: true),
         ]
-        favorites = [
-            Favorite(url: URL(string: "https://www.apple.com")!, title: "Apple"),
-            Favorite(url: URL(string: "https://github.com")!, title: "GitHub"),
-            Favorite(url: URL(string: "https://www.youtube.com")!, title: "YouTube"),
-            Favorite(url: URL(string: "https://en.wikipedia.org")!, title: "Wikipedia"),
+        bookmarks = [
+            Bookmark(url: URL(string: "https://www.apple.com/")!, title: "Apple", starter: true),
+            Bookmark(url: URL(string: "https://github.com/")!, title: "GitHub", starter: true),
+            Bookmark(url: URL(string: "https://www.youtube.com/")!, title: "YouTube", starter: true),
+            Bookmark(url: URL(string: "https://www.wikipedia.org/")!, title: "Wikipedia", starter: true),
         ]
     }
 
@@ -115,7 +130,10 @@ final class BrowserStore {
         if let s = sessions[tab.id] { return s }
         let s = TabSession(id: tab.id, url: tab.url, title: tab.title, dataStore: dataStore(for: space),
                            isPrivate: space.isPrivate, store: self)
-        if persist, !space.isPrivate { s.interactionState = Persistence.loadInteraction(tab.id) }
+        if persist, !space.isPrivate {
+            s.interactionState = Persistence.loadInteraction(tab.id)
+            s.picture = picture(of: tab)
+        }
         sessions[tab.id] = s
         return s
     }
@@ -171,6 +189,38 @@ final class BrowserStore {
         spaces[loc.space].tabs[loc.tab].lastActive = Date()
         sessions[tabID]?.lastShown = Date()
         sleepIdleTabs()
+        noteFront()
+        scheduleSave()
+    }
+
+    // MARK: What is in front, for Spectrum
+
+    private var front: (url: URL?, space: String, title: String) {
+        guard let space = activeSpace, !space.isPrivate else { return (nil, Spectrum.privateSpace, "") }
+        return (activeTab?.url, space.id.uuidString, activeTab?.title ?? "")
+    }
+
+    func noteFront() {
+        let f = front
+        spectrum.presence(url: f.url, space: f.space, title: f.title)
+    }
+
+    func appIsInFront(_ on: Bool) {
+        let f = front
+        spectrum.window(on, url: f.url, space: f.space, title: f.title)
+        if on { mac.syncSoon(after: 0.5) }
+    }
+
+    /// Opens the tabs a moment of the day had, asleep, leaving out what is already open.
+    func bringBack(_ tabs: [SpectrumMoment.Tab]) {
+        var count = 0
+        for tab in tabs.reversed() {
+            guard let url = URL(string: tab.url), let si = spaces.firstIndex(where: { $0.id.uuidString == tab.space }) ?? activeSpaceIndex,
+                  !spaces[si].isPrivate, !spaces[si].tabs.contains(where: { $0.url == url }) else { continue }
+            spaces[si].tabs.insert(TabState(url: url, title: tab.title), at: spaces[si].tabs.firstIndex { !$0.pinned } ?? spaces[si].tabs.count)
+            count += 1
+        }
+        Toast.show(count == 0 ? T("These tabs are already open") : TF("{n} tabs are back", ["n": "\(count)"]), symbol: "square.on.square")
         scheduleSave()
     }
 
@@ -189,13 +239,14 @@ final class BrowserStore {
             // Back to the tab used before this one, never a fresh tab.
             let previous = spaces[loc.space].tabs.max { $0.lastActive < $1.lastActive }
             spaces[loc.space].activeTab = previous?.id
+            noteFront()
         }
         scheduleSave()
     }
 
-    func reopenClosedTab() {
+    func reopenClosedTab(_ id: UUID? = nil) {
         guard !closed.isEmpty else { return }
-        var tab = closed.removeFirst()
+        var tab = closed.remove(at: closed.firstIndex { $0.id == id } ?? 0)
         tab.lastActive = Date()
         guard let si = activeSpaceIndex else { return }
         spaces[si].tabs.insert(tab, at: spaces[si].tabs.firstIndex { !$0.pinned } ?? spaces[si].tabs.count)
@@ -239,17 +290,52 @@ final class BrowserStore {
         scheduleSave()
     }
 
-    func closeAllTabs(in spaceID: UUID) {
-        guard let si = spaces.firstIndex(where: { $0.id == spaceID }) else { return }
-        for tab in spaces[si].tabs where !tab.pinned { close(tabID: tab.id) }
+    func closeOtherTabs(than id: UUID, in spaceID: UUID) {
+        guard let space = spaces.first(where: { $0.id == spaceID }) else { return }
+        for tab in space.tabs where !tab.pinned && tab.id != id { close(tabID: tab.id) }
     }
 
-    /// Swiping the address bar: the next or previous tab of this space.
+    /// Favorites go to their tab when it is open in this space already, as on the Mac.
+    func openOrSwitch(_ url: URL) {
+        if let tab = activeSpace?.tabs.first(where: { $0.url == url }) { select(tabID: tab.id) } else { open(url, newTab: true) }
+    }
+
+    func startFocus(_ minutes: Int) {
+        spectrum.startFocus(minutes, host: activeSpace?.isPrivate == true ? "" : activeSession?.url?.displayHost ?? "", space: activeSpaceID?.uuidString ?? "")
+    }
+
+    /// The next (1) or previous (-1) tab of this space, for swiping the address bar.
+    func neighbourTab(_ step: Int) -> TabState? {
+        guard let space = activeSpace, let id = space.activeTab, let i = space.tabs.firstIndex(where: { $0.id == id }) else { return nil }
+        return space.tabs.indices.contains(i + step) ? space.tabs[i + step] : nil
+    }
+
     func selectNeighbourTab(_ step: Int) {
-        guard let space = activeSpace, let id = space.activeTab, let i = space.tabs.firstIndex(where: { $0.id == id }) else { return }
-        let j = i + step
-        guard space.tabs.indices.contains(j) else { return }
-        select(tabID: space.tabs[j].id)
+        if let tab = neighbourTab(step) { select(tabID: tab.id) }
+    }
+
+    /// The tab's last look: from memory, or from the last launch.
+    func picture(of tab: TabState) -> UIImage? {
+        if let live = sessions[tab.id]?.picture { return live }
+        guard persist else { return nil }
+        if let kept = pictures.object(forKey: tab.id as NSUUID) { return kept }
+        guard let image = Persistence.loadPicture(tab.id).flatMap(UIImage.init(data:)) else { return nil }
+        pictures.setObject(image, forKey: tab.id as NSUUID)
+        return image
+    }
+
+    @ObservationIgnored private let pictures: NSCache<NSUUID, UIImage> = {
+        let cache = NSCache<NSUUID, UIImage>()
+        cache.countLimit = 40
+        return cache
+    }()
+
+    func pictureTaken(_ image: UIImage, of session: TabSession) {
+        guard persist, !session.isPrivate else { return }
+        let id = session.id
+        Task.detached(priority: .utility) {
+            if let data = image.jpegData(compressionQuality: 0.6) { Persistence.savePicture(data, for: id) }
+        }
     }
 
     private func sleepIdleTabs() {
@@ -258,6 +344,7 @@ final class BrowserStore {
     }
 
     func handleMemoryWarning() {
+        Warmup.shared.release()
         for s in sessions.values where s !== activeSession { s.sleep() }
     }
 
@@ -265,21 +352,26 @@ final class BrowserStore {
 
     func selectSpace(_ id: UUID) {
         guard spaces.contains(where: { $0.id == id }) else { return }
+        guard id != activeSpaceID else { return }
         withAnimation(.snappy) { activeSpaceID = id }
+        noteFront()
         scheduleSave()
     }
 
-    func selectNeighbourSpace(_ step: Int) {
-        guard let i = activeSpaceIndex else { return }
-        let j = i + step
-        guard spaces.indices.contains(j) else { return }
-        selectSpace(spaces[j].id)
+    /// A swipe to the space beside this one, with its name for a moment.
+    func swipeToSpace(_ step: Int) {
+        guard let i = activeSpaceIndex, spaces.indices.contains(i + step) else { Haptics.soften(); return }
+        let space = spaces[i + step]
+        Haptics.tap()
+        selectSpace(space.id)
+        Toast.show(space.name, symbol: space.symbol)
     }
 
     @discardableResult
-    func addSpace(name: String, symbol: String, colorHex: String, ownSignIns: Bool, isPrivate: Bool = false) -> UUID {
-        let space = Space(name: name, symbol: symbol, colorHex: colorHex, isPrivate: isPrivate, profile: ownSignIns && !isPrivate ? UUID() : nil)
+    func addSpace(name: String, symbol: String, colorHex: String, ownSignIns: Bool, isPrivate: Bool = false, making: Bool? = nil) -> UUID {
+        let space = Space(name: name, symbol: symbol, colorHex: colorHex, isPrivate: isPrivate, making: isPrivate ? nil : making, profile: ownSignIns && !isPrivate ? UUID() : nil)
         spaces.append(space)
+        makingSpacesChanged()
         selectSpace(space.id)
         return space.id
     }
@@ -289,6 +381,8 @@ final class BrowserStore {
         spaces[i].name = space.name
         spaces[i].symbol = space.symbol
         spaces[i].colorHex = space.colorHex
+        spaces[i].making = space.making
+        makingSpacesChanged()
         scheduleSave()
     }
 
@@ -328,6 +422,7 @@ final class BrowserStore {
         if spaces[loc.space].tabs[loc.tab].url != session.url || spaces[loc.space].tabs[loc.tab].title != session.title {
             spaces[loc.space].tabs[loc.tab].url = session.url
             spaces[loc.space].tabs[loc.tab].title = session.title
+            if session.id == activeTab?.id { noteFront() }
             scheduleSave()
         }
     }
@@ -335,7 +430,6 @@ final class BrowserStore {
     func pageFinished(_ session: TabSession) {
         guard !session.isPrivate, let url = session.url, ["http", "https"].contains(url.scheme ?? "") else { return }
         recordVisit(url: url, title: session.title)
-        spectrum.visited(url: url, title: session.title)
     }
 
     // MARK: History and learned picks
@@ -385,19 +479,55 @@ final class BrowserStore {
     // MARK: Favorites
 
     func addFavorite(url: URL, title: String) {
-        guard !favorites.contains(where: { $0.url == url }) else { return }
-        favorites.append(Favorite(url: url, title: title.isEmpty ? url.displayHost : title))
+        if let i = bookmarks.firstIndex(where: { $0.url == url }) {
+            guard !bookmarks[i].favorite else { return }
+            bookmarks[i].favorite = true
+        } else {
+            bookmarks.append(Bookmark(url: url, title: title.isEmpty ? url.displayHost : title))
+        }
+        Haptics.soften()
         Toast.show(T("Added to Favorites"), symbol: "star.fill")
-        scheduleSave()
+        bookmarksChanged()
     }
 
-    func removeFavorite(_ id: UUID) {
-        favorites.removeAll { $0.id == id }
-        scheduleSave()
+    /// Off the favorites. A bookmark shared with the Mac stays in the list there; one made only here goes.
+    func removeFavorite(_ id: String) {
+        guard let i = bookmarks.firstIndex(where: { $0.id == id }) else { return }
+        if bookmarks[i].starter == true { bookmarks.remove(at: i) } else { bookmarks[i].favorite = false }
+        bookmarksChanged()
     }
 
-    func moveFavorites(from: IndexSet, to: Int) {
-        favorites.move(fromOffsets: from, toOffset: to)
+    func deleteBookmark(_ id: String) {
+        bookmarks.removeAll { $0.id == id }
+        mac.deleted(id)
+        bookmarksChanged()
+    }
+
+    func moveFavorite(_ id: String, before other: String) {
+        guard id != other, let from = bookmarks.firstIndex(where: { $0.id == id }) else { return }
+        let item = bookmarks.remove(at: from)
+        bookmarks.insert(item, at: bookmarks.firstIndex { $0.id == other } ?? bookmarks.count)
+        bookmarksChanged()
+    }
+
+    private func bookmarksChanged() {
+        scheduleSave()
+        mac.syncSoon()
+    }
+
+    // MARK: Text size
+
+    func zoom(for url: URL?) -> Double { url.flatMap { settings.zoom[$0.displayHost] } ?? 1 }
+
+    func changeZoom(_ step: Int, for session: TabSession) {
+        guard let host = session.url?.displayHost else { return }
+        let sizes = [0.5, 0.75, 0.85, 1, 1.15, 1.25, 1.5, 1.75, 2, 2.5, 3]
+        let now = sizes.firstIndex { $0 >= zoom(for: session.url) - 0.01 } ?? 3
+        let next = step == 0 ? 1 : sizes[min(max(now + step, 0), sizes.count - 1)]
+        settings.zoom[host] = next == 1 ? nil : next
+        for s in sessions.values where s.url?.displayHost == host { s.applyZoom() }
+        Haptics.tick()
+        Toast.show("\(Int(next * 100))%", symbol: "textformat.size")
         scheduleSave()
     }
 
@@ -421,7 +551,7 @@ final class BrowserStore {
         switch url.host() {
         case "open": if let s = item("url"), let u = URLResolver.url(from: s) { open(u, newTab: true) }
         case "search": if let q = item("q") { open(settings.search.url(for: q), newTab: true) }
-        case "tab": newTab()
+        case "tab": BrowserUI.shared.openBeam(newTab: true)
         case "space": if let name = item("name"), let s = spaces.first(where: { $0.name.lowercased() == name.lowercased() }) { selectSpace(s.id) }
         default: break
         }
@@ -443,14 +573,17 @@ final class BrowserStore {
         guard persist else { return }
         // Private tabs are never written to disk.
         let kept = spaces.map { s -> Space in var c = s; if c.isPrivate { c.tabs = []; c.activeTab = nil }; return c }
-        Persistence.saveState(SavedState(spaces: kept, activeSpace: activeSpaceID, favorites: favorites, settings: settings,
+        Persistence.saveState(SavedState(spaces: kept, activeSpace: activeSpaceID, bookmarks: bookmarks, folders: folders, settings: settings,
                                          closed: closed, favicons: favicons))
         Persistence.saveHistory(history)
         Persistence.savePicks(picks)
         for space in spaces where !space.isPrivate {
             for tab in space.tabs { if let data = sessions[tab.id]?.savedInteractionState() { Persistence.saveInteraction(data, for: tab.id) } }
         }
-        spectrum.save()
+        spectrum.moment(spaces.filter { !$0.isPrivate }.flatMap { space in
+            space.tabs.compactMap { tab in tab.url.map { SpectrumMoment.Tab(url: $0.absoluteString, title: tab.title, space: space.id.uuidString) } }
+        })
+        mac.syncSoon(after: 6)
     }
 }
 

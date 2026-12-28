@@ -33,6 +33,9 @@ final class TabSession: NSObject {
     /// Back/forward history while asleep (WKWebView.interactionState), also saved between launches.
     @ObservationIgnored var interactionState: Data?
     @ObservationIgnored var lastShown = Date()
+    /// How the page last looked, for the overview, swiping between tabs, and while a sleeping tab loads again.
+    var picture: UIImage?
+    var isWaking = false
 
     init(id: UUID, url: URL?, title: String, dataStore: WKWebsiteDataStore, isPrivate: Bool, store: BrowserStore) {
         self.id = id
@@ -71,6 +74,9 @@ final class TabSession: NSObject {
         #endif
         observe(wv)
         webView = wv
+        applyZoom()
+        installRefresh()
+        isWaking = (interactionState != nil || url != nil) && picture != nil
         if let interactionState {
             wv.interactionState = interactionState as NSData
             self.interactionState = nil
@@ -88,6 +94,7 @@ final class TabSession: NSObject {
         guard let wv = webView, store?.activeSession !== self else { return }
         if let state = wv.interactionState as? Data { interactionState = state }
         observations.removeAll()
+        isWaking = false
         wv.stopLoading()
         wv.navigationDelegate = nil
         wv.uiDelegate = nil
@@ -187,6 +194,35 @@ final class TabSession: NSObject {
         }
     }
 
+    func applyZoom() {
+        guard let wv = webView else { return }
+        let zoom = store?.zoom(for: wv.url ?? url) ?? 1
+        if abs(wv.pageZoom - zoom) > 0.001 { wv.pageZoom = zoom }
+    }
+
+    func installRefresh() {
+        guard let scroll = webView?.scrollView else { return }
+        guard store?.settings.pullToRefresh ?? true else { scroll.refreshControl = nil; return }
+        guard scroll.refreshControl == nil else { return }
+        let control = UIRefreshControl()
+        control.addAction(UIAction { [weak self] _ in
+            Haptics.tap()
+            self?.webView?.reload()
+        }, for: .valueChanged)
+        scroll.refreshControl = control
+    }
+
+    /// Keeps the page's look as it leaves the screen.
+    func takePicture() async {
+        guard let wv = webView, wv.window != nil, let image = await snapshot() else { return }
+        picture = image
+        store?.pictureTaken(image, of: self)
+    }
+
+    /// Pages to go back to, nearest first, for the menu under the Back button.
+    var backPages: [WKBackForwardListItem] { (webView?.backForwardList.backList ?? []).suffix(12).reversed() }
+    func go(to item: WKBackForwardListItem) { webView?.go(to: item) }
+
     func toggleDesktopMode() {
         desktopMode.toggle()
         webView?.reload()
@@ -249,8 +285,18 @@ extension TabSession: WKNavigationDelegate {
         if PasswordVault.shared.fillTarget === webView { PasswordVault.shared.fillChoices = [] }
     }
 
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        applyZoom()
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        isWaking = false
+        webView.scrollView.refreshControl?.endRefreshing()
         store?.pageFinished(self)
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(900))
+            await self?.takePicture()
+        }
         Reader.probe(in: webView) { [weak self] ok in self?.readerAvailable = ok }
         PageScripts.readFavicon(in: webView) { [weak self] icon in
             guard let self, let icon, let host = self.url?.host() else { return }
@@ -260,10 +306,14 @@ extension TabSession: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         isLoading = false
+        isWaking = false
+        webView.scrollView.refreshControl?.endRefreshing()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         isLoading = false
+        isWaking = false
+        webView.scrollView.refreshControl?.endRefreshing()
         let e = error as NSError
         guard e.code != NSURLErrorCancelled, e.domain != "WebKitErrorDomain" || e.code != 102 else { return }
         let failed = (e.userInfo[NSURLErrorFailingURLErrorKey] as? URL) ?? url

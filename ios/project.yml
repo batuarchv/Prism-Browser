@@ -1,6 +1,6 @@
 # Prism for iPhone and iPad. Generate the Xcode project with `xcodegen` (brew install xcodegen), then open Prism.xcodeproj.
-# The Beam conversions, theme presets, Reader's extractor, color maths and image finder are the Mac app's own files in ../src, bundled as
-# they are. Prism Shield's rules are made from assets/blocker first: node ../scripts/ios-content-rules.cjs
+# Beam conversions, theme presets, Reader's extractor, color maths, the image finder, Spectrum, focus, sync and the Turkish text are the
+# Mac app's own files in ../src, bundled as they are. Prism Shield's rules are made from assets/blocker first: node ../scripts/ios-content-rules.cjs
 name: Prism
 options:
   bundleIdPrefix: local.prism
@@ -29,6 +29,14 @@ targets:
       - path: ../src/image-pick.cjs
         buildPhase: resources
       - path: ../src/color-tools.cjs
+        buildPhase: resources
+      - path: ../src/spectrum.cjs
+        buildPhase: resources
+      - path: ../src/focus.cjs
+        buildPhase: resources
+      - path: ../src/icloud-sync.cjs
+        buildPhase: resources
+      - path: ../src/locales.js
         buildPhase: resources
     info:
       path: Info.plist
@@ -60,6 +68,8 @@ targets:
         NSLocationWhenInUseUsageDescription: Sites you allow can see your location, for example maps.
         NSPhotoLibraryAddUsageDescription: Prism saves the images you choose to your photo library.
         NSFaceIDUsageDescription: Prism uses Face ID to open your saved passwords.
+        CFBundleLocalizations: [en, tr]
+        NSUserActivityTypes: [NSUserActivityTypeBrowsingWeb]
         CFBundleURLTypes:
           - CFBundleURLName: local.prism.browser
             CFBundleURLSchemes: [prism]

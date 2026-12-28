@@ -8,6 +8,7 @@ struct BeamResult: Identifiable, Hashable {
         case page(URL)
         case search(String)
         case reopen
+        case focus(Int)
     }
     let id: String
     let kind: Kind
@@ -104,6 +105,13 @@ enum BeamRanker {
                                   detail: row.detail ?? "", symbol: "equal.circle"))
         }
 
+        // "focus 50" or "odak 25 dk" starts a focus timer.
+        if let ask = store.spectrum.focusAsk(q) {
+            for m in ask.map({ [$0] }) ?? [25, 50, 90] {
+                out.append(BeamResult(id: "focus\(m)", kind: .focus(m), title: TF("Start focus · {n} min", ["n": "\(m)"]), detail: "Spectrum", symbol: "scope"))
+            }
+        }
+
         // Typed address goes first when it reads as one.
         let typedURL = URLResolver.url(from: q)
         if let u = typedURL {
@@ -137,6 +145,18 @@ enum BeamRanker {
         for fav in store.favorites where matches(tokens, title: fav.title, url: fav.url) && !seen.contains(fav.url) {
             scored.append((300 + hostBonus(lower, fav.url), page(fav.url, title: fav.title, symbol: "star")))
             seen.insert(fav.url)
+        }
+        for mark in store.bookmarks where !mark.favorite && matches(tokens, title: mark.title + " " + mark.folder, url: mark.url) && !seen.contains(mark.url) {
+            scored.append((150 + hostBonus(lower, mark.url), page(mark.url, title: mark.title, symbol: "bookmark")))
+            seen.insert(mark.url)
+        }
+        for device in store.mac.openElsewhere {
+            for tab in device.tabs {
+                guard let url = URL(string: tab.url), !seen.contains(url), matches(tokens, title: tab.title, url: url) else { continue }
+                scored.append((180 + hostBonus(lower, url), BeamResult(id: "mac-\(tab.url)", kind: .page(url), title: tab.title.isEmpty ? url.displayHost : tab.title,
+                                                                      detail: device.name, symbol: "laptopcomputer", url: url)))
+                seen.insert(url)
+            }
         }
         for h in store.history where matches(tokens, title: h.title, url: h.url) && !seen.contains(h.url) {
             let days = now.timeIntervalSince(h.lastVisit) / 86400
