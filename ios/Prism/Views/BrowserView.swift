@@ -27,10 +27,7 @@ struct BrowserView: View {
         let sidebar = SidebarWidth.of(width)
         return ZStack(alignment: .bottom) {
             store.theme.canvas.ignoresSafeArea()
-            stage(width)
-                // The page steps aside a little for the sidebar, and shrinks towards the overview as the bar is pulled up.
-                .offset(x: ui.sidebar * sidebar * 0.16)
-                .scaleEffect(1 - ui.pull * 0.24, anchor: UnitPoint(x: 0.5, y: 0.42))
+            Stage(width: width)
             bar(width)
             covers(sidebar)
         }
@@ -70,29 +67,51 @@ struct BrowserView: View {
         guard store.settings.handoff, let session = store.activeSession, !session.isPrivate, let url = session.url, ["http", "https"].contains(url.scheme ?? "") else { return nil }
         return url
     }
+}
 
-    /// The page, with its neighbour's picture beside it while a finger turns between tabs.
-    private func stage(_ width: CGFloat) -> some View {
+/// The page itself, following the fingers: aside for the sidebar, smaller towards the overview, sideways to the next tab
+/// with that tab's picture beside it. A view of its own, so a moving finger redraws this and nothing else.
+private struct Stage: View {
+    @Environment(BrowserStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
+    let width: CGFloat
+    private let ui = BrowserUI.shared
+
+    var body: some View {
         ZStack {
-            page.offset(x: ui.tabDrag)
+            ZStack(alignment: .top) {
+                (top ?? store.theme.canvas).ignoresSafeArea()
+                page
+            }
+            .offset(x: ui.tabDrag)
             if ui.tabDrag != 0 {
                 let step = ui.tabDrag < 0 ? 1 : -1
                 if let next = store.neighbourTab(step) {
                     TabPicture(tab: next)
                         .ignoresSafeArea(edges: .bottom)
                         .shadow(color: .black.opacity(0.14), radius: 14)
-                        .offset(x: ui.tabDrag + CGFloat(step) * (width + Self.tabGap))
+                        .offset(x: ui.tabDrag + CGFloat(step) * (width + BrowserView.tabGap))
                 }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: ui.pull * 40, style: .continuous))
-        .ignoresSafeArea(edges: ui.pull > 0 ? [] : .bottom)
+        .clipShape(StageShape(radius: ui.pull * 40))
+        .offset(x: ui.sidebar * SidebarWidth.of(width) * 0.16)
+        .scaleEffect(1 - ui.pull * 0.24, anchor: UnitPoint(x: 0.5, y: 0.42))
+    }
+
+    /// The site's own colour runs up behind the clock, as in Safari, while the clock stays readable on it.
+    private var top: Color? {
+        guard let color = store.activeSession?.themeColor, store.activeSession?.url != nil else { return nil }
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard color.getRed(&r, green: &g, blue: &b, alpha: &a), a > 0.9 else { return nil }
+        let light = 0.299 * r + 0.587 * g + 0.114 * b
+        return scheme == .dark ? (light < 0.45 ? Color(color) : nil) : (light > 0.6 ? Color(color) : nil)
     }
 
     @ViewBuilder
     private var page: some View {
         if let session = store.activeSession, session.url != nil || session.isAwake {
-            WebContainer(session: session, bottomInset: Self.barHeight + 14, main: true)
+            WebContainer(session: session, bottomInset: BrowserView.barHeight + 14, main: true)
                 .overlay {
                     // A sleeping tab shows how it looked until its page is back.
                     if session.isWaking, let picture = session.picture {
@@ -108,6 +127,16 @@ struct BrowserView: View {
         } else {
             StartPage().id(store.activeSpaceID).transition(.opacity)
         }
+    }
+}
+
+/// The whole screen, clock area included, until the page is pulled up; then a card with round corners.
+private struct StageShape: Shape {
+    var radius: CGFloat
+    var animatableData: CGFloat { get { radius } set { radius = newValue } }
+    func path(in rect: CGRect) -> Path {
+        let beyond = max(0, 1 - radius / 10)
+        return Path(roundedRect: rect.inset(by: UIEdgeInsets(top: -120 * beyond, left: 0, bottom: -60 * beyond, right: 0)), cornerRadius: radius, style: .continuous)
     }
 }
 
