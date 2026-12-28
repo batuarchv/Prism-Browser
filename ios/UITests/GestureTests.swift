@@ -155,7 +155,10 @@ final class GestureTests: XCTestCase {
         // Passwords wait for a yes on both sides: the passcode here, and the stand-in Mac says yes.
         let passwords = app.switches["sync-passwords"]
         for _ in 0..<4 where !passwords.isHittable { app.swipeUp() }
-        passwords.switches.firstMatch.exists ? passwords.switches.firstMatch.tap() : passwords.tap()
+        let knob = passwords.switches.firstMatch.exists ? passwords.switches.firstMatch : passwords
+        knob.tap()
+        // A busy simulator can refuse the question before it shows it; the switch is off again then.
+        if !passcodeField.waitForExistence(timeout: 45), knob.value as? String == "0" { knob.tap() }
         passcode()
         picture("your-mac")
         app.navigationBars.buttons.firstMatch.tap()
@@ -178,8 +181,10 @@ final class GestureTests: XCTestCase {
     }
 
     /// The system asks for the passcode over the app. The simulator has none and takes any.
+    private var passcodeField: XCUIElement { XCUIApplication(bundleIdentifier: "com.apple.springboard").secureTextFields.firstMatch }
+
     private func passcode() {
-        let field = XCUIApplication(bundleIdentifier: "com.apple.springboard").secureTextFields.firstMatch
+        let field = passcodeField
         XCTAssertTrue(field.waitForExistence(timeout: slow))
         field.tap()
         field.typeText("1\n")
