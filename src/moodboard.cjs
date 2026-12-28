@@ -186,8 +186,7 @@ function createMoodboard({dir,BrowserWindow,dialog,clipboard,shell,surfaces,refe
   case 'board-new':{const e=createBoard({name:text(v?.name,60),space:entry(active)?.space||currentSpace()});const ids=Array.isArray(v?.refs)?v.refs.slice(0,400):[];if(ids.length)addRefs(e.id,ids);
    if(v?.open!==false){active=e.id;send(state());}else send({type:'boards',boards:boardList()});return {id:e.id};}
   case 'board-rename':{const e=entry(v?.id);if(!e)return null;e.name=text(v?.name,60).trim()||e.name;touch(e.id);send({type:'boards',boards:boardList(),renamed:{id:e.id,name:e.name}});return {name:e.name};}
-  case 'board-delete':{const e=entry(v?.id);if(!e)return null;boardsIndex().boards=boardsIndex().boards.filter(b=>b.id!==e.id);if(index.last===e.id)index.last='';writeIndex();cache.delete(e.id);fs.rm(fileOf(e.id),{force:true},()=>{});
-   if(active===e.id){active=boardList()[0].id;}send(state());return true;}
+  case 'board-delete':{if(!removeBoard(v?.id))return null;send(state());return true;}
   case 'board-add':{const id=entry(v?.id)?v.id:resolve(v?.id)||active;const made=addRefs(id,Array.isArray(v?.refs)?v.refs.slice(0,400):[]);if(id!==active)send({type:'boards',boards:boardList()});boardsIndex().last=id;writeIndex();return {added:made.length,board:id,name:nameOf(id)};}
   case 'groups':{if(!inspo)return [];const gs=await inspo.suggest({board:v?.board?active:null});return gs.map(g=>({...g,refs:g.ids.slice(0,60).map(id=>references.get(id)).filter(Boolean).map(refSummary)}));}
   case 'spectrum':{if(!inspo)return {palette:[],words:[]};const sp=await inspo.spectrum(active);const e=entry(active);
@@ -201,9 +200,9 @@ function createMoodboard({dir,BrowserWindow,dialog,clipboard,shell,surfaces,refe
   }
   return null;}
  function command(name,v){
-  if(name==='ready'){ready=true;send(state());if(drawer){drawer=false;send({type:'drawer'});}return;}
-  if(name==='save'&&v&&(v.id||v.space)===active){store(active,{...load(active),items:v.items,view:v.view});return;}
-  if(name==='board'&&SPACE.test(v||'')&&v!=='private'){active=entry(v)?v:resolve(v,{make:false})||v;send(state());return;}
+  if(name==='ready'){ready=true;arrived=[];send(state());if(drawer){drawer=false;send({type:'drawer'});}return;}
+  if(name==='save'&&v&&(v.id||v.space)===active){store(active,{...load(active),items:caughtUp(v.items,v.rev|0),view:v.view});return;}
+  if(name==='board'&&SPACE.test(v||'')&&v!=='private'){arrived=[];active=entry(v)?v:resolve(v,{make:false})||v;send(state());return;}
   if(name==='view'&&entry(active)&&['grid','canvas'].includes(v)){touch(active,{view:v});return;}
   if(name==='open'&&web(v?.url)){openTab(web(v.url),active);return;}
   if(name==='copy'&&typeof v==='string'){clipboard.writeText(v.slice(0,20000));return;}
@@ -240,8 +239,36 @@ function createMoodboard({dir,BrowserWindow,dialog,clipboard,shell,surfaces,refe
  async function catchImage({url,page,wc,point,board=null}){const r=await add({kind:'image',url,pageURL:page},{board:board||lastBoard()||undefined,wc,point});return {...r,name:r.board==='library'?'':nameOf(r.board)};}
  // The ⌥ lens: which pictures on this page fit the board being collected for.
  async function lens({srcs,wc}){const id=lastBoard();if(!inspo||!id||members(id).length<2)return {board:'',fits:[]};return {board:nameOf(id),fits:await inspo.lens({board:id,srcs,wc})};}
+ // ---- with a linked iPhone (0.72, direct-sync.cjs) ----
+ // What goes over: names, and items without their place on the canvas, which only this Mac has. A picture goes as its
+ // fingerprint; the phone asks for the file. An open board's page keeps its own copy of the items, so what arrives is
+ // handed to it too, and a save it sent before it saw that (an older rev) gets it added again.
+ let arrived=[],rev=0;
+ function caughtUp(items,seen){let next=Array.isArray(items)?items:[];for(const a of arrived)if(a.rev>seen){const ids=new Set([...a.gone,...a.put.map(i=>i.id)]);next=[...next.filter(i=>!ids.has(i?.id)),...a.put];}arrived=arrived.filter(a=>a.rev>seen);return next;}
+ const syncItem=(id,i)=>{const r=i.kind==='image'?references.get(i.ref):null;if(i.kind==='image'&&!r?.sha)return null;
+  return {board:id,id:i.id,kind:i.kind,at:i.at,page:i.page||i.source||'',...(r?{pic:r.sha,w:r.width,h:r.height,title:r.title||r.alt||''}:{}),...(i.kind==='link'?{url:i.url,title:i.title}:{}),...(i.kind==='color'?{hex:i.hex,name:i.name}:{}),...(i.kind==='palette'?{colors:i.colors}:{}),...(i.kind==='font'?{font:i.font}:{}),...(i.kind==='note'?{text:i.text,tint:i.tint}:{})};};
+ const synced={
+  boards:()=>boardsIndex().boards.filter(b=>b.space!=='private').sort((a,b)=>b.updated-a.updated).map(b=>({id:b.id,name:b.name})),
+  items:()=>boardsIndex().boards.filter(b=>b.space!=='private').flatMap(b=>load(b.id).items.map(i=>syncItem(b.id,i)).filter(Boolean)),
+  writeBoards({put,gone}){for(const b of put){const e=entry(b.id);if(!e){createBoard({id:b.id,name:b.name});continue;}if(e.name!==b.name){e.name=b.name;touch(e.id);send({type:'boards',boards:boardList(),renamed:{id:e.id,name:e.name}});}}
+   for(const id of gone)removeBoard(id);if(win)send({type:'boards',boards:boardList()});},
+  // Only pictures that are here already can be placed; the phone sends the files first.
+  writeItems({put,gone}){const by=new Map(),of=id=>by.get(id)||by.set(id,{put:[],gone:[]}).get(id);for(const v of put)of(v.board).put.push(v);for(const key of gone){const [id,item]=key.split('/');of(id).gone.push(item);}
+   for(const [id,change] of by){if(!entry(id))continue;const b=load(id),dropped=new Set(change.gone);let items=b.items.filter(i=>!dropped.has(i.id));const made=[];let z=items.reduce((m,i)=>Math.max(m,i.z),0);
+    for(const v of change.put){const ref=v.kind==='image'?references.bySha(v.pic):null;if(v.kind==='image'&&!ref)continue;const old=items.find(i=>i.id===v.id);
+     const facts={id:v.id,kind:v.kind,at:v.at||Date.now(),url:v.url,title:v.title||'',hex:v.hex,name:v.name||'',colors:v.colors,font:v.font,text:v.text,tint:v.tint||'',page:v.page,...(ref?{ref:ref.id}:{})},size=old||defaultSize({...facts,...(ref?{width:ref.width,height:ref.height}:{})});
+     const next=normalizeItem({...old,...facts,...(old?{}:{w:size.w,h:size.h,...placeNew({...b,items},size),z:++z})});if(!next)continue;items=old?items.map(i=>i===old?next:i):[...items,next];made.push(next);}
+    store(id,{...b,items});if(win&&ready&&id===active){arrived.push({rev:++rev,put:made,gone:change.gone});send({type:'synced',rev,put:made,gone:change.gone,refs:made.map(i=>i.ref&&references.get(i.ref)).filter(Boolean).map(refSummary)});}}
+   if(win)send({type:'boards',boards:boardList()});},
+  // Only pictures on a board can be asked for, not the whole archive. Big ones and formats iOS can't show go smaller.
+  picture(sha){const r=references.bySha(sha);if(!r||!boardsIndex().boards.some(b=>load(b.id).items.some(i=>i.ref===r.id)))return null;const buf=references.read(r);if(!buf)return null;
+   if(image&&/jpeg|png/.test(r.mime)&&(buf.length>4e6||Math.max(r.width,r.height)>3000)){try{const img=image.createFromBuffer(buf),s=Math.min(1,2400/Math.max(r.width,r.height));if(!img.isEmpty())return {ext:'jpg',data:img.resize({width:Math.max(1,Math.round(r.width*s)),quality:'best'}).toJPEG(86)};}catch{}}
+   return buf.length>20e6?null:{ext:r.file.split('.').pop(),data:buf};},
+  keepPicture:(buf,facts)=>references.add(buf,facts).ref.sha,hasPicture:sha=>!!references.bySha(sha)};
+ function removeBoard(id){const e=entry(id);if(!e)return false;boardsIndex().boards=boardsIndex().boards.filter(b=>b.id!==id);if(index.last===id)index.last='';writeIndex();cache.delete(id);fs.rm(fileOf(id),{force:true},()=>{});
+  if(active===id){active=boardList()[0].id;arrived=[];if(win)send(state());}return true;}
  // Boards for the right-click menu: the one being collected for first, then the most recent (at most eight).
  function menuBoards(){const list=boardsIndex().boards.filter(b=>b.space!=='private').sort((a,b)=>b.updated-a.updated);const l=lastBoard();const first=list.find(b=>b.id===l);
   return [...(first?[first]:[]),...list.filter(b=>b.id!==l)].slice(0,8).map(b=>({id:b.id,name:b.name,last:b.id===l}));}
- return {open,add,addRefs,importImage,catchImage,lens,menuBoards,lastBoard,boards:boardList,restyle,analysed,owns,key,isOpen:()=>!!win&&!win.isDestroyed(),window:()=>win,load,store,ask,command,members};}
+ return {open,add,addRefs,importImage,catchImage,lens,menuBoards,lastBoard,boards:boardList,restyle,analysed,owns,key,isOpen:()=>!!win&&!win.isDestroyed(),window:()=>win,load,store,ask,command,members,synced};}
 module.exports={createMoodboard,normalizeBoard,normalizeItem,placeNew,defaultSize,itemFrom,KINDS};

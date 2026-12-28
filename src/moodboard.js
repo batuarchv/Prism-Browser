@@ -55,7 +55,8 @@ function snapshot(){past.push(JSON.stringify(items));if(past.length>80)past.shif
 function undo(){if(!past.length)return;future.push(JSON.stringify(items));items=JSON.parse(past.pop());sel.clear();render();changed();}
 function redo(){if(!future.length)return;past.push(JSON.stringify(items));items=JSON.parse(future.pop());sel.clear();render();changed();}
 let saveTimer=0;
-function changed(content=true){if(!board)return;clearTimeout(saveTimer);saveTimer=setTimeout(()=>{const {w,h}=size();surface.send('save',{id:board.id,items,view:{...view,w,h}});},content?300:700);if(content&&grid?.isOpen())gridSoon();}
+let arrivedRev=0;
+function changed(content=true){if(!board)return;clearTimeout(saveTimer);saveTimer=setTimeout(()=>{const {w,h}=size();surface.send('save',{id:board.id,rev:arrivedRev,items,view:{...view,w,h}});},content?300:700);if(content&&grid?.isOpen())gridSoon();}
 let gridTimer=0;const gridSoon=()=>{clearTimeout(gridTimer);gridTimer=setTimeout(()=>grid.refresh(),60);};
 // A free spot for a card added while the canvas isn't showing (from the grid): the middle of the last view, then
 // outwards until nothing overlaps (like moodboard.cjs placeNew).
@@ -334,6 +335,8 @@ surface.on(s=>{if(!s)return;
   if(!drawer.hidden)loadRefs();return;}
  if(s.type==='boards'){boards=s.boards||[];if(s.renamed&&board?.id===s.renamed.id){board.name=s.renamed.name;if(document.body.dataset.scope!=='all'){$('mb-name').textContent=boardName(board);document.title=fmt('{name} Board',{name:boardName(board)});if(grid.isOpen())$('mb-gtitle').textContent=boardName(board);}}return;}
  if(s.type==='added-many'){for(const r of s.refs||[])if(r)refs.set(r.id,r);snapshot();for(const i of s.items||[])items.push(i);render(new Set((s.items||[]).map(i=>i.id)));changed();images();return;}
+ // From the linked iPhone. Not a step to undo here.
+ if(s.type==='synced'){for(const r of s.refs||[])refs.set(r.id,r);const gone=new Set([...(s.gone||[]),...(s.put||[]).map(i=>i.id)]);items=[...items.filter(i=>!gone.has(i.id)),...(s.put||[])];for(const id of s.gone||[])sel.delete(id);arrivedRev=s.rev;render(new Set((s.put||[]).map(i=>i.id)));changed();images();return;}
  if(s.type==='scan-progress'){grid.progress(s.done,s.total);return;}
  if(s.type==='library'){grid.refreshAll();return;}
  if(s.type==='added'){if(s.ref)refs.set(s.ref.id,s.ref);const i=s.item;snapshot();items.push(i);render(new Set([i.id]));changed();images();if(!drawer.hidden&&$('mb-detail').hidden)loadRefs();

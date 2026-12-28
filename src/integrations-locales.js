@@ -50,12 +50,19 @@
 "fr": "Pointez l’appareil photo de l’iPhone vers le code et ouvrez-le dans Prism. Les deux doivent être sur le même réseau Wi-Fi.",
 "uk": "Наведіть камеру iPhone на код і відкрийте його в Prism. Обидва пристрої мають бути в одній мережі Wi-Fi."
 },
-"Bookmarks and open tabs sync by themselves while both are on the same Wi-Fi. Passwords, history and Private never leave this Mac.": {
-"tr": "İkisi de aynı Wi-Fi’dayken yer işaretleri ve açık sekmeler kendiliğinden eşitlenir. Parolalar, geçmiş ve Gizli sekmeler bu Mac’ten çıkmaz.",
-"es": "Los marcadores y las pestañas abiertas se sincronizan solos mientras ambos estén en la misma red Wi-Fi. Las contraseñas, el historial y lo privado nunca salen de este Mac.",
-"pt": "Os favoritos e os separadores abertos sincronizam sozinhos enquanto ambos estiverem na mesma rede Wi-Fi. As palavras-passe, o histórico e o Privado nunca saem deste Mac.",
-"fr": "Les favoris et les onglets ouverts se synchronisent tout seuls quand les deux sont sur le même réseau Wi-Fi. Les mots de passe, l’historique et la navigation privée ne quittent jamais ce Mac.",
-"uk": "Закладки й відкриті вкладки синхронізуються самі, коли обидва пристрої в одній мережі Wi-Fi. Паролі, історія та приватні вкладки ніколи не залишають цей Mac."
+"Bookmarks, tabs, history, Reading List, notes, boards and Spectrum sync by themselves while both are on the same Wi-Fi, encrypted and with no server. On the iPhone you choose what syncs, passwords too. Private never does.": {
+"tr": "İkisi de aynı Wi-Fi’dayken yer işaretleri, sekmeler, geçmiş, Okuma Listesi, notlar, panolar ve Spectrum kendiliğinden eşitlenir; şifreli gider, arada sunucu yoktur. Neyin eşitleneceğini iPhone’da seçersin, parolalar dahil. Gizli sekmeler hiç gitmez.",
+"es": "Los marcadores, las pestañas, el historial, la lista de lectura, las notas, los tableros y Spectrum se sincronizan solos mientras ambos estén en la misma red Wi-Fi, cifrados y sin servidor. En el iPhone eliges qué se sincroniza, también las contraseñas. Lo privado nunca.",
+"pt": "Os favoritos, separadores, histórico, lista de leitura, notas, quadros e Spectrum sincronizam sozinhos enquanto ambos estiverem na mesma rede Wi-Fi, cifrados e sem servidor. No iPhone escolhe o que sincroniza, incluindo as palavras-passe. O Privado nunca.",
+"fr": "Favoris, onglets, historique, liste de lecture, notes, tableaux et Spectrum se synchronisent tout seuls quand les deux sont sur le même réseau Wi-Fi, chiffrés et sans serveur. Sur l’iPhone, vous choisissez ce qui se synchronise, mots de passe compris. La navigation privée, jamais.",
+"uk": "Закладки, вкладки, історія, список читання, нотатки, дошки та Spectrum синхронізуються самі, коли обидва пристрої в одній мережі Wi-Fi: зашифровано й без сервера. На iPhone ви обираєте, що синхронізувати, зокрема паролі. Приватне — ніколи."
+},
+"Passwords too": {
+"tr": "Parolalar da",
+"es": "También contraseñas",
+"pt": "Palavras-passe também",
+"fr": "Mots de passe aussi",
+"uk": "Паролі теж"
 },
 "Not synced yet": {
 "tr": "Henüz eşitlenmedi",

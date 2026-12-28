@@ -26,7 +26,7 @@
   imports.append(icloud.card);
   // iPhone: the code opens inside the card, and closes by itself once a phone has read it or its five minutes are up.
   const connect=el('button',{type:'button',textContent:t('Show Code')}),picture=el('img',{alt:t('Code for the iPhone’s camera'),draggable:false}),code=el('div',{className:'phone-code',hidden:true},picture,el('p',{},t('Point your iPhone’s camera at the code and open it in Prism. Both need to be on the same Wi-Fi.')));
-  phone={card:el('div',{className:'settings-card',id:'phone-card'},el('h3',{},t('iPhone')),row(t('Connect iPhone'),t('Bookmarks and open tabs sync by themselves while both are on the same Wi-Fi. Passwords, history and Private never leave this Mac.'),connect),code),connect,code,picture,rows:el('div'),open:false};
+  phone={card:el('div',{className:'settings-card',id:'phone-card'},el('h3',{},t('iPhone')),row(t('Connect iPhone'),t('Bookmarks, tabs, history, Reading List, notes, boards and Spectrum sync by themselves while both are on the same Wi-Fi, encrypted and with no server. On the iPhone you choose what syncs, passwords too. Private never does.'),connect),code),connect,code,picture,rows:el('div'),open:false};
   phone.show=open=>{phone.open=open;code.hidden=!open;connect.textContent=t(open?'Hide Code':'Show Code');if(!open)picture.removeAttribute('src');};
   connect.onclick=async()=>{if(phone.open){phone.show(false);return act('integration-phone-cancel');}connect.disabled=true;const r=await act('integration-phone-code');connect.disabled=false;if(r?.svg){picture.src='data:image/svg+xml,'+encodeURIComponent(r.svg);phone.show(true);}};
   phone.card.append(phone.rows);imports.append(phone.card);}
@@ -40,7 +40,7 @@
    icloud.bookmarks.input.checked=set.icloudSyncBookmarks!==false;icloud.tabs.input.checked=set.icloudSyncTabs!==false;
    const macs=(i.sync.devices||[]).map(d=>d.name).filter(Boolean);icloud.status.textContent=i.sync.error?t('iCloud Drive could not be reached.')+' '+i.sync.error:ago(i.sync.at)+(macs.length?' · '+macs.join(', '):'');
    const link=i.phone||{phones:[]};if(phone.open&&!link.showing)phone.show(false);
-   phone.rows.replaceChildren(...link.phones.map(p=>{const off=el('button',{type:'button',textContent:t('Disconnect')});off.onclick=()=>act('integration-phone-unlink',p.device);return row(p.name,null,el('span',{className:'integration-actions'},el('small',{className:'integration-status'},ago(p.at)),off));}));
+   phone.rows.replaceChildren(...link.phones.map(p=>{const off=el('button',{type:'button',textContent:t('Disconnect')});off.onclick=()=>act('integration-phone-unlink',p.device);return row(p.name,null,el('span',{className:'integration-actions'},el('small',{className:'integration-status'},ago(p.at)+(p.passwords?' · '+t('Passwords too'):'')),off));}));
    icloud.handoff.row.hidden=!i.handoff.available;icloud.handoff.input.checked=set.handoff!==false;}}
   if(apps){const list=i?.passwordApps||[];apps.card.hidden=!list.length;apps.rows.replaceChildren(...list.map(a=>{
    const button=el('button',{type:'button'});let detail=a.ready?t(a.linked?'Linked to Prism.':'Connected.'):t(words[a.next]||'');if(a.next==='turn-on-in-app')detail+=' '+a.where;

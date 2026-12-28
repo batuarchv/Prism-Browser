@@ -11,6 +11,7 @@ Prism has no account, no analytics and no telemetry. Nobody, including the peopl
 - **Spectrum** keeps today's timeline. For finished days it keeps only minutes per hour and per kind of site, never sites, pages or titles.
 - **Reading List** keeps the pages you save to read later, with their title and a one-line summary. Private never adds to it.
 - **Privacy Report** keeps site names and tracker names for 30 days. You can reset it at any time.
+- **Your iPhone**, if you connect one, gets bookmarks, open tabs, history, Reading List, notes, boards and Spectrum straight from this Mac over your own Wi-Fi, encrypted, with no server in between. Saved passwords go only after you turn them on there and approve it here with Touch ID. Payment cards, sign-ins, Private, and the tabs and history of locked spaces are never sent.
 - **Private** uses a separate session in memory. Its cookies, history and site data are gone when you end it, except for the sites you choose to keep signed in to.
 - **Crash reports** (from 0.1 Beta on) stay on your Mac. After a crash Prism asks whether you want to send one. Nothing is sent unless you say yes, and you see the report first.
 
