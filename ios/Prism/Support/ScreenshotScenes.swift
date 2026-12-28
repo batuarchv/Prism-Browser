@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 /// States for the screenshots the cloud build takes in the simulator (launch argument -PrismScreenshot <scene>).
 /// They use real sites, nothing drawn: start, page, sidebar, spectrum, overview, beam, settings, private.
@@ -69,16 +69,17 @@ enum ScreenshotScenes {
         ui.drop()
         await pause(8)
         // Beam's keyboard goes with Beam, once, and doesn't come up again behind it.
-        var keyboards = 0
-        let watch = NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { _ in keyboards += 1 }
+        final class Count: @unchecked Sendable { var shown = 0 }
+        let keyboards = Count()
+        let watch = NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { _ in keyboards.shown += 1 }
         ui.openBeam()
-        await halfway { keyboards > 0 }
+        await halfway { keyboards.shown > 0 }
         await pause(8)
-        let shown = keyboards
+        let shown = keyboards.shown
         ui.closeBeam()
         await pause(8)
         NotificationCenter.default.removeObserver(watch)
-        found.append(shown == 0 ? "NO KEYBOARD" : keyboards == shown ? "keyboard gone" : "KEYBOARD CAME BACK")
+        found.append(shown == 0 ? "NO KEYBOARD" : keyboards.shown == shown ? "keyboard gone" : "KEYBOARD CAME BACK")
         found.append(ui.beam || ui.overviewMounted || ui.flying != nil || ui.sidebarMounted ? "LEFTOVERS" : "all put away")
         ui.report = found.joined(separator: ", ")
     }
