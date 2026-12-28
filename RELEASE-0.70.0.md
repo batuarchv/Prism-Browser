@@ -54,7 +54,7 @@ Prism leaves alpha. This is the first public beta, with everything from the last
 - Extensions from the Chrome Web Store are checked against their signature before they are installed or updated.
 - The Gmail preview no longer clicks inside Gmail to keep a message unread. Settings → General → Gmail → Keep previewed messages unread turns that back on.
 - Prism no longer keeps a list of the sites that asked for a passkey, and deletes the old one.
-- Apple's pages (Apple Music, iCloud, Apple Account) get the normal password and two-factor sign-in: no passkey button that does nothing, no saved-account popup, and Prism Shield doesn't filter them.
+- Apple's pages (Apple Music, iCloud, Apple Account) get the normal password and two-factor sign-in: no passkey button that does nothing, no saved-account popup, Prism Shield doesn't filter them, and Apple's sign-in frame runs exactly as Apple ships it, with nothing added by Prism.
 - Prism tells websites honestly that it is a Chromium (Electron) browser, so sign-in checks that distrusted it stop getting in the way.
 - Once Prism is signed with an Apple Developer ID, it only installs updates that are signed with one too.
 - Saving from YouTube uses Deno (or the Deno or Node you already have) to read YouTube's player. The first YouTube save downloads one fixed, checksum-verified Deno, about 40 MB.
