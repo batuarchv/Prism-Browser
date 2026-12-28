@@ -137,3 +137,10 @@
 #preferences[data-mode=settings] #prefs-content .settings-card>.setting-row{position:relative}
 :root #preferences[data-mode=settings] #prefs-content .empty-state{display:grid;justify-items:center;gap:6px;padding:34px 16px 38px;text-align:center}
 :root #preferences[data-mode=settings] #prefs-content .empty-state :is(h3,p,strong){margin:0;text-align:center;justify-content:center}
+/* The code an iPhone scans: always dark on white, so a camera reads it in every theme. */
+:root #preferences[data-mode=settings] #phone-card .phone-code{display:grid;justify-items:center;gap:10px;padding:6px 16px 18px;text-align:center}
+:root #preferences[data-mode=settings] #phone-card .phone-code[hidden]{display:none}
+#phone-card .phone-code img{width:196px;height:196px;border-radius:12px;background:#fff}
+#phone-card .phone-code p{margin:0;max-width:340px;font-size:12px;color:var(--muted)}
+:root #preferences[data-mode=settings] :is(#icloud-card,#phone-card)>h3{padding-left:12px}
+:root #preferences[data-mode=settings] #phone-card .setting-row>.integration-actions{display:flex;flex:none;margin-left:auto;align-items:center;gap:10px;color:var(--muted)}

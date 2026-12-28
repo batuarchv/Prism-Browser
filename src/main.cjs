@@ -65,7 +65,7 @@ function startIntegrations(){if(smoke&&process.env.PRISM_TEST_INTEGRATIONS!=='1'
  const target=()=>space==='private'?homeSpace():space,show=id=>{const t=tabs.find(x=>x.id===id);if(t&&!inSpace(t,space))action('space',t.space).then(()=>selectTab(id)).catch(()=>{});else selectTab(id);};
  integrations=require('./integrations.cjs').createIntegrations({app,userData:app.getPath('userData'),settings:()=>settings,readLibrary:()=>({bookmarks:library.bookmarks,folders:library.folders}),
   writeLibrary:next=>{library.bookmarks=next.bookmarks;library.folders=next.folders;saveLibrary();emit();},tabs:()=>tabs,extensionIds:()=>settings.extensions.map(e=>e.id),openURL:url=>makeTab(url,true,target()),emit,
-  ...(smoke&&process.env.PRISM_TEST_SYNC_ROOT?{syncRoot:process.env.PRISM_TEST_SYNC_ROOT}:{})});
+  ...(smoke&&process.env.PRISM_TEST_SYNC_ROOT?{syncRoot:process.env.PRISM_TEST_SYNC_ROOT,platform:'darwin'}:{})});
  integrations.start().catch(error=>console.warn('integrations',error?.message||error));
  if(isMac){const native=scriptAddon();
   require('./apple-script.cjs').createAppleScript({tabs:()=>tabs.filter(t=>!spaceLocked(t.space)),activeId:()=>activeId,spaces:()=>settings.spaces,open:url=>makeTab(url,true,target())?.id??null,search:text=>{const url=normalizeAddress(text);return url?makeTab(url,true,target())?.id??null:null;},select:show,close:id=>closeTab(id),showSpace:id=>action('space',id)}).attach(native);}}
@@ -873,7 +873,7 @@ function commandEntries(query){
   out.push({id:'site:'+(words?sites.searchAddress(site,words):site.url),kind:'site',...(prefix?{boost:-60}:{}),title:words?menuLabel('Search {site} for “{q}”').replace('{site}',site.name).replace('{q}',words.slice(0,80)):site.name,detail:site.url,image:image(site.url),hint:tab?'Switch to tab':words?'Search':'Open'});}}
  out.push(...open);
  if(!privateMode){out.push(...library.bookmarks.map(b=>({id:'bookmark:'+b.id,kind:b.favorite?'favorite':'bookmark',title:b.title||b.url,detail:b.url,image:image(b.url),...use(b.url)})));out.push(...(library.archive||[]).filter(e=>e.space===space).map(e=>({id:'archive:'+e.id,kind:'archive',title:e.title,detail:e.url,image:image(e.url)})));out.push(...spaceHistory().map(h=>({id:'history:'+h.url,kind:'history',title:h.title||h.url,detail:h.url,image:image(h.url),visits:Number(h.visits)||1,visitedAt:h.visitedAt})));
-  // Tabs open on your other Macs (iCloud sync, 0.1 Beta), hinted with the Mac's name.
+  // Tabs open on your other Macs and iPhone (iCloud and phone sync), hinted with the device's name.
   for(const mac of integrations?.remoteTabs()||[])for(const t of mac.tabs)out.push({id:'history:'+t.url,kind:'history',title:t.title||t.url,detail:t.url,image:image(t.url),hint:mac.name});}
  out.push(...actions);return out;
 }
