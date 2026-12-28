@@ -49,7 +49,7 @@ struct SpaceBox: View {
         .frame(height: 48)
         .background { SpaceLight(position: position, colors: spaces.map { UIColor(hex: $0.colorHex) }).padding(-12).allowsHitTesting(false) }
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .simultaneousGesture(
+        .highPriorityGesture(
             DragGesture(minimumDistance: 14).onEnded { v in
                 let w = v.translation.width
                 guard abs(w) > 40, abs(w) > abs(v.translation.height), let next = store.spaces[safe: at + (w < 0 ? 1 : -1)] else { return }

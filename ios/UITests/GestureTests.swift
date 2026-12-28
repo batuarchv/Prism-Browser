@@ -91,6 +91,9 @@ final class GestureTests: XCTestCase {
         let work = openSidebar()
         swipe(from: CGVector(dx: 0.7, dy: 0.17), to: CGVector(dx: 0.2, dy: 0.17))
         waitForSelected(work, true)
+        // The swipe ended on the address it began on, which must not open Beam.
+        XCTAssertTrue(element("sidebar-gearshape").exists)
+        picture("swiped-over-the-address")
     }
 
     private func openSidebar() -> XCUIElement {

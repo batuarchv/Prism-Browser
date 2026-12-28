@@ -83,7 +83,8 @@ struct SidebarView: View {
                     address
                     if !store.favorites.isEmpty { FavoritesGrid(open: open) }
                 }
-                .simultaneousGesture(sideways)
+                // First in line, or a swipe that ends on the button it began on would also press it.
+                .highPriorityGesture(sideways)
             }
             .padding(.horizontal, 14)
             pages
@@ -94,14 +95,14 @@ struct SidebarView: View {
     }
 
     private var address: some View {
-        let url = store.activeSession?.url
+        let site = store.activeSession?.url?.displayHost
         return Button {
             ui.closeSidebar()
             ui.openBeam()
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: url == nil ? "magnifyingglass" : "lock").font(.system(size: 15, weight: .medium)).foregroundStyle(store.theme.secondary).frame(width: 28)
-                Text(url?.displayHost ?? T("Search or enter address")).font(.system(size: 16)).foregroundStyle(url == nil ? store.theme.secondary : store.theme.text).lineLimit(1)
+                Image(systemName: site == nil ? "magnifyingglass" : "lock").font(.system(size: 15, weight: .medium)).foregroundStyle(store.theme.secondary).frame(width: 28)
+                Text(site ?? T("Search or enter address")).font(.system(size: 16)).foregroundStyle(site == nil ? store.theme.secondary : store.theme.text).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10)
