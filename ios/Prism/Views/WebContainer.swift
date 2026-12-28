@@ -10,14 +10,14 @@ struct WebContainer: UIViewRepresentable {
 
     func makeCoordinator() -> PageGestures { PageGestures() }
 
-    func makeUIView(context: Context) -> UIView {
-        let v = UIView()
+    func makeUIView(context: Context) -> PageHolder {
+        let v = PageHolder()
         v.backgroundColor = .clear
         if main { context.coordinator.install(on: v) }
         return v
     }
 
-    func updateUIView(_ container: UIView, context: Context) {
+    func updateUIView(_ container: PageHolder, context: Context) {
         let wv = session.wake()
         if wv.superview !== container {
             container.subviews.forEach { $0.removeFromSuperview() }
@@ -30,6 +30,30 @@ struct WebContainer: UIViewRepresentable {
             wv.scrollView.contentInset.bottom = bottomInset
             wv.scrollView.verticalScrollIndicatorInsets.bottom = bottomInset
         }
+        container.main = main
+        container.bar = bottomInset
+        container.page = wv
+        container.tellPage()
+    }
+}
+
+/// Holds the web view, and tells the page how much of it the clock and Prism's bar cover. The page still scrolls under
+/// both, but what a site pins to the bottom (Instagram's own menu, a cookie notice, a buy button) stays above the bar,
+/// as in Safari. The number stays the same while the bar is small: changing it makes the site lay itself out again.
+final class PageHolder: UIView {
+    weak var page: WKWebView?
+    var bar: CGFloat = 0
+    var main = false
+
+    override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); tellPage() }
+    override func didMoveToWindow() { super.didMoveToWindow(); tellPage() }
+
+    func tellPage() {
+        guard #available(iOS 26.0, *), let page, page.superview === self, let window else { return }
+        // The window's own numbers for the page in front: this view's change on every frame while a gesture shrinks it.
+        let safe = main ? window.safeAreaInsets : safeAreaInsets
+        let covered = UIEdgeInsets(top: safe.top, left: safe.left, bottom: safe.bottom + bar, right: safe.right)
+        if page.obscuredContentInsets != covered { page.obscuredContentInsets = covered }
     }
 }
 
@@ -42,6 +66,8 @@ final class PageGestures: NSObject, UIGestureRecognizerDelegate {
     private weak var container: UIView?
     private var scrolling: NSKeyValueObservation?
     private var turn: CGFloat = 0
+    /// What the bar is about to become.
+    private var wanted: Bool?
     private var last: CGFloat = 0
     private var picture: Task<Void, Never>?
     private var lastPicture = Date.distantPast
@@ -89,8 +115,14 @@ final class PageGestures: NSObject, UIGestureRecognizerDelegate {
     }
 
     private func set(small: Bool) {
-        guard ui.smallBar != small else { return }
-        withAnimation(.snappy(duration: 0.28)) { ui.smallBar = small }
+        guard ui.smallBar != small, wanted != small else { return }
+        wanted = small
+        // After this frame of the scroll is on its way, so the bar never holds the page up.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let small = wanted else { return }
+            wanted = nil
+            withAnimation(PrismMotion.spring(0.34, bounce: 0.1)) { ui.smallBar = small }
+        }
     }
 
     /// A fresh picture of the page once scrolling settles, so the overview shows where you were. One waiting task that

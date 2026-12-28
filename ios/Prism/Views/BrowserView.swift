@@ -141,7 +141,7 @@ private struct Stage: View {
 
 /// Prism's blur at the screen's edges, over a page: frosted glass that fades out towards the page, tinted a little with
 /// the site's own colour, behind the clock and behind the bar. The page is never cut off; it only goes soft where
-/// something lies over it. Nothing is drawn on the start page, in the overview or while the page moves aside.
+/// something lies over it. Its size never changes: a blur that resizes while a page scrolls costs frames. Nothing is drawn on the start page, in the overview or while the page moves aside.
 private struct PrismEdgeBlur: View {
     @Environment(BrowserStore.self) private var store
     let top: CGFloat
@@ -151,20 +151,18 @@ private struct PrismEdgeBlur: View {
     var body: some View {
         let session = store.activeSession, onPage = session?.url != nil && !ui.overview
         let tint = session?.themeColor.map { Color($0) } ?? store.theme.canvas
-        let bar: CGFloat = ui.smallBar ? 50 : BrowserView.barHeight + 26
         ZStack {
             if onPage {
                 VStack(spacing: 0) {
                     edge(height: top + 14, tint: tint, fadeTo: .bottom)
                     Spacer(minLength: 0)
-                    edge(height: bottom + bar, tint: tint, fadeTo: .top)
+                    edge(height: bottom + BrowserView.barHeight + 26, tint: tint, fadeTo: .top)
                 }
                 .ignoresSafeArea()
                 .opacity(1 - min(1, max(ui.sidebar, ui.pull * 2)))
                 .transition(.opacity)
             }
         }
-        .animation(PrismMotion.spring(0.34, bounce: 0), value: ui.smallBar)
         .animation(.easeOut(duration: 0.2), value: onPage)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

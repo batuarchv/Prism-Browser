@@ -52,6 +52,14 @@ enum ScreenshotScenes {
                 store.history.append(HistoryEntry(url: URL(string: s)!, title: titles[i], visits: 8 - i, lastVisit: Date()))
             }
         }
+        // For the tests: a site with its own menu pinned to the bottom of the screen, like Instagram's.
+        if scene == "pinned" {
+            let html = """
+            <meta name=viewport content="width=device-width"><body style="margin:0;font:20px system-ui"><p id=said>Site</p><div style="height:4000px"></div>
+            <button style="position:fixed;left:0;right:0;bottom:0;height:50px" onclick="n=(window.n||0)+1;this.textContent='Tapped '+n">Site menu</button>
+            """
+            if let url = URL(string: "data:text/html;charset=utf-8;base64," + Data(html.utf8).base64EncodedString()) { store.newTab(url: url) }
+        }
         if scene == "private", let priv = store.spaces.first(where: \.isPrivate) {
             store.activeSpaceID = priv.id
         }

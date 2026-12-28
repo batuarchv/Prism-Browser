@@ -6,39 +6,34 @@ import WebKit
 struct BottomBar: View {
     @Environment(BrowserStore.self) private var store
     let width: CGFloat
-    /// The address's glass melts into the small address and back (iOS 26).
-    @Namespace private var glass
     private let ui = BrowserUI.shared
+    static let gap: CGFloat = 8
 
     var body: some View {
-        let session = store.activeSession, left = store.settings.leftHanded
-        Group {
-            if ui.smallBar, let session, session.url != nil {
-                SmallAddress(session: session, glass: glass).transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
-            } else {
-                HStack(spacing: 8) {
-                    if left {
-                        PageMenu(session: session)
-                        AddressPill(session: session, width: width, glass: glass)
-                        back(session)
-                        sidebarButton
-                    } else {
-                        sidebarButton
-                        back(session)
-                        AddressPill(session: session, width: width, glass: glass)
-                        PageMenu(session: session)
-                    }
+        let session = store.activeSession, left = store.settings.leftHanded, small = ui.smallBar && session?.url != nil
+        let goesBack = session?.canGoBack == true
+        // The address is one piece of glass that only changes its size, so shrinking builds nothing new while a page scrolls.
+        let step = BrowserView.barHeight + Self.gap, full = min(width, 700) - 24
+        let before = step * (left ? 1 : goesBack ? 2 : 1), after = step * (left ? goesBack ? 2 : 1 : 1)
+        ZStack(alignment: .bottom) {
+            if !small {
+                HStack(spacing: Self.gap) {
+                    if left { PageMenu(session: session) } else { sidebarButton; back(session) }
+                    Spacer(minLength: 0)
+                    if left { back(session); sidebarButton } else { PageMenu(session: session) }
                 }
-                .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
+                .transition(.scale(scale: 0.7, anchor: .bottom).combined(with: .opacity))
             }
+            AddressPill(session: session, width: width, room: max(80, full - before - after), small: small)
+                .offset(x: small ? 0 : (before - after) / 2)
         }
+        .frame(width: full)
         .glassGroup(spacing: 10)
         // Follows a finger pulling the bar down, with a rubber band's give.
         .offset(y: ui.barDrop)
         .animation(.snappy(duration: 0.25), value: session?.canGoBack)
-        .padding(.horizontal, 12)
         .padding(.bottom, 4)
-        .frame(maxWidth: 700)
+        .frame(maxWidth: .infinity)
     }
 
     private var sidebarButton: some View {
@@ -97,38 +92,6 @@ struct BarIcon: View {
             .contentShape(Circle())
             .foregroundStyle(store.theme.text)
             .prismGlass(in: Circle(), style: store.settings.glass, interactive: true)
-    }
-}
-
-/// While reading, only the site's name stays. Tap it for the bar.
-struct SmallAddress: View {
-    @Environment(BrowserStore.self) private var store
-    let session: TabSession
-    let glass: Namespace.ID
-
-    var body: some View {
-        Button {
-            withAnimation(PrismMotion.spring(0.4, bounce: 0.18)) { BrowserUI.shared.smallBar = false }
-        } label: {
-            Text(session.url?.displayHost ?? "")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(store.theme.text)
-                .lineLimit(1)
-                .padding(.horizontal, 16)
-                .frame(height: 30)
-                .prismGlass(in: Capsule(), style: store.settings.glass, interactive: true, id: "address", namespace: glass)
-                .padding(.top, 14)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        // A swipe up brings the whole bar back, as in Safari.
-        .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { v in
-            guard v.translation.height < -14 || v.velocity.height < -250 else { return }
-            Haptics.tick()
-            withAnimation(PrismMotion.spring(0.42, bounce: 0.2)) { BrowserUI.shared.smallBar = false }
-        })
-        .accessibilityHint(T("Shows the bar"))
-        .accessibilityIdentifier("small-address")
     }
 }
 
@@ -248,12 +211,14 @@ struct PageMenu: View {
 // MARK: - The address
 
 /// The address in a glass capsule. Tap opens Beam, sideways the page follows the finger to the next tab, up shows every
-/// tab, hold for link actions.
+/// tab, hold for link actions. While reading it shrinks to the site's name; a tap or a swipe up brings it back.
 struct AddressPill: View {
     @Environment(BrowserStore.self) private var store
     let session: TabSession?
     let width: CGFloat
-    let glass: Namespace.ID
+    /// The width between the buttons.
+    let room: CGFloat
+    let small: Bool
     @State private var way: Axis?
     /// Pulled far enough up that letting go shows every tab.
     @State private var armed = false
@@ -263,33 +228,27 @@ struct AddressPill: View {
 
     var body: some View {
         let url = session?.url
-        HStack(spacing: 8) {
-            badge(url)
-            Text(label(url))
-                .font(.system(size: 16, weight: url == nil ? .regular : .medium))
-                .foregroundStyle(url == nil ? store.theme.secondary : store.theme.text)
+        ZStack {
+            whole(url).frame(width: room, height: BrowserView.barHeight).opacity(small ? 0 : 1).allowsHitTesting(!small).accessibilityHidden(small)
+            Text(url?.displayHost ?? "")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(store.theme.text)
                 .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: .infinity)
-            if let session, session.readerAvailable {
-                small("book", T("Reader")) { store.readerSession = session }
-            }
-            if let session, url != nil {
-                small(session.isLoading ? "xmark" : "arrow.clockwise", session.isLoading ? T("Stop") : T("Reload")) { session.reload() }
-            } else {
-                Color.clear.frame(width: 30, height: 30)
-            }
+                .padding(.horizontal, 14)
+                .opacity(small ? 1 : 0)
+                .accessibilityHidden(!small)
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 8)
-        .frame(height: BrowserView.barHeight)
-        .overlay(alignment: .bottom) { progress }
-        .contentShape(Capsule())
-        .prismGlass(in: Capsule(), style: store.settings.glass, tint: session?.themeColor.map { Color($0).opacity(0.22) }, interactive: true, id: "address", namespace: glass)
+        .frame(width: small ? smallWidth(url) : room, height: small ? 30 : BrowserView.barHeight)
+        .clipShape(Capsule())
+        .prismGlass(in: Capsule(), style: store.settings.glass, tint: session?.themeColor.map { Color($0).opacity(0.22) }, interactive: true)
         .rimSweep(Capsule(), trigger: turned)
         // Pulled up, the bar stretches towards the overview and gives a tick once letting go will open it.
         .scaleEffect(x: 1 - ui.pull * 0.06, y: 1 + ui.pull * 0.12, anchor: .bottom)
-        .onTapGesture { ui.openBeam() }
+        // Small, it is still as easy to hit.
+        .padding(.top, small ? 14 : 0)
+        .contentShape(.interaction, Rectangle())
+        .contentShape(.contextMenuPreview, Capsule())
+        .onTapGesture { if small { grow() } else { ui.openBeam() } }
         .gesture(drag)
         .contextMenu {
             if let url {
@@ -302,17 +261,51 @@ struct AddressPill: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("address")
+        .accessibilityIdentifier(small ? "small-address" : "address")
         .accessibilityLabel(url.map { $0.displayHost } ?? T("Search or enter address"))
-        .accessibilityAction { ui.openBeam() }
+        .accessibilityHint(small ? T("Shows the bar") : "")
+        .accessibilityAction { if small { grow() } else { ui.openBeam() } }
         .accessibilityAction(named: T("Next Tab")) { store.selectNeighbourTab(1) }
         .accessibilityAction(named: T("Previous Tab")) { store.selectNeighbourTab(-1) }
         .accessibilityAction(named: T("All Tabs")) { ui.openOverview() }
     }
 
+    private func grow() { withAnimation(PrismMotion.spring(0.4, bounce: 0.18)) { ui.smallBar = false } }
+
+    /// As wide as the site's name.
+    private func smallWidth(_ url: URL?) -> CGFloat {
+        let text = (url?.displayHost ?? "") as NSString
+        return min(room, max(72, ceil(text.size(withAttributes: [.font: UIFont.systemFont(ofSize: 13, weight: .medium)]).width) + 32))
+    }
+
+    /// The whole address: lock, site, Reader and reload.
+    private func whole(_ url: URL?) -> some View {
+        HStack(spacing: 8) {
+            badge(url)
+            Text(label(url))
+                .font(.system(size: 16, weight: url == nil ? .regular : .medium))
+                .foregroundStyle(url == nil ? store.theme.secondary : store.theme.text)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity)
+            if let session, session.readerAvailable {
+                button("book", T("Reader")) { store.readerSession = session }
+            }
+            if let session, url != nil {
+                button(session.isLoading ? "xmark" : "arrow.clockwise", session.isLoading ? T("Stop") : T("Reload")) { session.reload() }
+            } else {
+                Color.clear.frame(width: 30, height: 30)
+            }
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .overlay(alignment: .bottom) { progress }
+    }
+
     private var drag: some Gesture {
         DragGesture(minimumDistance: 10, coordinateSpace: .global)
             .onChanged { v in
+                if small { return }
                 if way == nil {
                     way = abs(v.translation.width) > abs(v.translation.height) ? .horizontal : .vertical
                     // The page is pictured as it leaves, so it is right in the overview and on the way back.
@@ -334,6 +327,11 @@ struct AddressPill: View {
                 }
             }
             .onEnded { v in
+                if small {
+                    guard v.translation.height < -14 || v.velocity.height < -250 else { return }
+                    Haptics.tick()
+                    return grow()
+                }
                 let went = way
                 way = nil
                 armed = false
@@ -382,7 +380,7 @@ struct AddressPill: View {
         }
     }
 
-    private func small(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+    private func button(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).frame(width: 32, height: 44).contentShape(Rectangle())
         }

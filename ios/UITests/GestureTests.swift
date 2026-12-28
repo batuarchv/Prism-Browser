@@ -121,6 +121,23 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(element("address").waitForExistence(timeout: slow))
     }
 
+    /// What a site pins to the bottom stays above Prism's bar and can be tapped, with the bar whole and small.
+    func testASitesOwnMenuStaysAboveTheBar() {
+        open("pinned")
+        let menu = app.webViews.buttons["Site menu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: slow))
+        picture("site-menu")
+        XCTAssertLessThanOrEqual(menu.frame.maxY, element("address").frame.minY + 1)
+        menu.tap()
+        let once = app.webViews.buttons["Tapped 1"].firstMatch
+        XCTAssertTrue(once.waitForExistence(timeout: slow))
+        app.swipeUp()
+        XCTAssertTrue(element("small-address").waitForExistence(timeout: slow))
+        picture("site-menu-small-bar")
+        once.tap()
+        XCTAssertTrue(app.webViews.buttons["Tapped 2"].firstMatch.waitForExistence(timeout: slow))
+    }
+
     /// The start page's glass pyramid: a tap switches its light, a finger spins it, and neither changes the space.
     func testTheGlassPyramidTurnsAndItsLightSwitches() {
         open("start")
