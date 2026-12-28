@@ -10,9 +10,11 @@ const mac=async options=>{const m=await createMac(options);running.add(m);return
 async function linked(m,options){const who={id:crypto.randomUUID(),name:'iPhone'},c=await readCode(()=>m.sync.action('integration-phone-code'));
  let r;for(let i=0;i<100&&!r;i++)r=await ask(+c.p,raw(c.i),raw(c.k),{op:'link',device:who}).catch(()=>wait(10));
  return createPhone(message=>ask(+c.p,raw(r.id),raw(r.key),message),{device:who.id,...options});}
+// The phone's half is the app's own file, so without the iPhone app in the tree there is nothing to talk to.
+const both=fs.existsSync(path.join(__dirname,'../ios/Prism/Continuity/direct.js'))?test:name=>test(name,{skip:'the iPhone app is not in this tree'},()=>{});
 const visit=(url,at,title=url,visits=1)=>({url,title,at,visits}),T=Date.now()-3600000;
 
-test('history: both ways, visits and titles join, a deletion stays deleted, a clear clears',async()=>{
+both('history: both ways, visits and titles join, a deletion stays deleted, a clear clears',async()=>{
  const m=await mac({history:[{url:'https://a.example/',title:'A',visitedAt:T,visits:5,spaces:['work']},{url:'https://hidden.example/',title:'Hidden',visitedAt:T,visits:1,spaces:['secret']}]}),p=await linked(m);
  p.data.history=[visit('https://a.example',T+5000,'A, newer',2),visit('https://phone.example/ç',T+1000,'Phone')];await p.sync();
  assert.deepEqual(m.lib.history.map(h=>[h.url,h.title,h.visits]).sort(),[['https://a.example/','A, newer',5],['https://hidden.example/','Hidden',1],['https://phone.example/%C3%A7','Phone',1]]);
@@ -24,7 +26,7 @@ test('history: both ways, visits and titles join, a deletion stays deleted, a cl
  await wait(5);m.lib.history=[];m.sync.forget('history','all');await p.sync();assert.deepEqual(p.data.history,[]);assert.deepEqual(m.lib.history,[]);
  m.historyOff=true;m.lib.history=[{url:'https://b.example/',title:'B',visitedAt:Date.now(),visits:1}];await p.sync();assert.deepEqual(p.data.history,[]);});
 
-test('passwords: only after the owner says yes on the Mac, then both ways and deletions too; nothing in the sync folder',async()=>{
+both('passwords: only after the owner says yes on the Mac, then both ways and deletions too; nothing in the sync folder',async()=>{
  const m=await mac({vault:[{origin:'https://a.example',username:'ada',password:'mac-secret'},{origin:'https://b.example',username:'ada',password:'b'}],yes:false}),p=await linked(m,{kinds:['passwords','history']});
  p.data.passwords=[{origin:'https://a.example',username:'ada',password:'older'},{origin:'https://c.example',username:'bob',password:'phone-secret'}];
  await p.sync();assert.equal(p.last.passwords,undefined);assert.equal(p.data.passwords.length,2,'nothing without asking');assert.equal(m.asked.length,0);
@@ -41,11 +43,11 @@ test('passwords: only after the owner says yes on the Mac, then both ways and de
  assert.equal(plain.some(t=>/"key"/.test(t)),false,'nor are the link’s keys');
  p.token=null;await p.sync();assert.equal(p.last.kinds.passwords,undefined);});
 
-test('passwords: a vault that suddenly lost most of its rows does not empty the phone',async()=>{
+both('passwords: a vault that suddenly lost most of its rows does not empty the phone',async()=>{
  const rows=Array.from({length:40},(_,i)=>({origin:`https://s${i}.example`,username:'u',password:'p'+i})),m=await mac({vault:rows}),p=await linked(m,{kinds:['passwords']});
  p.token=crypto.randomUUID();await p.sync();await wait(5);await p.sync();assert.equal(p.data.passwords.length,40);m.vault=[];await p.sync();assert.equal(p.data.passwords.length,40);});
 
-test('Reading List and notes: added, read, edited and removed on either side',async()=>{
+both('Reading List and notes: added, read, edited and removed on either side',async()=>{
  const m=await mac(),p=await linked(m);m.lib.readingList=[{id:'x1',url:'https://mac.example/',title:'Mac',at:T,excerpt:'E',minutes:4}];m.notes.set('https://mac.example/?utm_source=x',{text:'from the Mac',title:'Mac'});
  p.data.reading=[{url:'https://phone.example/',title:'Phone',at:T+1}];p.data.notes=[{url:'https://phone.example/',title:'Phone',text:'from the phone',updated:T}];await p.sync();
  assert.deepEqual(m.lib.readingList.map(e=>e.title),['Phone','Mac']);assert.equal(p.data.reading.length,2);assert.equal(p.data.reading.find(e=>e.title==='Mac').minutes,4);assert.equal(m.notes.get('https://phone.example/').text,'from the phone');assert.equal(p.data.notes.length,2);
@@ -53,7 +55,7 @@ test('Reading List and notes: added, read, edited and removed on either side',as
  m.lib.readingList=[];m.notes.remove('https://phone.example/');await p.sync();assert.deepEqual(p.data.reading,[]);assert.deepEqual(p.data.notes.map(n=>n.title),['Mac']);
  const before=p.rounds;await p.sync({quiet:true});assert.equal(p.rounds,before+1);assert.deepEqual(Object.values(p.last.kinds).flatMap(k=>k.rows),[],'nothing new, nothing sent');});
 
-test('boards: names, tiles and pictures go both ways; the Mac keeps its layout',async()=>{
+both('boards: names, tiles and pictures go both ways; the Mac keeps its layout',async()=>{
  const m=await mac(),p=await linked(m),a=png(900,600,'mac'),b=png(400,800,'phone');
  const added=await m.board.ask('drop',{name:'poster.png'},new Uint8Array(a));await m.board.add({kind:'image',ref:added.ref.id},{board:'work'});await m.board.add({kind:'palette',colors:['#112233','#445566']},{board:'work'});
  const id=crypto.randomUUID();p.data.boards=[{id,name:'From the phone'}];p.files.set(sha(b),b);p.data.items=[{board:id,id:crypto.randomUUID(),kind:'image',at:T,pic:sha(b),w:400,h:800,page:'https://site.example/'},{board:id,id:crypto.randomUUID(),kind:'note',at:T,text:'hello'}];
@@ -69,14 +71,14 @@ test('boards: names, tiles and pictures go both ways; the Mac keeps its layout',
  // Only pictures on a board can be fetched, not the archive.
  assert.equal(m.references.load().length,2);assert.equal(m.board.synced.picture(sha(a)),null);});
 
-test('an open board shows what arrives, and an older save from its page does not undo it',async()=>{
+both('an open board shows what arrives, and an older save from its page does not undo it',async()=>{
  const m=await mac(),p=await linked(m);await m.board.add({kind:'note',text:'one'},{board:'work'});m.board.open('work');m.board.command('ready');await p.sync();
  const old=structuredClone(m.board.load('work').items);p.data.items.push({board:'work',id:'phone-tile',kind:'note',at:T,text:'two'});await p.sync();
  const news=m.sent.findLast(s=>s.type==='synced');assert.equal(news.put[0].text,'two');
  m.board.command('save',{id:'work',rev:0,items:old,view:{}});assert.deepEqual(m.board.load('work').items.map(i=>i.text),['one','two']);
  m.board.command('save',{id:'work',rev:news.rev,items:old,view:{}});assert.deepEqual(m.board.load('work').items.map(i=>i.text),['one'],'a page that saw it can delete it');await p.sync();assert.equal(p.data.items.length,1);});
 
-test('Spectrum: the two days are one, without counting an overlap twice',async()=>{
+both('Spectrum: the two days are one, without counting an overlap twice',async()=>{
  const noon=new Date();noon.setHours(0,30,0,0);const at=min=>noon.getTime()+min*60000,day=dayKey(noon.getTime()),m=await mac(),p=await linked(m);
  const pack=(active,h=9)=>({active,making:0,hours:Array.from({length:24},(_,i)=>i===h?Math.min(60,active):0),kinds:{code:active},focus:active,switches:1}),y=new Date(noon);y.setDate(y.getDate()-1);const yesterday=dayKey(y.getTime());
  m.day=createSpectrum({now:()=>at(120),spaceName:id=>m.spaces.find(s=>s.id===id)?.name||id,load:()=>({day,segments:[{from:at(0),to:at(30),host:'github.com',space:'work'},{from:at(30),to:at(40),host:'secret.example',space:'secret'}],moments:[],habits:{},history:[{day:yesterday,by:{'':pack(50),work:pack(50)}}]})});
@@ -87,7 +89,7 @@ test('Spectrum: the two days are one, without counting an overlap twice',async()
  await m.sync.action('integration-phone-unlink',p.device);assert.equal(m.day.view().segments.length,2);
  assert.deepEqual(weave([{from:0,to:9000,host:'a'}],[{from:0,to:3000,host:'b'}]).map(s=>[s.host,s.from,s.to]),[['b',0,3000],['a',3000,9000]]);});
 
-test('a restart on either side, or a Mac that starts over, loses nothing and brings nothing back',async()=>{
+both('a restart on either side, or a Mac that starts over, loses nothing and brings nothing back',async()=>{
  const m=await mac(),p=await linked(m);m.lib.readingList=[1,2,3].map(i=>({id:'r'+i+'xx',url:`https://r${i}.example/`,title:'R'+i,at:T+i}));await p.sync();p.restart();
  p.remove('reading',e=>e.title==='R1');await p.sync();assert.deepEqual(m.lib.readingList.map(e=>e.title),['R3','R2']);
  const secret=name=>[...m.files].find(([f])=>f.endsWith(name))[1],epoch=p.last.epoch;m.sync.flush();assert.ok(secret('phone-ledger.enc').read().seq);await m.restart();
