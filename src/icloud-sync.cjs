@@ -6,6 +6,8 @@
 // Each Mac writes only its own file (<device id>.json) and reads everyone else's, so iCloud never has to settle a
 // conflict between two copies of one file. Every item carries the time it last changed on the Mac that changed it; for
 // each item the newest version wins, and a deletion is kept as a tombstone for 60 days so it reaches every Mac.
+// The same folder format carries an iPhone's list: phone-link.cjs puts the phone's file next to the Macs'. With iCloud off,
+// integrations.cjs points `root` at a folder of Prism's own, so a phone works without it.
 // A category can be sealed with a key (AES-256-GCM, keys and change checks as HMACs): that is how saved passwords will
 // sync once the key can live in iCloud Keychain. Without a key, a sealed category is never written.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
@@ -43,19 +45,20 @@ function cleanBookmark(b){if(!b||typeof b!=='object'||typeof b.id!=='string'||!w
 function cleanTabs(list){return (Array.isArray(list)?list:[]).map(t=>({title:String(t?.title||'').slice(0,300),url:webURL(t?.url)})).filter(t=>t.url).slice(0,MAX_TABS);}
 
 function createICloudSync({root=path.join(driveRoot(),'Prism','Sync'),stateFile,read,write,tabs=()=>[],what=()=>({bookmarks:true,tabs:true}),passwords=null,key=async()=>null,onChange=()=>{},deviceName=async()=>os.hostname().replace(/\.local$/,''),now=Date.now,fsp=fs.promises,download=null,interval=60000,watch=fs.watch}={}){
+ const folder=typeof root==='function'?root:()=>root;
  let state=null,busy=null,again=false,timer=null,watcher=null,soon=null,running=false,lastWritten='',lastWriteAt=0,remote=[],status={at:0,error:'',devices:[]};
  async function load(){if(state)return state;try{state=JSON.parse(await fsp.readFile(stateFile,'utf8'));}catch{state={};}
   if(typeof state.device!=='string'||!/^[0-9a-f-]{36}$/.test(state.device))state.device=crypto.randomUUID();for(const k of ['bookmarks','folders','passwords'])if(!state[k]||typeof state[k]!=='object')state[k]={};return state;}
  async function atomic(file,text,mode){await fsp.mkdir(path.dirname(file),{recursive:true});const tmp=file+'.'+process.pid+'.tmp';await fsp.writeFile(tmp,text,mode?{mode}:undefined);await fsp.rename(tmp,file);}
- async function available(){try{return (await fsp.stat(path.dirname(path.dirname(root)))).isDirectory();}catch{return false;}}
+ async function available(dir=folder()){try{return (await fsp.stat(path.dirname(path.dirname(dir)))).isDirectory();}catch{return false;}}
  // Other Macs' files. One iCloud has not downloaded yet shows up as ".<name>.icloud": ask for it, read it next time.
- async function others(self){let names=[];try{names=await fsp.readdir(root);}catch{return [];}const docs=[];
+ async function others(self,root=folder()){let names=[];try{names=await fsp.readdir(root);}catch{return [];}const docs=[];
   for(const name of names){const m=/^\.(.+\.json)\.icloud$/.exec(name);if(m){if(!names.includes(m[1]))download?.(path.join(root,name));continue;}
    if(!/^[0-9a-f-]{36}\.json$/.test(name)||name===self+'.json')continue;
    try{const doc=JSON.parse(await fsp.readFile(path.join(root,name),'utf8'));if(doc?.v===VERSION&&doc.device?.id===name.slice(0,-5))docs.push(doc);}catch{}}
   return docs;}
  async function pass(){
-  const s=await load(),t=now(),want=what(),lib=read(),docs=await others(s.device),secret=passwords?await key():null;
+  const root=folder(),s=await load(),docs=await others(s.device,root),t=now(),want=what(),lib=read(),secret=passwords?await key():null;
   const pick=k=>docs.map(d=>d[k]);let changed=false;const next={bookmarks:lib.bookmarks,folders:lib.folders};
   if(want.bookmarks){
    const ownB=track(s.bookmarks,lib.bookmarks.map(cleanBookmark).filter(Boolean).map(b=>[b.id,b]),t),mergedB=merge(ownB,pick('bookmarks'));
@@ -84,14 +87,16 @@ function createICloudSync({root=path.join(driveRoot(),'Prism','Sync'),stateFile,
   remote=docs.map(d=>({id:d.device.id,name:String(d.device.name||'Mac').slice(0,80),at:Number(d.at)||0,tabs:cleanTabs(d.tabs)}));
   status={at:t,error:'',devices:remote.map(({id,name,at})=>({id,name,at}))};onChange();return {changed,passwords:!!passwordsChanged};}
  function syncNow(){if(busy){again=true;return busy;}busy=pass().catch(error=>{status={...status,error:error?.message||String(error)};onChange();return {error:status.error};}).finally(()=>{busy=null;if(again&&running){again=false;syncNow();}});return busy;}
+ // One full pass that starts after this call, not one already under way.
+ async function settled(run=true){while(busy)await busy;if(run){await syncNow();while(busy)await busy;}}
  // Local edits wait a few seconds so a burst of them is written once.
  function changed(){if(!running)return;clearTimeout(soon);soon=setTimeout(syncNow,4000);soon.unref?.();}
- async function start(){if(running)return;running=true;await fsp.mkdir(root,{recursive:true}).catch(()=>{});
+ async function start(){if(running)return;running=true;lastWritten='';const root=folder();await fsp.mkdir(root,{recursive:true}).catch(()=>{});
   try{watcher=watch(root,()=>changed());watcher.on?.('error',()=>{});}catch{}timer=setInterval(syncNow,interval);timer.unref?.();return syncNow();}
  function stop(){running=false;clearTimeout(soon);clearInterval(timer);timer=null;try{watcher?.close();}catch{}watcher=null;}
  // Tabs open on the other Macs, newest Mac first; a Mac quiet for two weeks drops off.
  function remoteTabs(){const limit=now()-TAB_DAYS*864e5;return remote.filter(d=>d.at>=limit&&d.tabs.length).sort((a,b)=>b.at-a.at);}
  // Stops this Mac from syncing: its own file goes, so the other Macs stop showing its tabs. Their data stays.
- async function forget(){stop();const s=await load();await fsp.rm(path.join(root,s.device+'.json'),{force:true});await fsp.rm(stateFile,{force:true});state=null;lastWritten='';remote=[];status={at:0,error:'',devices:[]};onChange();}
- return {start,stop,syncNow,changed,remoteTabs,forget,available,running:()=>running,status:()=>({...status,running})};}
+ async function forget(roots=[folder()]){stop();await settled(false);const s=await load();for(const root of roots)await fsp.rm(path.join(root,s.device+'.json'),{force:true});await fsp.rm(stateFile,{force:true});state=null;lastWritten='';remote=[];status={at:0,error:'',devices:[]};onChange();}
+ return {start,stop,syncNow,settled,others,changed,remoteTabs,forget,available,running:()=>running,status:()=>({...status,running})};}
 module.exports={createICloudSync,track,merge,apply,newer,seal,unseal,hmac,cleanBookmark,cleanTabs,driveRoot,VERSION};
