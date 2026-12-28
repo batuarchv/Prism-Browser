@@ -4,6 +4,7 @@ ipcRenderer.setMaxListeners(32);
 contextBridge.exposeInMainWorld('prism', {
   action: (name, value) => ipcRenderer.invoke('action', name, value),
   onGmail: fn => ipcRenderer.on('gmail-preview',(_e,data)=>fn(data)),
+  onGlance: fn => ipcRenderer.on('glance-preview',(_e,data)=>fn(data)),
   onPanelHidden: fn => ipcRenderer.on('panel-hidden',()=>fn()),
   onFeedback: fn => ipcRenderer.on('prism-feedback',(_event,value)=>fn({kind:String(value?.kind||''),detail:value?.detail})),
   onRenameTab: fn => ipcRenderer.on('rename-tab',(_event,id)=>{if(Number.isInteger(id))fn(id);}),

@@ -126,7 +126,7 @@
  // Editor: name, one of 40 icons and a colour. An existing space changes as you go; a new one is made by Create.
  function renderEditor(id){const s=state,existing=spacesOf(s).find(x=>x.id===id);if(id&&!existing){renderList();return;}
   view='edit';const used=new Set(spacesOf(s).map(x=>x.icon));
-  draft=existing?{...existing,profile:existing.profile||'',making:!!existing.making}:{id:null,name:'',icon:PrismSpaceIcons.names.find(n=>!used.has(n))||'star',color:'',profile:'',making:false};
+  draft=existing?{...existing,profile:existing.profile||'',making:!!existing.making,routes:[...(existing.routes||[])],locked:!!existing.locked}:{id:null,name:'',icon:PrismSpaceIcons.names.find(n=>!used.has(n))||'star',color:'',profile:'',making:false,routes:[],locked:false};
   heading(existing?t('Customize space'):t('New space'));
   const save=patch=>{Object.assign(draft,patch);if(draft.id)act('space-update',{id:draft.id,...patch});};
   const back=el('button','space-back');back.type='button';back.append(icon('back'));back.title=t('Spaces');back.setAttribute('aria-label',t('Spaces'));back.onclick=()=>leave();
@@ -209,6 +209,17 @@
   const making=el('label','space-making');const makingSwitch=el('input');makingSwitch.type='checkbox';makingSwitch.setAttribute('role','switch');makingSwitch.id='space-making';makingSwitch.checked=!!draft.making;
   const makingWords=el('span','space-making-words');makingWords.append(el('strong',null,t('Making space')),el('small',null,t('Time here counts as making in Spectrum')));making.append(makingWords,makingSwitch);
   makingSwitch.onchange=()=>save({making:makingSwitch.checked});
+  // Space Routing (0.71): sites whose links from other apps open here. One field, saved when it is left or on Return;
+  // the space keeps each site as a bare host (spaces.cjs), and a site added here leaves any other space.
+  const routeInput=el('input','space-routes-input');routeInput.id='space-routes';routeInput.spellcheck=false;routeInput.autocomplete='off';routeInput.placeholder='figma.com, notion.so';routeInput.value=draft.routes.join(', ');routeInput.setAttribute('aria-label',t('Sites that open here'));routeInput.setAttribute('translate','no');
+  const routeNote=el('p','space-routes-note',t('Links to these sites from other apps open in this space.'));
+  const cleanRoutes=v=>[...new Set(String(v||'').split(/[\s,]+/).map(x=>x.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//,'').replace(/[/?#].*$/,'').replace(/^www\./,'')).filter(Boolean))].slice(0,30);
+  function flushRoutes(){const next=cleanRoutes(routeInput.value);if(next.join(',')===draft.routes.join(','))return;save({routes:next});routeInput.value=next.join(', ');}
+  routeInput.onchange=flushRoutes;routeInput.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();flushRoutes();}};
+  // Lock (0.71): Touch ID (or the Mac's password) before the space shows its tabs. Turning it off asks too.
+  const lock=el('label','space-making space-lock');const lockSwitch=el('input');lockSwitch.type='checkbox';lockSwitch.setAttribute('role','switch');lockSwitch.id='space-lock';lockSwitch.checked=!!draft.locked;
+  const lockWords=el('span','space-making-words');lockWords.append(el('strong',null,t('Lock with Touch ID')),el('small',null,t('Asks before showing this space’s tabs')));lock.append(lockWords,lockSwitch);
+  lockSwitch.onchange=async()=>{const on=lockSwitch.checked;if(!draft.id){draft.locked=on;return;}lockSwitch.disabled=true;try{const r=await act('space-update',{id:draft.id,locked:on});if(r?.error)lockSwitch.checked=!on;else draft.locked=on;}finally{lockSwitch.disabled=false;}};
   // Footer: Delete (asks right here first; never the last space), and Done or Create space.
   const foot=el('div','space-editor-foot');
   function footer(){foot.classList.remove('confirm');const parts=[];
@@ -220,17 +231,17 @@
    const yes=el('button','space-confirm-delete',t('Delete'));yes.type='button';yes.onclick=async()=>{clearTimeout(nameTimer);clearTimeout(colorTimer);pendingColor=false;yes.disabled=true;const r=await act('space-remove',{id:draft.id,confirmed:true});if(r?.error){footer();return;}renderList();};
    const buttons=el('div','space-confirm-buttons');buttons.append(cancel,yes);foot.replaceChildren(text,buttons);yes.focus();fit();}
   let busy=false;
-  async function done(){if(draft.id){flushName();flushColor();act('close-tool');return;}
-   if(busy)return;busy=true;try{const r=await act('space-add',{name:name.value,icon:draft.icon,color:draft.color,profile:draft.profile||'',making:!!draft.making});if(r&&!r.error){view='list';act('close-tool');}}finally{busy=false;}}
+  async function done(){if(draft.id){flushName();flushColor();flushRoutes();act('close-tool');return;}
+   if(busy)return;busy=true;try{const r=await act('space-add',{name:name.value,icon:draft.icon,color:draft.color,profile:draft.profile||'',making:!!draft.making,routes:cleanRoutes(routeInput.value),locked:!!draft.locked});if(r&&!r.error){view='list';act('close-tool');}}finally{busy=false;}}
   // Back (or Esc) returns to the list, keeping what was changed; a new space is only made by Create space.
-  function leave(){flushName();flushColor();renderList();slide(-1);}
+  function leave(){flushName();flushColor();flushRoutes();renderList();slide(-1);}
   slide(1);
   pane.onkeydown=event=>{if(view!=='edit'||event.key!=='Escape')return;event.preventDefault();event.stopPropagation();if(foot.classList.contains('confirm'))foot.querySelector('.space-cancel').click();else leave();};
   const section=(title,...children)=>{const s=el('div','space-section');s.append(el('h3',null,title),...children);return s;};
-  pane.replaceChildren(bar,hero,section(t('Icon'),icons),section(t('Color'),swatches,hexBox),section(t('Profile'),profileBox,profileNote,profileTools),section(t('Focus'),making),foot);
+  pane.replaceChildren(bar,hero,section(t('Icon'),icons),section(t('Color'),swatches,hexBox),section(t('Profile'),profileBox,profileNote,profileTools),section(t('Open here'),routeInput,routeNote),section(t('Privacy'),lock),section(t('Focus'),making),foot);
   pane.style.setProperty('--on-accent',ink(getComputedStyle(document.documentElement).getPropertyValue('--accent')));
   footer();markIcon();markColor();renderProfiles();fit();requestAnimationFrame(()=>{name.focus();if(existing)name.select();});
-  editorFlush=()=>{flushName();flushColor();};}
+  editorFlush=()=>{flushName();flushColor();flushRoutes();};}
  let editorFlush=null;
  // The name a new space gets when the field is left empty (spaces.cjs nextName).
  function nextName(list){for(let n=list.length+1;;n++)if(!list.some(x=>x.name==='Space '+n))return 'Space '+n;}

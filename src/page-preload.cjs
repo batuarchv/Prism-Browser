@@ -335,4 +335,29 @@ if(process.isMainFrame&&location.protocol==='https:'&&location.hostname==='mail.
    answer({subject,messages,count:messages.length});if(wasUnread)answer({subject,messages,count:messages.length,...await(value?.keepUnread===true?keepUnread:readState)(thread,legacy)});}
   catch{answer({error:'This message could not be loaded here. Open it in Gmail instead.'});}});
 }
+// Glance (0.71, site-glance.cjs): Google Calendar, Notion, Figma and GitHub tell Prism what their page lists, so
+// pointing at their favorite shows it at once. Only what the page already shows is read, at most about once a second
+// after it changes; nothing is fetched. Selectors lean on stable things (links' addresses, data attributes, aria
+// labels) because these sites rename their CSS classes often.
+{const host=location.hostname,kind=location.protocol!=='https:'||!process.isMainFrame?null:host==='calendar.google.com'?'calendar':host==='notion.so'||host==='www.notion.so'?'notion':host==='figma.com'||host==='www.figma.com'?'figma':host==='github.com'?'github':null;
+ if(kind){const clip=(v,n)=>String(v||'').replace(/\s+/g,' ').trim().slice(0,n),shown=el=>!!el&&el.getClientRects().length>0;
+  const links=(pattern,root=document)=>[...root.querySelectorAll('a[href]')].filter(a=>shown(a)&&pattern.test(new URL(a.href,location.href).pathname));
+  const read={
+   // Event chips carry data-eventid and a screen-reader line such as "10:00am to 11:00am, Standup, Batu, Accepted, …".
+   calendar:()=>({items:[...document.querySelectorAll('[data-eventid]')].filter(shown).map(el=>{const line=clip(el.querySelector('.XuJrye')?.textContent||el.getAttribute('aria-label')||el.textContent,300),parts=line.split(/,\s*/);
+     const timed=/\d/.test(parts[0]||'')&&parts.length>1;return {title:timed?parts[1]:parts[0],time:timed?parts[0]:'',detail:parts.slice(timed?2:1).filter(p=>/\d{4}|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b/i.test(p)).slice(0,1).join('')};})}),
+   // Pages in the sidebar end in a 32-digit id.
+   notion:()=>({items:links(/[0-9a-f]{32}$/i,document.querySelector('.notion-sidebar,nav,[role="navigation"]')||document).map(a=>({title:clip(a.textContent,200),url:a.href}))}),
+   figma:()=>({items:links(/^\/(?:file|design|board|slides|proto|make|site|deck)\/[A-Za-z0-9]{10,}/).map(a=>({title:clip(a.getAttribute('aria-label')||a.querySelector('[class*="name" i],[class*="title" i]')?.textContent||a.textContent,200),detail:clip(a.querySelector('[class*="edited" i],time')?.textContent,80),url:a.href}))}),
+   // Issue and pull request links (dashboard, Notifications, a repository's lists), and the unread dot.
+   github:()=>{const items=links(/^\/[^/]+\/[^/]+\/(?:pull|issues)\/\d+$/).map(a=>{const m=new URL(a.href).pathname.match(/^\/([^/]+\/[^/]+)\/(pull|issues)\/(\d+)$/),row=a.closest('li,[role="listitem"],.notifications-list-item,div');
+     const icon=row?.querySelector('svg[class*="octicon-git-merge"],svg[class*="octicon-git-pull-request-closed"],svg[class*="octicon-git-pull-request-draft"],svg[class*="octicon-issue-closed"]')?.getAttribute('class')||'';
+     return {title:clip(a.textContent,200),detail:m?m[1]+' #'+m[3]:'',url:a.href,state:/merge/.test(icon)?'merged':/draft/.test(icon)?'draft':/closed/.test(icon)?'closed':row?.classList?.contains('notification-unread')?'unread':'open'};}).filter(x=>x.title&&!/^#?\d+$/.test(x.title));
+     const badge=document.querySelector('[data-target="notification-indicator.badge"],.notification-indicator .mail-status');return {items,count:badge&&!badge.hidden?(Number(badge.textContent.replace(/\D/g,''))||0):null,account:clip(document.querySelector('meta[name="user-login"]')?.content,60)};}};
+  let last='',timer=null;
+  const report=force=>{timer=null;let data;try{data=read[kind]();}catch{return;}data.items=(data.items||[]).filter(x=>x.title).slice(0,12);const key=JSON.stringify(data);if(!force&&key===last)return;last=key;ipcRenderer.send('prism-glance',{kind,...data});};
+  const soon=()=>{if(!timer)timer=setTimeout(report,1200);};
+  const start=()=>{new MutationObserver(soon).observe(document.body,{subtree:true,childList:true});addEventListener('popstate',soon);soon();};
+  if(document.body)start();else addEventListener('DOMContentLoaded',start,{once:true});
+  ipcRenderer.on('prism-glance-refresh',()=>{clearTimeout(timer);report(true);});}}
 } // !appleSignInFrame
