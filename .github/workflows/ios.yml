@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build:
     runs-on: ${{ vars.IOS_RUNNER || 'macos-26-intel' }}
-    timeout-minutes: 70
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: ios
@@ -71,16 +71,33 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
             CODE_SIGN_IDENTITY=- build-for-testing > sim.log 2>&1 || { grep -E "error:" sim.log | sort -u | head -80; exit 1; }
 
-      - name: Take screenshots
-        timeout-minutes: 35
+      - name: Start the simulator
+        timeout-minutes: 15
         run: |
           t() { local s=$1; shift; "$@" & local p=$!; ( sleep $s; kill $p 2>/dev/null && echo "timed out: $*" ) & local w=$!; wait $p; local r=$?; kill $w 2>/dev/null; return $r; }
           DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']];l=l or [x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')];print(l[-1]['udid'])")
           echo "Simulator $DEVICE"
           xcrun simctl boot "$DEVICE"
-          t 400 xcrun simctl bootstatus "$DEVICE" -b; echo booted
+          t 400 xcrun simctl bootstatus "$DEVICE" -b || true; echo booted
           xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
           sleep 30; t 600 xcrun simctl install "$DEVICE" build/sim/Build/Products/Debug-iphonesimulator/Prism.app
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+
+      - name: Try the gestures
+        timeout-minutes: 30
+        run: |
+          mkdir -p screens; R=0
+          xcodebuild test-without-building -project Prism.xcodeproj -scheme Prism -sdk iphonesimulator -destination "id=$DEVICE" ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
+            -derivedDataPath build/sim -parallel-testing-enabled NO -resultBundlePath gestures.xcresult > test.log 2>&1 || R=$?
+          grep -E "Test Case .*(passed|failed)|error:" test.log | sort -u | head -60 || tail -40 test.log
+          xcrun xcresulttool export attachments --path gestures.xcresult --output-path screens/gestures || true
+          exit $R
+
+      - name: Take screenshots
+        if: always() && env.DEVICE != ''
+        timeout-minutes: 35
+        run: |
+          t() { local s=$1; shift; "$@" & local p=$!; ( sleep $s; kill $p 2>/dev/null && echo "timed out: $*" ) & local w=$!; wait $p; local r=$?; kill $w 2>/dev/null; return $r; }
           mkdir -p screens
           # The app gets a time zone where it is early evening, so Spectrum has a day to show.
           O=$((18 - $(date -u +%-H))); [ $O -gt 14 ] && O=$((O - 24)); [ $O -ge 0 ] && Z="Etc/GMT-$O" || Z="Etc/GMT+$((-O))"
@@ -89,24 +106,14 @@ jobs:
             xcrun simctl ui "$DEVICE" appearance $appearance
             for scene in start page sidebar spectrum overview beam settings private; do
               xcrun simctl terminate "$DEVICE" local.prism.browser.ios 2>/dev/null || true
-              t 60 xcrun simctl launch "$DEVICE" local.prism.browser.ios -PrismScreenshot $scene -AppleLanguages "(tr)" -AppleLocale tr_TR
-              case $scene in overview) sleep 34;; page|sidebar|spectrum) sleep 14;; start) sleep 12;; *) sleep 7;; esac
-              t 60 xcrun simctl io "$DEVICE" screenshot "screens/$appearance-$scene.png"; echo "shot $appearance-$scene"
+              t 90 xcrun simctl launch "$DEVICE" local.prism.browser.ios -PrismScreenshot $scene -AppleLanguages "(tr)" -AppleLocale tr_TR || true
+              case $scene in overview) sleep 34;; page|sidebar|spectrum) sleep 24;; *) sleep 14;; esac
+              t 90 xcrun simctl io "$DEVICE" screenshot "screens/$appearance-$scene.png" || true; echo "shot $appearance-$scene"
             done
           done
           # What a crash left behind, if there was one.
           cp ~/Library/Logs/DiagnosticReports/Prism*.ips screens/ 2>/dev/null || true
           ls -l screens
-
-      - name: Try the gestures
-        timeout-minutes: 15
-        run: |
-          DEVICE=$(xcrun simctl list devices booted -j | python3 -c "import json,sys;print([x['udid'] for v in json.load(sys.stdin)['devices'].values() for x in v][0])")
-          xcodebuild test-without-building -project Prism.xcodeproj -scheme Prism -sdk iphonesimulator -destination "id=$DEVICE" ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
-            -derivedDataPath build/sim -parallel-testing-enabled NO -resultBundlePath gestures.xcresult > test.log 2>&1; R=$?
-          grep -E "Test Case .*(passed|failed)|error:" test.log | sort -u | head -60
-          xcrun xcresulttool export attachments --path gestures.xcresult --output-path screens/gestures || true
-          exit $R
 
       - uses: actions/upload-artifact@v4
         if: always()

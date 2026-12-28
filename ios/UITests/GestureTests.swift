@@ -3,6 +3,8 @@ import XCTest
 /// Moves real fingers over the app in the simulator: every gesture the Gestures page in Settings promises.
 final class GestureTests: XCTestCase {
     private var app: XCUIApplication!
+    /// The cloud's simulator can take most of a minute for a step.
+    private let slow: TimeInterval = 60
 
     override func setUp() {
         continueAfterFailure = false
@@ -13,7 +15,11 @@ final class GestureTests: XCTestCase {
     private func open(_ scene: String) {
         app.launchArguments = ["-PrismScreenshot", scene, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        XCTAssertTrue(element("address").waitForExistence(timeout: 30))
+        XCTAssertTrue(element("address").waitForExistence(timeout: slow))
+    }
+
+    private func waitForPage() {
+        XCTAssertTrue(app.webViews.staticTexts.firstMatch.waitForExistence(timeout: slow * 2))
     }
 
     private func element(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
@@ -32,7 +38,7 @@ final class GestureTests: XCTestCase {
 
     private func waitForLabel(_ id: String, _ text: String) {
         let ready = expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: element(id))
-        wait(for: [ready], timeout: 10)
+        wait(for: [ready], timeout: slow)
     }
 
     func testSwipeTheAddressForTheNextTabAndBack() {
@@ -48,43 +54,43 @@ final class GestureTests: XCTestCase {
     func testSwipeTheAddressUpForAllTabs() {
         open("page")
         drag(element("address"), by: CGVector(dx: 0, dy: -260))
-        XCTAssertTrue(element("overview-checkmark").waitForExistence(timeout: 8))
+        XCTAssertTrue(element("overview-checkmark").waitForExistence(timeout: slow))
         picture("all-tabs")
         element("overview-checkmark").tap()
-        XCTAssertTrue(element("overview-checkmark").waitForNonExistence(timeout: 8))
+        XCTAssertTrue(element("overview-checkmark").waitForNonExistence(timeout: slow))
     }
 
     func testLeftEdgeOpensTheSidebarAndASwipeClosesIt() {
         open("page")
-        sleep(6)
+        waitForPage()
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.45))
         edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.45)), withVelocity: 900, thenHoldForDuration: 0)
-        XCTAssertTrue(element("sidebar-gearshape").waitForExistence(timeout: 8))
+        XCTAssertTrue(element("sidebar-gearshape").waitForExistence(timeout: slow))
         picture("sidebar-from-edge")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        XCTAssertTrue(element("sidebar-gearshape").waitForNonExistence(timeout: 8))
+        XCTAssertTrue(element("sidebar-gearshape").waitForNonExistence(timeout: slow))
     }
 
     func testReadingDownMakesTheBarSmall() {
         open("page")
-        sleep(12)
+        waitForPage()
         app.swipeUp()
-        XCTAssertTrue(element("small-address").waitForExistence(timeout: 8))
+        XCTAssertTrue(element("small-address").waitForExistence(timeout: slow))
         picture("small-bar")
         element("small-address").tap()
-        XCTAssertTrue(element("address").waitForExistence(timeout: 8))
+        XCTAssertTrue(element("address").waitForExistence(timeout: slow))
     }
 
     func testPinchShowsAllTabs() {
         open("page")
-        sleep(8)
+        waitForPage()
         app.webViews.firstMatch.pinch(withScale: 0.4, velocity: -2)
-        XCTAssertTrue(element("overview-checkmark").waitForExistence(timeout: 8))
+        XCTAssertTrue(element("overview-checkmark").waitForExistence(timeout: slow))
     }
 
-    func testTwoFingersChangeNothingWhenOneFingerScrolls() {
+    func testASidewaysSwipeOnThePageKeepsTheTab() {
         open("page")
-        sleep(6)
+        waitForPage()
         app.swipeLeft()
         waitForLabel("address", "apple.com")
     }
