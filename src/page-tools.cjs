@@ -47,6 +47,8 @@ function createPageNotes({file,fs=require('node:fs'),persist=true,delay=400}){
    if(!body.trim()){if(all[k]){delete all[k];save();}return null;}
    all[k]={url:String(url).slice(0,4096),title:String(title||all[k]?.title||'').slice(0,300),text:body,updated:Date.now()};
    const keys=Object.keys(all);if(keys.length>MAX_NOTES){const oldest=keys.sort((a,b)=>all[a].updated-all[b].updated)[0];delete all[oldest];}save();return all[k];},
+  // A note as another device wrote it, with its own time (direct-sync.cjs).
+  put(n){const k=noteKey(n.url),body=String(n.text||'').slice(0,MAX_TEXT);if(!k||!body.trim())return;load()[k]={url:n.url,title:String(n.title||'').slice(0,300),text:body,updated:Number.isFinite(n.updated)?n.updated:Date.now()};save();},
   remove(url){const k=noteKey(url);if(k&&load()[k]){delete notes[k];save();}},
   list(){return Object.values(load()).sort((a,b)=>b.updated-a.updated);},
   // Only loaded notes are checked: a page that was never asked about costs nothing.
