@@ -77,11 +77,20 @@ extension View {
     /// Real Liquid Glass on iOS 26, a material on older systems, with the Prizma lit edge (bright on top, dark at the
     /// bottom) instead of a flat outline. On iOS 26 the system glass has its own highlight, so the edge is fainter there.
     @ViewBuilder
-    func prismGlass<S: InsettableShape>(in shape: S, style: GlassStyle = .tinted, tint: Color? = nil, interactive: Bool = false, edge: Bool = true) -> some View {
+    /// Shapes with the same `id` in one namespace melt into each other when one replaces the other (iOS 26), as Safari's
+    /// bar does when it shrinks.
+    func prismGlass<S: InsettableShape>(in shape: S, style: GlassStyle = .tinted, tint: Color? = nil, interactive: Bool = false, edge: Bool = true,
+                                        id: String? = nil, namespace: Namespace.ID? = nil) -> some View {
         if #available(iOS 26.0, *) {
             let base: Glass = style == .clear ? .clear : .regular
-            self.glassEffect(interactive ? base.tint(tint).interactive() : base.tint(tint), in: shape)
-                .overlay { if edge { PrismEdgeLine(shape: shape, strength: 0.6) } }
+            if let id, let namespace {
+                self.glassEffect(interactive ? base.tint(tint).interactive() : base.tint(tint), in: shape)
+                    .glassEffectID(id, in: namespace)
+                    .overlay { if edge { PrismEdgeLine(shape: shape, strength: 0.6) } }
+            } else {
+                self.glassEffect(interactive ? base.tint(tint).interactive() : base.tint(tint), in: shape)
+                    .overlay { if edge { PrismEdgeLine(shape: shape, strength: 0.6) } }
+            }
         } else {
             self.background(style == .clear ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(.regularMaterial), in: shape)
                 .overlay { if edge { PrismEdgeLine(shape: shape) } }

@@ -6,31 +6,35 @@ import WebKit
 struct BottomBar: View {
     @Environment(BrowserStore.self) private var store
     let width: CGFloat
+    /// The address's glass melts into the small address and back (iOS 26).
+    @Namespace private var glass
     private let ui = BrowserUI.shared
 
     var body: some View {
         let session = store.activeSession, left = store.settings.leftHanded
         Group {
             if ui.smallBar, let session, session.url != nil {
-                SmallAddress(session: session).transition(.scale(scale: 0.8, anchor: .bottom).combined(with: .opacity))
+                SmallAddress(session: session, glass: glass).transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
             } else {
                 HStack(spacing: 8) {
                     if left {
                         PageMenu(session: session)
-                        AddressPill(session: session, width: width)
+                        AddressPill(session: session, width: width, glass: glass)
                         back(session)
                         sidebarButton
                     } else {
                         sidebarButton
                         back(session)
-                        AddressPill(session: session, width: width)
+                        AddressPill(session: session, width: width, glass: glass)
                         PageMenu(session: session)
                     }
                 }
-                .glassGroup(spacing: 10)
-                .transition(.opacity)
+                .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
             }
         }
+        .glassGroup(spacing: 10)
+        // Follows a finger pulling the bar down, with a rubber band's give.
+        .offset(y: ui.barDrop)
         .animation(.snappy(duration: 0.25), value: session?.canGoBack)
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
@@ -53,7 +57,9 @@ struct BottomBar: View {
             .gesture(
                 DragGesture(minimumDistance: 10, coordinateSpace: .global)
                     .onChanged { v in if v.translation.width > 0 { ui.pullSidebar(v.translation.width / SidebarWidth.of(width)) } }
-                    .onEnded { v in if ui.sidebarMounted { ui.releaseSidebar(open: v.predictedEndTranslation.width > SidebarWidth.of(width) * 0.4) } }
+                    .onEnded { v in
+                        if ui.sidebarMounted { ui.releaseSidebar(open: v.predictedEndTranslation.width > SidebarWidth.of(width) * 0.4, velocity: v.velocity.width / SidebarWidth.of(width)) }
+                    }
             )
             .accessibilityElement()
             .accessibilityIdentifier("sidebar-button")
@@ -98,10 +104,11 @@ struct BarIcon: View {
 struct SmallAddress: View {
     @Environment(BrowserStore.self) private var store
     let session: TabSession
+    let glass: Namespace.ID
 
     var body: some View {
         Button {
-            withAnimation(.snappy(duration: 0.28)) { BrowserUI.shared.smallBar = false }
+            withAnimation(PrismMotion.spring(0.4, bounce: 0.18)) { BrowserUI.shared.smallBar = false }
         } label: {
             Text(session.url?.displayHost ?? "")
                 .font(.system(size: 13, weight: .medium))
@@ -109,11 +116,17 @@ struct SmallAddress: View {
                 .lineLimit(1)
                 .padding(.horizontal, 16)
                 .frame(height: 30)
-                .prismGlass(in: Capsule(), style: store.settings.glass, interactive: true)
+                .prismGlass(in: Capsule(), style: store.settings.glass, interactive: true, id: "address", namespace: glass)
                 .padding(.top, 14)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // A swipe up brings the whole bar back, as in Safari.
+        .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { v in
+            guard v.translation.height < -14 || v.velocity.height < -250 else { return }
+            Haptics.tick()
+            withAnimation(PrismMotion.spring(0.42, bounce: 0.2)) { BrowserUI.shared.smallBar = false }
+        })
         .accessibilityHint(T("Shows the bar"))
         .accessibilityIdentifier("small-address")
     }
@@ -240,6 +253,7 @@ struct AddressPill: View {
     @Environment(BrowserStore.self) private var store
     let session: TabSession?
     let width: CGFloat
+    let glass: Namespace.ID
     @State private var way: Axis?
     /// Pulled far enough up that letting go shows every tab.
     @State private var armed = false
@@ -271,7 +285,7 @@ struct AddressPill: View {
         .frame(height: BrowserView.barHeight)
         .overlay(alignment: .bottom) { progress }
         .contentShape(Capsule())
-        .prismGlass(in: Capsule(), style: store.settings.glass, tint: session?.themeColor.map { Color($0).opacity(0.22) }, interactive: true)
+        .prismGlass(in: Capsule(), style: store.settings.glass, tint: session?.themeColor.map { Color($0).opacity(0.22) }, interactive: true, id: "address", namespace: glass)
         .rimSweep(Capsule(), trigger: turned)
         // Pulled up, the bar stretches towards the overview and gives a tick once letting go will open it.
         .scaleEffect(x: 1 - ui.pull * 0.06, y: 1 + ui.pull * 0.12, anchor: .bottom)
@@ -308,7 +322,12 @@ struct AddressPill: View {
                     let x = v.translation.width
                     // At the first and last tab the page gives a little and comes back.
                     ui.tabDrag = store.neighbourTab(x < 0 ? 1 : -1) == nil ? x * 0.22 : x
+                } else if v.translation.height > 0, session?.url != nil {
+                    // Down: the bar follows with a rubber band's give, and shrinks when let go.
+                    ui.pull = 0
+                    ui.barDrop = 22 * (1 - 1 / (1 + v.translation.height / 60))
                 } else {
+                    ui.barDrop = 0
                     ui.pull = min(1, max(0, -v.translation.height / 180))
                     let now = -v.translation.height > 110
                     if now != armed { armed = now; if now { Haptics.tick() } }
@@ -318,8 +337,18 @@ struct AddressPill: View {
                 let went = way
                 way = nil
                 armed = false
-                if went == .horizontal { turn(v) } else if v.predictedEndTranslation.height < -110 { ui.openOverview() } else {
-                    withAnimation(.snappy(duration: 0.3)) { ui.pull = 0 }
+                if went == .horizontal { turn(v); return }
+                if ui.barDrop > 0 {
+                    let shrink = v.translation.height > 24 || v.velocity.height > 300
+                    if shrink { Haptics.tick() }
+                    withAnimation(PrismMotion.spring(0.42, bounce: 0.16)) {
+                        ui.barDrop = 0
+                        if shrink { ui.smallBar = true }
+                    }
+                } else if v.predictedEndTranslation.height < -110 {
+                    ui.openOverview(velocity: -v.velocity.height / 180)
+                } else {
+                    withAnimation(PrismMotion.fling(from: ui.pull, to: 0, velocity: -v.velocity.height / 180, duration: 0.36)) { ui.pull = 0 }
                 }
             }
     }
@@ -327,11 +356,13 @@ struct AddressPill: View {
     private func turn(_ v: DragGesture.Value) {
         let step = v.translation.width < 0 ? 1 : -1
         guard let next = store.neighbourTab(step), v.predictedEndTranslation.width * CGFloat(-step) > width * 0.42 else {
-            withAnimation(.snappy(duration: 0.3)) { ui.tabDrag = 0 }
+            withAnimation(PrismMotion.fling(from: ui.tabDrag, to: 0, velocity: v.velocity.width, duration: 0.4, bounce: 0.12)) { ui.tabDrag = 0 }
             return
         }
         Haptics.tick()
-        withAnimation(.snappy(duration: 0.26)) { ui.tabDrag = CGFloat(-step) * (width + BrowserView.tabGap) } completion: {
+        // The page carries on at the finger's speed into the next one.
+        let end = CGFloat(-step) * (width + BrowserView.tabGap)
+        withAnimation(PrismMotion.fling(from: ui.tabDrag, to: end, velocity: v.velocity.width, duration: 0.34)) { ui.tabDrag = end } completion: {
             store.select(tabID: next.id)
             ui.tabDrag = 0
             if store.settings.spectralEdges { turned += 1 }

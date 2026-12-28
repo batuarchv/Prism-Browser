@@ -128,6 +128,15 @@ struct RimSweep<S: InsettableShape, V: Equatable>: View {
 @MainActor
 enum PrismMotion {
     static var lively: Bool { BrowserStore.shared.settings.motion != .calm && !UIAccessibility.isReduceMotionEnabled }
+    /// The spring a gesture hands over to, as in UIKit: it starts at the finger's speed and settles at `to`, so nothing
+    /// jumps or stops dead when the finger lifts. `velocity` is in the same units as the value, per second.
+    static func fling(from: CGFloat, to: CGFloat, velocity: CGFloat, duration: Double = 0.42, bounce: Double = 0) -> Animation {
+        guard lively else { return .easeOut(duration: duration * 0.7) }
+        let distance = to - from
+        let relative = abs(distance) < 0.0001 ? 0 : min(30, max(-30, velocity / distance))
+        return .interpolatingSpring(duration: duration, bounce: bounce, initialVelocity: relative)
+    }
+
     /// A spring for a gesture's end, softer when motion is calm.
     static func spring(_ duration: Double, bounce: Double = 0.1) -> Animation {
         lively ? .spring(duration: duration, bounce: bounce) : .easeOut(duration: duration * 0.7)
