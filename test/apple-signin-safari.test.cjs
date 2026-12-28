@@ -35,3 +35,16 @@ test('bring copies the sign-in into the session, and says when Safari is signed 
 test('offered on Apple\'s sign-in frame and from the File menu',()=>{
  assert.ok(apple.isSignInFrame('https://idmsa.apple.com/appleauth/auth/authorize/signin?x=1'));assert.ok(!apple.isSignInFrame('https://music.apple.com/tr/browse'));
  const main=fs.readFileSync(path.join(__dirname,'..','src','main.cjs'),'utf8');assert.match(main,/did-frame-navigate',\(_event,url\)=>\{if\(!isPrivate&&appleSignin\.isSignInFrame\(url\)\)offerAppleSignin\(t\)/);assert.match(main,/label:'Apple Sign-in from Safari…'/);});
+
+test('without Full Disk Access, Safari\'s open Apple Music tab hands over the sign-in',async()=>{
+ const reply=obj=>async()=>({stdout:JSON.stringify(obj)});
+ const page={cookie:'media-user-token=abc; itua=TR',storage:{'music.ampwebplay.media-user-token':'abc','other':'x'}};
+ const data=await apple.readSafariTab({exec:reply({result:JSON.stringify(page)})});
+ assert.deepEqual(data.cookies,[{name:'media-user-token',value:'abc'},{name:'itua',value:'TR'}]);assert.equal(data.storage['music.ampwebplay.media-user-token'],'abc');
+ await assert.rejects(apple.readSafariTab({exec:reply({error:'notab'})}),/Open music\.apple\.com in Safari/);
+ await assert.rejects(apple.readSafariTab({exec:reply({error:'javascript',message:'You must enable the "Allow JavaScript from Apple Events" option'})}),/Develop → Allow JavaScript from Apple Events/);
+ await assert.rejects(apple.readSafariTab({exec:async()=>{throw Object.assign(Error('x'),{stderr:'Not authorized to send Apple events to Safari. (-1743)'});}}),/Automation/);
+ await assert.rejects(apple.readSafariTab({exec:reply({result:JSON.stringify({cookie:'a=b',storage:{}})})}),/aren’t signed in/);
+ const set=[];let script='';const wc={executeJavaScript:async c=>{script=c;return true;}};
+ const r=await apple.applySafariTab({ses:{cookies:{set:async c=>set.push(c),flushStore:async()=>{}}},wc,data});
+ assert.deepEqual(r,{cookies:2,storage:2});assert.equal(set[0].domain,'.apple.com');assert.match(script,/localStorage\.setItem/);assert.match(script,/music\.ampwebplay\.media-user-token/);});

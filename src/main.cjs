@@ -1665,8 +1665,21 @@ async function offerAppleSignin(t,manual=false){
   else makeTab('https://music.apple.com/',true,space);
   feedback('note',{message:result.cookies?'Signed in to Apple with your Safari sign-in.':'Nothing was brought over from Safari.'});
  }catch(error){
-  if(error.needsAccess){const r=await dialog.showMessageBox(win,{type:'info',message:'Allow Full Disk Access',detail:error.message,buttons:['Cancel','Open System Settings'],defaultId:1,cancelId:0});if(r.response===1)await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles');return;}
+  // No Full Disk Access (macOS may not even list Prism there): ask Safari's own music.apple.com tab instead.
+  if(error.needsAccess){try{const r=await appleFromSafariTab(t);feedback('note',{message:r.storage||r.cookies?'Signed in to Apple Music with your Safari sign-in.':'Nothing was brought over from Safari.'});}
+   catch(tabError){feedback('note',{message:tabError.message});}return;}
   feedback('note',{message:error.message});}
+}
+// Reads Safari's open music.apple.com tab (apple-signin.cjs readSafariTab) and puts it into a Prism tab on music.apple.com.
+async function appleFromSafariTab(t){
+ const data=await appleSignin.readSafariTab();
+ let tab=t?.view?.webContents&&!t.view.webContents.isDestroyed()?t:null;
+ const onMusic=wc=>{try{return new URL(wc.getURL()).hostname==='music.apple.com';}catch{return false;}};
+ if(!tab)tab=makeTab('https://music.apple.com/',true,space)||tabs.find(x=>x.id===activeId);
+ const wc=tab?.view?.webContents;if(!wc||wc.isDestroyed())throw Error('Open music.apple.com in Prism and try again.');
+ if(!onMusic(wc)||wc.isLoading()){await new Promise(resolve=>{const done=()=>{clearTimeout(timer);resolve();};const timer=setTimeout(done,15000);wc.once('did-finish-load',done);if(!onMusic(wc))wc.loadURL('https://music.apple.com/').catch(()=>{});});}
+ if(!onMusic(wc))throw Error('Open music.apple.com in Prism and try again.');
+ const result=await appleSignin.applySafariTab({ses:wc.session,wc,data});wc.reload();return result;
 }
 async function importNative(){
  const file=path.join(app.getPath('appData'),'Prism Native Preview','session-v2.json');
