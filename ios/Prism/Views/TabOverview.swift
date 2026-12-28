@@ -65,6 +65,20 @@ struct TabOverview: View {
                 .background { Color.clear.prismGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous), style: store.settings.glass) }
             HStack {
                 round("plus", T("New Tab")) { ui.closeOverview(); ui.openBeam(newTab: true) }
+                    // Hold + as in Safari: the last closed tab back, or every tab closed at once.
+                    .contextMenu {
+                        if let last = store.closed.first {
+                            Button { store.reopenClosedTab(); ui.closeOverview() } label: {
+                                Label(T("Reopen Closed Tab"), systemImage: "arrow.uturn.backward")
+                            }
+                            .accessibilityHint(last.title)
+                        }
+                        if let space = store.activeSpace, space.tabs.contains(where: { !$0.pinned }) {
+                            Button(role: .destructive) { Haptics.soften(); withAnimation(.snappy) { store.closeAllTabs(in: space.id) } } label: {
+                                Label(TF("Close All {n} Tabs", ["n": "\(space.tabs.filter { !$0.pinned }.count)"]), systemImage: "xmark.square")
+                            }
+                        }
+                    }
                 Spacer()
                 let count = store.activeSpace?.tabs.count ?? 0
                 Text(count == 1 ? T("1 tab") : TF("{n} tabs", ["n": "\(count)"])).font(.subheadline.weight(.semibold)).foregroundStyle(store.theme.secondary)

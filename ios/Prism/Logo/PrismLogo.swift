@@ -159,7 +159,7 @@ private final class Lean {
     func add(_ logo: PrismSpin) {
         logos[ObjectIdentifier(logo)] = logo
         guard motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive, !UIAccessibility.isReduceMotionEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
-        motion.deviceMotionUpdateInterval = 1 / 30
+        motion.deviceMotionUpdateInterval = 1 / 20
         motion.startDeviceMotionUpdates(to: .main) { [weak self] now, _ in
             guard let rate = now?.rotationRate else { return }
             MainActor.assumeIsolated { self?.moved(rate) }
@@ -185,9 +185,9 @@ private final class Lean {
         default: break
         }
         // A hand is never quite still; below this it doesn't count.
-        let real = { (x: Double) in abs(x) < 0.09 ? 0 : x }, before = (turn, nod)
-        turn = settled(turn * 0.965 - real(side) / 30 * 1.1, most: 0.5)
-        nod = settled(nod * 0.965 - real(up) / 30 * 0.5, most: 0.16)
+        let real = { (x: Double) in abs(x) < 0.14 ? 0 : x }, before = (turn, nod)
+        turn = settled(turn * 0.948 - real(side) / 20 * 1.1, most: 0.5)
+        nod = settled(nod * 0.948 - real(up) / 20 * 0.5, most: 0.16)
         if before != (turn, nod) { for logo in logos.values { logo.leaned() } }
     }
 
@@ -208,7 +208,9 @@ private final class DisplayLink {
     init(_ run: @escaping (Double) -> Void) {
         let target = Target(run)
         link = CADisplayLink(target: target, selector: #selector(Target.tick(_:)))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        // 60 a second is smooth for a turning logo; 120 kept the screen at its top rate and the GPU busy with every
+        // pixel of the glass while a page scrolled beside it.
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         link.add(to: .main, forMode: .common)
     }
 

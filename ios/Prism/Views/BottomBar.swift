@@ -40,6 +40,16 @@ struct BottomBar: View {
     private var sidebarButton: some View {
         BarIcon(symbol: "sidebar.left")
             .onTapGesture { ui.openSidebar() }
+            // Hold for the spaces, so a space is one touch away without opening the sidebar.
+            .contextMenu {
+                ForEach(store.spaces) { space in
+                    Button { Haptics.tick(); store.selectSpace(space.id) } label: {
+                        Label(space.name, systemImage: space.id == store.activeSpaceID ? "checkmark" : space.symbol)
+                    }
+                }
+                Divider()
+                Button { ui.openBeam(newTab: true) } label: { Label(T("New Tab"), systemImage: "plus") }
+            }
             .gesture(
                 DragGesture(minimumDistance: 10, coordinateSpace: .global)
                     .onChanged { v in if v.translation.width > 0 { ui.pullSidebar(v.translation.width / SidebarWidth.of(width)) } }

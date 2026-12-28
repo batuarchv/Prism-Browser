@@ -60,9 +60,13 @@ private struct PrismEdgeModifier<S: InsettableShape>: ViewModifier {
         let dark = scheme == .dark
         content
             .background {
-                shape.fill(fill ?? PrismGlassInk.cap(dark))
-                    .shadow(color: PrismGlassInk.shadow(dark).opacity(raised ? 1 : 0.7), radius: raised ? 1.5 : 0.75, y: 0.5)
-                    .shadow(color: raised ? PrismGlassInk.shadow(dark).opacity(0.8) : .clear, radius: 9, y: 5)
+                // Only a raised lens casts a real shadow; a flat tile's lower edge is the dark line of its glass edge.
+                // Shadows are drawn again on every frame anything moves, and the sidebar holds a dozen tiles.
+                if raised {
+                    shape.fill(fill ?? PrismGlassInk.cap(dark)).shadow(color: PrismGlassInk.shadow(dark), radius: 6, y: 3)
+                } else {
+                    shape.fill(fill ?? PrismGlassInk.cap(dark))
+                }
             }
             .overlay { PrismEdgeLine(shape: shape) }
     }
@@ -76,8 +80,19 @@ struct RimSweep<S: InsettableShape, V: Equatable>: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var turn: Double = -40
     @State private var shown: Double = 0
+    /// In the view tree only while it sweeps, so a resting edge costs nothing.
+    @State private var sweeping = false
 
     var body: some View {
+        ZStack {
+            if sweeping { ring }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onChange(of: trigger) { sweep() }
+    }
+
+    private var ring: some View {
         shape.strokeBorder(
             AngularGradient(stops: [
                 .init(color: .clear, location: 0),
@@ -93,18 +108,19 @@ struct RimSweep<S: InsettableShape, V: Equatable>: View {
         )
         .blendMode(.plusLighter)
         .opacity(shown)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .onChange(of: trigger) { sweep() }
     }
 
     private func sweep() {
         guard !reduce, PrismMotion.lively else { return }
         turn = -40
         shown = 0
-        withAnimation(.easeOut(duration: 0.12)) { shown = 1 }
-        withAnimation(.timingCurve(0.2, 0.8, 0.3, 1, duration: 0.76)) { turn = 320 }
-        withAnimation(.easeIn(duration: 0.24).delay(0.52)) { shown = 0 }
+        sweeping = true
+        // One turn later, once the ring is on screen at its start, or it would appear already at its end.
+        DispatchQueue.main.async {
+            withAnimation(.easeOut(duration: 0.12)) { shown = 1 }
+            withAnimation(.timingCurve(0.2, 0.8, 0.3, 1, duration: 0.76)) { turn = 320 }
+            withAnimation(.easeIn(duration: 0.24).delay(0.52)) { shown = 0 } completion: { sweeping = false }
+        }
     }
 }
 

@@ -8,24 +8,29 @@ struct SidebarView: View {
     let width: CGFloat
     @State private var editing: Space?
     @State private var creating = false
-    /// Which space is showing, as a fraction while the pages move.
-    @State private var position: CGFloat
+    /// Which space is showing, as a fraction while the pages move. Kept in its own object so a moving swipe redraws the
+    /// spaces box and nothing else of the sidebar.
+    @State private var pager: SpacePager
     @State private var scroll: ScrollPosition
     @State private var moving = false
-    /// Counts each time the sidebar comes to rest open, for the sweep of light round its edge.
-    @State private var opened = 0
     private let ui = BrowserUI.shared
+
+    private var position: CGFloat {
+        get { pager.position }
+        nonmutating set { pager.position = newValue }
+    }
 
     init(width: CGFloat) {
         self.width = width
         let store = BrowserStore.shared
-        _position = State(initialValue: CGFloat(store.activeSpaceIndex ?? 0))
+        _pager = State(initialValue: SpacePager(CGFloat(store.activeSpaceIndex ?? 0)))
         _scroll = State(initialValue: store.activeSpaceID.map { ScrollPosition(id: $0) } ?? ScrollPosition(idType: UUID.self))
     }
 
     var body: some View {
+        // Only the small views below read how far the sidebar is out, so a moving finger redraws them and not the tabs.
         ZStack(alignment: .leading) {
-            Color.black.opacity(0.22 * ui.sidebar)
+            SidebarDim()
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture { ui.closeSidebar() }
@@ -33,14 +38,14 @@ struct SidebarView: View {
                 .accessibilityLabel(T("Close"))
                 .accessibilityAddTraits(.isButton)
 
-            panel
-                .frame(width: width)
-                .frame(maxHeight: .infinity)
-                .background { glass }
-                .offset(x: (min(1, ui.sidebar) - 1) * (width + 34))
+            SidebarSlide(width: width) {
+                panel
+                    .frame(width: width)
+                    .frame(maxHeight: .infinity)
+                    .background { SidebarGlass(width: width) }
+            }
         }
         .onAppear { store.spectrum.refresh() }
-        .onChange(of: ui.sidebar >= 1) { _, open in if open && store.settings.spectralEdges { opened += 1 } }
         .task {
             // Opening the sidebar can catch the pages between two spaces.
             try? await Task.sleep(for: .milliseconds(450))
@@ -50,43 +55,6 @@ struct SidebarView: View {
         .sheet(isPresented: $creating) {
             SpaceEditor(space: Space(name: "", symbol: "circle.hexagongrid", colorHex: SpaceColors.all.randomElement() ?? "#386f9d"), isNew: true).environment(store)
         }
-    }
-
-    /// The Mac's Prizma glass: a light veil over the system glass (more of it towards Tinted and up the Glass slider),
-    /// the open site's colour from the top left, a little from the bottom and along the page edge (page light), the
-    /// space's colour low down, and a lit glass edge with a thread of spectrum along the right side.
-    private var glass: some View {
-        let shape = UnevenRoundedRectangle(bottomTrailingRadius: 34, topTrailingRadius: 34, style: .continuous)
-        let s = store.settings, dark = scheme == .dark, tinted = s.glass == .tinted
-        let site = store.activeSession?.themeColor.map { Color($0) }
-        let space = store.activeSpace.map { Color(hex: $0.colorHex) } ?? store.theme.accent
-        // The site's colour, or the space's when the site has none (the Mac falls back to the favicon's).
-        let light = (site ?? space).opacity(site == nil ? 0.55 : 1)
-        let level = s.pageLight * (dark ? 0.85 : 1) * (tinted ? 1 : 0.6)
-        let veil = dark ? Color(hex: "#14161c").mix(with: store.theme.sidebar, by: 0.55) : Color(hex: "#fbfbfe").mix(with: store.theme.sidebar, by: 0.42)
-        let amount = tinted ? 0.34 + s.glassLevel * 0.5 : 0.14 + s.glassLevel * 0.42
-        // Stretches a little past fully open while a finger pulls too far, then springs back.
-        let stretch = 1 + max(0, ui.sidebar - 1)
-        return ZStack {
-            shape.fill(veil.opacity(min(0.94, amount)))
-            if tinted {
-                shape.fill(LinearGradient(colors: [store.theme.sidebar.opacity(0.5), store.theme.sidebar.opacity(0.18)], startPoint: .top, endPoint: .bottom))
-                shape.fill(RadialGradient(colors: [space.opacity(dark ? 0.2 : 0.14), .clear], center: UnitPoint(x: 0, y: 1), startRadius: 0, endRadius: width * 1.1))
-            }
-            if level > 0 {
-                shape.fill(EllipticalGradient(colors: [light.opacity(0.7 * level), .clear], center: UnitPoint(x: 0.3, y: 0), startRadiusFraction: 0, endRadiusFraction: 0.72))
-                shape.fill(EllipticalGradient(colors: [light.opacity(0.4 * level), .clear], center: UnitPoint(x: 0, y: 1), startRadiusFraction: 0, endRadiusFraction: 0.7))
-                shape.fill(LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: light.opacity(0.43 * level), location: 0.96)], startPoint: .leading, endPoint: .trailing))
-            }
-        }
-        .animation(.easeOut(duration: 0.4), value: store.activeSession?.themeColor)
-        .animation(.easeOut(duration: 0.4), value: store.activeSpaceID)
-        .prismGlass(in: shape, style: .tinted, tint: tinted ? store.theme.sidebar.opacity(0.3) : nil, edge: false)
-        .overlay { SidebarEdge(shape: shape, pulling: ui.sidebar > 0.002 && ui.sidebar < 0.999) }
-        .rimSweep(shape, trigger: opened, width: 1.6)
-        .scaleEffect(x: stretch, y: 1, anchor: .leading)
-        .shadow(color: .black.opacity((dark ? 0.35 : 0.18) * min(1, ui.sidebar)), radius: 26, x: 8)
-        .ignoresSafeArea()
     }
 
     private var closing: some Gesture {
@@ -107,7 +75,7 @@ struct SidebarView: View {
     private var panel: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(spacing: 10) {
-                SpaceBox(position: position, choose: { go(to: $0) }, edit: { editing = $0 }, create: { creating = true })
+                PagedSpaceBox(pager: pager, choose: { go(to: $0) }, edit: { editing = $0 }, create: { creating = true })
                 VStack(spacing: 10) {
                     address
                     if !store.favorites.isEmpty { FavoritesGrid(open: open) }
@@ -425,14 +393,15 @@ private struct SidebarEdge<S: InsettableShape>: View {
             // Light along the curved right edge, strongest at its middle.
             shape.strokeBorder(LinearGradient(stops: [.init(color: .clear, location: 0.72), .init(color: PrismGlassInk.hi(dark).opacity(0.9), location: 1)],
                                               startPoint: .leading, endPoint: .trailing), lineWidth: 1.2)
-            // The spectral thread: the Prism colours top to bottom, a few points inside the edge, softly blurred.
+            // The spectral thread: the Prism colours top to bottom, a few points inside the edge, soft at both sides
+            // (by a gradient, not a blur, which would be drawn again on every frame of a pull).
             HStack(spacing: 0) {
                 Spacer(minLength: 0)
                 LinearGradient(colors: PrismGlassInk.spectrum + [PrismGlassInk.spectrum[0]], startPoint: .top, endPoint: .bottom)
-                    .frame(width: 2.5)
+                    .frame(width: 5)
                     .mask(LinearGradient(stops: [.init(color: .clear, location: 0.04), .init(color: .black, location: 0.2), .init(color: .black, location: 0.8), .init(color: .clear, location: 0.96)], startPoint: .top, endPoint: .bottom))
-                    .blur(radius: pulling ? 1.6 : 2.4)
-                    .padding(.trailing, 1.5)
+                    .mask(LinearGradient(colors: [.clear, .black, .clear], startPoint: .leading, endPoint: .trailing))
+                    .padding(.trailing, 0.5)
             }
             .blendMode(dark ? .plusLighter : .normal)
             .opacity(pulling ? (dark ? 0.75 : 0.6) : (dark ? 0.32 : 0.24))
@@ -440,5 +409,103 @@ private struct SidebarEdge<S: InsettableShape>: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// Which space the sidebar's pages show, as a fraction while they move.
+@MainActor
+@Observable
+final class SpacePager {
+    var position: CGFloat
+    init(_ position: CGFloat) { self.position = position }
+}
+
+/// The spaces box, following the pages as they move.
+private struct PagedSpaceBox: View {
+    let pager: SpacePager
+    let choose: (Space) -> Void
+    let edit: (Space) -> Void
+    let create: () -> Void
+
+    var body: some View { SpaceBox(position: pager.position, choose: choose, edit: edit, create: create) }
+}
+
+/// The dimming over the page, as deep as the sidebar is out.
+private struct SidebarDim: View {
+    private let ui = BrowserUI.shared
+    var body: some View { Color.black.opacity(0.22 * min(1, ui.sidebar)) }
+}
+
+/// Slides its content in and out with the finger.
+private struct SidebarSlide<Content: View>: View {
+    let width: CGFloat
+    @ViewBuilder let content: Content
+    private let ui = BrowserUI.shared
+
+    var body: some View { content.offset(x: (min(1, ui.sidebar) - 1) * (width + 34)) }
+}
+
+/// The Mac's Prizma glass behind the sidebar. The parts that follow the finger are here; the glass itself is drawn by
+/// `SidebarMaterial`, which a pull doesn't touch.
+private struct SidebarGlass: View {
+    @Environment(BrowserStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
+    let width: CGFloat
+    /// Counts each time the sidebar comes to rest open, for the sweep of light round its edge.
+    @State private var opened = 0
+    private let ui = BrowserUI.shared
+
+    var body: some View {
+        let shape = UnevenRoundedRectangle(bottomTrailingRadius: 34, topTrailingRadius: 34, style: .continuous)
+        // Stretches a little past fully open while a finger pulls too far, then springs back.
+        let stretch = 1 + max(0, ui.sidebar - 1)
+        SidebarMaterial(width: width, shape: shape)
+            .overlay { SidebarEdge(shape: shape, pulling: ui.sidebar > 0.002 && ui.sidebar < 0.999) }
+            .rimSweep(shape, trigger: opened, width: 1.6)
+            // A shadow drawn as a gradient beside the edge: a real shadow on a shape this big is drawn again on every frame.
+            .background(alignment: .trailing) {
+                LinearGradient(colors: [.black.opacity(scheme == .dark ? 0.32 : 0.12), .black.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 28)
+                    .offset(x: 28)
+                    .opacity(min(1, ui.sidebar))
+            }
+            .scaleEffect(x: stretch, y: 1, anchor: .leading)
+            .ignoresSafeArea()
+            .onChange(of: ui.sidebar >= 1) { _, open in if open && store.settings.spectralEdges { opened += 1 } }
+    }
+}
+
+/// The glass: a light veil over the system glass (more of it towards Tinted and up the Glass slider), the open site's
+/// colour from the top left, a little from the bottom and along the page edge (page light), and the space's colour low down.
+private struct SidebarMaterial: View {
+    @Environment(BrowserStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
+    let width: CGFloat
+    let shape: UnevenRoundedRectangle
+
+    var body: some View {
+        let s = store.settings, dark = scheme == .dark, tinted = s.glass == .tinted
+        let site = store.activeSession?.themeColor.map { Color($0) }
+        let space = store.activeSpace.map { Color(hex: $0.colorHex) } ?? store.theme.accent
+        // The site's colour, or the space's when the site has none (the Mac falls back to the favicon's).
+        let light = (site ?? space).opacity(site == nil ? 0.55 : 1)
+        let level = s.pageLight * (dark ? 0.85 : 1) * (tinted ? 1 : 0.6)
+        let veil = dark ? Color(hex: "#14161c").mix(with: store.theme.sidebar, by: 0.55) : Color(hex: "#fbfbfe").mix(with: store.theme.sidebar, by: 0.42)
+        let amount = tinted ? 0.34 + s.glassLevel * 0.5 : 0.14 + s.glassLevel * 0.42
+        ZStack {
+            shape.fill(veil.opacity(min(0.94, amount)))
+            if tinted {
+                shape.fill(LinearGradient(colors: [store.theme.sidebar.opacity(0.5), store.theme.sidebar.opacity(0.18)], startPoint: .top, endPoint: .bottom))
+                shape.fill(RadialGradient(colors: [space.opacity(dark ? 0.2 : 0.14), .clear], center: UnitPoint(x: 0, y: 1), startRadius: 0, endRadius: width * 1.1))
+            }
+            if level > 0 {
+                shape.fill(EllipticalGradient(colors: [light.opacity(0.7 * level), .clear], center: UnitPoint(x: 0.3, y: 0), startRadiusFraction: 0, endRadiusFraction: 0.72))
+                shape.fill(EllipticalGradient(colors: [light.opacity(0.4 * level), .clear], center: UnitPoint(x: 0, y: 1), startRadiusFraction: 0, endRadiusFraction: 0.7))
+                shape.fill(LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: light.opacity(0.43 * level), location: 0.96)], startPoint: .leading, endPoint: .trailing))
+            }
+        }
+        .animation(.easeOut(duration: 0.4), value: store.activeSession?.themeColor)
+        .animation(.easeOut(duration: 0.4), value: store.activeSpaceID)
+        .prismGlass(in: shape, style: .tinted, tint: tinted ? store.theme.sidebar.opacity(0.3) : nil, edge: false)
     }
 }
