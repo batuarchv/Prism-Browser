@@ -3,7 +3,12 @@ import SwiftUI
 /// The start page: the "prism." wordmark, a search capsule, favorites and the sites you visit most.
 struct StartPage: View {
     @Environment(BrowserStore.self) private var store
-    @State private var edge = false
+    /// The space it belongs to, when that isn't the one in front.
+    var space: Space?
+    /// What the finger on the page is doing, decided by its first move.
+    private enum Way { case sidebar, spaces, scroll }
+    @State private var way: Way?
+    @GestureState private var held = false
     @State private var spin = PrismSpin()
     /// Where the logo is on screen: a finger that starts there turns the glass, not the space.
     @State private var logo = CGRect.zero
@@ -12,7 +17,7 @@ struct StartPage: View {
     private let ui = BrowserUI.shared
 
     var body: some View {
-        let isPrivate = store.activeSpace?.isPrivate == true
+        let isPrivate = (space ?? store.activeSpace)?.isPrivate == true
         ScrollView {
             VStack(spacing: 28) {
                 Spacer(minLength: 70)
@@ -71,20 +76,35 @@ struct StartPage: View {
         // The left edge pulls the sidebar, as it does over a page; two fingers aren't needed here, a plain swipe changes the space.
         .simultaneousGesture(
             DragGesture(minimumDistance: 12, coordinateSpace: .global)
+                .updating($held) { _, on, _ in on = true }
                 .onChanged { v in
-                    guard v.startLocation.x < 26 || edge, !logo.contains(v.startLocation), v.translation.width > 0 else { return }
-                    edge = true
-                    ui.pullSidebar(v.translation.width / SidebarWidth.of(UIScreen.main.bounds.width))
-                }
-                .onEnded { v in
-                    if edge {
-                        edge = false
-                        ui.releaseSidebar(open: v.predictedEndTranslation.width > 140, velocity: v.velocity.width / SidebarWidth.of(UIScreen.main.bounds.width))
-                    } else if !logo.contains(v.startLocation), abs(v.translation.width) > 70, abs(v.translation.width) > abs(v.translation.height) * 2 {
-                        store.swipeToSpace(v.translation.width < 0 ? 1 : -1)
+                    if way == nil {
+                        let across = abs(v.translation.width) > abs(v.translation.height) * 1.6
+                        way = logo.contains(v.startLocation) || !across ? .scroll : v.startLocation.x < 26 && v.translation.width > 0 ? .sidebar : .spaces
+                    }
+                    switch way {
+                    case .sidebar: ui.dragSidebar(by: v.translation.width / SidebarWidth.of(UIScreen.main.bounds.width))
+                    case .spaces: ui.dragSide(.spaces, by: v.translation.width, catches: false)
+                    default: break
                     }
                 }
+                .onEnded { v in
+                    way = nil
+                    ui.releaseSidebar(velocity: v.velocity.width / SidebarWidth.of(UIScreen.main.bounds.width))
+                    ui.releaseSide(velocity: v.velocity.width)
+                }
         )
+        // The system took the finger away: what it held goes back.
+        .onChange(of: held) { _, now in
+            if !now {
+                DispatchQueue.main.async {
+                    guard way != nil else { return }
+                    way = nil
+                    ui.releaseSidebar(velocity: 0)
+                    ui.releaseSide(velocity: 0)
+                }
+            }
+        }
     }
 
     /// The glass pyramid with its light: a finger spins it, a tap switches the light, as on the Mac's start page.

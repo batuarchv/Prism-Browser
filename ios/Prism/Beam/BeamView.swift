@@ -1,10 +1,12 @@
 import SwiftUI
 
 /// Beam: one field for everything. Open tabs, the pages you really pick, sums and conversions as you type.
+/// Its field is the bar's address: it lies over it at first, then travels up and widens, and goes back the same way.
 struct BeamView: View {
     @Environment(BrowserStore.self) private var store
-    @Binding var isShown: Bool
     let newTab: Bool
+    private let ui = BrowserUI.shared
+    private static let height: CGFloat = 54, side: CGFloat = 14, top: CGFloat = 8
     @State private var text = LaunchOptions.screenshotScene == "beam" ? "100 usd to try" : ""
     @FocusState private var focused: Bool
     /// Set once Beam is up, for the one sweep of spectral light round its field (the Mac's Beam opens the same way).
@@ -15,19 +17,25 @@ struct BeamView: View {
         ZStack(alignment: .top) {
             Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
                 .overlay(store.theme.canvas.opacity(0.35).ignoresSafeArea())
+                .opacity(ui.beamOpen ? 1 : 0)
                 .onTapGesture { close() }
 
             VStack(spacing: 12) {
                 field(results)
                 if !results.isEmpty {
                     list(results)
+                        .opacity(ui.beamOpen ? 1 : 0)
+                        .offset(y: ui.beamOpen ? 0 : 60)
+                        .scaleEffect(ui.beamOpen ? 1 : 0.94, anchor: .bottom)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 8)
+            .padding(.horizontal, Self.side)
+            .padding(.top, Self.top)
         }
+        .allowsHitTesting(ui.beamOpen)
         .onAppear {
+            ui.growBeam()
             if text.isEmpty, !newTab, let url = store.activeSession?.url {
                 text = store.settings.search.query(in: url) ?? url.absoluteString
             }
@@ -41,6 +49,25 @@ struct BeamView: View {
     }
 
     private func field(_ results: [BeamResult]) -> some View {
+        let open = ui.beamOpen, from = ui.address.width > 1 ? ui.address : CGRect(x: ui.screen.midX - 120, y: ui.screen.maxY - ui.safe.bottom - 54, width: 240, height: 50)
+        let shape = RoundedRectangle(cornerRadius: Self.height / 2, style: .continuous)
+        // From the address's place and size to its own at the top.
+        return entry(results)
+            .opacity(open ? 1 : 0)
+            .overlay {
+                Text(store.activeSession?.url?.displayHost ?? T("Search or enter address"))
+                    .font(.system(size: 16, weight: .medium)).lineLimit(1).foregroundStyle(store.theme.text).padding(.horizontal, 16)
+                    .opacity(open ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
+            }
+            .frame(width: open ? max(80, ui.screen.width - Self.side * 2) : from.width, height: open ? Self.height : from.height)
+            .clipShape(shape)
+            .prismGlass(in: shape, style: store.settings.glass)
+            .rimSweep(shape, trigger: lit)
+            .frame(height: Self.height)
+            .offset(x: open ? 0 : from.midX - ui.screen.midX, y: open ? 0 : from.midY - (ui.screen.minY + ui.safe.top + Self.top + Self.height / 2))
+    }
+
+    private func entry(_ results: [BeamResult]) -> some View {
         HStack(spacing: 10) {
             Image(systemName: store.activeSpace?.isPrivate == true ? "eye.slash" : "sparkle.magnifyingglass")
                 .font(.system(size: 17, weight: .medium))
@@ -63,9 +90,6 @@ struct BeamView: View {
                 .foregroundStyle(store.theme.text)
         }
         .padding(.horizontal, 16)
-        .frame(height: 54)
-        .prismGlass(in: RoundedRectangle(cornerRadius: 27, style: .continuous), style: store.settings.glass)
-        .rimSweep(RoundedRectangle(cornerRadius: 27, style: .continuous), trigger: lit)
     }
 
     private func list(_ results: [BeamResult]) -> some View {
@@ -144,6 +168,6 @@ struct BeamView: View {
 
     private func close() {
         focused = false
-        isShown = false
+        ui.closeBeam()
     }
 }

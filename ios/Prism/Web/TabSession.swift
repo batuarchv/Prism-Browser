@@ -220,6 +220,25 @@ final class TabSession: NSObject {
         store?.pictureTaken(image, of: self)
     }
 
+    /// The page exactly as it is on screen, at once, for a gesture that is about to move it. WebKit's own snapshot takes a
+    /// few frames, in which the page would show an older look of itself.
+    func pictureNow() {
+        guard !isWaking, let holder = webView?.superview, holder.window != nil, holder.bounds.width > 1 else { return }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = min(2, holder.traitCollection.displayScale)
+        format.opaque = true
+        var drawn = false
+        let image = UIGraphicsImageRenderer(bounds: holder.bounds, format: format).image { context in
+            UIColor.systemBackground.setFill()
+            context.fill(holder.bounds)
+            drawn = holder.drawHierarchy(in: holder.bounds, afterScreenUpdates: false)
+        }
+        // One flat colour means the web page itself wasn't in it.
+        guard drawn, !image.isPlain else { Task { await takePicture() }; return }
+        picture = image
+        store?.pictureTaken(image, of: self)
+    }
+
     /// Pages to go back to, nearest first, for the menu under the Back button.
     var backPages: [WKBackForwardListItem] { (webView?.backForwardList.backList ?? []).suffix(12).reversed() }
     func go(to item: WKBackForwardListItem) { webView?.go(to: item) }
@@ -239,6 +258,20 @@ final class TabSession: NSObject {
         let config = WKSnapshotConfiguration()
         if !full { config.snapshotWidth = 390 }
         return try? await wv.takeSnapshot(configuration: config)
+    }
+}
+
+private extension UIImage {
+    /// Nothing but one colour, judged from a few hundred points of it.
+    var isPlain: Bool {
+        guard let cgImage else { return true }
+        let side = 24
+        var points = [UInt8](repeating: 0, count: side * side * 4)
+        guard let context = CGContext(data: &points, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        context.interpolationQuality = .low
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+        return stride(from: 4, to: points.count, by: 4).allSatisfy { i in (0..<3).allSatisfy { abs(Int(points[i + $0]) - Int(points[$0])) < 3 } }
     }
 }
 

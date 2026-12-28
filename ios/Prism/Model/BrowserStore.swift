@@ -347,14 +347,14 @@ final class BrowserStore {
 
     /// Reads a tab's picture from disk in the background, ready to draw.
     func loadPicture(_ id: UUID) {
-        guard persist, sessions[id]?.picture == nil, pictures.object(forKey: id as NSUUID) == nil, !loadingPictures.contains(id) else { return }
+        guard persist, !unpictured.contains(id), sessions[id]?.picture == nil, pictures.object(forKey: id as NSUUID) == nil, !loadingPictures.contains(id) else { return }
         loadingPictures.insert(id)
         Task.detached(priority: .userInitiated) { [weak self] in
             let image = Persistence.loadPicture(id).flatMap(UIImage.init(data:))?.preparingForDisplay()
             await MainActor.run {
                 guard let self else { return }
                 self.loadingPictures.remove(id)
-                guard let image else { return }
+                guard let image else { self.unpictured.insert(id); return }
                 self.pictures.setObject(image, forKey: id as NSUUID)
                 self.picturesLoaded += 1
             }
@@ -364,6 +364,8 @@ final class BrowserStore {
     /// Counts pictures read from disk, so views showing one draw again.
     private(set) var picturesLoaded = 0
     @ObservationIgnored private var loadingPictures: Set<UUID> = []
+    /// Tabs with no picture on disk, so a moving finger doesn't ask for one again on every frame.
+    @ObservationIgnored private var unpictured: Set<UUID> = []
 
     @ObservationIgnored private let pictures: NSCache<NSUUID, UIImage> = {
         let cache = NSCache<NSUUID, UIImage>()
@@ -374,6 +376,7 @@ final class BrowserStore {
     func pictureTaken(_ image: UIImage, of session: TabSession) {
         guard persist, !session.isPrivate else { return }
         let id = session.id
+        unpictured.remove(id)
         Task.detached(priority: .utility) {
             if let data = image.jpegData(compressionQuality: 0.6) { Persistence.savePicture(data, for: id) }
         }
@@ -392,21 +395,12 @@ final class BrowserStore {
 
     // MARK: Spaces
 
-    func selectSpace(_ id: UUID) {
+    func selectSpace(_ id: UUID, animated: Bool = true) {
         guard spaces.contains(where: { $0.id == id }) else { return }
         guard id != activeSpaceID else { return }
-        withAnimation(.snappy) { activeSpaceID = id }
+        if animated { withAnimation(.snappy) { activeSpaceID = id } } else { activeSpaceID = id }
         noteFront()
         scheduleSave()
-    }
-
-    /// A swipe to the space beside this one, with its name for a moment.
-    func swipeToSpace(_ step: Int) {
-        guard let i = activeSpaceIndex, spaces.indices.contains(i + step) else { Haptics.soften(); return }
-        let space = spaces[i + step]
-        Haptics.tap()
-        selectSpace(space.id)
-        Toast.show(space.name, symbol: space.symbol)
     }
 
     @discardableResult

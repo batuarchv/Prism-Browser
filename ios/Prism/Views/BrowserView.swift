@@ -27,13 +27,20 @@ struct BrowserView: View {
         let sidebar = SidebarWidth.of(width)
         return ZStack(alignment: .bottom) {
             store.theme.canvas.ignoresSafeArea()
+            MotionProbes()
             Stage(width: width)
             // The page runs under the clock and under the bar, as in Safari; Prism's blur softens it at both edges.
+            // Every tab lies over the page, the page's picture flies over them, and the bar leaves on top of it all.
+            if ui.overviewMounted {
+                TabOverview().accessibilityHidden(!ui.overview).allowsHitTesting(ui.overview).transition(.identity)
+            }
+            PageFlight()
             PrismEdgeBlur(top: safe.top, bottom: safe.bottom)
-            bar(width)
+            // Beam's keyboard doesn't lift the bar, or Beam's field would go back to a place the bar has left.
+            bar(width).modifier(LeavesForOverview()).ignoresSafeArea(ui.beam ? .keyboard : [], edges: .bottom)
             covers(sidebar)
         }
-        .animation(.spring(duration: 0.32, bounce: 0.12), value: ui.beam)
+        .onChange(of: safe, initial: true) { ui.safe = safe }
     }
 
     private func bar(_ width: CGFloat) -> some View {
@@ -51,15 +58,12 @@ struct BrowserView: View {
 
     @ViewBuilder
     private func covers(_ sidebar: CGFloat) -> some View {
-        if ui.overview {
-            TabOverview().transition(.opacity.combined(with: .scale(scale: 1.06))).zIndex(1)
-        }
         if ui.sidebarMounted {
             SidebarView(width: sidebar).transition(.identity).zIndex(2)
         }
         if ui.beam {
-            BeamView(isShown: Binding(get: { ui.beam }, set: { ui.beam = $0 }), newTab: ui.beamNewTab)
-                .transition(.opacity.combined(with: .scale(scale: 0.98)))
+            BeamView(newTab: ui.beamNewTab)
+                .transition(.identity)
                 .zIndex(3)
         }
     }
@@ -71,8 +75,8 @@ struct BrowserView: View {
     }
 }
 
-/// The page itself, following the fingers: aside for the sidebar, smaller towards the overview, sideways to the next tab
-/// with that tab's picture beside it. A view of its own, so a moving finger redraws this and nothing else.
+/// The page itself, following the fingers: aside for the sidebar, sideways to the next tab or space with its picture
+/// beside it. A view of its own, so a moving finger redraws this and nothing else.
 private struct Stage: View {
     @Environment(BrowserStore.self) private var store
     @Environment(\.colorScheme) private var scheme
@@ -88,20 +92,20 @@ private struct Stage: View {
             .offset(x: ui.tabDrag)
             if ui.tabDrag != 0 {
                 let step = ui.tabDrag < 0 ? 1 : -1
-                if let next = store.neighbourTab(step) {
-                    TabPicture(tab: next)
-                        .ignoresSafeArea(edges: .bottom)
+                if let next = ui.beside(step) {
+                    // Edge to edge like the page it stands for, so nothing moves when the page takes its place.
+                    Group {
+                        if next.tab.url == nil { StartBackdrop(space: next.space) } else { TabPicture(tab: next.tab) }
+                    }
+                        .ignoresSafeArea()
                         .shadow(color: .black.opacity(0.14), radius: 14)
                         .offset(x: ui.tabDrag + CGFloat(step) * (width + BrowserView.tabGap))
                 }
             }
         }
-        // Round corners while the page is pulled towards the overview. Drawn as corners in the background's colour over
-        // the page, never as a clip: a clip masks the web page on every frame it scrolls, which made scrolling stutter.
-        .overlay { StageCorners(radius: ui.pull * 40, color: store.theme.canvas) }
         // As the sidebar comes out the page steps back behind it a little.
         .offset(x: open * SidebarWidth.of(width) * 0.16)
-        .scaleEffect((1 - ui.pull * 0.24) * (1 - open * (PrismMotion.lively ? 0.05 : 0)), anchor: UnitPoint(x: 0.5, y: 0.42))
+        .scaleEffect(1 - open * (PrismMotion.lively ? 0.05 : 0), anchor: UnitPoint(x: 0.5, y: 0.42))
     }
 
     /// How far the sidebar is out, 0 to 1.
@@ -121,8 +125,9 @@ private struct Stage: View {
         if let session = store.activeSession, session.url != nil || session.isAwake {
             WebContainer(session: session, bottomInset: BrowserView.barHeight + 14, main: true)
                 .overlay {
-                    // A sleeping tab shows how it looked until its page is back.
-                    if session.isWaking, let picture = session.picture {
+                    // A sleeping tab shows how it looked until its page is back, and a page that has just slid or grown into
+                    // place keeps its picture until it has painted.
+                    if session.isWaking || ui.cover == session.id, let picture = session.picture {
                         Color.clear.overlay(alignment: .top) { Image(uiImage: picture).resizable().scaledToFill() }.clipped().transition(.opacity)
                     }
                 }
@@ -149,7 +154,7 @@ private struct PrismEdgeBlur: View {
     private let ui = BrowserUI.shared
 
     var body: some View {
-        let session = store.activeSession, onPage = session?.url != nil && !ui.overview
+        let session = store.activeSession, onPage = session?.url != nil
         let tint = session?.themeColor.map { Color($0) } ?? store.theme.canvas
         ZStack {
             if onPage {
@@ -180,29 +185,6 @@ private struct PrismEdgeBlur: View {
     }
 }
 
-/// Everything outside a rounded card the size of the page, in the background's colour: the clock area and the corners
-/// while the page is pulled up. Nothing is drawn while the page rests.
-private struct StageCorners: View {
-    let radius: CGFloat
-    let color: Color
-
-    var body: some View {
-        if radius > 0.5 {
-            GeometryReader { geo in
-                let card = CGRect(origin: .zero, size: geo.size)
-                Path { p in
-                    p.addRect(card.insetBy(dx: -400, dy: -400))
-                    p.addRoundedRect(in: card, cornerSize: CGSize(width: radius, height: radius), style: .continuous)
-                }
-                .fill(color, style: FillStyle(eoFill: true))
-                .opacity(min(1, radius / 10))
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-    }
-}
-
 /// What the browser does when something changes: the page in front, a setting, or Prism itself coming and going.
 private struct BrowserEvents: ViewModifier {
     @Environment(BrowserStore.self) private var store
@@ -214,7 +196,7 @@ private struct BrowserEvents: ViewModifier {
         content
             .onChange(of: store.activeSession?.id) {
                 store.pageTool = nil
-                withAnimation(.snappy(duration: 0.28)) { ui.smallBar = false }
+                if ui.smallBar { withAnimation(.snappy(duration: 0.28)) { ui.smallBar = false } }
             }
             .onChange(of: store.activeSession?.url) { store.pageTool = nil }
             .onChange(of: store.settings) { old, new in settings(old, new) }

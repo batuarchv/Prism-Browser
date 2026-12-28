@@ -51,10 +51,8 @@ struct BottomBar: View {
             }
             .gesture(
                 DragGesture(minimumDistance: 10, coordinateSpace: .global)
-                    .onChanged { v in if v.translation.width > 0 { ui.pullSidebar(v.translation.width / SidebarWidth.of(width)) } }
-                    .onEnded { v in
-                        if ui.sidebarMounted { ui.releaseSidebar(open: v.predictedEndTranslation.width > SidebarWidth.of(width) * 0.4, velocity: v.velocity.width / SidebarWidth.of(width)) }
-                    }
+                    .onChanged { v in if v.translation.width > 0 || ui.sidebarHeld { ui.dragSidebar(by: v.translation.width / SidebarWidth.of(width)) } }
+                    .onEnded { v in ui.releaseSidebar(velocity: v.velocity.width / SidebarWidth.of(width)) }
             )
             .accessibilityElement()
             .accessibilityIdentifier("sidebar-button")
@@ -158,12 +156,7 @@ struct PageMenu: View {
         .accessibilityLabel(T("More"))
     }
 
-    private func showOverview() {
-        Task {
-            await session?.takePicture()
-            ui.openOverview()
-        }
-    }
+    private func showOverview() { ui.openOverview() }
 
     /// Where a page can be kept. A private page only goes where it is put by hand.
     private func keep(_ session: TabSession, _ url: URL) -> some View {
@@ -220,16 +213,20 @@ struct AddressPill: View {
     let room: CGFloat
     let small: Bool
     @State private var way: Axis?
+    @GestureState private var held = false
+    /// The page has come loose and follows the finger.
+    @State private var lifted = false
     /// Pulled far enough up that letting go shows every tab.
     @State private var armed = false
-    /// Counts tab changes made by a swipe on the address, for the light that runs round it.
-    @State private var turned = 0
+    /// How far the finger had moved when the page came loose.
+    @State private var slack: CGFloat = 0
     private let ui = BrowserUI.shared
 
     var body: some View {
         let url = session?.url
         ZStack {
-            whole(url).frame(width: room, height: BrowserView.barHeight).opacity(small ? 0 : 1).allowsHitTesting(!small).accessibilityHidden(small)
+            // The address goes with its page: the next tab's comes in beside it as that page does.
+            SlidingAddress(room: room) { whole(url) }.frame(width: room, height: BrowserView.barHeight).opacity(small ? 0 : 1).allowsHitTesting(!small).accessibilityHidden(small)
             Text(url?.displayHost ?? "")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(store.theme.text)
@@ -241,24 +238,22 @@ struct AddressPill: View {
         .frame(width: small ? smallWidth(url) : room, height: small ? 30 : BrowserView.barHeight)
         .clipShape(Capsule())
         .prismGlass(in: Capsule(), style: store.settings.glass, tint: session?.themeColor.map { Color($0).opacity(0.22) }, interactive: true)
-        .rimSweep(Capsule(), trigger: turned)
-        // Pulled up, the bar stretches towards the overview and gives a tick once letting go will open it.
-        .scaleEffect(x: 1 - ui.pull * 0.06, y: 1 + ui.pull * 0.12, anchor: .bottom)
+        .rimSweep(Capsule(), trigger: ui.turns)
+        // Beam's field is this same glass, so the bar leaves its place empty while Beam is out.
+        .opacity(ui.beam ? 0 : 1)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if !ui.beam { ui.address = $0 } }
         // Small, it is still as easy to hit.
         .padding(.top, small ? 14 : 0)
         .contentShape(.interaction, Rectangle())
         .contentShape(.contextMenuPreview, Capsule())
         .onTapGesture { if small { grow() } else { ui.openBeam() } }
         .gesture(drag)
+        .onChange(of: held) { _, now in if !now { DispatchQueue.main.async { cancelled() } } }
         .contextMenu {
             if let url {
                 Button { UIPasteboard.general.url = url } label: { Label(T("Copy Link"), systemImage: "link") }
             }
-            if UIPasteboard.general.hasStrings || UIPasteboard.general.hasURLs {
-                Button {
-                    if let s = UIPasteboard.general.url?.absoluteString ?? UIPasteboard.general.string { store.open(s) }
-                } label: { Label(T("Paste and Go"), systemImage: "doc.on.clipboard") }
-            }
+            PasteAndGo()
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(small ? "small-address" : "address")
@@ -302,26 +297,38 @@ struct AddressPill: View {
         .overlay(alignment: .bottom) { progress }
     }
 
+    /// The system took the finger away (a call, an alert): whatever it held goes back to its place.
+    private func cancelled() {
+        guard way != nil else { return }
+        way = nil
+        armed = false
+        ui.releaseSide(velocity: 0)
+        if lifted { lifted = false; ui.drop() }
+        if ui.barDrop > 0 { withAnimation(PrismMotion.spring(0.4)) { ui.barDrop = 0 } }
+    }
+
     private var drag: some Gesture {
         DragGesture(minimumDistance: 10, coordinateSpace: .global)
+            .updating($held) { _, on, _ in on = true }
             .onChanged { v in
                 if small { return }
                 if way == nil {
                     way = abs(v.translation.width) > abs(v.translation.height) ? .horizontal : .vertical
-                    // The page is pictured as it leaves, so it is right in the overview and on the way back.
-                    Task { await session?.takePicture() }
                 }
                 if way == .horizontal {
-                    let x = v.translation.width
-                    // At the first and last tab the page gives a little and comes back.
-                    ui.tabDrag = store.neighbourTab(x < 0 ? 1 : -1) == nil ? x * 0.22 : x
-                } else if v.translation.height > 0, session?.url != nil {
+                    ui.dragSide(.tabs, by: v.translation.width)
+                } else if !lifted, v.translation.height > 0 {
                     // Down: the bar follows with a rubber band's give, and shrinks when let go.
-                    ui.pull = 0
+                    guard session?.url != nil else { return }
                     ui.barDrop = 22 * (1 - 1 / (1 + v.translation.height / 60))
                 } else {
-                    ui.barDrop = 0
-                    ui.pull = min(1, max(0, -v.translation.height / 180))
+                    if !lifted {
+                        lifted = true
+                        slack = -v.translation.height
+                        ui.barDrop = 0
+                        ui.lift()
+                    }
+                    ui.raise(up: -v.translation.height - slack, aside: v.translation.width)
                     let now = -v.translation.height > 110
                     if now != armed { armed = now; if now { Haptics.tick() } }
                 }
@@ -335,7 +342,7 @@ struct AddressPill: View {
                 let went = way
                 way = nil
                 armed = false
-                if went == .horizontal { turn(v); return }
+                if went == .horizontal { return ui.releaseSide(velocity: v.velocity.width) }
                 if ui.barDrop > 0 {
                     let shrink = v.translation.height > 24 || v.velocity.height > 300
                     if shrink { Haptics.tick() }
@@ -343,28 +350,11 @@ struct AddressPill: View {
                         ui.barDrop = 0
                         if shrink { ui.smallBar = true }
                     }
-                } else if v.predictedEndTranslation.height < -110 {
-                    ui.openOverview(velocity: -v.velocity.height / 180)
-                } else {
-                    withAnimation(PrismMotion.fling(from: ui.pull, to: 0, velocity: -v.velocity.height / 180, duration: 0.36)) { ui.pull = 0 }
+                } else if lifted {
+                    lifted = false
+                    if v.predictedEndTranslation.height < -110 { ui.land(velocity: v.velocity.height) } else { ui.drop(velocity: v.velocity.height) }
                 }
             }
-    }
-
-    private func turn(_ v: DragGesture.Value) {
-        let step = v.translation.width < 0 ? 1 : -1
-        guard let next = store.neighbourTab(step), v.predictedEndTranslation.width * CGFloat(-step) > width * 0.42 else {
-            withAnimation(PrismMotion.fling(from: ui.tabDrag, to: 0, velocity: v.velocity.width, duration: 0.4, bounce: 0.12)) { ui.tabDrag = 0 }
-            return
-        }
-        Haptics.tick()
-        // The page carries on at the finger's speed into the next one.
-        let end = CGFloat(-step) * (width + BrowserView.tabGap)
-        withAnimation(PrismMotion.fling(from: ui.tabDrag, to: end, velocity: v.velocity.width, duration: 0.34)) { ui.tabDrag = end } completion: {
-            store.select(tabID: next.id)
-            ui.tabDrag = 0
-            if store.settings.spectralEdges { turned += 1 }
-        }
     }
 
     @ViewBuilder
@@ -406,5 +396,53 @@ struct AddressPill: View {
     private func label(_ url: URL?) -> String {
         guard let url else { return T("Search or enter address") }
         return store.settings.search.query(in: url) ?? url.displayHost
+    }
+}
+
+/// The address moving with its page. A view of its own, so a finger redraws two lines of text and not the whole bar.
+private struct SlidingAddress<Content: View>: View {
+    @Environment(BrowserStore.self) private var store
+    let room: CGFloat
+    @ViewBuilder let content: Content
+    private let ui = BrowserUI.shared
+
+    var body: some View {
+        let step = ui.tabDrag < 0 ? 1 : -1, stride = room + 16
+        let x = ui.tabDrag / (ui.screen.width + BrowserView.tabGap) * stride
+        ZStack {
+            content.offset(x: x)
+            if ui.tabDrag != 0, let next = ui.beside(step) {
+                beside(next.tab.url).frame(width: room).offset(x: x + CGFloat(step) * stride).accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// Laid out as the address it is about to be.
+    private func beside(_ url: URL?) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: url == nil ? "magnifyingglass" : "lock.fill").font(.system(size: url == nil ? 14 : 11, weight: .semibold)).foregroundStyle(store.theme.secondary)
+            Text(url.map { store.settings.search.query(in: $0) ?? $0.displayHost } ?? T("Search or enter address"))
+                .font(.system(size: 16, weight: url == nil ? .regular : .medium))
+                .foregroundStyle(url == nil ? store.theme.secondary : store.theme.text)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+            Image(systemName: "arrow.clockwise").font(.system(size: 14, weight: .semibold)).frame(width: 32, height: 44)
+                .foregroundStyle(store.theme.secondary).opacity(url == nil ? 0 : 1)
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+    }
+}
+
+/// Looks at the clipboard only when the menu opens. Asking on every redraw of the bar cost a call to another process each time.
+private struct PasteAndGo: View {
+    @Environment(BrowserStore.self) private var store
+
+    var body: some View {
+        if UIPasteboard.general.hasStrings || UIPasteboard.general.hasURLs {
+            Button {
+                if let s = UIPasteboard.general.url?.absoluteString ?? UIPasteboard.general.string { store.open(s) }
+            } label: { Label(T("Paste and Go"), systemImage: "doc.on.clipboard") }
+        }
     }
 }

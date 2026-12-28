@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Prism's sidebar as on the Mac, sized for a thumb: the spaces box with its light, the address, favorites, open tabs,
-/// tabs from the Mac, and Spectrum's ribbon at the foot. Swipe across it to move between spaces.
+/// tabs from the Mac, and Prism's own places at the foot. Swipe across it to move between spaces.
 struct SidebarView: View {
     @Environment(BrowserStore.self) private var store
     @Environment(\.colorScheme) private var scheme
@@ -59,8 +59,8 @@ struct SidebarView: View {
 
     private var closing: some Gesture {
         DragGesture(minimumDistance: 8)
-            .onChanged { v in if v.translation.width < 0 { ui.pullSidebar(1 + v.translation.width / width) } }
-            .onEnded { v in ui.releaseSidebar(open: v.predictedEndTranslation.width > -width * 0.35, velocity: v.velocity.width / width) }
+            .onChanged { v in if v.translation.width < 0 || ui.sidebarHeld { ui.dragSidebar(by: v.translation.width / width) } }
+            .onEnded { v in ui.releaseSidebar(velocity: v.velocity.width / width) }
     }
 
     /// Over the address and the favorites a swipe changes the space too, as it does over the tabs.
@@ -158,28 +158,26 @@ struct SidebarView: View {
     // MARK: Foot
 
     private var foot: some View {
-        VStack(spacing: 4) {
-            if store.settings.showSpectrum, let day = store.spectrum.today, !day.segments.isEmpty || store.spectrum.focus != nil {
-                SpectrumBand(day: day, focus: store.spectrum.focus) { Haptics.tap(); ui.spectrumCard = true }
+        HStack(spacing: 0) {
+            button("gearshape", T("Settings")) { ui.settings = true }
+            Spacer()
+            // Spectrum is only its icon here, in the accent colour while a focus timer runs.
+            if store.settings.showSpectrum {
+                button("chart.bar.xaxis", "Spectrum", lit: store.spectrum.focus != nil) { ui.spectrumCard = true }
             }
-            HStack(spacing: 0) {
-                button("gearshape", T("Settings")) { ui.settings = true }
-                Spacer()
-                if store.settings.showSpectrum { button("chart.bar.xaxis", "Spectrum") { ui.spectrumCard = true } }
-                button("square.grid.2x2", T("Boards")) { ui.boards = true }
-                button("book.closed", T("Library")) { ui.library = true }
-                button("arrow.down.to.line", T("Downloads")) { ui.downloads = true }
-            }
-            .padding(.horizontal, -8)
+            button("square.grid.2x2", T("Boards")) { ui.boards = true }
+            button("book.closed", T("Library")) { ui.library = true }
+            button("arrow.down.to.line", T("Downloads")) { ui.downloads = true }
         }
+        .padding(.horizontal, -8)
     }
 
-    private func button(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+    private func button(_ symbol: String, _ label: String, lit: Bool = false, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 18, weight: .regular)).frame(width: 46, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(PrismPress(scale: 0.85))
-        .foregroundStyle(store.theme.secondary)
+        .foregroundStyle(lit ? store.theme.accent : store.theme.secondary)
         .accessibilityLabel(label)
         .accessibilityIdentifier("sidebar-" + symbol)
     }

@@ -14,7 +14,7 @@ struct TabOverview: View {
     var body: some View {
         let space = store.activeSpace, tabs = (space?.tabs ?? []).filter { search.isEmpty || ($0.title + " " + ($0.url?.absoluteString ?? "")).localizedCaseInsensitiveContains(search) }
         ZStack(alignment: .bottom) {
-            store.theme.canvas.ignoresSafeArea()
+            OverviewGround()
             ScrollViewReader { reader in
                 ScrollView {
                     if (space?.tabs.count ?? 0) > 6 { field }
@@ -35,8 +35,9 @@ struct TabOverview: View {
                 .scrollDismissesKeyboard(.immediately)
                 .onAppear { if let id = space?.activeTab { reader.scrollTo(id, anchor: .center) } }
             }
+            .modifier(ArrivesWithOverview())
             .simultaneousGesture(MagnifyGesture(minimumScaleDelta: 0.15).onEnded { if $0.magnification > 1.2 { ui.closeOverview() } })
-            bar
+            bar.modifier(ArrivesWithOverview(zoom: false))
         }
         .onAppear { position = CGFloat(store.activeSpaceIndex ?? 0) }
         .onChange(of: store.activeSpaceID) { withAnimation(.snappy(duration: 0.36)) { position = CGFloat(store.activeSpaceIndex ?? 0) } }
@@ -130,8 +131,7 @@ struct TabOverview: View {
 
     private func pick(_ id: UUID) {
         Haptics.tick()
-        store.select(tabID: id)
-        ui.closeOverview()
+        ui.closeOverview(to: id)
     }
 }
 
@@ -143,8 +143,11 @@ struct TabCard: View {
     let active: Bool
     let pick: () -> Void
     @State private var slide: CGFloat = 0
+    private let ui = BrowserUI.shared
 
     var body: some View {
+        // While the page is on its way to or from this card, the card's place is empty.
+        let away = ui.flying == tab.id
         VStack(spacing: 8) {
             Button(action: pick) {
                 TabPicture(tab: tab)
@@ -159,6 +162,9 @@ struct TabCard: View {
                     }
                     .overlay { PrismEdgeLine(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
                     .shadow(color: .black.opacity(0.1), radius: 8, y: 3)
+                    .opacity(away ? 0 : 1)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { ui.card(tab.id, at: $0) }
+                    .onDisappear { ui.card(tab.id, at: nil) }
             }
             .buttonStyle(PrismPress(scale: 0.96))
             .overlay(alignment: .topTrailing) {

@@ -127,19 +127,26 @@ struct RimSweep<S: InsettableShape, V: Equatable>: View {
 /// How much Prism moves, from Settings → Appearance → Motion.
 @MainActor
 enum PrismMotion {
+    /// Slower than life for a film of the moves in the simulator (launch argument -PrismSlow 12); 1 for everyone else.
+    static let pace: Double = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-PrismSlow"), args.indices.contains(i + 1) else { return 1 }
+        return min(40, max(1, Double(args[i + 1]) ?? 1))
+    }()
     static var lively: Bool { BrowserStore.shared.settings.motion != .calm && !UIAccessibility.isReduceMotionEnabled }
     /// The spring a gesture hands over to, as in UIKit: it starts at the finger's speed and settles at `to`, so nothing
     /// jumps or stops dead when the finger lifts. `velocity` is in the same units as the value, per second.
-    static func fling(from: CGFloat, to: CGFloat, velocity: CGFloat, duration: Double = 0.42, bounce: Double = 0) -> Animation {
-        guard lively else { return .easeOut(duration: duration * 0.7) }
+    /// `limit` caps that speed for a move whose other parts have further to go than the one the finger drove.
+    static func fling(from: CGFloat, to: CGFloat, velocity: CGFloat, duration: Double = 0.42, bounce: Double = 0, limit: CGFloat = 30) -> Animation {
+        guard lively else { return .easeOut(duration: duration * 0.7 * pace) }
         let distance = to - from
-        let relative = abs(distance) < 0.0001 ? 0 : min(30, max(-30, velocity / distance))
-        return .interpolatingSpring(duration: duration, bounce: bounce, initialVelocity: relative)
+        let relative = abs(distance) < 0.0001 ? 0 : Double(min(limit, max(-limit, velocity / distance))) / pace
+        return .interpolatingSpring(duration: duration * pace, bounce: bounce, initialVelocity: relative)
     }
 
     /// A spring for a gesture's end, softer when motion is calm.
     static func spring(_ duration: Double, bounce: Double = 0.1) -> Animation {
-        lively ? .spring(duration: duration, bounce: bounce) : .easeOut(duration: duration * 0.7)
+        lively ? .spring(duration: duration * pace, bounce: bounce) : .easeOut(duration: duration * 0.7 * pace)
     }
 }
 

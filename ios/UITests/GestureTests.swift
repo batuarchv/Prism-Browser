@@ -60,6 +60,69 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(element("overview-checkmark").waitForNonExistence(timeout: slow))
     }
 
+    /// A card in the overview grows back into its page.
+    func testPickingACardOpensItsPage() {
+        open("page")
+        waitForPage()
+        drag(element("address"), by: CGVector(dx: 0, dy: -260))
+        XCTAssertTrue(element("overview-checkmark").waitForExistence(timeout: slow))
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wikipedia'")).firstMatch.tap()
+        XCTAssertTrue(element("overview-checkmark").waitForNonExistence(timeout: slow))
+        waitForLabel("address", "wikipedia.org")
+        XCTAssertTrue(element("address").isHittable)
+        picture("picked-card")
+    }
+
+    /// Beam comes out of the address and goes back into it.
+    func testBeamOpensFromTheAddressAndCloses() {
+        open("page")
+        waitForPage()
+        element("address").tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: slow))
+        picture("beam")
+        cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: slow))
+        XCTAssertTrue(element("address").isHittable)
+        picture("beam-closed")
+    }
+
+    /// A finger can take hold of a move that is still running, exactly where the thing is on screen.
+    func testARunningMoveCanBeCaught() {
+        app.launchArguments = ["-PrismScreenshot", "catch", "-PrismSlow", "10", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let report = element("motion-report")
+        XCTAssertTrue(report.waitForExistence(timeout: slow * 3))
+        print("Caught: \(report.label)")
+        for name in ["tab", "sidebar", "page"] { XCTAssertTrue(report.label.contains("\(name) caught"), report.label) }
+        XCTAssertTrue(report.label.contains("all put away"), report.label)
+    }
+
+    /// For a film of the moves between their ends ("Film: yes" in the commit message): twelve times slower than life.
+    func testTheMovesInSlowMotion() throws {
+        guard ProcessInfo.processInfo.environment["PRISM_FILM"] == "1" else { throw XCTSkip("Only for a film") }
+        app.launchArguments = ["-PrismScreenshot", "page", "-PrismSlow", "12", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(element("address").waitForExistence(timeout: slow))
+        waitForPage()
+        drag(element("address"), by: CGVector(dx: 0, dy: -260))
+        XCTAssertTrue(element("overview-checkmark").waitForExistence(timeout: slow))
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wikipedia'")).firstMatch.tap()
+        XCTAssertTrue(element("overview-checkmark").waitForNonExistence(timeout: slow))
+        sleep(4)
+        drag(element("address"), by: CGVector(dx: 230, dy: 0), start: CGVector(dx: 0.2, dy: 0.5))
+        waitForLabel("address", "apple.com")
+        sleep(4)
+        element("address").tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: slow))
+        cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: slow))
+        element("sidebar-button").tap()
+        XCTAssertTrue(element("sidebar-gearshape").waitForExistence(timeout: slow))
+        picture("sidebar-foot")
+    }
+
     func testLeftEdgeOpensTheSidebarAndASwipeClosesIt() {
         open("page")
         waitForPage()

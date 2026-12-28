@@ -30,6 +30,43 @@ enum ScreenshotScenes {
         return (try? JSONSerialization.data(withJSONObject: data)).flatMap { String(data: $0, encoding: .utf8) } ?? "null"
     }
 
+    /// For the tests: a finger catches a move halfway (with -PrismSlow, so there is a halfway), and what it holds must be
+    /// where it was on screen. XCUITest waits for moves to end, so it can't do this with its own fingers.
+    private static func catchMoves(_ ui: BrowserUI) async {
+        let pause = { (seconds: Double) in try? await Task.sleep(for: .seconds(seconds)) }
+        var found: [String] = []
+        func check(_ name: String, _ before: CGFloat, _ after: CGFloat, halfway: Bool) {
+            found.append("\(name) \(!halfway ? "NOT HALFWAY" : abs(before - after) < 1 ? "caught" : "JUMPED") \(Int(before)) \(Int(after))")
+        }
+        await pause(3)
+        let step = ui.screen.width + BrowserView.tabGap
+        ui.dragSide(.tabs, by: 0); ui.dragSide(.tabs, by: -200); ui.releaseSide(velocity: -600)
+        await pause(1.2)
+        var before = ui.seen.tabDrag
+        ui.dragSide(.tabs, by: 0)
+        check("tab", before + step, ui.tabDrag, halfway: before < -200 && before > -step)
+        ui.releaseSide(velocity: 0)
+        await pause(8)
+        ui.openSidebar()
+        await pause(1.2)
+        before = ui.seen.sidebar * 1000
+        ui.dragSidebar(by: 0)
+        check("sidebar", before, ui.sidebar * 1000, halfway: before > 1 && before < 999)
+        ui.releaseSidebar(velocity: -3)
+        await pause(8)
+        ui.openOverview()
+        await pause(9)
+        ui.closeOverview()
+        await pause(1.2)
+        before = ui.seen.page.width
+        ui.lift(); ui.raise(up: 0, aside: 0)
+        check("page", before, ui.page.width, halfway: before > 100 && before < ui.screen.width)
+        ui.drop()
+        await pause(8)
+        found.append(ui.overviewMounted || ui.flying != nil || ui.sidebarMounted ? "LEFTOVERS" : "all put away")
+        ui.report = found.joined(separator: ", ")
+    }
+
     static func prepare(_ scene: String, store: BrowserStore) {
         let personal = store.spaces[0].id
         let sites = ["https://www.apple.com/iphone/", "https://en.wikipedia.org/wiki/Prism", "https://github.com/batuarchv/Prism-Browser",
@@ -81,6 +118,7 @@ enum ScreenshotScenes {
             case "spectrum": ui.spectrumCard = true
             case "beam", "beam-page": ui.openBeam()
             case "settings": ui.settings = true
+            case "catch": await catchMoves(ui)
             case "overview":
                 // Each page is opened and pictured, as it is in use.
                 for tab in (store.activeSpace?.tabs ?? []).reversed() {

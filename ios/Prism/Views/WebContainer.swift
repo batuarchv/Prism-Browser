@@ -89,6 +89,7 @@ final class PageGestures: NSObject, UIGestureRecognizerDelegate {
     private lazy var edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(pullSidebar))
     private lazy var spaces = UIPanGestureRecognizer(target: self, action: #selector(changeSpace))
     private lazy var pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched))
+    private var pinchStart: CGPoint?
     private var ui: BrowserUI { .shared }
     private var settings: PrismSettings { BrowserStore.shared.settings }
 
@@ -163,26 +164,39 @@ final class PageGestures: NSObject, UIGestureRecognizerDelegate {
         guard let view = container else { return }
         let width = SidebarWidth.of(view.bounds.width), x = g.translation(in: view).x
         switch g.state {
-        case .began, .changed: ui.pullSidebar(x / width)
-        case .ended:
-            let v = g.velocity(in: view).x
-            ui.releaseSidebar(open: x + v * 0.2 > width * 0.4, velocity: v / width)
-        case .cancelled, .failed: ui.releaseSidebar(open: false)
+        case .began, .changed: ui.dragSidebar(by: x / width)
+        case .ended: ui.releaseSidebar(velocity: g.velocity(in: view).x / width)
+        case .cancelled, .failed: ui.releaseSidebar(velocity: -1)
         default: break
         }
     }
 
     @objc private func changeSpace(_ g: UIPanGestureRecognizer) {
-        guard g.state == .ended, let view = container else { return }
-        let x = g.translation(in: view).x + g.velocity(in: view).x * 0.15
-        if abs(x) > 90 { BrowserStore.shared.swipeToSpace(x < 0 ? 1 : -1) }
+        // Measured in the window: this view itself moves with the fingers.
+        switch g.state {
+        case .began, .changed: ui.dragSide(.spaces, by: g.translation(in: nil).x, catches: false)
+        case .ended: ui.releaseSide(velocity: g.velocity(in: nil).x)
+        case .cancelled, .failed: ui.releaseSide(velocity: 0)
+        default: break
+        }
     }
 
     @objc private func pinched(_ g: UIPinchGestureRecognizer) {
-        guard g.state == .ended, g.scale < 0.72 else { return }
-        Task {
-            await session?.takePicture()
-            ui.openOverview()
+        switch g.state {
+        case .began, .changed:
+            if pinchStart == nil {
+                // Spreading the fingers is the page's own zoom.
+                guard g.scale < 0.97 else { return }
+                pinchStart = g.location(in: nil)
+                ui.lift()
+            }
+            // One finger lifted early would throw the middle point aside.
+            if let start = pinchStart, g.numberOfTouches > 1 { ui.pinch(scale: g.scale, from: start, to: g.location(in: nil)) }
+        case .ended, .cancelled, .failed:
+            guard pinchStart != nil else { return }
+            pinchStart = nil
+            if g.state == .ended, g.scale < 0.76 || g.velocity < -0.8 { ui.land() } else { ui.drop() }
+        default: break
         }
     }
 
