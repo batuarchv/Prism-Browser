@@ -57,6 +57,36 @@ async function bring({ses,home=os.homedir()}){
  for(const cookie of cookies){try{await ses.cookies.set(cookie);set++;}catch{}}
  await ses.cookies.flushStore();return {cookies:set};
 }
+// Without Full Disk Access (macOS may not even let Prism be added to that list), Safari can hand over the sign-in
+// itself: Prism asks Safari, through Apple Events, for its open music.apple.com tab's readable cookies and local
+// storage, where Apple Music keeps its media-user-token. macOS asks once to let Prism control Safari, and Safari needs
+// Develop → Allow JavaScript from Apple Events. Only that one Apple Music tab is read.
+const TAB_CODE='JSON.stringify({cookie:document.cookie,storage:Object.fromEntries(Object.keys(localStorage).map(function(k){return [k,localStorage.getItem(k)];}))})';
+const TAB_SCRIPT=`const s=Application('Safari');if(!s.running())JSON.stringify({error:'closed'});else{let tab=null;for(const w of s.windows()){try{for(const t of w.tabs()){if(String(t.url()||'').indexOf('https://music.apple.com/')===0){tab=t;break;}}}catch(e){}if(tab)break;}
+ if(!tab)JSON.stringify({error:'notab'});else{let r;try{r=s.doJavaScript(${JSON.stringify(TAB_CODE)},{in:tab});JSON.stringify({result:r});}catch(e){JSON.stringify({error:'javascript',message:String(e)});}}}`;
+const TAB_ERRORS={closed:'Open music.apple.com in Safari and sign in there first.',notab:'Open music.apple.com in Safari and sign in there first.',
+ javascript:'In Safari, turn on Settings → Advanced → Show features for web developers, then choose Develop → Allow JavaScript from Apple Events, and try again.',
+ automation:'Prism isn’t allowed to control Safari. Allow it in System Settings → Privacy & Security → Automation → Prism → Safari, then try again.'};
+async function readSafariTab({exec=require('node:util').promisify(require('node:child_process').execFile)}={}){
+ let out;try{({stdout:out}=await exec('/usr/bin/osascript',['-l','JavaScript','-e',TAB_SCRIPT],{timeout:30000,maxBuffer:4*1024*1024}));}
+ catch(error){throw Error(/-1743|not allowed|Not authorized/i.test(String(error.stderr||error.message))?TAB_ERRORS.automation:'Prism couldn’t ask Safari for the sign-in.');}
+ let reply;try{reply=JSON.parse(String(out).trim());}catch{throw Error('Prism couldn’t read Safari’s answer.');}
+ if(reply.error)throw Error(reply.error==='javascript'&&!/Allow JavaScript|JavaScript from Apple Events/i.test(reply.message||'')?'Safari wouldn’t run the request: '+String(reply.message||'').slice(0,200):TAB_ERRORS[reply.error]||TAB_ERRORS.notab);
+ let data;try{data=JSON.parse(reply.result);}catch{throw Error(TAB_ERRORS.javascript);}
+ const storage={};for(const [k,v] of Object.entries(data?.storage||{}))if(typeof k==='string'&&typeof v==='string'&&k.length<300&&v.length<200000)storage[k]=v;
+ const cookies=String(data?.cookie||'').split(/;\s*/).map(pair=>{const i=pair.indexOf('=');return i>0?{name:pair.slice(0,i).trim(),value:pair.slice(i+1)}:null;}).filter(c=>c&&c.name&&!/[\s;,]/.test(c.name));
+ const signed=cookies.some(c=>c.name==='media-user-token')||Object.keys(storage).some(k=>/media-user-token/i.test(k));
+ if(!signed)throw Error('You aren’t signed in to Apple Music in Safari. Sign in at music.apple.com in Safari first.');
+ return {cookies,storage};
+}
+// Puts Safari's Apple Music sign-in into a Prism tab that shows music.apple.com, then reloads it.
+async function applySafariTab({ses,wc,data,days=30}){
+ const expirationDate=Math.floor(Date.now()/1000)+days*86400;let set=0;
+ for(const c of data.cookies){try{await ses.cookies.set({url:'https://music.apple.com/',name:c.name,value:c.value,domain:'.apple.com',path:'/',secure:true,expirationDate});set++;}catch{}}
+ await ses.cookies.flushStore();
+ await wc.executeJavaScript(`((items)=>{for(const [k,v] of Object.entries(items))try{localStorage.setItem(k,v);}catch(e){}return true;})(${JSON.stringify(data.storage)})`);
+ return {cookies:set,storage:Object.keys(data.storage).length};
+}
 // Apple's sign-in frame, where the lock happens: Prism offers Safari's sign-in instead.
 function isSignInFrame(url){try{const u=new URL(url);return u.protocol==='https:'&&['idmsa.apple.com','authorize.music.apple.com'].includes(u.hostname);}catch{return false;}}
-module.exports={APPLE_HOST,isAppleHost,cookieFile,parse,read,signedIn,toCookies,bring,isSignInFrame};
+module.exports={APPLE_HOST,isAppleHost,cookieFile,parse,read,signedIn,toCookies,bring,isSignInFrame,readSafariTab,applySafariTab,TAB_SCRIPT};
