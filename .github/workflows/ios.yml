@@ -46,11 +46,15 @@ jobs:
           unzip -q /tmp/xcodegen.zip -d /tmp
           /tmp/xcodegen/bin/xcodegen generate
 
+      # The logo's glass is a Metal shader; newer Xcodes bring its compiler as a separate download.
+      - name: Get the Metal compiler
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+
       - name: Build for iPhone (unsigned)
         run: |
           xcodebuild -project Prism.xcodeproj -scheme Prism -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build/device \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > device.log 2>&1 || \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > device.log 2>&1 || \
             { grep -E "error:|warning: .*unavailable" device.log | sort -u | head -80; tail -30 device.log; exit 1; }
           grep -c "warning:" device.log || true
 

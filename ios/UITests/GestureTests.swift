@@ -121,6 +121,24 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(element("address").waitForExistence(timeout: slow))
     }
 
+    /// The start page's glass pyramid: a tap switches its light, a finger spins it, and neither changes the space.
+    func testTheGlassPyramidTurnsAndItsLightSwitches() {
+        open("start")
+        let logo = element("logo")
+        XCTAssertTrue(logo.waitForExistence(timeout: slow))
+        sleep(12)
+        picture("logo-with-light")
+        let lit = logo.screenshot().pngRepresentation
+        logo.tap()
+        sleep(8)
+        picture("logo-without-light")
+        XCTAssertNotEqual(lit, logo.screenshot().pngRepresentation)
+        let middle = logo.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 90, dy: 0)), withVelocity: 900, thenHoldForDuration: 0)
+        picture("logo-spinning")
+        XCTAssertTrue(logo.exists)
+    }
+
     func testPinchShowsAllTabs() {
         open("page")
         waitForPage()

@@ -4,6 +4,11 @@ import SwiftUI
 struct StartPage: View {
     @Environment(BrowserStore.self) private var store
     @State private var edge = false
+    @State private var spin = PrismSpin()
+    /// Where the logo is on screen: a finger that starts there turns the glass, not the space.
+    @State private var logo = CGRect.zero
+    @State private var dragged: CGFloat = 0
+    private static var entered = false
     private let ui = BrowserUI.shared
 
     var body: some View {
@@ -17,11 +22,7 @@ struct StartPage: View {
                             .font(.system(size: 54, weight: .light))
                             .foregroundStyle(store.theme.secondary)
                     } else {
-                        Image("PrismMark")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 76, height: 76)
-                            .shadow(color: store.theme.accent.opacity(0.25), radius: 18, y: 8)
+                        mark
                     }
                     wordmark
                     if isPrivate {
@@ -71,7 +72,7 @@ struct StartPage: View {
         .simultaneousGesture(
             DragGesture(minimumDistance: 12, coordinateSpace: .global)
                 .onChanged { v in
-                    guard v.startLocation.x < 26 || edge, v.translation.width > 0 else { return }
+                    guard v.startLocation.x < 26 || edge, !logo.contains(v.startLocation), v.translation.width > 0 else { return }
                     edge = true
                     ui.pullSidebar(v.translation.width / SidebarWidth.of(UIScreen.main.bounds.width))
                 }
@@ -79,11 +80,40 @@ struct StartPage: View {
                     if edge {
                         edge = false
                         ui.releaseSidebar(open: v.predictedEndTranslation.width > 140)
-                    } else if abs(v.translation.width) > 70, abs(v.translation.width) > abs(v.translation.height) * 2 {
+                    } else if !logo.contains(v.startLocation), abs(v.translation.width) > 70, abs(v.translation.width) > abs(v.translation.height) * 2 {
                         store.swipeToSpace(v.translation.width < 0 ? 1 : -1)
                     }
                 }
         )
+    }
+
+    /// The glass pyramid with its light: a finger spins it, a tap switches the light, as on the Mac's start page.
+    private var mark: some View {
+        let size: CGFloat = 168
+        return PrismLogo(size: size, frame: .large, spin: spin)
+            .frame(width: size, height: 100)
+            .contentShape(Rectangle())
+            .onTapGesture { Haptics.tick(); spin.toggleLight() }
+            .gesture(
+                DragGesture(minimumDistance: 6)
+                    .onChanged { v in
+                        spin.drag(by: (v.translation.width - dragged) / size)
+                        dragged = v.translation.width
+                    }
+                    .onEnded { v in
+                        dragged = 0
+                        spin.release(speed: v.velocity.width / size)
+                    }
+            )
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { logo = $0 }
+            .onAppear {
+                // It comes in turning when Prism opens, not for every new tab.
+                if !Self.entered { Self.entered = true; spin.enter() }
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Prism")
+            .accessibilityAddTraits(.isImage)
+            .accessibilityIdentifier("logo")
     }
 
     private var wordmark: some View {

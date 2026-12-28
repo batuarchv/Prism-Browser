@@ -65,6 +65,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
+        CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen:
           UIColorName: ""
         UIApplicationSceneManifest:

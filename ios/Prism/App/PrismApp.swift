@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         let item = { (type: String, title: String, symbol: String) in
             UIApplicationShortcutItem(type: type, localizedTitle: title, localizedSubtitle: nil, icon: UIApplicationShortcutIcon(systemImageName: symbol))
         }
+        PrismLogo.prepare()
         application.shortcutItems = [item("tab", T("New Tab"), "plus"), item("private", T("New Private Tab"), "eye.slash"), item("overview", T("All Tabs"), "square.on.square")]
         return true
     }

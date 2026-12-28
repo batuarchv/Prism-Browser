@@ -9,13 +9,16 @@ struct SpaceBox: View {
     let edit: (Space) -> Void
     let create: () -> Void
     @State private var widths: [UUID: CGFloat] = [:]
+    @State private var spin = PrismSpin()
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let spaces = store.spaces, at = Int(position.rounded())
         HStack(spacing: 4) {
-            Image("PrismMark").resizable().scaledToFit().frame(width: 28, height: 28).padding(.leading, 10)
+            PrismLogo(size: 28, spin: spin).padding(.leading, 10)
                 .accessibilityHidden(true)
+                .onAppear { spin.follow(position, jump: true) }
+                .onChange(of: position) { spin.follow(position) }
             GeometryReader { geo in
                 HStack(spacing: 4) {
                     ForEach(Array(spaces.enumerated()), id: \.element.id) { i, space in

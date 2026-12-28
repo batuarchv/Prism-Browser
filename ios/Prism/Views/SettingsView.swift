@@ -4,6 +4,7 @@ struct SettingsView: View {
     @Environment(BrowserStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var confirmClear = false
+    @State private var spin = PrismSpin()
 
     var body: some View {
         @Bindable var store = store
@@ -64,7 +65,11 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent(T("Version"), value: "Prism 0.1 Beta (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"))")
+                    LabeledContent {
+                        Text("Prism 0.1 Beta (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"))")
+                    } label: {
+                        Label { Text(T("Version")) } icon: { PrismLogo(size: 26, spin: spin).onAppear { spin.enter() } }
+                    }
                     Link(destination: URL(string: "https://github.com/batuarchv/Prism-Browser")!) {
                         Label(T("Source code on GitHub"), systemImage: "chevron.left.forwardslash.chevron.right")
                     }
@@ -138,6 +143,10 @@ struct GesturesView: View {
                 Toggle(isOn: $store.settings.pullToRefresh) { label("arrow.clockwise", T("Pull down to reload")) }
                 Toggle(isOn: $store.settings.twoFingerSpaces) { label("hand.draw", T("Two fingers sideways changes the space")) }
                 Toggle(isOn: $store.settings.pinchOverview) { label("arrow.up.left.and.arrow.down.right", T("Pinch in for all tabs")) }
+            }
+            Section(T("Start page")) {
+                line("pyramid", T("Swipe across the glass pyramid"), T("Spin it"))
+                line("hand.tap", T("Tap it"), T("Light on or off"))
             }
             Section(T("Sidebar")) {
                 line("arrow.left.and.right", T("Swipe across"), T("Next space"))

@@ -191,7 +191,7 @@ struct TabPicture: View {
                 if let image = store.picture(of: tab) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else if tab.url == nil {
-                    Image("PrismMark").resizable().scaledToFit().frame(width: 56).frame(maxHeight: .infinity)
+                    PrismLogo(size: 56, spin: .tabs).frame(maxHeight: .infinity)
                 } else {
                     FaviconView(url: tab.url, size: 44).frame(maxHeight: .infinity)
                 }
