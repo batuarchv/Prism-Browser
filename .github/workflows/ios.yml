@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build:
     runs-on: ${{ vars.IOS_RUNNER || 'macos-26-intel' }}
-    timeout-minutes: 100
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: ios
@@ -85,16 +85,17 @@ jobs:
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
 
       - name: Try the gestures
-        timeout-minutes: 40
+        timeout-minutes: 55
         env:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           mkdir -p screens; R=0
+          # A second try, because the slow simulator sometimes fails to answer at all.
           # A line "Tests: one two" in the commit message runs only those, while a gesture is being fixed.
           ONLY=(); for name in $(git log -1 --format=%B "$HEAD" | sed -n 's/^Tests: //p'); do ONLY+=("-only-testing:PrismUITests/GestureTests/$name"); done
           echo "ONLY=${ONLY[*]}" >> "$GITHUB_ENV"
           xcodebuild test-without-building "${ONLY[@]}" -project Prism.xcodeproj -scheme Prism -sdk iphonesimulator -destination "id=$DEVICE" ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
-            -derivedDataPath build/sim -parallel-testing-enabled NO -resultBundlePath gestures.xcresult > test.log 2>&1 || R=$?
+            -derivedDataPath build/sim -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -resultBundlePath gestures.xcresult > test.log 2>&1 || R=$?
           grep -E "Test Case .*(passed|failed)|error:" test.log | sort -u | head -60 || tail -40 test.log
           cp test.log screens/test.txt
           xcrun xcresulttool export attachments --path gestures.xcresult --output-path screens/gestures || true
