@@ -26,7 +26,8 @@ struct WebContainer: UIViewRepresentable {
             container.addSubview(wv)
         }
         if main { context.coordinator.follow(session) }
-        if wv.scrollView.contentInset.bottom != bottomInset {
+        // From iOS 26 PageHolder sets every inset itself.
+        if #unavailable(iOS 26.0), wv.scrollView.contentInset.bottom != bottomInset {
             wv.scrollView.contentInset.bottom = bottomInset
             wv.scrollView.verticalScrollIndicatorInsets.bottom = bottomInset
         }
@@ -54,6 +55,17 @@ final class PageHolder: UIView {
         let safe = main ? window.safeAreaInsets : safeAreaInsets
         let covered = UIEdgeInsets(top: safe.top, left: safe.left, bottom: safe.bottom + bar, right: safe.right)
         if page.obscuredContentInsets != covered { page.obscuredContentInsets = covered }
+        // The scroll view gets exactly the same insets. Left to itself it took the safe area from SwiftUI, which an edge
+        // to edge page doesn't always pass on: WebKit then kept the page's top under the clock, sprang back when it was
+        // pulled down so its buttons couldn't be tapped, and ended pages short of the bar with an empty band.
+        let scroll = page.scrollView
+        if scroll.contentInsetAdjustmentBehavior != .never { scroll.contentInsetAdjustmentBehavior = .never }
+        if scroll.contentInset != covered {
+            let atTop = scroll.contentOffset.y <= -scroll.adjustedContentInset.top + 1
+            scroll.contentInset = covered
+            scroll.verticalScrollIndicatorInsets = covered
+            if atTop { scroll.contentOffset.y = -covered.top }
+        }
     }
 }
 

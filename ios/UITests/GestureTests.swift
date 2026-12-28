@@ -138,6 +138,32 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(app.webViews.buttons["Tapped 2"].firstMatch.waitForExistence(timeout: slow))
     }
 
+    /// A site's header sits below the clock and its buttons take taps, before and after reading down the page; the page
+    /// ends just above Prism's bar, with no empty band under it.
+    func testASitesHeaderCanBeTappedAndThePageEndsAtTheBar() {
+        open("header")
+        let header = app.webViews.buttons["Header button"].firstMatch
+        XCTAssertTrue(header.waitForExistence(timeout: slow))
+        picture("header-top")
+        XCTAssertGreaterThanOrEqual(header.frame.minY, 40)
+        header.tap()
+        let once = app.webViews.buttons["Header tapped 1"].firstMatch
+        XCTAssertTrue(once.waitForExistence(timeout: slow))
+        for _ in 0..<6 { app.swipeUp(velocity: .fast) }
+        let end = app.webViews.staticTexts["End of page"].firstMatch
+        XCTAssertTrue(end.waitForExistence(timeout: slow))
+        sleep(2)
+        picture("header-end")
+        let bar = element("address").exists ? element("address") : element("small-address")
+        XCTAssertLessThanOrEqual(end.frame.maxY, bar.frame.minY + 1)
+        XCTAssertGreaterThan(end.frame.maxY, bar.frame.minY - 90)
+        for _ in 0..<6 { app.swipeDown(velocity: .fast) }
+        sleep(2)
+        picture("header-back")
+        once.tap()
+        XCTAssertTrue(app.webViews.buttons["Header tapped 2"].firstMatch.waitForExistence(timeout: slow))
+    }
+
     /// The start page's glass pyramid: a tap switches its light, a finger spins it, and neither changes the space.
     func testTheGlassPyramidTurnsAndItsLightSwitches() {
         open("start")

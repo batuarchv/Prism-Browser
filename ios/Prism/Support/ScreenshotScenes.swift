@@ -60,6 +60,15 @@ enum ScreenshotScenes {
             """
             if let url = URL(string: "data:text/html;charset=utf-8;base64," + Data(html.utf8).base64EncodedString()) { store.newTab(url: url) }
         }
+        // For the tests: a site with buttons in its header and a page that ends, for the top and the bottom of the page.
+        if scene == "header" {
+            let html = """
+            <meta name=viewport content="width=device-width"><body style="margin:0;font:20px system-ui">
+            <header style="display:flex;gap:8px;padding:8px"><button style="height:44px" onclick="n=(window.n||0)+1;this.textContent='Header tapped '+n">Header button</button></header>
+            <div style="height:3000px;background:linear-gradient(#fff,#ddd)"></div><p style="margin:0;padding:8px">End of page</p>
+            """
+            if let url = URL(string: "data:text/html;charset=utf-8;base64," + Data(html.utf8).base64EncodedString()) { store.newTab(url: url) }
+        }
         if scene == "private", let priv = store.spaces.first(where: \.isPrivate) {
             store.activeSpaceID = priv.id
         }
