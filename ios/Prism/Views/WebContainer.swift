@@ -48,6 +48,8 @@ final class PageHolder: UIView {
 
     override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); tellPage() }
     override func didMoveToWindow() { super.didMoveToWindow(); tellPage() }
+    /// A turn of the phone changes the window's insets without always changing this view's own.
+    override func layoutSubviews() { super.layoutSubviews(); tellPage() }
 
     func tellPage() {
         guard #available(iOS 26.0, *), let page, page.superview === self, let window else { return }
