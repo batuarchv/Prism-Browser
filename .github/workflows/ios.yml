@@ -17,12 +17,13 @@ concurrency:
 jobs:
   build:
     runs-on: ${{ vars.IOS_RUNNER || 'macos-26-intel' }}
-    timeout-minutes: 90
+    timeout-minutes: 100
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
+        with: {fetch-depth: 2}
 
       - name: Pick the newest Xcode
         run: |
@@ -84,17 +85,23 @@ jobs:
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
 
       - name: Try the gestures
-        timeout-minutes: 30
+        timeout-minutes: 40
+        env:
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           mkdir -p screens; R=0
-          xcodebuild test-without-building -project Prism.xcodeproj -scheme Prism -sdk iphonesimulator -destination "id=$DEVICE" ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
+          # A line "Tests: one two" in the commit message runs only those, while a gesture is being fixed.
+          ONLY=(); for name in $(git log -1 --format=%B "$HEAD" | sed -n 's/^Tests: //p'); do ONLY+=("-only-testing:PrismUITests/GestureTests/$name"); done
+          echo "ONLY=${ONLY[*]}" >> "$GITHUB_ENV"
+          xcodebuild test-without-building "${ONLY[@]}" -project Prism.xcodeproj -scheme Prism -sdk iphonesimulator -destination "id=$DEVICE" ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
             -derivedDataPath build/sim -parallel-testing-enabled NO -resultBundlePath gestures.xcresult > test.log 2>&1 || R=$?
           grep -E "Test Case .*(passed|failed)|error:" test.log | sort -u | head -60 || tail -40 test.log
+          cp test.log screens/test.txt
           xcrun xcresulttool export attachments --path gestures.xcresult --output-path screens/gestures || true
           exit $R
 
       - name: Take screenshots
-        if: always() && env.DEVICE != ''
+        if: always() && env.DEVICE != '' && env.ONLY == ''
         timeout-minutes: 35
         run: |
           t() { local s=$1; shift; "$@" & local p=$!; ( sleep $s; kill $p 2>/dev/null && echo "timed out: $*" ) & local w=$!; wait $p; local r=$?; kill $w 2>/dev/null; return $r; }

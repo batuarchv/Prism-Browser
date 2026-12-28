@@ -3,8 +3,8 @@ import XCTest
 /// Moves real fingers over the app in the simulator: every gesture the Gestures page in Settings promises.
 final class GestureTests: XCTestCase {
     private var app: XCUIApplication!
-    /// The cloud's simulator can take most of a minute for a step.
-    private let slow: TimeInterval = 60
+    /// The cloud's simulator can take a minute and more for a step.
+    private let slow: TimeInterval = 120
 
     override func setUp() {
         continueAfterFailure = false
@@ -71,19 +71,41 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(element("sidebar-gearshape").waitForNonExistence(timeout: slow))
     }
 
-    func testASwipeInTheSidebarChangesTheSpace() {
-        open("sidebar")
-        XCTAssertTrue(element("sidebar-gearshape").waitForExistence(timeout: slow))
-        let work = app.buttons["Work"].firstMatch
-        XCTAssertTrue(work.waitForExistence(timeout: slow))
-        XCTAssertFalse(work.isSelected)
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.65))
-        from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.65)), withVelocity: 900, thenHoldForDuration: 0)
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: work)], timeout: slow)
+    /// The spaces box: a swipe, then a tap on a name.
+    func testTheSpacesBoxChangesTheSpace() {
+        let work = openSidebar()
+        drag(work, by: CGVector(dx: -120, dy: 0))
+        waitForSelected(work, true)
         picture("next-space")
         app.buttons["Personal"].firstMatch.tap()
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == false"), evaluatedWith: work)], timeout: slow)
-        picture("space-from-its-name")
+        waitForSelected(work, false)
+    }
+
+    func testASwipeOverTheTabsChangesTheSpace() {
+        let work = openSidebar()
+        swipe(from: CGVector(dx: 0.7, dy: 0.65), to: CGVector(dx: 0.1, dy: 0.65))
+        waitForSelected(work, true)
+    }
+
+    func testASwipeOverTheAddressInTheSidebarChangesTheSpace() {
+        let work = openSidebar()
+        swipe(from: CGVector(dx: 0.7, dy: 0.17), to: CGVector(dx: 0.2, dy: 0.17))
+        waitForSelected(work, true)
+    }
+
+    private func openSidebar() -> XCUIElement {
+        open("sidebar")
+        XCTAssertTrue(element("sidebar-gearshape").waitForExistence(timeout: slow))
+        waitForPage()
+        return app.buttons["Work"].firstMatch
+    }
+
+    private func swipe(from: CGVector, to: CGVector) {
+        app.coordinate(withNormalizedOffset: from).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: to), withVelocity: 350, thenHoldForDuration: 0.1)
+    }
+
+    private func waitForSelected(_ button: XCUIElement, _ on: Bool) {
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == %@", NSNumber(value: on)), evaluatedWith: button)], timeout: slow)
     }
 
     func testReadingDownMakesTheBarSmall() {
@@ -99,7 +121,9 @@ final class GestureTests: XCTestCase {
     func testPinchShowsAllTabs() {
         open("page")
         waitForPage()
-        app.webViews.firstMatch.pinch(withScale: 0.4, velocity: -2)
+        // A wide line in the middle of the page: over the whole page one finger would land on the bar.
+        let line = app.webViews.staticTexts.allElementsBoundByIndex.first { $0.frame.width > 200 && $0.frame.minY > 90 && $0.frame.maxY < 700 }
+        (line ?? app.webViews.staticTexts.firstMatch).pinch(withScale: 0.3, velocity: -2)
         XCTAssertTrue(element("overview-checkmark").waitForExistence(timeout: slow))
     }
 

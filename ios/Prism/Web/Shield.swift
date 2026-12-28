@@ -47,7 +47,10 @@ final class Shield {
                     ready.append(list)
                     continue
                 }
-                guard let json = try? String(contentsOf: url, encoding: .utf8) else { continue }
+                // The first launch compiles megabytes of rules: read beside the main thread, one list at a time, so
+                // the first page and the first taps go before them.
+                try? await Task.sleep(for: .milliseconds(ready.isEmpty ? 900 : 120))
+                guard let json = await Task.detached(priority: .utility, operation: { try? String(contentsOf: url, encoding: .utf8) }).value else { continue }
                 do {
                     if let list = try await store.compileContentRuleList(forIdentifier: id, encodedContentRuleList: json) { ready.append(list) }
                 } catch {

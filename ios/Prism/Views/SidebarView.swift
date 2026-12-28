@@ -66,12 +66,24 @@ struct SidebarView: View {
             .onEnded { v in ui.releaseSidebar(open: v.predictedEndTranslation.width > -width * 0.35) }
     }
 
+    /// Over the address and the favorites a swipe changes the space too, as it does over the tabs.
+    private var sideways: some Gesture {
+        DragGesture(minimumDistance: 20).onEnded { v in
+            let w = v.translation.width
+            guard abs(w) > 50, abs(w) > abs(v.translation.height) * 1.5, let i = store.activeSpaceIndex, let next = store.spaces[safe: i + (w < 0 ? 1 : -1)] else { return }
+            go(to: next)
+        }
+    }
+
     private var panel: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(spacing: 10) {
                 SpaceBox(position: position, choose: { go(to: $0) }, edit: { editing = $0 }, create: { creating = true })
-                address
-                if !store.favorites.isEmpty { FavoritesGrid(open: open) }
+                VStack(spacing: 10) {
+                    address
+                    if !store.favorites.isEmpty { FavoritesGrid(open: open) }
+                }
+                .simultaneousGesture(sideways)
             }
             .padding(.horizontal, 14)
             pages
