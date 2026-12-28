@@ -5,7 +5,8 @@ const {ask,readCode,raw}=require('./phone-client.cjs'),{createPhone}=require('./
 const {MAC}=require('../src/direct-stores.cjs'),{createLedger,address,page}=require('../src/direct-sync.cjs');
 const {createSpectrum,dayKey,weave}=require('../src/spectrum.cjs');
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),{createMac,png,sha}=require('./direct-mac.cjs');
-const running=new Set();test.after(()=>{for(const m of running)m.sync.stop();});
+// Each Mac picks its port by chance: one left running could sit on the next one's port and turn its phone away.
+const running=new Set();test.afterEach(()=>{for(const m of running)m.sync.stop();running.clear();});
 const mac=async options=>{const m=await createMac(options);running.add(m);return m;};
 async function linked(m,options){const who={id:crypto.randomUUID(),name:'iPhone'},c=await readCode(()=>m.sync.action('integration-phone-code'));
  let r;for(let i=0;i<100&&!r;i++)r=await ask(+c.p,raw(c.i),raw(c.k),{op:'link',device:who}).catch(()=>wait(10));
