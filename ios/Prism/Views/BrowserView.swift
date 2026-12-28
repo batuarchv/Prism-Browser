@@ -5,74 +5,64 @@ import WebKit
 /// overview on top.
 struct BrowserView: View {
     @Environment(BrowserStore.self) private var store
-    @Environment(\.scenePhase) private var phase
-    @State private var minute = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
     private let ui = BrowserUI.shared
 
     static let barHeight: CGFloat = 50
     static let tabGap: CGFloat = 18
 
     var body: some View {
-        @Bindable var ui = ui
-        GeometryReader { geo in
-            let width = geo.size.width, sidebar = SidebarWidth.of(width)
-            ZStack(alignment: .bottom) {
-                store.theme.canvas.ignoresSafeArea()
-
-                stage(width)
-                    // The page steps aside a little for the sidebar, and shrinks towards the overview as the bar is pulled up.
-                    .offset(x: ui.sidebar * sidebar * 0.16)
-                    .scaleEffect(1 - ui.pull * 0.24, anchor: UnitPoint(x: 0.5, y: 0.42))
-
-                VStack(spacing: 10) {
-                    ToastView()
-                    if let tool = store.pageTool {
-                        PageToolPanel(state: tool)
-                    } else {
-                        if !ui.beam && !ui.sidebarMounted && !ui.overview { PasswordBanner() }
-                        BottomBar(width: width)
-                    }
-                }
-                .accessibilityHidden(ui.overview || ui.sidebarMounted || ui.beam)
-
-                if ui.overview {
-                    TabOverview().transition(.opacity.combined(with: .scale(scale: 1.06))).zIndex(1)
-                }
-                if ui.sidebarMounted {
-                    SidebarView(width: sidebar).transition(.identity).zIndex(2)
-                }
-                if ui.beam {
-                    BeamView(isShown: $ui.beam, newTab: ui.beamNewTab)
-                        .transition(.opacity.combined(with: .scale(scale: 0.98)))
-                        .zIndex(3)
-                }
+        GeometryReader { geo in layers(geo.size.width) }
+            .modifier(BrowserSheets())
+            .modifier(BrowserEvents())
+            .background { KeyboardShortcuts() }
+            .translatesPages()
+            .userActivity(NSUserActivityTypeBrowsingWeb, isActive: handoffURL != nil) { activity in
+                activity.webpageURL = handoffURL
+                activity.title = store.activeSession?.title
+                activity.isEligibleForHandoff = true
             }
-            .animation(.spring(duration: 0.32, bounce: 0.12), value: ui.beam)
+    }
+
+    private func layers(_ width: CGFloat) -> some View {
+        let sidebar = SidebarWidth.of(width)
+        return ZStack(alignment: .bottom) {
+            store.theme.canvas.ignoresSafeArea()
+            stage(width)
+                // The page steps aside a little for the sidebar, and shrinks towards the overview as the bar is pulled up.
+                .offset(x: ui.sidebar * sidebar * 0.16)
+                .scaleEffect(1 - ui.pull * 0.24, anchor: UnitPoint(x: 0.5, y: 0.42))
+            bar(width)
+            covers(sidebar)
         }
-        .modifier(BrowserSheets())
-        .onChange(of: store.activeSession?.id) {
-            store.pageTool = nil
-            withAnimation(.snappy(duration: 0.28)) { ui.smallBar = false }
+        .animation(.spring(duration: 0.32, bounce: 0.12), value: ui.beam)
+    }
+
+    private func bar(_ width: CGFloat) -> some View {
+        VStack(spacing: 10) {
+            ToastView()
+            if let tool = store.pageTool {
+                PageToolPanel(state: tool)
+            } else {
+                if !ui.beam && !ui.sidebarMounted && !ui.overview { PasswordBanner() }
+                BottomBar(width: width)
+            }
         }
-        .onChange(of: store.activeSession?.url) { store.pageTool = nil }
-        .onChange(of: store.settings) { old, new in
-            store.scheduleSave()
-            if old.shield != new.shield { store.shieldSettingChanged() }
-            if old.pullToRefresh != new.pullToRefresh { store.refreshSettingChanged() }
-            if !new.shrinkBar { ui.smallBar = false }
+        .accessibilityHidden(ui.overview || ui.sidebarMounted || ui.beam)
+    }
+
+    @ViewBuilder
+    private func covers(_ sidebar: CGFloat) -> some View {
+        if ui.overview {
+            TabOverview().transition(.opacity.combined(with: .scale(scale: 1.06))).zIndex(1)
         }
-        .onChange(of: phase, initial: true) { _, now in
-            if now == .active { store.appIsInFront(true) } else if now == .background { store.appIsInFront(false) }
+        if ui.sidebarMounted {
+            SidebarView(width: sidebar).transition(.identity).zIndex(2)
         }
-        .onReceive(minute) { _ in if ui.sidebarMounted { store.spectrum.refresh() } }
-        .task { Warmup.shared.start() }
-        .userActivity(NSUserActivityTypeBrowsingWeb, isActive: handoffURL != nil) { activity in
-            activity.webpageURL = handoffURL
-            activity.title = store.activeSession?.title
-            activity.isEligibleForHandoff = true
+        if ui.beam {
+            BeamView(isShown: Binding(get: { ui.beam }, set: { ui.beam = $0 }), newTab: ui.beamNewTab)
+                .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                .zIndex(3)
         }
-        .background { KeyboardShortcuts() }
-        .translatesPages()
     }
 
     /// The page in front, for picking up on the Mac. Never a private one.
@@ -121,20 +111,59 @@ struct BrowserView: View {
     }
 }
 
+/// What the browser does when something changes: the page in front, a setting, or Prism itself coming and going.
+private struct BrowserEvents: ViewModifier {
+    @Environment(BrowserStore.self) private var store
+    @Environment(\.scenePhase) private var phase
+    @State private var minute = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
+    private let ui = BrowserUI.shared
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: store.activeSession?.id) {
+                store.pageTool = nil
+                withAnimation(.snappy(duration: 0.28)) { ui.smallBar = false }
+            }
+            .onChange(of: store.activeSession?.url) { store.pageTool = nil }
+            .onChange(of: store.settings) { old, new in settings(old, new) }
+            .onChange(of: phase, initial: true) { _, now in
+                if now == .active { store.appIsInFront(true) } else if now == .background { store.appIsInFront(false) }
+            }
+            .onReceive(minute) { _ in if ui.sidebarMounted { store.spectrum.refresh() } }
+            .task { Warmup.shared.start() }
+    }
+
+    private func settings(_ old: PrismSettings, _ new: PrismSettings) {
+        store.scheduleSave()
+        if old.shield != new.shield { store.shieldSettingChanged() }
+        if old.pullToRefresh != new.pullToRefresh { store.refreshSettingChanged() }
+        if !new.shrinkBar { ui.smallBar = false }
+    }
+}
+
 /// Everything that opens as a sheet over the browser.
 private struct BrowserSheets: ViewModifier {
     @Environment(BrowserStore.self) private var store
     private let ui = BrowserUI.shared
 
-    func body(content: Content) -> some View {
+    func body(content: Content) -> some View { page(own(content)) }
+
+    /// Prism's own places.
+    private func own(_ content: Content) -> some View {
         @Bindable var ui = ui
-        @Bindable var store = store
-        content
+        return content
             .sheet(isPresented: $ui.settings) { SettingsView().environment(store) }
             .sheet(isPresented: $ui.spectrumCard) { SpectrumCard().environment(store) }
             .sheet(isPresented: $ui.downloads) { DownloadsView().environment(store) }
             .sheet(isPresented: $ui.library) { LibraryView().environment(store) }
             .sheet(isPresented: $ui.boards) { BoardsView().environment(store) }
+    }
+
+    /// What belongs to the page in front.
+    private func page(_ content: some View) -> some View {
+        @Bindable var ui = ui
+        @Bindable var store = store
+        return content
             .sheet(isPresented: $ui.note) {
                 if let session = store.activeSession, let url = session.url { NoteView(url: url, title: session.title).environment(store) }
             }

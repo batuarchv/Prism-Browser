@@ -64,7 +64,7 @@ struct BandMap {
 struct SpectrumBand: View {
     @Environment(BrowserStore.self) private var store
     let day: SpectrumDay
-    let focus: FocusState?
+    let focus: FocusTimer?
     let open: () -> Void
     @State private var scrub: Double?
     @State private var lastHost = ""

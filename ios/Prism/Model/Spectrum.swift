@@ -37,7 +37,7 @@ struct SpectrumMoment: Codable {
     let tabs: [Tab]
 }
 
-struct FocusState: Decodable, Equatable {
+struct FocusTimer: Decodable, Equatable {
     let from, until, length: Double
     let host: String
     var progress: Double { min(1, max(0, (Date().timeIntervalSince1970 * 1000 - from) / max(1, until - from))) }
@@ -49,7 +49,7 @@ struct FocusState: Decodable, Equatable {
 final class Spectrum {
     /// Today in the space in front, for the sidebar.
     private(set) var today: SpectrumDay?
-    private(set) var focus: FocusState?
+    private(set) var focus: FocusTimer?
     @ObservationIgnored private let js: JSRuntime
     @ObservationIgnored private var shownSpace = ""
 
@@ -63,13 +63,13 @@ final class Spectrum {
             save: { name, text in if sample == nil { Persistence.saveText(text, "spectrum-" + name) } })
         js.run("day.js")
         js.onEvent = { [weak self] name, detail in self?.event(name, detail) }
-        focus = js.decode(FocusState.self, "PrismDay", "focus")
+        focus = js.decode(FocusTimer.self, "PrismDay", "focus")
     }
 
     static let privateSpace = "private"
 
     private func event(_ name: String, _ detail: String) {
-        focus = js.decode(FocusState.self, "PrismDay", "focus")
+        focus = js.decode(FocusTimer.self, "PrismDay", "focus")
         guard name == "focus-end", let done = try? JSONDecoder().decode([String: AnyMinutes].self, from: Data(detail.utf8))["minutes"]?.value else { return }
         // Later, because a timer that ran out while Prism was closed ends while the store is still being made.
         Task {
@@ -94,7 +94,7 @@ final class Spectrum {
     func window(_ on: Bool, url: URL?, space: String, title: String) {
         js.call("PrismDay", "window", on, url?.absoluteString ?? "", space, title)
         if !on { js.call("PrismDay", "flush") }
-        focus = js.decode(FocusState.self, "PrismDay", "focus")
+        focus = js.decode(FocusTimer.self, "PrismDay", "focus")
         refresh(space: space)
     }
 
