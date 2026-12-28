@@ -101,8 +101,12 @@ private struct SpaceLight: View, Animatable {
         Canvas { ctx, size in
             let box = CGRect(origin: .zero, size: size).insetBy(dx: 12, dy: 12), dark = scheme == .dark
             let shape = Path(roundedRect: box, cornerRadius: 16, style: .continuous)
-            ctx.fill(shape, with: .color(.primary.opacity(0.05)))
-            ctx.stroke(shape, with: .color(.primary.opacity(0.11)), lineWidth: 1)
+            // A Prizma glass box: white glass, lit along the top and darker along the bottom instead of a flat outline.
+            ctx.fill(shape, with: .color(PrismGlassInk.cap(dark).opacity(dark ? 1 : 0.7)))
+            ctx.stroke(shape, with: .linearGradient(
+                Gradient(stops: [.init(color: PrismGlassInk.hi(dark), location: 0), .init(color: PrismGlassInk.hi(dark).opacity(0.25), location: 0.3),
+                                 .init(color: .clear, location: 0.55), .init(color: PrismGlassInk.lo(dark), location: 1)]),
+                startPoint: CGPoint(x: box.midX, y: box.minY), endPoint: CGPoint(x: box.midX, y: box.maxY)), lineWidth: 0.75)
             for (i, color) in colors.enumerated() {
                 let p = CGFloat(i) - position
                 guard p > -1, p < 1 else { continue }

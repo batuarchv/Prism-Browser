@@ -51,12 +51,12 @@ struct StartPage: View {
                 .buttonStyle(.plain)
                 .padding(.horizontal, 24)
 
-                if !store.favorites.isEmpty, !isPrivate {
+                if store.settings.startFavorites, !store.favorites.isEmpty, !isPrivate {
                     section(T("Favorites")) {
                         grid(store.favorites.map { ($0.url, $0.title) }, open: store.openOrSwitch)
                     }
                 }
-                let frequent = isPrivate ? [] : Array(store.history.filter { $0.url.path.count <= 1 }.sorted { $0.visits > $1.visits }.prefix(8))
+                let frequent = isPrivate || !store.settings.startFrequent ? [] : Array(store.history.filter { $0.url.path.count <= 1 }.sorted { $0.visits > $1.visits }.prefix(8))
                 if !frequent.isEmpty {
                     section(T("Frequently Visited")) {
                         grid(frequent.map { ($0.url, $0.title) }) { store.open($0) }
@@ -142,15 +142,14 @@ struct StartPage: View {
                     VStack(spacing: 7) {
                         FaviconView(url: url, size: 34)
                             .frame(width: 64, height: 64)
-                            .background(store.theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+                            .prismEdge(RoundedRectangle(cornerRadius: 18, style: .continuous), raised: true)
                         Text(title.isEmpty ? url.displayHost : title)
                             .font(.system(size: 12))
                             .foregroundStyle(store.theme.text)
                             .lineLimit(1)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PrismPress(scale: 0.92))
             }
         }
     }

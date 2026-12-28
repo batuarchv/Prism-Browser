@@ -39,7 +39,7 @@ final class BrowserUI {
         mountSidebar()
         // One turn later, so the sidebar is there to slide in.
         DispatchQueue.main.async {
-            withAnimation(.spring(duration: 0.38, bounce: 0.1)) { self.sidebar = 1 }
+            withAnimation(PrismMotion.spring(0.42, bounce: 0.14)) { self.sidebar = 1 }
         }
     }
 
@@ -54,13 +54,14 @@ final class BrowserUI {
     /// A finger pulls the sidebar out; `share` is how much of it shows.
     func pullSidebar(_ share: CGFloat) {
         mountSidebar()
-        sidebar = min(1, max(0.001, share))
+        // Past fully open the glass gives a little, like a rubber band, and springs back on release.
+        sidebar = share > 1 ? 1 + min(0.05, (share - 1) * 0.12) : max(0.001, share)
     }
 
     func releaseSidebar(open: Bool) {
         if open {
             Haptics.tap()
-            withAnimation(.spring(duration: 0.34, bounce: 0.1)) { sidebar = 1 }
+            withAnimation(PrismMotion.spring(0.42, bounce: sidebar > 1 ? 0.3 : 0.14)) { sidebar = 1 }
         } else {
             closeSidebar()
         }

@@ -12,6 +12,8 @@ struct SidebarView: View {
     @State private var position: CGFloat
     @State private var scroll: ScrollPosition
     @State private var moving = false
+    /// Counts each time the sidebar comes to rest open, for the sweep of light round its edge.
+    @State private var opened = 0
     private let ui = BrowserUI.shared
 
     init(width: CGFloat) {
@@ -35,9 +37,10 @@ struct SidebarView: View {
                 .frame(width: width)
                 .frame(maxHeight: .infinity)
                 .background { glass }
-                .offset(x: (ui.sidebar - 1) * (width + 34))
+                .offset(x: (min(1, ui.sidebar) - 1) * (width + 34))
         }
         .onAppear { store.spectrum.refresh() }
+        .onChange(of: ui.sidebar >= 1) { _, open in if open && store.settings.spectralEdges { opened += 1 } }
         .task {
             // Opening the sidebar can catch the pages between two spaces.
             try? await Task.sleep(for: .milliseconds(450))
@@ -49,15 +52,41 @@ struct SidebarView: View {
         }
     }
 
-    /// The glass, with a breath of the open site's colour over it, as on the Mac.
+    /// The Mac's Prizma glass: a light veil over the system glass (more of it towards Tinted and up the Glass slider),
+    /// the open site's colour from the top left, a little from the bottom and along the page edge (page light), the
+    /// space's colour low down, and a lit glass edge with a thread of spectrum along the right side.
     private var glass: some View {
         let shape = UnevenRoundedRectangle(bottomTrailingRadius: 34, topTrailingRadius: 34, style: .continuous)
-        let light = store.activeSession?.themeColor.map { Color($0) } ?? .clear
-        return shape.fill(store.theme.sidebar.opacity(store.settings.glass == .clear ? 0.35 : 0.62))
-            .overlay(shape.fill(light.opacity(scheme == .dark ? 0.16 : 0.11)))
-            .prismGlass(in: shape, style: store.settings.glass)
-            .shadow(color: .black.opacity(0.2 * ui.sidebar), radius: 24, x: 6)
-            .ignoresSafeArea()
+        let s = store.settings, dark = scheme == .dark, tinted = s.glass == .tinted
+        let site = store.activeSession?.themeColor.map { Color($0) }
+        let space = store.activeSpace.map { Color(hex: $0.colorHex) } ?? store.theme.accent
+        // The site's colour, or the space's when the site has none (the Mac falls back to the favicon's).
+        let light = (site ?? space).opacity(site == nil ? 0.55 : 1)
+        let level = s.pageLight * (dark ? 0.85 : 1) * (tinted ? 1 : 0.6)
+        let veil = dark ? Color(hex: "#14161c").mix(with: store.theme.sidebar, by: 0.55) : Color(hex: "#fbfbfe").mix(with: store.theme.sidebar, by: 0.42)
+        let amount = tinted ? 0.34 + s.glassLevel * 0.5 : 0.14 + s.glassLevel * 0.42
+        // Stretches a little past fully open while a finger pulls too far, then springs back.
+        let stretch = 1 + max(0, ui.sidebar - 1)
+        return ZStack {
+            shape.fill(veil.opacity(min(0.94, amount)))
+            if tinted {
+                shape.fill(LinearGradient(colors: [store.theme.sidebar.opacity(0.5), store.theme.sidebar.opacity(0.18)], startPoint: .top, endPoint: .bottom))
+                shape.fill(RadialGradient(colors: [space.opacity(dark ? 0.2 : 0.14), .clear], center: UnitPoint(x: 0, y: 1), startRadius: 0, endRadius: width * 1.1))
+            }
+            if level > 0 {
+                shape.fill(EllipticalGradient(colors: [light.opacity(0.7 * level), .clear], center: UnitPoint(x: 0.3, y: 0), startRadiusFraction: 0, endRadiusFraction: 0.72))
+                shape.fill(EllipticalGradient(colors: [light.opacity(0.4 * level), .clear], center: UnitPoint(x: 0, y: 1), startRadiusFraction: 0, endRadiusFraction: 0.7))
+                shape.fill(LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: light.opacity(0.43 * level), location: 0.96)], startPoint: .leading, endPoint: .trailing))
+            }
+        }
+        .animation(.easeOut(duration: 0.4), value: store.activeSession?.themeColor)
+        .animation(.easeOut(duration: 0.4), value: store.activeSpaceID)
+        .prismGlass(in: shape, style: .tinted, tint: tinted ? store.theme.sidebar.opacity(0.3) : nil, edge: false)
+        .overlay { SidebarEdge(shape: shape, pulling: ui.sidebar > 0.002 && ui.sidebar < 0.999) }
+        .rimSweep(shape, trigger: opened, width: 1.6)
+        .scaleEffect(x: stretch, y: 1, anchor: .leading)
+        .shadow(color: .black.opacity((dark ? 0.35 : 0.18) * min(1, ui.sidebar)), radius: 26, x: 8)
+        .ignoresSafeArea()
     }
 
     private var closing: some Gesture {
@@ -107,9 +136,10 @@ struct SidebarView: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 46)
-            .background(store.theme.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .prismEdge(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PrismPress(scale: 0.97))
     }
 
     // MARK: Spaces side by side
@@ -180,7 +210,7 @@ struct SidebarView: View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 18, weight: .regular)).frame(width: 46, height: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PrismPress(scale: 0.85))
         .foregroundStyle(store.theme.secondary)
         .accessibilityLabel(label)
         .accessibilityIdentifier("sidebar-" + symbol)
@@ -204,9 +234,11 @@ struct FavoritesGrid: View {
                     FaviconView(url: fav.url, size: 26)
                         .frame(maxWidth: .infinity)
                         .frame(height: 50)
-                        .background(store.theme.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .prismEdge(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PrismPress(scale: 0.9))
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
                 .contextMenu {
                     Button { store.open(fav.url, newTab: true); BrowserUI.shared.closeSidebar() } label: { Label(T("Open in New Tab"), systemImage: "plus.square.on.square") }
                     Button(role: .destructive) { withAnimation { store.removeFavorite(fav.id) } } label: { Label(T("Remove from Favorites"), systemImage: "star.slash") }
@@ -227,6 +259,7 @@ struct FavoritesGrid: View {
 /// right to pin it.
 struct TabsList: View {
     @Environment(BrowserStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
     let space: Space
     let onPick: () -> Void
 
@@ -322,13 +355,16 @@ struct TabsList: View {
             .padding(.horizontal, 12)
             .frame(height: 46)
             .background {
+                // The Mac's raised white glass lens under the tab in front; it grows in on a spring when a tab is picked.
                 if active {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous).fill(store.theme.surface.opacity(0.85)).shadow(color: .black.opacity(0.07), radius: 5, y: 1)
+                    Color.clear.prismEdge(RoundedRectangle(cornerRadius: 16, style: .continuous), fill: PrismGlassInk.lens(scheme == .dark), raised: true)
+                        .transition(.scale(scale: 0.92).combined(with: .opacity))
                 }
             }
+            .animation(PrismMotion.spring(0.34, bounce: 0.2), value: active)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PrismPress(scale: 0.97))
         .plainRow()
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive) { Haptics.soften(); withAnimation { store.close(tabID: tab.id) } } label: { Label(T("Close"), systemImage: "xmark") }
@@ -372,5 +408,37 @@ struct TabMenu: View {
 private extension View {
     func plainRow() -> some View {
         listRowInsets(EdgeInsets(top: 1, leading: 14, bottom: 1, trailing: 14)).listRowBackground(Color.clear).listRowSeparator(.hidden)
+    }
+}
+
+/// The sidebar's right side as glass: light catching the rounded edge, and a thin thread of spectrum just inside it, as
+/// light through a prism. The thread brightens while a finger pulls the sidebar and settles when it rests.
+private struct SidebarEdge<S: InsettableShape>: View {
+    let shape: S
+    let pulling: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let dark = scheme == .dark
+        ZStack {
+            PrismEdgeLine(shape: shape)
+            // Light along the curved right edge, strongest at its middle.
+            shape.strokeBorder(LinearGradient(stops: [.init(color: .clear, location: 0.72), .init(color: PrismGlassInk.hi(dark).opacity(0.9), location: 1)],
+                                              startPoint: .leading, endPoint: .trailing), lineWidth: 1.2)
+            // The spectral thread: the Prism colours top to bottom, a few points inside the edge, softly blurred.
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                LinearGradient(colors: PrismGlassInk.spectrum + [PrismGlassInk.spectrum[0]], startPoint: .top, endPoint: .bottom)
+                    .frame(width: 2.5)
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0.04), .init(color: .black, location: 0.2), .init(color: .black, location: 0.8), .init(color: .clear, location: 0.96)], startPoint: .top, endPoint: .bottom))
+                    .blur(radius: pulling ? 1.6 : 2.4)
+                    .padding(.trailing, 1.5)
+            }
+            .blendMode(dark ? .plusLighter : .normal)
+            .opacity(pulling ? (dark ? 0.75 : 0.6) : (dark ? 0.32 : 0.24))
+            .animation(.easeOut(duration: 0.3), value: pulling)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

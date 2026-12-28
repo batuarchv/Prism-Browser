@@ -94,10 +94,14 @@ private struct Stage: View {
                 }
             }
         }
-        .clipShape(StageShape(radius: ui.pull * 40))
-        .offset(x: ui.sidebar * SidebarWidth.of(width) * 0.16)
-        .scaleEffect(1 - ui.pull * 0.24, anchor: UnitPoint(x: 0.5, y: 0.42))
+        // As the sidebar comes out the page steps back behind it: a little smaller, with round corners.
+        .clipShape(StageShape(radius: max(ui.pull * 40, open * 32)))
+        .offset(x: open * SidebarWidth.of(width) * 0.16)
+        .scaleEffect((1 - ui.pull * 0.24) * (1 - open * (PrismMotion.lively ? 0.07 : 0)), anchor: UnitPoint(x: 0.5, y: 0.42))
     }
+
+    /// How far the sidebar is out, 0 to 1.
+    private var open: CGFloat { min(1, max(0, ui.sidebar)) }
 
     /// The site's own colour runs up behind the clock, as in Safari, while the clock stays readable on it.
     private var top: Color? {

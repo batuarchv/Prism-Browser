@@ -3,65 +3,40 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(BrowserStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmClear = false
     @State private var spin = PrismSpin()
 
     var body: some View {
         @Bindable var store = store
         NavigationStack {
             Form {
-                Section(T("Look")) {
-                    Picker(T("Appearance"), selection: $store.settings.appearance) {
-                        ForEach(Appearance.allCases) { Text($0.label).tag($0) }
-                    }
-                    Picker(T("Glass"), selection: $store.settings.glass) {
-                        ForEach(GlassStyle.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    themes
-                }
-
+                // Laid out like Prism for Mac's Settings: one row per pane, each with its coloured badge.
                 Section {
-                    NavigationLink { PasswordsView() } label: { Label(T("Passwords"), systemImage: "key") }
-                    NavigationLink { AssistantView() } label: { Label(T("Assistant"), systemImage: "sparkles") }
-                    NavigationLink { MacView() } label: { Label(T("Your Mac"), systemImage: "laptopcomputer.and.iphone") }
-                    NavigationLink { GesturesView() } label: { Label(T("Gestures"), systemImage: "hand.draw") }
-                }
-
-                Section {
-                    Toggle(T("Prism Shield"), isOn: $store.settings.shield)
-                    if !store.settings.shieldOffHosts.isEmpty {
-                        NavigationLink(T("Sites without Shield")) {
-                            List {
-                                ForEach(store.settings.shieldOffHosts, id: \.self) { Text($0) }
-                                    .onDelete { store.settings.shieldOffHosts.remove(atOffsets: $0) }
-                            }
-                            .navigationTitle(T("Sites without Shield"))
-                        }
-                    }
-                } header: {
-                    Text(T("Shield"))
-                } footer: {
-                    Text(T("Blocks ads and trackers with the same EasyList and uBlock Origin lists as Prism for Mac."))
+                    NavigationLink { AppearanceSettings() } label: { SettingsBadge(title: T("Appearance"), symbol: "paintbrush.pointed.fill", color: .indigo) }
+                    NavigationLink { TabsSettings() } label: { SettingsBadge(title: T("Tabs"), symbol: "square.on.square", color: .blue) }
+                    NavigationLink { StartPageSettings() } label: { SettingsBadge(title: T("Start Page"), symbol: "pyramid.fill", color: .teal) }
+                    NavigationLink { GesturesView() } label: { SettingsBadge(title: T("Gestures"), symbol: "hand.draw.fill", color: .orange) }
+                    NavigationLink { AccessibilitySettings() } label: { SettingsBadge(title: T("Accessibility"), symbol: "accessibility", color: .cyan) }
                 }
 
                 Section(T("Browsing")) {
-                    Picker(T("Search Engine"), selection: $store.settings.search) {
+                    Picker(selection: $store.settings.search) {
                         ForEach(SearchEngine.allCases) { Text($0.name).tag($0) }
-                    }
-                    Toggle(T("Open links from pages in the background"), isOn: $store.settings.openLinksInBackground)
-                    Toggle(T("Show Spectrum in the sidebar"), isOn: $store.settings.showSpectrum)
+                    } label: { SettingsBadge(title: T("Search Engine"), symbol: "magnifyingglass", color: .gray) }
+                    Toggle(isOn: $store.settings.showSpectrum) { SettingsBadge(title: T("Show Spectrum in the sidebar"), symbol: "chart.bar.xaxis", color: .pink) }
                 }
 
                 Section {
-                    Button(T("Clear History…"), role: .destructive) { confirmClear = true }
-                    Button(T("Clear Website Data"), role: .destructive) {
-                        Task { await store.clearWebsiteData(); Toast.show(T("Website data cleared"), symbol: "trash") }
+                    NavigationLink { PasswordsView() } label: { SettingsBadge(title: T("Passwords"), symbol: "key.fill", color: .gray) }
+                    NavigationLink { AssistantView() } label: { SettingsBadge(title: T("Assistant"), symbol: "sparkles", color: .purple) }
+                    NavigationLink { MacView() } label: { SettingsBadge(title: T("Your Mac"), symbol: "laptopcomputer.and.iphone", color: .blue) }
+                }
+
+                Section(T("Privacy")) {
+                    NavigationLink { ShieldSettings() } label: {
+                        LabeledContent { Text(store.settings.shield ? T("On") : T("Off")) } label: { SettingsBadge(title: T("Prism Shield"), symbol: "shield.lefthalf.filled", color: .green) }
                     }
-                } header: {
-                    Text(T("Privacy"))
-                } footer: {
-                    Text(T("History, Spectrum and what Beam learns stay on this iPhone. Private tabs are never saved."))
+                    NavigationLink { PrivacySettings() } label: { SettingsBadge(title: T("Privacy"), symbol: "hand.raised.fill", color: .blue) }
+                    NavigationLink { SiteSettings() } label: { SettingsBadge(title: T("Website Settings"), symbol: "globe", color: .mint) }
                 }
 
                 Section {
@@ -83,35 +58,6 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button(T("Done")) { dismiss() } }
             }
-            .confirmationDialog(T("Clear history, Spectrum and what Beam learned?"), isPresented: $confirmClear, titleVisibility: .visible) {
-                Button(T("Clear History"), role: .destructive) { store.clearHistory() }
-            }
-        }
-    }
-
-    private var themes: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                ForEach(ThemeLibrary.presets) { p in
-                    let chosen = p.name == store.settings.themeName
-                    Button { store.settings.themeName = p.name } label: {
-                        VStack(spacing: 6) {
-                            ZStack(alignment: .bottomTrailing) {
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(LinearGradient(colors: [Color(hex: p.light[1]), Color(hex: p.dark[1])], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                Circle().fill(Color(hex: p.light[6])).frame(width: 16, height: 16).padding(6)
-                            }
-                            .frame(width: 58, height: 58)
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(chosen ? Color.accentColor : .clear, lineWidth: 2.5))
-                            Text(p.name).font(.caption).foregroundStyle(chosen ? .primary : .secondary)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(p.name), \(p.note)")
-                    .accessibilityAddTraits(chosen ? .isSelected : [])
-                }
-            }
-            .padding(.vertical, 6)
         }
     }
 }

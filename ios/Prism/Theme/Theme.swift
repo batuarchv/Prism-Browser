@@ -35,6 +35,8 @@ enum ThemeLibrary {
 /// Colours of the chosen theme, each one following light and dark mode by itself.
 struct Theme {
     let preset: ThemePreset
+    /// A colour picked in Settings → Appearance instead of the theme's own accent.
+    var accentHex: String? = nil
     private func pair(_ i: Int) -> Color {
         let l = UIColor(hex: preset.light[i]), d = UIColor(hex: preset.dark[i])
         return Color(UIColor { $0.userInterfaceStyle == .dark ? d : l })
@@ -45,7 +47,7 @@ struct Theme {
     var text: Color { pair(3) }
     var secondary: Color { pair(4) }
     var border: Color { pair(5) }
-    var accent: Color { pair(6) }
+    var accent: Color { accentHex.map { Color(hex: $0) } ?? pair(6) }
 }
 
 extension UIColor {
@@ -72,14 +74,17 @@ enum SpaceColors {
 // MARK: - Liquid Glass
 
 extension View {
-    /// Real Liquid Glass on iOS 26, a material on older systems.
+    /// Real Liquid Glass on iOS 26, a material on older systems, with the Prizma lit edge (bright on top, dark at the
+    /// bottom) instead of a flat outline. On iOS 26 the system glass has its own highlight, so the edge is fainter there.
     @ViewBuilder
-    func prismGlass<S: Shape>(in shape: S, style: GlassStyle = .tinted, tint: Color? = nil, interactive: Bool = false) -> some View {
+    func prismGlass<S: InsettableShape>(in shape: S, style: GlassStyle = .tinted, tint: Color? = nil, interactive: Bool = false, edge: Bool = true) -> some View {
         if #available(iOS 26.0, *) {
             let base: Glass = style == .clear ? .clear : .regular
             self.glassEffect(interactive ? base.tint(tint).interactive() : base.tint(tint), in: shape)
+                .overlay { if edge { PrismEdgeLine(shape: shape, strength: 0.6) } }
         } else {
             self.background(style == .clear ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(.regularMaterial), in: shape)
+                .overlay { if edge { PrismEdgeLine(shape: shape) } }
         }
     }
 

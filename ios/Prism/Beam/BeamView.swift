@@ -7,6 +7,8 @@ struct BeamView: View {
     let newTab: Bool
     @State private var text = LaunchOptions.screenshotScene == "beam" ? "100 usd to try" : ""
     @FocusState private var focused: Bool
+    /// Set once Beam is up, for the one sweep of spectral light round its field (the Mac's Beam opens the same way).
+    @State private var lit = false
 
     var body: some View {
         let results = BeamRanker.results(for: text, store: store)
@@ -30,6 +32,7 @@ struct BeamView: View {
                 text = store.settings.search.query(in: url) ?? url.absoluteString
             }
             focused = true
+            if store.settings.spectralEdges { DispatchQueue.main.async { lit = true } }
         }
         .onChange(of: results.first?.url) { _, top in
             guard let space = store.activeSpace, !space.isPrivate, space.profile == nil, !text.isEmpty else { return }
@@ -62,6 +65,7 @@ struct BeamView: View {
         .padding(.horizontal, 16)
         .frame(height: 54)
         .prismGlass(in: RoundedRectangle(cornerRadius: 27, style: .continuous), style: store.settings.glass)
+        .rimSweep(RoundedRectangle(cornerRadius: 27, style: .continuous), trigger: lit)
     }
 
     private func list(_ results: [BeamResult]) -> some View {

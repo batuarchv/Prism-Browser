@@ -231,6 +231,10 @@ struct AddressPill: View {
     let session: TabSession?
     let width: CGFloat
     @State private var way: Axis?
+    /// Pulled far enough up that letting go shows every tab.
+    @State private var armed = false
+    /// Counts tab changes made by a swipe on the address, for the light that runs round it.
+    @State private var turned = 0
     private let ui = BrowserUI.shared
 
     var body: some View {
@@ -258,6 +262,9 @@ struct AddressPill: View {
         .overlay(alignment: .bottom) { progress }
         .contentShape(Capsule())
         .prismGlass(in: Capsule(), style: store.settings.glass, tint: session?.themeColor.map { Color($0).opacity(0.22) }, interactive: true)
+        .rimSweep(Capsule(), trigger: turned)
+        // Pulled up, the bar stretches towards the overview and gives a tick once letting go will open it.
+        .scaleEffect(x: 1 - ui.pull * 0.06, y: 1 + ui.pull * 0.12, anchor: .bottom)
         .onTapGesture { ui.openBeam() }
         .gesture(drag)
         .contextMenu {
@@ -293,11 +300,14 @@ struct AddressPill: View {
                     ui.tabDrag = store.neighbourTab(x < 0 ? 1 : -1) == nil ? x * 0.22 : x
                 } else {
                     ui.pull = min(1, max(0, -v.translation.height / 180))
+                    let now = -v.translation.height > 110
+                    if now != armed { armed = now; if now { Haptics.tick() } }
                 }
             }
             .onEnded { v in
                 let went = way
                 way = nil
+                armed = false
                 if went == .horizontal { turn(v) } else if v.predictedEndTranslation.height < -110 { ui.openOverview() } else {
                     withAnimation(.snappy(duration: 0.3)) { ui.pull = 0 }
                 }
@@ -314,6 +324,7 @@ struct AddressPill: View {
         withAnimation(.snappy(duration: 0.26)) { ui.tabDrag = CGFloat(-step) * (width + BrowserView.tabGap) } completion: {
             store.select(tabID: next.id)
             ui.tabDrag = 0
+            if store.settings.spectralEdges { turned += 1 }
         }
     }
 

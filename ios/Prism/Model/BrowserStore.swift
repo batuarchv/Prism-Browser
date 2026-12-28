@@ -36,9 +36,6 @@ final class BrowserStore {
     @ObservationIgnored private let persist: Bool
     @ObservationIgnored private let privateStore = WKWebsiteDataStore.nonPersistent()
 
-    /// The most pages kept in memory at once; older ones sleep (their history is kept).
-    static let maxAwake = 6
-
     init(screenshotScene: String?) {
         persist = screenshotScene == nil
         spectrum = Spectrum(sample: screenshotScene == nil ? nil : ScreenshotScenes.day)
@@ -111,7 +108,7 @@ final class BrowserStore {
 
     // MARK: Lookups
 
-    var theme: Theme { Theme(preset: ThemeLibrary.preset(named: settings.themeName)) }
+    var theme: Theme { Theme(preset: ThemeLibrary.preset(named: settings.themeName), accentHex: settings.accentHex) }
 
     var activeSpaceIndex: Int? { spaces.firstIndex { $0.id == activeSpaceID } }
     var activeSpace: Space? { activeSpaceIndex.map { spaces[$0] } }
@@ -209,6 +206,17 @@ final class BrowserStore {
         let f = front
         spectrum.window(on, url: f.url, space: f.space, title: f.title)
         if on { mac.syncSoon(after: 0.5) }
+        if on { closeOldTabs() }
+    }
+
+    /// Settings → Tabs → Close Tabs: tabs not looked at for that long close by themselves, as in Safari. Pinned tabs,
+    /// the tab in front and Private's tabs (erased anyway) stay. They can still be reopened from Recently Closed.
+    func closeOldTabs(now: Date = Date()) {
+        guard let age = settings.closeTabs.seconds else { return }
+        let old = spaces.filter { !$0.isPrivate }.flatMap { space in
+            space.tabs.filter { !$0.pinned && $0.id != space.activeTab && now.timeIntervalSince($0.lastActive) > age }.map(\.id)
+        }
+        for id in old { close(tabID: id) }
     }
 
     /// Opens the tabs a moment of the day had, asleep, leaving out what is already open.
@@ -341,7 +349,8 @@ final class BrowserStore {
 
     private func sleepIdleTabs() {
         let awake = sessions.values.filter { $0.isAwake && $0 !== activeSession }.sorted { $0.lastShown > $1.lastShown }
-        for s in awake.dropFirst(Self.maxAwake - 1) { s.sleep() }
+        let limit = min(12, max(2, settings.awakeTabs))
+        for s in awake.dropFirst(limit - 1) { s.sleep() }
     }
 
     func handleMemoryWarning() {

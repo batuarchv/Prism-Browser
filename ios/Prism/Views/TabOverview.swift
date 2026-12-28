@@ -54,7 +54,7 @@ struct TabOverview: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 42)
-        .background(.primary.opacity(0.06), in: Capsule())
+        .prismEdge(Capsule())
         .padding(.horizontal, 16)
         .padding(.top, 8)
     }
@@ -136,10 +136,17 @@ struct TabCard: View {
                 TabPicture(tab: tab)
                     .aspectRatio(0.78, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(active ? store.theme.accent : .primary.opacity(0.09), lineWidth: active ? 3 : 1))
+                    .overlay {
+                        // The tab in front wears the accent as lit glass; every card has the Prizma edge, never a flat line.
+                        if active {
+                            RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(store.theme.accent, lineWidth: 2.5)
+                                .shadow(color: store.theme.accent.opacity(0.45), radius: 6)
+                        }
+                    }
+                    .overlay { PrismEdgeLine(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
                     .shadow(color: .black.opacity(0.1), radius: 8, y: 3)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PrismPress(scale: 0.96))
             .overlay(alignment: .topTrailing) {
                 Button(action: close) {
                     Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(store.theme.text).frame(width: 28, height: 28)

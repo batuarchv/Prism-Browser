@@ -71,6 +71,25 @@ enum GlassStyle: String, Codable, CaseIterable, Identifiable {
     var label: String { self == .clear ? T("Clear") : T("Tinted") }
 }
 
+/// How much Prism moves: springs and spectral light, or quiet fades.
+enum MotionLevel: String, Codable, CaseIterable, Identifiable {
+    case lively, calm
+    var id: String { rawValue }
+    var label: String { self == .lively ? T("Lively") : T("Calm") }
+}
+
+/// Safari's "Close Tabs": tabs not looked at for this long close by themselves (pinned ones never do).
+enum AutoClose: String, Codable, CaseIterable, Identifiable {
+    case never, day, week, month
+    var id: String { rawValue }
+    var label: String {
+        switch self { case .never: T("Manually"); case .day: T("After One Day"); case .week: T("After One Week"); case .month: T("After One Month") }
+    }
+    var seconds: TimeInterval? {
+        switch self { case .never: nil; case .day: 86_400; case .week: 7 * 86_400; case .month: 30 * 86_400 }
+    }
+}
+
 enum SearchEngine: String, Codable, CaseIterable, Identifiable {
     case google, duckduckgo, bing, ecosia, kagi, startpage
     var id: String { rawValue }
@@ -120,6 +139,20 @@ struct PrismSettings: Codable, Equatable {
     var appearance: Appearance = .system
     var themeName: String = "Glacier"
     var glass: GlassStyle = .tinted
+    /// The Mac's Glass slider: 0 very clear, 1 almost solid.
+    var glassLevel: Double = 0.5
+    /// How strongly the open site's colour lights the sidebar, 0 off (the Mac's page light level).
+    var pageLight: Double = 0.6
+    /// The theme's accent, or one of the palette's.
+    var accentHex: String?
+    var motion: MotionLevel = .lively
+    /// A sweep of spectral light round the glass when the sidebar, Beam or a panel opens.
+    var spectralEdges = true
+    /// Pages kept in memory at once; older ones sleep.
+    var awakeTabs = 6
+    var closeTabs: AutoClose = .never
+    var startFavorites = true
+    var startFrequent = true
     var search: SearchEngine = .google
     var openLinksInBackground = false
     var showSpectrum = true
@@ -175,6 +208,15 @@ extension PrismSettings {
         appearance = (try? c.decode(Appearance.self, forKey: .appearance)) ?? d.appearance
         themeName = (try? c.decode(String.self, forKey: .themeName)) ?? d.themeName
         glass = (try? c.decode(GlassStyle.self, forKey: .glass)) ?? d.glass
+        glassLevel = (try? c.decode(Double.self, forKey: .glassLevel)) ?? d.glassLevel
+        pageLight = (try? c.decode(Double.self, forKey: .pageLight)) ?? d.pageLight
+        accentHex = try? c.decodeIfPresent(String.self, forKey: .accentHex)
+        motion = (try? c.decode(MotionLevel.self, forKey: .motion)) ?? d.motion
+        spectralEdges = (try? c.decode(Bool.self, forKey: .spectralEdges)) ?? d.spectralEdges
+        awakeTabs = (try? c.decode(Int.self, forKey: .awakeTabs)) ?? d.awakeTabs
+        closeTabs = (try? c.decode(AutoClose.self, forKey: .closeTabs)) ?? d.closeTabs
+        startFavorites = (try? c.decode(Bool.self, forKey: .startFavorites)) ?? d.startFavorites
+        startFrequent = (try? c.decode(Bool.self, forKey: .startFrequent)) ?? d.startFrequent
         search = (try? c.decode(SearchEngine.self, forKey: .search)) ?? d.search
         openLinksInBackground = (try? c.decode(Bool.self, forKey: .openLinksInBackground)) ?? d.openLinksInBackground
         showSpectrum = (try? c.decode(Bool.self, forKey: .showSpectrum)) ?? d.showSpectrum
