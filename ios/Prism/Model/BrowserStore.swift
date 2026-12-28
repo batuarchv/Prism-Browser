@@ -474,22 +474,29 @@ final class BrowserStore {
 
     /// Visits on the Mac join the phone's: the most visits, the latest time and its title.
     func takeHistory(_ rows: [MacDirect.Row], gone: Set<String>, before: Date?) {
-        var known: [String: HistoryEntry] = [:]
-        for entry in history {
+        // Usually a few rows against thousands of pages: only pages of the same sites are compared by address.
+        let host = { (url: URL?) in url?.host()?.lowercased() ?? "" }
+        let hosts = Set((rows.compactMap { $0["url"] as? String } + gone).map { host(URL(string: $0)) })
+        var next = before.map { before in history.filter { $0.lastVisit > before } } ?? history
+        var known: [String: Int] = [:], out = Set<Int>()
+        for (i, entry) in next.enumerated() where hosts.contains(host(entry.url)) {
             let key = MacDirect.address(entry.url)
-            if gone.contains(key) || before.map({ entry.lastVisit <= $0 }) == true { continue }
-            known[key] = entry
+            if gone.contains(key) { out.insert(i) } else { known[key] = i }
         }
         for row in rows {
             guard let key = row["url"] as? String, let url = URL(string: key), let at = MacDirect.date(row["at"]) else { continue }
             let title = row["title"] as? String ?? "", visits = (row["visits"] as? NSNumber)?.intValue ?? 1
-            guard var entry = known[key] else { known[key] = HistoryEntry(url: url, title: title, visits: visits, lastVisit: at); continue }
-            if at >= entry.lastVisit, !title.isEmpty { entry.title = title }
-            entry.visits = max(entry.visits, visits)
-            entry.lastVisit = max(entry.lastVisit, at)
-            known[key] = entry
+            guard let i = known[key] else {
+                known[key] = next.count
+                next.append(HistoryEntry(url: url, title: title, visits: visits, lastVisit: at))
+                continue
+            }
+            if at >= next[i].lastVisit, !title.isEmpty { next[i].title = title }
+            next[i].visits = max(next[i].visits, visits)
+            next[i].lastVisit = max(next[i].lastVisit, at)
         }
-        history = Array(known.values.sorted { $0.lastVisit > $1.lastVisit }.prefix(5000))
+        if !out.isEmpty { next = next.enumerated().filter { !out.contains($0.offset) }.map(\.element) }
+        history = Array(next.sorted { $0.lastVisit > $1.lastVisit }.prefix(5000))
         if before != nil { picks.removeAll() }
         scheduleSave()
     }
