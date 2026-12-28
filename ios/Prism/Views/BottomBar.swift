@@ -134,10 +134,12 @@ struct PageMenu: View {
             if let session, let url = session.url {
                 Section {
                     ShareLink(item: url) { Label(T("Share"), systemImage: "square.and.arrow.up") }
-                    Button { store.addFavorite(url: url, title: session.title) } label: { Label(T("Add to Favorites"), systemImage: "star") }
+                    keep(session, url)
                     Button { UIPasteboard.general.url = url; Toast.show(T("Link copied"), symbol: "link") } label: { Label(T("Copy Link"), systemImage: "link") }
                 }
                 Section {
+                    let translated = PageTranslator.shared.isOn(session)
+                    Button { PageTranslator.shared.toggle(session) } label: { Label(translated ? T("Show Original") : T("Translate Page"), systemImage: "translate") }
                     if session.readerAvailable {
                         Button { store.readerSession = session } label: { Label(T("Reader"), systemImage: "book") }
                     }
@@ -159,7 +161,8 @@ struct PageMenu: View {
                 }
             }
             Section {
-                Button { ui.bookmarks = true } label: { Label(T("Bookmarks"), systemImage: "bookmark") }
+                Button { ui.library = true } label: { Label(T("Library"), systemImage: "book.closed") }
+                Button { ui.boards = true } label: { Label(T("Boards"), systemImage: "square.grid.2x2") }
                 Button { ui.downloads = true } label: { Label(T("Downloads"), systemImage: "arrow.down.to.line") }
                 Button { ui.settings = true } label: { Label(T("Settings"), systemImage: "gearshape") }
             }
@@ -172,6 +175,18 @@ struct PageMenu: View {
             await session?.takePicture()
             ui.openOverview()
         }
+    }
+
+    /// Where a page can be kept. A private page only goes where it is put by hand.
+    private func keep(_ session: TabSession, _ url: URL) -> some View {
+        Menu {
+            Button { store.addFavorite(url: url, title: session.title) } label: { Label(T("Favorites"), systemImage: "star") }
+            if !session.isPrivate { Button { Library.shared.readLater(session) } label: { Label(T("Reading List"), systemImage: "eyeglasses") } }
+            Button { Boards.shared.add(.init(kind: .link, text: session.title, url: url)) } label: { Label(Boards.shared.all.first?.name ?? T("My Board"), systemImage: "square.grid.2x2") }
+            if !session.isPrivate {
+                Button { ui.note = true } label: { Label(Library.shared.note(for: url) == nil ? T("Note") : T("Open Note"), systemImage: "note.text") }
+            }
+        } label: { Label(T("Add to…"), systemImage: "plus.square.on.square") }
     }
 
     private func textSize(_ session: TabSession, _ url: URL) -> some View {

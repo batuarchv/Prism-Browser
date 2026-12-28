@@ -131,7 +131,8 @@ struct SidebarView: View {
                 button("gearshape", T("Settings")) { ui.settings = true }
                 Spacer()
                 if store.settings.showSpectrum { button("chart.bar.xaxis", "Spectrum") { ui.spectrumCard = true } }
-                button("bookmark", T("Bookmarks")) { ui.bookmarks = true }
+                button("square.grid.2x2", T("Boards")) { ui.boards = true }
+                button("book.closed", T("Library")) { ui.library = true }
                 button("arrow.down.to.line", T("Downloads")) { ui.downloads = true }
             }
             .padding(.horizontal, -8)

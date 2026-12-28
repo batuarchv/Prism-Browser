@@ -36,6 +36,10 @@ targets:
         buildPhase: resources
       - path: ../src/icloud-sync.cjs
         buildPhase: resources
+      - path: ../src/page-translate.cjs
+        buildPhase: resources
+      - path: ../src/password-health.cjs
+        buildPhase: resources
       - path: ../src/locales.js
         buildPhase: resources
     info:

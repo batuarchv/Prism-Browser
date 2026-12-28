@@ -71,3 +71,9 @@ test('Turkish: every text in the app has one translation, from the Mac list or t
   const missing = files.flatMap(f => [...read('ios/Prism', f).matchAll(/\bTF?\("((?:[^"\\]|\\.)*)"/g)].map(m => m[1])).filter(k => !mac.has(k) && !own.includes(k));
   assert.deepEqual([...new Set(missing)], []);
 });
+test('Translate and Password Checkup use the Mac modules as they are', () => {
+  const context = phone().load('Model/day.js'), run = code => vm.runInContext(code, context);
+  assert.match(run("String(require('page-translate.cjs').pageSide)"), /^function pageSide\(\)\{[^]*window\.__prismT=/);
+  const weak = (p, u, o) => run(`require('password-health.cjs').strength(${JSON.stringify(p)},{username:${JSON.stringify(u)},origin:${JSON.stringify(o)}}).weak`);
+  assert.equal(weak('galatasaray1905', '', ''), true); assert.equal(weak('github-2024-x', 'me', 'https://github.com'), true); assert.equal(weak('vR7#qLm2!xTz9Kp', 'me', 'https://github.com'), false);
+});

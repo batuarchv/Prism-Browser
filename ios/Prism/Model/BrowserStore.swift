@@ -232,6 +232,7 @@ final class BrowserStore {
             if closed.count > 30 { closed.removeLast() }
         }
         if let s = sessions.removeValue(forKey: tabID) {
+            if PageTranslator.shared.isOn(s) { PageTranslator.shared.restore() }
             s.webView?.removeFromSuperview()
         }
         Persistence.deleteInteraction(tabID)
@@ -459,6 +460,12 @@ final class BrowserStore {
             picks.append(LearnedPick(query: q, url: url, count: 1, last: Date()))
             if picks.count > 800 { picks.sort { $0.last > $1.last }; picks.removeLast(picks.count - 800) }
         }
+        scheduleSave()
+    }
+
+    func forget(_ url: URL) {
+        history.removeAll { $0.url == url }
+        picks.removeAll { $0.url == url }
         scheduleSave()
     }
 

@@ -92,6 +92,7 @@ final class TabSession: NSObject {
 
     func sleep() {
         guard let wv = webView, store?.activeSession !== self else { return }
+        if PageTranslator.shared.isOn(self) { PageTranslator.shared.restore() }
         if let state = wv.interactionState as? Data { interactionState = state }
         observations.removeAll()
         isWaking = false
@@ -358,7 +359,11 @@ extension TabSession: WKUIDelegate {
             let lens = UIAction(title: T("Open in Lens"), image: UIImage(systemName: "circle.circle")) { _ in
                 self.store?.lensURL = link
             }
-            let ours = UIMenu(options: .displayInline, children: [lens, newTab, background, copy, favorite])
+            let later = UIAction(title: T("Add to Reading List"), image: UIImage(systemName: "eyeglasses")) { _ in
+                Library.shared.readLater(url: link, title: "")
+            }
+            let keep = UIMenu(title: T("Add to…"), image: UIImage(systemName: "plus.square.on.square"), children: self.isPrivate ? [favorite] : [favorite, later])
+            let ours = UIMenu(options: .displayInline, children: [lens, newTab, background, copy, keep])
             let rest = suggested.filter { ($0 as? UIAction)?.identifier.rawValue.contains("Open") != true }
             return UIMenu(children: [ours] + rest)
         }

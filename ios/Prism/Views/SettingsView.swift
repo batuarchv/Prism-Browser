@@ -22,6 +22,7 @@ struct SettingsView: View {
 
                 Section {
                     NavigationLink { PasswordsView() } label: { Label(T("Passwords"), systemImage: "key") }
+                    NavigationLink { AssistantView() } label: { Label(T("Assistant"), systemImage: "sparkles") }
                     NavigationLink { MacView() } label: { Label(T("Your Mac"), systemImage: "laptopcomputer.and.iphone") }
                     NavigationLink { GesturesView() } label: { Label(T("Gestures"), systemImage: "hand.draw") }
                 }

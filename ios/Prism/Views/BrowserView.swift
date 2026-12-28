@@ -72,6 +72,7 @@ struct BrowserView: View {
             activity.isEligibleForHandoff = true
         }
         .background { KeyboardShortcuts() }
+        .translatesPages()
     }
 
     /// The page in front, for picking up on the Mac. Never a private one.
@@ -132,7 +133,11 @@ private struct BrowserSheets: ViewModifier {
             .sheet(isPresented: $ui.settings) { SettingsView().environment(store) }
             .sheet(isPresented: $ui.spectrumCard) { SpectrumCard().environment(store) }
             .sheet(isPresented: $ui.downloads) { DownloadsView().environment(store) }
-            .sheet(isPresented: $ui.bookmarks) { BookmarksView().environment(store) }
+            .sheet(isPresented: $ui.library) { LibraryView().environment(store) }
+            .sheet(isPresented: $ui.boards) { BoardsView().environment(store) }
+            .sheet(isPresented: $ui.note) {
+                if let session = store.activeSession, let url = session.url { NoteView(url: url, title: session.title).environment(store) }
+            }
             .sheet(item: Binding(get: { store.lensURL.map(IdentifiedURL.init) }, set: { store.lensURL = $0?.url })) { LensView(url: $0.url).environment(store) }
             .fullScreenCover(item: $store.readerSession) { ReaderView(session: $0).environment(store) }
             .sheet(item: $store.summarySession) { SummaryView(session: $0).environment(store) }
@@ -164,6 +169,8 @@ private struct KeyboardShortcuts: View {
             key("+") { zoom(1) }
             key("-") { zoom(-1) }
             key("0") { zoom(0) }
+            key("d") { if let s = store.activeSession, let url = s.url { store.addFavorite(url: url, title: s.title) } }
+            key("d", [.command, .shift]) { if let s = store.activeSession { Library.shared.readLater(s) } }
         }
         .opacity(0)
         .allowsHitTesting(false)

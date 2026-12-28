@@ -165,6 +165,10 @@ struct PageToolPanel: View {
                     }
                     .foregroundStyle(store.theme.secondary)
                 }
+                Spacer(minLength: 0)
+                Button { Boards.shared.add(.init(kind: .color, text: text.hex, url: state.session.url)) } label: { Image(systemName: "square.grid.2x2").frame(width: 40, height: 40).contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(T("Add to Board"))
             }
         } else if state.tool == .fonts, let f = state.font {
             VStack(alignment: .leading, spacing: 3) {
@@ -187,6 +191,10 @@ struct PageToolPanel: View {
                                 Toast.show(ok ? T("Saved to Photos") : T("Couldn't save. Allow Photos access in Settings."), symbol: ok ? "checkmark" : "exclamationmark.triangle")
                                 if ok { store.pageTool = nil }
                             }
+                        }
+                        Button(T("Board")) {
+                            Boards.shared.addPicture(found.data, size: CGSize(width: found.width, height: found.height), ext: found.fileExtension, from: state.session.url)
+                            store.pageTool = nil
                         }
                         Button(T("Share")) {
                             store.sharedFile = PageTools.write(found.data, name: state.imageName, ext: found.fileExtension)

@@ -74,6 +74,9 @@ struct PasswordsView: View {
                 List {
                     let list = vault.logins.filter { search.isEmpty || $0.host.localizedCaseInsensitiveContains(search) || $0.username.localizedCaseInsensitiveContains(search) }
                         .sorted { $0.host < $1.host }
+                    if !vault.logins.isEmpty, search.isEmpty {
+                        NavigationLink { PasswordCheckupView() } label: { Label(T("Password Checkup"), systemImage: "checkmark.shield") }
+                    }
                     if list.isEmpty {
                         Text(T("No saved passwords")).foregroundStyle(.secondary)
                     }

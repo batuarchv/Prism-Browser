@@ -136,6 +136,7 @@ struct PrismSettings: Codable, Equatable {
     var twoFingerSpaces = true
     var pinchOverview = true
     var handoff = true
+    var assistant = AssistantKind.apple
     /// Text size per site, 1 = as the site made it.
     var zoom: [String: Double] = [:]
 }
@@ -189,6 +190,7 @@ extension PrismSettings {
         twoFingerSpaces = (try? c.decode(Bool.self, forKey: .twoFingerSpaces)) ?? d.twoFingerSpaces
         pinchOverview = (try? c.decode(Bool.self, forKey: .pinchOverview)) ?? d.pinchOverview
         handoff = (try? c.decode(Bool.self, forKey: .handoff)) ?? d.handoff
+        assistant = (try? c.decode(AssistantKind.self, forKey: .assistant)) ?? d.assistant
         zoom = (try? c.decode([String: Double].self, forKey: .zoom)) ?? d.zoom
     }
 }

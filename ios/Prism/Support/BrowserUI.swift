@@ -18,7 +18,10 @@ final class BrowserUI {
     var settings = false
     var spectrumCard = false
     var downloads = false
-    var bookmarks = false
+    var library = false
+    var boards = false
+    /// The note on the page in front.
+    var note = false
     /// The bar at its small size, while reading down a page.
     var smallBar = false
     /// How far the address bar is pulled up towards the tab overview, 0 to 1.
