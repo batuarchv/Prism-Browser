@@ -118,12 +118,13 @@ private struct SpaceLight: View, Animatable {
                     c.scaleBy(x: box.width * 0.94 / 100, y: (box.height / 2 + 60) / 100)
                     c.fill(Path(CGRect(x: -100, y: -100, width: 200, height: 200)), with: .radialGradient(Self.gradient(color, dark: dark), center: .zero, startRadius: 0, endRadius: 100))
                 }
-                ctx.drawLayer { c in
-                    c.opacity = strength * (dark ? 0.9 : 0.6)
-                    c.addFilter(.blur(radius: 6))
-                    c.drawLayer { inner in
-                        inner.clip(to: shape.strokedPath(StrokeStyle(lineWidth: 4)))
-                        lamp(&inner)
+                // The glow round the lit edge: two wider, fainter strokes instead of a blur, which cost a full pass on every
+                // frame of a swipe between spaces.
+                for (line, alpha) in [(9.0, 0.22), (5.0, 0.4)] {
+                    ctx.drawLayer { c in
+                        c.opacity = strength * (dark ? 0.9 : 0.6) * alpha
+                        c.clip(to: shape.strokedPath(StrokeStyle(lineWidth: line)))
+                        lamp(&c)
                     }
                 }
                 ctx.drawLayer { c in

@@ -45,6 +45,7 @@ final class PageGestures: NSObject, UIGestureRecognizerDelegate {
     private var last: CGFloat = 0
     private var picture: Task<Void, Never>?
     private var lastPicture = Date.distantPast
+    private var settleAt = Date.distantPast
     private lazy var edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(pullSidebar))
     private lazy var spaces = UIPanGestureRecognizer(target: self, action: #selector(changeSpace))
     private lazy var pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched))
@@ -92,12 +93,19 @@ final class PageGestures: NSObject, UIGestureRecognizerDelegate {
         withAnimation(.snappy(duration: 0.28)) { ui.smallBar = small }
     }
 
-    /// A fresh picture of the page once scrolling settles, so the overview shows where you were.
+    /// A fresh picture of the page once scrolling settles, so the overview shows where you were. One waiting task that
+    /// moves its own deadline, not a new task on every frame of a scroll.
     private func keepPicture() {
-        picture?.cancel()
+        settleAt = Date().addingTimeInterval(0.7)
+        guard picture == nil else { return }
         picture = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(700))
-            guard !Task.isCancelled, let self, Date().timeIntervalSince(lastPicture) > 3 else { return }
+            while let wait = self?.settleAt.timeIntervalSinceNow, wait > 0 {
+                try? await Task.sleep(for: .seconds(wait))
+                if Task.isCancelled { return }
+            }
+            guard let self else { return }
+            picture = nil
+            guard Date().timeIntervalSince(lastPicture) > 3 else { return }
             lastPicture = Date()
             await session?.takePicture()
         }

@@ -186,6 +186,8 @@ final class BrowserStore {
         spaces[loc.space].tabs[loc.tab].lastActive = Date()
         sessions[tabID]?.lastShown = Date()
         sleepIdleTabs()
+        // The tabs either side are a swipe away on the address bar: have their pictures ready.
+        for step in [-1, 1] { if let near = neighbourTab(step) { loadPicture(near.id) } }
         noteFront()
         scheduleSave()
     }
@@ -304,6 +306,12 @@ final class BrowserStore {
         for tab in space.tabs where !tab.pinned && tab.id != id { close(tabID: tab.id) }
     }
 
+    /// Closes every tab of the space but the pinned ones, as Safari's Close All Tabs. They stay in Recently Closed.
+    func closeAllTabs(in spaceID: UUID) {
+        guard let space = spaces.first(where: { $0.id == spaceID }) else { return }
+        for tab in space.tabs where !tab.pinned { close(tabID: tab.id) }
+    }
+
     /// Favorites go to their tab when it is open in this space already, as on the Mac.
     func openOrSwitch(_ url: URL) {
         if let tab = activeSpace?.tabs.first(where: { $0.url == url }) { select(tabID: tab.id) } else { open(url, newTab: true) }
@@ -323,15 +331,37 @@ final class BrowserStore {
         if let tab = neighbourTab(step) { select(tabID: tab.id) }
     }
 
-    /// The tab's last look: from memory, or from the last launch.
+    /// The tab's last look: from memory, or from the last launch. A picture on disk is read and decoded off the main
+    /// thread (doing it inside a view's body made the overview and a swipe to the next tab stutter); it shows a moment
+    /// later, when `picturesLoaded` changes.
     func picture(of tab: TabState) -> UIImage? {
+        _ = picturesLoaded
         if let live = sessions[tab.id]?.picture { return live }
         guard persist else { return nil }
         if let kept = pictures.object(forKey: tab.id as NSUUID) { return kept }
-        guard let image = Persistence.loadPicture(tab.id).flatMap(UIImage.init(data:)) else { return nil }
-        pictures.setObject(image, forKey: tab.id as NSUUID)
-        return image
+        loadPicture(tab.id)
+        return nil
     }
+
+    /// Reads a tab's picture from disk in the background, ready to draw.
+    func loadPicture(_ id: UUID) {
+        guard persist, sessions[id]?.picture == nil, pictures.object(forKey: id as NSUUID) == nil, !loadingPictures.contains(id) else { return }
+        loadingPictures.insert(id)
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let image = Persistence.loadPicture(id).flatMap(UIImage.init(data:))?.preparingForDisplay()
+            await MainActor.run {
+                guard let self else { return }
+                self.loadingPictures.remove(id)
+                guard let image else { return }
+                self.pictures.setObject(image, forKey: id as NSUUID)
+                self.picturesLoaded += 1
+            }
+        }
+    }
+
+    /// Counts pictures read from disk, so views showing one draw again.
+    private(set) var picturesLoaded = 0
+    @ObservationIgnored private var loadingPictures: Set<UUID> = []
 
     @ObservationIgnored private let pictures: NSCache<NSUUID, UIImage> = {
         let cache = NSCache<NSUUID, UIImage>()

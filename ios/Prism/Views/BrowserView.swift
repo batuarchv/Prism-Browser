@@ -94,10 +94,12 @@ private struct Stage: View {
                 }
             }
         }
-        // As the sidebar comes out the page steps back behind it: a little smaller, with round corners.
-        .clipShape(StageShape(radius: max(ui.pull * 40, open * 32)))
+        // Round corners while the page is pulled towards the overview. Drawn as corners in the background's colour over
+        // the page, never as a clip: a clip masks the web page on every frame it scrolls, which made scrolling stutter.
+        .overlay { StageCorners(radius: ui.pull * 40, color: store.theme.canvas) }
+        // As the sidebar comes out the page steps back behind it a little.
         .offset(x: open * SidebarWidth.of(width) * 0.16)
-        .scaleEffect((1 - ui.pull * 0.24) * (1 - open * (PrismMotion.lively ? 0.07 : 0)), anchor: UnitPoint(x: 0.5, y: 0.42))
+        .scaleEffect((1 - ui.pull * 0.24) * (1 - open * (PrismMotion.lively ? 0.05 : 0)), anchor: UnitPoint(x: 0.5, y: 0.42))
     }
 
     /// How far the sidebar is out, 0 to 1.
@@ -134,13 +136,26 @@ private struct Stage: View {
     }
 }
 
-/// The whole screen, clock area included, until the page is pulled up; then a card with round corners.
-private struct StageShape: Shape {
-    var radius: CGFloat
-    var animatableData: CGFloat { get { radius } set { radius = newValue } }
-    func path(in rect: CGRect) -> Path {
-        let beyond = max(0, 1 - radius / 10)
-        return Path(roundedRect: rect.inset(by: UIEdgeInsets(top: -120 * beyond, left: 0, bottom: -60 * beyond, right: 0)), cornerRadius: radius, style: .continuous)
+/// Everything outside a rounded card the size of the page, in the background's colour: the clock area and the corners
+/// while the page is pulled up. Nothing is drawn while the page rests.
+private struct StageCorners: View {
+    let radius: CGFloat
+    let color: Color
+
+    var body: some View {
+        if radius > 0.5 {
+            GeometryReader { geo in
+                let card = CGRect(origin: .zero, size: geo.size)
+                Path { p in
+                    p.addRect(card.insetBy(dx: -400, dy: -400))
+                    p.addRoundedRect(in: card, cornerSize: CGSize(width: radius, height: radius), style: .continuous)
+                }
+                .fill(color, style: FillStyle(eoFill: true))
+                .opacity(min(1, radius / 10))
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 }
 
