@@ -4,8 +4,8 @@
 //   listed under Experimental until Prism is signed, because an ad-hoc build may be asked for iCloud Drive access
 //   again after each update.
 // - iPhone sync over the home network (phone-link.cjs): a code in Settings, then Prism on the phone syncs on its own.
-//   Works on any build, with or without iCloud sync. Passwords, history, Reading List, notes, boards and Spectrum go
-//   only this way (direct-sync.cjs), never through the sync folder.
+//   Works on any build, with or without iCloud sync. Passwords, cards, passkeys, sign-ins, spaces, history, Reading
+//   List, notes, boards and Spectrum go only this way (direct-sync.cjs), never through the sync folder.
 // - Handoff to iPhone, iPad and other Macs (handoff.cjs): Developer ID builds only.
 // - 1Password and Bitwarden desktop apps (password-apps.cjs): Bitwarden on any build, 1Password signed builds only.
 // - AppleScript (apple-script.cjs + native/prism-script.node) and prism:// commands (url-actions.cjs) need no signature.
