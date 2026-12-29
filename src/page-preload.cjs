@@ -27,9 +27,19 @@ if(!appleSignInFrame){
   const preferred=[...scope.querySelectorAll('input[autocomplete~="username"],input[autocomplete~="email"],input[type="email"]')].filter(visible);
   const users=preferred.length?preferred:[...scope.querySelectorAll('input[type="text"],input:not([type])')].filter(visible).filter(e=>!/search|query|code|otp/i.test(e.name+' '+e.id+' '+e.placeholder));
   if(!passwords.length){if(preferred.length===1&&preferred[0].value&&preferred[0].value.length<=320)ipcRenderer.send('prism-login-username',{origin:location.origin,username:preferred[0].value});return;}
-  if(passwords.length!==1||/new-password|one-time-code/.test(passwords[0].autocomplete)||!passwords[0].value)return;
-  if(users.length>1)return;const username=users[0];const key=(username?.value||'')+'\n'+passwords[0].value;if(key===last&&Date.now()-lastAt<3000)return;last=key;lastAt=Date.now();
-  ipcRenderer.send('prism-login-submitted',{origin:location.origin,username:username?.value||'',password:passwords[0].value});}
+  // 0.72: sign-up and change-password forms count too. The new password is the one in a new-password field, the pair
+  // typed twice (password + confirm), or the last pair after the current password. One-time codes never count.
+  const ac=e=>String(e.autocomplete||'').toLowerCase().split(/\s+/);let password=null,signup=false;
+  if(passwords.some(e=>ac(e).includes('one-time-code')))return;
+  if(passwords.length===1){password=passwords[0];signup=ac(password).includes('new-password');}
+  else if(passwords.length===2&&passwords[0].value&&passwords[0].value===passwords[1].value&&!ac(passwords[0]).includes('current-password')){password=passwords[1];signup=true;}
+  else if(passwords.length===2&&ac(passwords[0]).includes('current-password')&&ac(passwords[1]).includes('new-password')){password=passwords[1];signup=true;}
+  else if(passwords.length===3&&passwords[1].value&&passwords[1].value===passwords[2].value&&passwords[0].value!==passwords[1].value){password=passwords[2];signup=true;}
+  if(!password?.value)return;
+  // A sign-up form often asks for a name too: then only a username or email field names the account.
+  let username=users.length===1?users[0]:null;if(!username&&signup&&preferred.length===1)username=preferred[0];if(!username&&users.length>1&&!signup)return;
+  const key=(username?.value||'')+'\n'+password.value;if(key===last&&Date.now()-lastAt<3000)return;last=key;lastAt=Date.now();
+  ipcRenderer.send('prism-login-submitted',{origin:location.origin,username:username?.value||'',password:password.value,signup});}
  addEventListener('submit',event=>{if(event.target instanceof HTMLFormElement)capture(event.target,event.isTrusted);},true);
  addEventListener('keydown',event=>{if(event.key!=='Enter'||!(event.target instanceof HTMLInputElement))return;const t=event.target;if(t.type==='password'||/email|text|^$/.test(t.type)&&scopeOf(t).querySelector('input[type="password"],input[autocomplete~="username"],input[type="email"]'))capture(scopeOf(t),event.isTrusted);},true);
  addEventListener('click',event=>{const b=event.target?.closest?.('button,input[type="submit"],input[type="button"],[role="button"]');if(!b||b.type==='reset')return;const scope=scopeOf(b);if(!scope.querySelector('input[type="password"],input[autocomplete~="username"],input[type="email"]'))return;
@@ -65,10 +75,27 @@ if(process.isMainFrame){
  addEventListener('click',event=>{const b=event.target?.closest?.('button,input[type="submit"],[role="button"]');if(!b)return;const text=(b.textContent||b.value||b.getAttribute('aria-label')||'').trim();
   if(!(b.type==='submit'&&b.form)&&!/(pay|order|checkout|purchase|buy|place|confirm|complete|submit|save|add card|öde|satın|sipariş|onayla|tamamla|kaydet|pagar|comprar|finalizar|payer|commander|valider|bezahlen|kaufen|bestellen|сплат|оплат|замов)/i.test(text))return;capture(scopeOf(b),event.isTrusted);},true);
 }
+// 0.72 save contact: when a form with a street the person typed is sent (or its continue button pressed), its contact
+// fields go to Prism, which asks "Save contact?" once the page has moved on. Prism puts the reader (autofill-fields.cjs)
+// here, out of the page's reach, the first time a contact field is typed in. HTTPS main frames only.
+if(process.isMainFrame){let ready=false,typed=false,last='',lastAt=0;
+ const contactField=e=>(e instanceof HTMLInputElement&&['text','tel','email',''].includes(e.type)||e instanceof HTMLTextAreaElement)&&(contactAuto.test(String(e.autocomplete).toLowerCase().trim().split(/\s+/).at(-1))||contactWords.test([e.name,e.id,e.placeholder,e.getAttribute('aria-label'),...[...(e.labels||[])].map(l=>l.textContent)].join(' ')));
+ addEventListener('input',event=>{if(typed||!event.isTrusted||location.protocol!=='https:'||!contactField(event.target))return;typed=true;if(!ready){ready=true;ipcRenderer.send('prism-contact-typing');}},true);
+ const capture=(scope,trusted)=>{if(!trusted||!typed||location.protocol!=='https:'||!globalThis.__prismReadContact)return;let value=null;try{value=globalThis.__prismReadContact(scope);}catch{}
+  if(!value?.street||!value.name||!(value.city||value.postalCode))return;const key=JSON.stringify(value);if(key===last&&Date.now()-lastAt<10000)return;last=key;lastAt=Date.now();ipcRenderer.send('prism-contact-submitted',value);};
+ const scopeOf=el=>el?.closest?.('form')||document;
+ addEventListener('submit',event=>{if(event.target instanceof HTMLFormElement)capture(event.target,event.isTrusted);},true);
+ addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target instanceof HTMLInputElement)capture(scopeOf(event.target),event.isTrusted);},true);
+ addEventListener('click',event=>{const b=event.target?.closest?.('button,input[type="submit"],[role="button"]');if(!b)return;const text=(b.textContent||b.value||b.getAttribute('aria-label')||'').trim();
+  if(!(b.type==='submit'&&b.form)&&!/(continue|next|save|submit|ship|deliver|order|checkout|pay|confirm|complete|devam|ileri|kaydet|onayla|öde|sipariş|tamamla|continuar|siguiente|guardar|avançar|salvar|continuer|suivant|enregistrer|valider|weiter|speichern|далі|зберегти|продовжити)/i.test(text))return;capture(scopeOf(b),event.isTrusted);},true);
+}
 // Focus suggestions are requested only following a real pointer/keyboard interaction.
 // Websites receive no account metadata and have no IPC bridge.
 // 0.56: card fields without autocomplete=cc-* are recognised by their words; main checks the field again.
 const cardWords=/(card|kart|tarjeta|cart[aã]o|carte|karte|карт|expir|son kullanma|vencimiento|validade|mm ?\/ ?yy)/i;
+// 0.72: contact fields (name, address, phone, company) ask too; main decides with autofill-fields.cjs whether it is one.
+const contactAuto=/^(name|given-name|family-name|organization|tel|tel-national|street-address|address-line[123]|address-level[123]|postal-code|country|country-name)$/;
+const contactWords=/(name|address|street|city|town|zip|postal|post.?code|phone|mobile|company|ad[ıi]n?\b|soyad|adres|şehir|ilçe|mahalle|posta.?kod|telefon|firma|nombre|apellido|direcci|ciudad|teléfono|prénom|adresse|ville|vorname|nachname|stadt|plz)/i;
 // 0.60: username and email fields count too (same test as src/autofill-scripts.cjs userField; keep them in step).
 const userField=e=>{if(!(e instanceof HTMLInputElement)||!['text','email','tel'].includes(e.type))return false;const ac=e.autocomplete.toLowerCase().trim().split(/[ ]+/).at(-1);if(ac==='username'||ac==='email'||e.type==='email')return true;if(/^(cc-|one-time-code|new-password|tel|street|address|postal)/.test(ac))return false;const words=[e.name,e.id,e.placeholder,e.getAttribute('aria-label'),...[...(e.labels||[])].map(l=>l.textContent)].join(' ');if(/(search|query|otp|code|verif|captcha|coupon|promo)/i.test(words)||e.getAttribute('role')==='searchbox')return false;return /(user|login|log.?in|sign.?in|e-?mail|identifier|kullan[ıi]c[ıi]|e-?posta|usuario|correo|utilisateur|identifiant|courriel|benutzer|anmelde|utente|логін|логин|пошт|почт|користувач|пользовател)/i.test(words)||!!e.form?.querySelector('input[type=password]');};
 if(process.isMainFrame){
@@ -83,7 +110,7 @@ if(process.isMainFrame){
   const soon=()=>{clearTimeout(wait);wait=setTimeout(look,350);};
   addEventListener('DOMContentLoaded',()=>{soon();watch=new MutationObserver(soon);watch.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['type','style','class','hidden']});setTimeout(()=>watch?.disconnect(),20000);});
   addEventListener('load',soon);document.addEventListener('visibilitychange',soon);}
- const request=()=>{if(Date.now()-gesture>1000||location.protocol!=='https:')return;const e=document.activeElement;if(!(e instanceof HTMLInputElement))return;const ac=e.autocomplete.toLowerCase().trim().split(/\s+/).at(-1);if(!['username','cc-name','cc-number','cc-exp','cc-exp-month','cc-exp-year'].includes(ac)&&!['password','email'].includes(e.type)&&!userField(e)&&!cardWords.test([e.name,e.id,e.placeholder,e.getAttribute('aria-label'),...[...(e.labels||[])].map(l=>l.textContent)].join(' ')))return;if(['new-password','one-time-code','cc-csc'].includes(ac)||/(cvv|cvc|security.?code|otp|verification)/i.test(e.name+' '+e.id))return;ipcRenderer.send('prism-autofill-focus');};
+ const request=()=>{if(Date.now()-gesture>1000||location.protocol!=='https:')return;const e=document.activeElement;if(!(e instanceof HTMLInputElement||e instanceof HTMLTextAreaElement&&contactAuto.test(e.autocomplete)))return;const ac=e.autocomplete.toLowerCase().trim().split(/\s+/).at(-1);const words=[e.name,e.id,e.placeholder,e.getAttribute('aria-label'),...[...(e.labels||[])].map(l=>l.textContent)].join(' ');if(!['username','new-password','cc-name','cc-number','cc-exp','cc-exp-month','cc-exp-year'].includes(ac)&&!['password','email','tel'].includes(e.type)&&!userField(e)&&!cardWords.test(words)&&!contactAuto.test(ac)&&!contactWords.test(words))return;if(['one-time-code','cc-csc'].includes(ac)||/(cvv|cvc|security.?code|otp|verification|search|query|coupon|promo)/i.test(e.name+' '+e.id))return;ipcRenderer.send('prism-autofill-focus');};
  ipcRenderer.on('prism-autofill-filled',()=>{gesture=0;clearTimeout(timer);open=false;selected=false;});
  ipcRenderer.on('prism-autofill-visibility',(_event,value)=>{open=!!value;selected=false;});
  addEventListener('pointerdown',event=>{if(!event.isTrusted)return;gesture=Date.now();clearTimeout(timer);if(open)ipcRenderer.send('prism-autofill-dismiss');timer=setTimeout(request,0);},true);

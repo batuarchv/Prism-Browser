@@ -66,9 +66,13 @@ function startIntegrations(){if(smoke&&process.env.PRISM_TEST_INTEGRATIONS!=='1'
  integrations=require('./integrations.cjs').createIntegrations({app,userData:app.getPath('userData'),settings:()=>settings,readLibrary:()=>({bookmarks:library.bookmarks,folders:library.folders}),
   writeLibrary:next=>{library.bookmarks=next.bookmarks;library.folders=next.folders;saveLibrary();emit();},tabs:()=>tabs.filter(t=>!settings.spaces.find(s=>s.id===t.space)?.locked),extensionIds:()=>settings.extensions.map(e=>e.id),openURL:url=>makeTab(url,true,target()),emit,
   // What goes only to a linked iPhone, never to the sync folder (direct-sync.cjs). Locked spaces' tabs and history stay here.
-  secure:secureFile,stores:require('./direct-stores.cjs').createDirectStores({library:()=>library,saveLibrary,readVault,writeVault:rows=>saveEncrypted(vaultFile,rows),notes:pageNotes,boards:()=>moodboard?.synced,spectrum:()=>spectrum,spaces:()=>settings.spaces,historyOff:()=>!!settings.privacyEverywhere,emit}),
+  secure:secureFile,stores:require('./direct-stores.cjs').createDirectStores({library:()=>library,saveLibrary,readVault,writeVault:rows=>saveEncrypted(vaultFile,rows),notes:pageNotes,boards:()=>moodboard?.synced,spectrum:()=>spectrum,spaces:()=>settings.spaces,historyOff:()=>!!settings.privacyEverywhere,emit,
+   readCards,writeCards:rows=>saveEncrypted(walletFile,rows),readContacts:readAddresses,writeContacts:rows=>saveEncrypted(addressFile,rows),
+   readPasskeys:()=>secureFile(passkeyFile).read(),writePasskeys:rows=>saveEncrypted(passkeyFile,rows),places:{profiles:()=>settings.profiles||[],write:placesFromPhone},
+   cookies:{read:id=>profileSession(id).cookies.get({}),write:async(id,list)=>{const ses=profileSession(id);for(const c of list)await ses.cookies.set(c).catch(()=>{});await ses.cookies.flushStore().catch(()=>{});}}}),
   pictures:{hasPicture:p=>!!moodboard?.synced.hasPicture(p),keepPicture:(buf,facts)=>moodboard.synced.keepPicture(buf,facts),picture:p=>moodboard?.synced.picture(p)||null},
-  approve:phone=>confirmOwner(translate(settings.language,'send your saved passwords to “{name}”').replace('{name}',phone.name),'phone'),
+  approve:(phone,kinds)=>{const t=k=>translate(settings.language,k),names={passwords:'your passwords',cards:'your cards and contacts',passkeys:'your passkeys',signins:'your site sign-ins'};
+   return confirmOwner(t('sync {things} with “{name}”').replace('{things}',new Intl.ListFormat(settings.language||'en').format(kinds.map(k=>t(names[k])))).replace('{name}',phone.name),'phone');},
   ...(smoke&&process.env.PRISM_TEST_SYNC_ROOT?{syncRoot:process.env.PRISM_TEST_SYNC_ROOT,platform:'darwin'}:{})});
  integrations.start().catch(error=>console.warn('integrations',error?.message||error));
  if(isMac){const native=scriptAddon();
@@ -555,7 +559,8 @@ function flushSessions(){const list=[session.fromPartition(browserPartition),...
  return Promise.allSettled(list.flatMap(ses=>[ses.cookies.flushStore(),Promise.resolve().then(()=>ses.flushStorageData())]));}
 const spaceProfile=tabSpace=>{const id=profilesLib.profileOf(settings.spaces,tabSpace);return id&&settings.profiles?.some(p=>p.id===id)?id:'';};
 const mainProfileTab=t=>t.space!=='private'&&!spaceProfile(t.space);
-function spaceSession(tabSpace){const id=spaceProfile(tabSpace);if(!id)return session.fromPartition(browserPartition);
+const spaceSession=tabSpace=>profileSession(spaceProfile(tabSpace));
+function profileSession(id){if(!id)return session.fromPartition(browserPartition);
  const part=profilesLib.partitionFor(id,{main:browserPartition,smoke});let ses=profileSessions.get(part);if(ses)return ses;
  ses=session.fromPartition(part);profileSessions.set(part,ses);setupProfileSession(ses);return ses;}
 // The same page handling as the main profile: site permissions and devices (shared, per site), passkeys, screen
@@ -572,6 +577,15 @@ function setupProfileSession(ses){
  try{registerNotes?.(ses);}catch(error){console.error('profile notes',error);}
 }
 // After a space changes profile (or its profile is deleted), its open pages reopen in the new session.
+// Spaces and profiles as a linked iPhone changed them (direct-stores.cjs). A space deleted there leaves its tabs here, in
+// the first space: what is open on this Mac is this Mac's.
+function placesFromPhone({spaces,profiles,erased}){const before=settings.spaces,profileOf=(list,id)=>list.find(s=>s.id===id)?.profile||'';settings.spaces=spaces;settings.profiles=profiles;saveSettings();
+ for(const old of before){if(old.id==='private')continue;if(spaces.some(s=>s.id===old.id)){if(profileOf(spaces,old.id)!==(old.profile||''))reopenSpace(old.id);continue;}
+  const next=fallbackSpace(spaces),moved=tabs.filter(t=>inSpace(t,old.id)),reopen=profileOf(spaces,next)!==(old.profile||'');for(const t of moved){if(reopen&&t.view){if(t.view.webContents&&!t.view.webContents.isDestroyed())t.url=t.view.webContents.getURL()||t.url;dispose(t);}t.space=next;}
+  delete selectedInSpace[old.id];if(space===old.id)action('space',next).catch(()=>{});if(moved.length)persist();}
+ for(const id of erased)eraseProfile(id).catch(()=>{});setupMenu();emit();}
+async function eraseProfile(id){const part=profilesLib.partitionFor(id,{main:browserPartition,smoke}),ses=session.fromPartition(part);profileSessions.delete(part);
+ await ses.clearStorageData().catch(()=>{});await ses.clearCache().catch(()=>{});await ses.clearAuthCache().catch(()=>{});}
 function reopenSpace(spaceId){for(const t of tabs)if(inSpace(t,spaceId)&&t.view&&t.space!=='private'){if(t.view.webContents&&!t.view.webContents.isDestroyed())t.url=t.view.webContents.getURL()||t.url;dispose(t);}
  const active=tabs.find(t=>t.id===activeId);if(active&&inSpace(active,spaceId))selectTab(active.id);persist();}
 // Peek (0.32, peek.cjs): a link to another site clicked in a pinned tab or favorite opens over the page instead of
@@ -1025,10 +1039,21 @@ async function offerCard(origin,v,known){
  if(reply?.action!=='save'){if(reply?.reason!=='replaced')cardDismissed.set(origin,(cardDismissed.get(origin)||0)+1);return;}
  try{await wallet.save({...v,name:reply.username});}catch(error){feedback('note',{message:translate(settings.language,error.message)});}
 }
+// 0.72 "Save contact?": the same panel, with the name to edit and the address in one line.
+const contactDismissed=new Map();
+async function offerContact(origin,v,known){
+ const labels=Object.fromEntries(Object.entries({save:'Save contact?',update:'Update contact?',username:'Name',card:'Address',never:'Never for This Site',later:'Not Now',saveButton:'Save',updateButton:'Update',note:'Encrypted on this Mac with Keychain',saved:'Contact saved',updated:'Contact updated'}).map(([k,x])=>[k,translate(settings.language,x)]));
+ const reply=await savePrompt.ask({kind:'contact',origin,username:v.name,cardSummary:[v.street.split('\n')[0],v.city,v.postalCode].filter(Boolean).join(', '),update:known?.state==='newer',dark:nativeTheme.shouldUseDarkColors,reduceMotion:settings.reduceMotion||false,labels});
+ if(reply?.action==='never'){settings.neverSaveContacts=[...new Set([...(settings.neverSaveContacts||[]),origin])].slice(-500);saveSettings();emit();return;}
+ if(reply?.action!=='save'){if(reply?.reason!=='replaced')contactDismissed.set(origin,(contactDismissed.get(origin)||0)+1);return;}
+ // A name changed in the panel no longer matches the first and last name the form had.
+ const next={...(known?.value||v)},name=String(reply.username||'').trim();if(name!==v.name){delete next.given;delete next.family;}
+ try{await wallet.saveAddress({...next,name});}catch(error){feedback('note',{message:translate(settings.language,error.message)});}
+}
 let clipboardWipe=null;async function confirmOwner(reason,kind){if(smoke)return !process.env.PRISM_TEST_DENY_TOUCH_ID;
  return require('./owner-check.cjs').confirmOwner({reason,touchID:systemPreferences,native:isMac?scriptAddon():null,
   // Last resort: no Touch ID and no login password on this Mac (or no native helper), or Windows.
-  ask:async()=>{const answer=await dialog.showMessageBox(win,{type:'warning',message:translate(settings.language,kind==='card'?'Use a saved card?':kind==='space'?'Open this locked space?':kind==='phone'?'Send saved passwords to this iPhone?':'Use a saved password?'),detail:isMac?translate(settings.language,'This Mac has no Touch ID. Make sure nobody else can see your screen.'):'Make sure nobody else can see your screen.',buttons:[translate(settings.language,'Cancel'),translate(settings.language,'Continue')],defaultId:0,cancelId:0});return answer.response===1;}});}
+  ask:async()=>{const answer=await dialog.showMessageBox(win,{type:'warning',message:translate(settings.language,kind==='card'?'Use a saved card?':kind==='space'?'Open this locked space?':kind==='phone'?'Sync your passwords and other secrets with this iPhone?':'Use a saved password?'),detail:isMac?translate(settings.language,'This Mac has no Touch ID. Make sure nobody else can see your screen.'):'Make sure nobody else can see your screen.',buttons:[translate(settings.language,'Cancel'),translate(settings.language,'Continue')],defaultId:0,cancelId:0});return answer.response===1;}});}
 let scriptNative;function scriptAddon(){if(scriptNative===undefined)try{scriptNative=require('./native/prism-script.node');}catch{scriptNative=null;}return scriptNative;}
 // Windows that extensions opened with chrome.windows.create; only these can be closed through the extension API.
 const extensionWindows=new Set();
@@ -1384,7 +1409,7 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   if(name==='space-remove'){const id=typeof value==='string'?value:value?.id,target=settings.spaces.find(s=>s.id===id);if(!target)return;if(settings.spaces.length<=1)return {error:translate(settings.language,'Keep at least one space.')};
    // The spaces popover asks first (confirmed); anything else gets the native question when the space has open pages.
    if(value?.confirmed!==true&&tabs.some(t=>inSpace(t,target.id)&&t.url)){const answer=await dialog.showMessageBox(win,{type:'question',message:translate(settings.language,'Delete this space?'),detail:'“'+target.name+'” · '+translate(settings.language,'Its open tabs will close.'),buttons:[translate(settings.language,'Cancel'),translate(settings.language,'Delete space')],defaultId:0,cancelId:0});if(answer.response!==1)return;}
-   settings.spaces=removeSpace(settings.spaces,target.id);saveSettings();if(space===target.id)await action('space',homeSpace());
+   settings.spaces=removeSpace(settings.spaces,target.id);integrations?.forget('spaces',[{id:target.id}]);saveSettings();if(space===target.id)await action('space',homeSpace());
    for(const tab of tabs.filter(t=>inSpace(t,target.id)))dispose(tab);tabs=tabs.filter(t=>!inSpace(t,target.id));delete selectedInSpace[target.id];persist();setupMenu();emit();return;}
   // Right-clicking the space switcher opens the popover straight to customizing the current space.
   // Profiles (profiles.cjs): made, renamed and deleted only from the space editor. Deleting one erases its cookies and
@@ -1392,9 +1417,8 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   if(name==='profile-add'){const r=profilesLib.addProfile(settings.profiles||[],value||{});settings.profiles=r.profiles;saveSettings();emit();return {id:r.profile.id,name:r.profile.name};}
   if(name==='profile-rename'){settings.profiles=profilesLib.renameProfile(settings.profiles||[],value?.id,value?.name);saveSettings();emit();return;}
   if(name==='profile-remove'){const id=value?.id;if(!(settings.profiles||[]).some(p=>p.id===id))return;const users=settings.spaces.filter(s=>s.profile===id).map(s=>s.id);
-   const r=profilesLib.removeProfile(settings.profiles,settings.spaces,id);settings.profiles=r.profiles;settings.spaces=r.spaces;saveSettings();for(const sid of users)reopenSpace(sid);
-   const part=profilesLib.partitionFor(id,{main:browserPartition,smoke}),ses=session.fromPartition(part);profileSessions.delete(part);
-   await ses.clearStorageData().catch(()=>{});await ses.clearCache().catch(()=>{});await ses.clearAuthCache().catch(()=>{});emit();return;}
+   const r=profilesLib.removeProfile(settings.profiles,settings.spaces,id);settings.profiles=r.profiles;settings.spaces=r.spaces;integrations?.forget('profiles',[{id}]);saveSettings();for(const sid of users)reopenSpace(sid);
+   await eraseProfile(id);emit();return;}
   if(name==='space-intent'){const intent=spaceIntent;spaceIntent=null;return intent;}
   if(name==='space-customize'){const a=value?.anchor;spaceIntent={edit:space==='private'?homeSpace():space};return toolWindows.open('quick-spaces',a&&[a.x,a.y,a.left].every(Number.isFinite)?{x:a.x,y:a.y,left:a.left}:undefined);}
   if(name==='end-private'){await endPrivate();return {message:'Private session cleared. Saved downloads remain on disk.'};}
@@ -1952,7 +1976,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
    openSettings:where=>where==='languages'?shell.openExternal('x-apple.systempreferences:com.apple.Localization-Settings.extension').catch(()=>{}):(win.webContents.send('open-panel','ai'))});
   app.on('will-quit',()=>ai?.stop?.());
   savePrompt=require('./password-save.cjs').createSavePrompt({BrowserWindow,ipcMain,parent:()=>win,area:()=>pageArea,glass:host=>{try{require('./native/glass.node').popover?.(host.getNativeWindowHandle());}catch{}return surfaceGlass(host,corners.window);}});
-  passwords=createPasswords({ask:details=>savePrompt.ask({...details,reduceMotion:settings.reduceMotion||false,labels:Object.fromEntries(Object.entries({save:'Save password?',update:'Update password?',username:'Username',password:'Password',never:'Never for This Site',later:'Not Now',saveButton:'Save',updateButton:'Update',note:'Encrypted on this Mac with Keychain',saved:'Password saved',updated:'Password updated',show:'Show password'}).map(([k,v])=>[k,menuLabel(v)]))}),never:origin=>{settings.neverSavePasswords=[...new Set([...(settings.neverSavePasswords||[]),origin])].slice(-500);saveSettings();emit();},app,window:()=>win,settings,readVault,writeVault:entries=>saveEncrypted(vaultFile,entries),importVault:next=>commitWithUndo({...importStore('passwords'),next}),activeTab:()=>tabs.find(t=>t.id===activeId),emit,customPicker:true,confirm:confirmOwner,openApple:async()=>{if(smoke)return;const error=await shell.openPath('/System/Applications/Passwords.app');if(error)throw Error(error);},trash:file=>shell.trashItem(file),fetch:smoke&&process.env.PRISM_TEST_HIBP?require('../test/hibp-stub.cjs'):(url,options)=>require('electron').net.fetch(url,options)});
+  passwords=createPasswords({forget:rows=>{try{integrations?.forget('passwords',rows);}catch{}},ask:details=>savePrompt.ask({...details,reduceMotion:settings.reduceMotion||false,labels:Object.fromEntries(Object.entries({save:'Save password?',update:'Update password?',username:'Username',password:'Password',never:'Never for This Site',later:'Not Now',saveButton:'Save',updateButton:'Update',note:'Encrypted on this Mac with Keychain',saved:'Password saved',updated:'Password updated',show:'Show password'}).map(([k,v])=>[k,menuLabel(v)]))}),never:origin=>{settings.neverSavePasswords=[...new Set([...(settings.neverSavePasswords||[]),origin])].slice(-500);saveSettings();emit();},app,window:()=>win,settings,readVault,writeVault:entries=>saveEncrypted(vaultFile,entries),importVault:next=>commitWithUndo({...importStore('passwords'),next}),activeTab:()=>tabs.find(t=>t.id===activeId),emit,customPicker:true,confirm:confirmOwner,openApple:async()=>{if(smoke)return;const error=await shell.openPath('/System/Applications/Passwords.app');if(error)throw Error(error);},trash:file=>shell.trashItem(file),fetch:smoke&&process.env.PRISM_TEST_HIBP?require('../test/hibp-stub.cjs'):(url,options)=>require('electron').net.fetch(url,options)});
   pageAssistant=require('./page-assistant.cjs').createPageAssistant({activeTab:()=>tabs.find(t=>t.id===activeId),isPrivate:()=>space==='private',getKey:()=>ai.pageKey(),getProvider:()=>ai.provider(),local:{summarize:input=>ai.summarize(input),translate:input=>ai.translate(input)}});
   // Web Share from the active tab's main frame: re-validated here, then shown in the native macOS share menu.
   // 0.62: passkeys from a phone (iPhone / iCloud Keychain): QR code + Bluetooth (helper src/native/prism-cable) + hybrid tunnel.
@@ -2013,6 +2037,20 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
     if(t.cardSeq!==seq)return;if(still){if(Date.now()-started<12000)setTimeout(check,800);return;}
     if(t.id!==activeId||t.space==='private'||t.cardOffered===version)return;t.cardOffered=version;offerCard(origin,v,known).catch(()=>{});};
    setTimeout(check,1200);});
+  // 0.72 Save contact?: the reader goes into the page's isolated world once a contact field is typed in; a sent address
+  // form is offered after the page has moved on, and after any password or card question.
+  const contactTab=event=>{const t=tabs.find(t=>t.view?.webContents===event.sender);return t&&t.space!=='private'&&t.id===activeId&&settings.offerSaveContacts&&event.senderFrame===event.sender.mainFrame?t:null;};
+  ipcMain.on('prism-contact-typing',event=>{if(contactTab(event))event.sender.executeJavaScriptInIsolatedWorld(999,[{code:require('./autofill-fields.cjs').contactReaderScript}]).catch(()=>{});});
+  ipcMain.on('prism-contact-submitted',(event,value)=>{const t=contactTab(event);if(!t)return;const wc=event.sender,url=wc.getURL();let origin;try{const u=new URL(url);if(u.protocol!=='https:')return;origin=u.origin;}catch{return;}
+   if((settings.neverSaveContacts||[]).includes(origin)||(contactDismissed.get(origin)||0)>=3)return;
+   let v;try{v=require('./wallet.cjs').address(value);}catch{return;}if(!v.name||!v.street||!(v.city||v.postalCode))return;
+   const known=wallet.knownAddress(v);if(known?.state==='same')return;
+   const seq=(t.contactSeq=(t.contactSeq||0)+1),started=Date.now(),street=v.street.split('\n')[0];
+   const check=async()=>{if(t.contactSeq!==seq||wc.isDestroyed())return;let still=false;
+    try{still=wc.getURL()!==url?false:await wc.executeJavaScriptInIsolatedWorld(999,[{code:`[...document.querySelectorAll('input,textarea')].some(e=>e.value.includes(${JSON.stringify(street)})&&e.getClientRects().length)`}]);}catch{}
+    if(t.contactSeq!==seq)return;const waited=Date.now()-started;if(still||savePrompt.visible()){if(waited<(still?12000:90000))setTimeout(check,800);return;}
+    if(t.id!==activeId||t.space==='private')return;offerContact(origin,v,known).catch(()=>{});};
+   setTimeout(check,2500);});
   ipcMain.on('prism-login-submitted',(event,value)=>{const t=tabs.find(t=>t.view?.webContents===event.sender);if(!t||t.space==='private'||t.id!==activeId||!event.senderFrame||event.senderFrame.top!==event.sender.mainFrame)return;
    const frame=event.senderFrame,url=frame.url;let origin;try{origin=new URL(url).origin;}catch{return;}
    if(!value?.username&&t.loginUsername?.origin===origin&&Date.now()-t.loginUsername.at<5*60*1000)value={...value,username:t.loginUsername.username};
@@ -2046,7 +2084,10 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
     return action(name,value);
   });
   wallet=require('./wallet.cjs').createWallet({read:readCards,write:rows=>saveEncrypted(walletFile,rows),readAddresses,writeAddresses:rows=>saveEncrypted(addressFile,rows)});
-  autofill=require('./autofill.cjs').createAutofill({WebContentsView,ipcMain,window:()=>win,activeTab:()=>tabs.find(t=>t.id===activeId),readVault,wallet,settings,nativeTheme,isOverlay:()=>overlay||toolWindows?.visible(),fillCard:(tab,frame,id,expect)=>fillCard(tab,frame,id,expect).then(notifyFill).catch(()=>{})});
+  autofill=require('./autofill.cjs').createAutofill({WebContentsView,ipcMain,window:()=>win,activeTab:()=>tabs.find(t=>t.id===activeId),readVault,wallet,settings,nativeTheme,isOverlay:()=>overlay||toolWindows?.visible(),fillCard:(tab,frame,id,expect)=>fillCard(tab,frame,id,expect).then(notifyFill).catch(()=>{}),
+   // 0.72: contacts and "Use Strong Password" from the same list under the field.
+   fillContact:(tab,frame,id)=>fillContact(tab,frame,id).then(notifyFill).catch(()=>{}),strongPassword:()=>require('./page-menu.cjs').strongPassword(),
+   useStrongPassword:(tab,value)=>tab.space==='private'?null:passwords.saveGenerated(value).then(notifyFill).catch(()=>{})});
   win.on('blur',()=>autofill.dismiss());
   const front=()=>tabs.find(t=>t.id===activeId);win.on('blur',()=>spectrum.focus(false,'',quiet(space)));win.on('focus',()=>{spectrum.focus(true,front()?.url,quiet(space));beamPrewarm();});
   updater=localUpdater?.snapshot().configured?localUpdater:createUpdater({autoUpdater,app,config:require('./update-config.json'),onChange:emit});updater.schedule(settings.automaticUpdates);if(settings.automaticUpdates&&localUpdater?.snapshot().configured){localUpdater.watchFeed();app.on('did-become-active',()=>localUpdater.resumed());}checkWhatsNew();

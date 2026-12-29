@@ -12,11 +12,11 @@
 // The code in Settings holds a key that works once, for five minutes; linking swaps it for one that was never on screen.
 // Messages: link (the code), sync, picture and unlink. sync carries two things. `doc`, bookmarks and tabs, is
 // icloud-sync.cjs's own document and goes on into the sync folder. `more` is everything else (direct-sync.cjs):
-// passwords, history, Reading List, notes, boards and Spectrum, straight between the two devices and never in that folder.
-// Private is in neither. Passwords also need this Mac's owner to say yes once (Touch ID), because the link alone would
-// otherwise hand all of them to anyone who got to scan a code.
+// history, spaces, Reading List, notes, boards, Spectrum and the secrets below, straight between the two devices and
+// never in that folder. Private is in neither. Passwords, cards, passkeys and site sign-ins also need this Mac's owner to
+// say yes once (Touch ID), because the link alone would otherwise hand all of them to anyone who got to scan a code.
 const net=require('node:net'),os=require('node:os'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const {cleanBookmark,cleanTabs,VERSION}=require('./icloud-sync.cjs');
+const {cleanBookmark,cleanTabs,VERSION}=require('./icloud-sync.cjs'),{SECRETS,secret}=require('./direct-sync.cjs');
 const MAGIC=Buffer.from('PRSM1'),MAX=32*1024*1024,CODE_MINUTES=5,DEVICE=/^[0-9a-f-]{36}$/,RETRY=30000;
 const b64=b=>Buffer.from(b).toString('base64url'),raw=s=>Buffer.from(String(s||''),'base64url');
 function seal(key,aad,value){const iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',key,iv);c.setAAD(aad);return Buffer.concat([iv,c.update(JSON.stringify(value),'utf8'),c.final(),c.getAuthTag()]);}
@@ -39,7 +39,7 @@ function createPhoneLink({stateFile,exchange,more=null,picture=null,approve=asyn
   // were in this file.
   let phones=state.phones,moved=false;delete state.phones;
   if(vault){try{await vault.load();const kept=vault.read();moved=!kept?.length&&!!phones?.length;if(!moved)phones=kept;}catch(error){state=null;throw error;}}
-  state.phones=(Array.isArray(phones)?phones:[]).filter(p=>p&&DEVICE.test(p.device)&&raw(p.id).length===16&&raw(p.key).length===32);if(moved)await save();return state;}
+  state.phones=(Array.isArray(phones)?phones:[]).filter(p=>p&&DEVICE.test(p.device)&&raw(p.id).length===16&&raw(p.key).length===32).map(({passwords,...p})=>passwords&&!p.secrets?{...p,secrets:{passwords}}:p);if(moved)await save();return state;}
  async function save(){if(vault)await vault.write(state.phones);await fs.promises.mkdir(path.dirname(stateFile),{recursive:true});const tmp=stateFile+'.'+process.pid+'.tmp';await fs.promises.writeFile(tmp,JSON.stringify(vault?{...state,phones:undefined}:state),{mode:0o600});await fs.promises.rename(tmp,stateFile);}
  const me=async()=>({name:String(await macName()).slice(0,80),host:String(await hostName()).replace(/\.local$/,'')+'.local',port:state.port,addresses:listAddresses()});
 
@@ -80,17 +80,19 @@ function createPhoneLink({stateFile,exchange,more=null,picture=null,approve=asyn
   const out=docs.map(d=>({...d,passwords:{}})),have=crypto.createHash('sha256').update(JSON.stringify(out.map(({at,...d})=>d))).digest('base64url').slice(0,22);
   const last=phone.at;phone.at=now();if(phone.at-last>10*60000)await save();onChange();
   // `want`: this Mac has no copy of the phone's list (sync moved to iCloud, or a file went missing).
-  let extra;if(more&&message.more&&typeof message.more==='object'){const passwords=consent(phone,message.more.passwords);extra={...await more(phone,message.more,kind=>kind!=='passwords'||passwords==='on'),passwords};}
+  let extra;if(more&&message.more&&typeof message.more==='object'){const secrets=consent(phone,message.more);extra={...await more(phone,message.more,kind=>!secret(kind)||secrets[secret(kind)]==='on'),secrets,passwords:secrets.passwords};}
   return {have,docs:message.have===have?null:out,want:!known,mac:await me(),...(extra?{more:extra}:{})};}
- // Passwords: each time they are switched on over there (a new `token`), the owner is asked here once. The phone goes on
- // syncing the rest meanwhile and hears the answer the next time it asks.
- function consent(phone,token){
-  if(typeof token!=='string'||!/^[0-9a-f-]{8,40}$/i.test(token)){if(phone.passwords){delete phone.passwords;save().catch(()=>{});onChange();}return undefined;}
-  if(phone.passwords?.token===token)return phone.passwords.answer;
-  const mine=phone.passwords={token,answer:'ask'};
-  approve(phone).catch(()=>false).then(yes=>{if(phone.passwords!==mine)return;mine.answer=yes?'on':'no';onChange();return save();}).catch(()=>{});return 'ask';}
+ // Secrets: each time one is switched on over there (a new token), the owner is asked here once, for everything that is
+ // waiting. The phone goes on syncing the rest meanwhile and hears the answer the next time it asks. Phones from before
+ // `secrets` only know passwords.
+ const questions=new Set();
+ function consent(phone,message){const want=message.secrets&&typeof message.secrets==='object'?message.secrets:{passwords:message.passwords},mine=phone.secrets??={};let off=false;
+  for(const kind of SECRETS){const token=want[kind];if(typeof token!=='string'||!/^[0-9a-f-]{8,40}$/i.test(token)){off||=!!mine[kind];delete mine[kind];}else if(mine[kind]?.token!==token)mine[kind]={token,answer:'ask'};}
+  if(off){save().catch(()=>{});onChange();}question(phone);return Object.fromEntries(SECRETS.filter(k=>mine[k]).map(k=>[k,mine[k].answer]));}
+ function question(phone){const open=Object.entries(phone.secrets||{}).filter(([,s])=>s.answer==='ask');if(!open.length||questions.has(phone.device)||!state?.phones.includes(phone))return;questions.add(phone.device);
+  Promise.resolve(approve(phone,open.map(([kind])=>kind))).catch(()=>false).then(yes=>{questions.delete(phone.device);for(const [kind,s] of open)if(phone.secrets[kind]===s)s.answer=yes?'on':'no';question(phone);onChange();return save();}).catch(()=>{});}
 
- async function start(){await load();for(const p of state.phones)if(p.passwords?.answer==='ask')delete p.passwords;settle();}
+ async function start(){await load();for(const p of state.phones)for(const [kind,s] of Object.entries(p.secrets||{}))if(s.answer==='ask')delete p.secrets[kind];settle();}
  function stop(){wanted=false;hideCode();clearTimeout(retry);for(const socket of sockets)socket.destroy();try{server?.close();}catch{}server=null;}
  async function showCode(){await load();hideCode();
   code={id:b64(crypto.randomBytes(16)),key:crypto.randomBytes(32),until:now()+codeMinutes*60000};expiry=setTimeout(()=>{hideCode();onChange();},codeMinutes*60000);expiry.unref?.();settle();await save();
@@ -101,5 +103,5 @@ function createPhoneLink({stateFile,exchange,more=null,picture=null,approve=asyn
   // Let the answer to the phone's own request leave before the door closes.
   setTimeout(settle,1000).unref?.();onChange();}
  return {start,stop,showCode,hideCode:()=>{hideCode();onChange();},unlink,linked:()=>!!state?.phones.length,listening:()=>!!server?.listening,
-  status:()=>({showing:!!code&&!code.device,phones:(state?.phones||[]).map(({device,name,at,passwords})=>({device,name,at,passwords:passwords?.answer==='on'}))})};}
+  status:()=>({showing:!!code&&!code.device,phones:(state?.phones||[]).map(({device,name,at,secrets={}})=>({device,name,at,passwords:secrets.passwords?.answer==='on',secrets:SECRETS.filter(k=>secrets[k]?.answer==='on')}))})};}
 module.exports={createPhoneLink,addresses,cleanDoc,seal,open,frame,MAGIC};

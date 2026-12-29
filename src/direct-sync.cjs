@@ -1,14 +1,14 @@
 'use strict';
-// Passwords, history, Reading List, page notes, boards and Spectrum between this Mac and a linked iPhone (0.72). They
-// travel only inside phone-link.cjs's sealed messages, straight from one device to the other: never in the sync folder,
+// Passwords, cards, contacts, passkeys, site sign-ins, spaces and their profiles, history, Reading List, page notes,
+// boards and Spectrum between this Mac and a linked iPhone (0.72). They travel only inside phone-link.cjs's sealed messages, straight from one device to the other: never in the sync folder,
 // so never in iCloud. Both devices run this file; the phone through ios/Prism/Continuity/direct.js. It must stay free
 // of Node, because JavaScriptCore has none.
 //
 // Each side keeps a ledger: for every record the time it last changed and a short hash, never the record itself.
 // Looking at the store again shows what changed since. The newest change wins and a deletion leaves a tombstone.
 // The Mac numbers its changes, so the phone only says "after 120"; the phone marks its own until the Mac has them.
-//   phone → Mac  more: {epoch, kinds:{history:{since, rows}}, passwords: <one per switching on>}
-//   Mac → phone  more: {epoch, kinds:{history:{to, rows, next?}}, passwords:'ask'|'on'|'no'}
+//   phone → Mac  more: {epoch, kinds:{history:{since, rows}}, secrets:{passwords:<one per switching on>, …}}
+//   Mac → phone  more: {epoch, kinds:{history:{to, rows, next?}}, secrets:{passwords:'ask'|'on'|'no', …}}
 //   rows: [time, value] or [time, null, key]
 const DAY=86400000,TOMBSTONES=180*DAY,HISTORY=2000,BYTES=3*1024*1024;
 const text=(v,n)=>String(v??'').slice(0,n),count=(v,hi)=>Number.isFinite(+v)?Math.max(0,Math.min(hi,Math.round(+v))):0,time=v=>Number.isFinite(v)&&v>0?Math.round(v):0;
@@ -40,6 +40,31 @@ const HOST=/^[a-z0-9.\-_]{1,253}$/i;
 function days(list){return (Array.isArray(list)?list:[]).filter(d=>d&&/^\d{4}-\d{1,2}-\d{1,2}$/.test(d.day)&&d.by&&typeof d.by==='object').slice(-28).map(d=>({day:d.day,by:Object.fromEntries(Object.entries(d.by).slice(0,13).filter(([,p])=>p&&Array.isArray(p.hours)&&p.hours.length===24).map(([name,p])=>[text(name,60),
  {active:count(p.active,1440),making:count(p.making,1440),hours:p.hours.map(m=>count(m,60)),kinds:Object.fromEntries(Object.entries(p.kinds||{}).slice(0,20).map(([k,m])=>[text(k,20),count(m,1440)])),focus:count(p.focus,1440),switches:count(p.switches,1e5)}]))}));}
 
+// Cards and contacts are wallet.cjs's, passkeys passkeys.cjs's, spaces and profiles spaces.cjs's and profiles.cjs's.
+// What only one device knows (ids of cards, when something was last used) stays there.
+const line=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ').replace(/ +/g,' ').trim().slice(0,n);
+const CONTACT={name:150,given:80,family:80,organization:150,email:254,phone:40,district:100,city:100,state:100,postalCode:20,country:60};
+const SPACE=/^[a-z0-9][a-z0-9-]{0,39}$/,PROFILE=/^p-[a-z0-9]{4,16}$/,BASE64=/^[A-Za-z0-9+/_-]+=*$/;
+function contact(v){const out={};for(const [k,n] of Object.entries(CONTACT)){const t=line(v?.[k],n);if(t)out[k]=t;}
+ const street=String(v?.street??'').slice(0,300).split('\n').map(s=>line(s,300)).filter(Boolean).slice(0,3).join('\n');if(street)out.street=street;
+ return out.name||out.email||out.street||out.phone?out:null;}
+// The same person at the same address, as wallet.cjs addressKey sees it.
+const person=v=>[v.name,v.email,v.street,v.postalCode].map(t=>String(t||'').toLowerCase().replace(/[\s,.]+/g,'')).join('|').replace(/^\|\|\|$/,()=>'tel:'+String(v.phone||'').replace(/\D/g,''));
+
+// Site sign-ins are the cookies of one site in one profile. Only lasting ones count as being signed in: HttpOnly cookies
+// with a date, without the ones that only count visitors or tell a person from a robot. Those last belong to one
+// browser and are never sent. Apple's own sign-in locks accounts that move between browsers, so it stays where it is.
+const TIED=/^(__cf|cf_|_cfuvid|_abck|ak_bmsc|bm_|datadome|_px|pxcts|incap_|visid_incap|nlbi_|reese84|aws-waf-token|AWSALB|__ddg)/i,ANYONE=/^(NID|AEC|IDE|SOCS|CONSENT|DV|__Secure-ENID|__Secure-BUCKET|__Secure-ROLLOUT_TOKEN|VISITOR_|__Secure-YNID|YSC|datr|mid|ig_did|_device_id|GUEST_ID|ARRAffinity|TS[0-9a-f]{6,}|BIGip|MUID)/i,STAYS=['apple.com','icloud.com'];
+const SECOND=new Set(['com','co','org','net','gov','edu','ac','gen','bel','k12']);
+function site(host){const h=String(host||'').toLowerCase().replace(/^\.+|\.+$/g,'');if(!/^[a-z0-9.-]{1,253}$/.test(h)||/^[\d.]+$/.test(h)||!h.includes('.'))return '';const p=h.split('.');
+ return p.slice(p.length>2&&SECOND.has(p.at(-2))&&p.at(-1).length===2?-3:-2).join('.');}
+function cookie(v,home){if(!v||typeof v.name!=='string'||!/^[^\s=;,\u0000-\u001f\u007f]{1,256}$/.test(v.name)||typeof v.value!=='string'||v.value.length>4096||/[;\u0000-\u001f\u007f]/.test(v.value)||TIED.test(v.name))return null;
+ const domain=String(v.domain||'').toLowerCase();if(!/^\.?[a-z0-9.-]{1,253}$/.test(domain)||site(domain)!==home)return null;const path=String(v.path||'/');if(path[0]!=='/'||path.length>1024||/[;\u0000-\u001f]/.test(path))return null;
+ return {name:v.name,value:v.value,domain,path,...(time(v.expires)?{expires:time(v.expires)}:{}),...(v.secure?{secure:true}:{}),...(v.http?{http:true}:{}),...(['lax','strict','none'].includes(v.same)?{same:v.same}:{})};}
+const lasting=v=>[...new Set(v.cookies.filter(c=>c.http&&c.expires&&!ANYONE.test(c.name)).map(c=>c.name))].sort();
+function signin(v){const home=site(v?.site);if(!home||home!==v.site||STAYS.includes(home)||v.profile&&!PROFILE.test(v.profile))return null;
+ const cookies=(Array.isArray(v.cookies)?v.cookies:[]).map(c=>cookie(c,home)).filter(Boolean).slice(0,120),out={profile:v.profile||'',site:home,cookies};return lasting(out).length?out:null;}
+
 // clean: what may travel, the same on both sides. key: what makes two records the same one. first: how old a record
 // counts as when the ledger sees it for the first time, so that two devices that never met agree on who is newer.
 const KINDS={
@@ -52,8 +77,19 @@ const KINDS={
  items:{clean:item,key:v=>v.board+'/'+v.id,first:v=>v.at||1},
  // One record per device: today's stretches and the finished days, with spaces by name because each device has its own.
  spectrum:{clean(v){if(!DEVICE.test(v?.device||''))return null;return {device:v.device,day:text(v.day,10),segments:(Array.isArray(v.segments)?v.segments:[]).filter(s=>Array.isArray(s)&&time(s[0])&&s[1]>=s[0]&&HOST.test(s[2]||'')).slice(-1500).map(s=>[time(s[0]),time(s[1]),s[2],text(s[3],60),s[4]?1:0]),days:days(v.days)};},key:v=>v.device,first:()=>1},
+ profiles:{clean:v=>PROFILE.test(v?.id||'')?{id:v.id,name:line(v.name,32)||'Profile'}:null,key:v=>v.id,first:(v,mac)=>mac?2:1},
+ spaces:{clean(v){if(!SPACE.test(v?.id||'')||v.id==='private')return null;return {id:v.id,name:line(v.name,32)||'Space',icon:/^[a-z]{2,20}$/.test(v.icon||'')?v.icon:'star',color:/^(#[0-9a-f]{6}|preset:[\w .-]{1,40})$/i.test(v.color||'')?v.color:'',...(PROFILE.test(v.profile||'')?{profile:v.profile}:{}),...(v.making===true?{making:true}:{})};},key:v=>v.id,first:(v,mac)=>mac?2:1},
+ cards:{clean(v){const number=String(v?.number??'').replace(/[\s\-.]/g,''),month=count(v?.month,99),year=count(v?.year,9999),name=line(v?.name,150);if(!/^\d{12,19}$/.test(number)||month<1||month>12||year<2000||year>2100||!name)return null;return tidy({number,name,month,year,nickname:line(v.nickname,60)});},key:v=>String(v.number).replace(/\D/g,''),first:(v,mac)=>mac?2:1},
+ contacts:{clean:contact,key:person,first:(v,mac)=>mac?2:1},
+ passkeys:{clean(v){if(!v||!BASE64.test(v.credentialId||'')||v.credentialId.length>1400||!HOST.test(v.rpId||'')||!BASE64.test(v.privateKey||'')||v.privateKey.length>1000||v.userHandle&&!BASE64.test(v.userHandle))return null;
+  return tidy({credentialId:v.credentialId,rpId:v.rpId.toLowerCase(),privateKey:v.privateKey,userHandle:text(v.userHandle,200),userName:text(v.userName,256),userDisplayName:text(v.userDisplayName,256),created:text(v.created,40)});},key:v=>v.credentialId,first:v=>time(Date.parse(v.created))||1},
+ // Carried over once, never kept equal: sites change these cookies all the time and each device's own session goes on
+ // by itself. It is carried again when a site has a kind of sign-in cookie neither device has seen, as after signing in.
+ signins:{clean:signin,key:v=>(v.profile||'main')+' '+v.site,first:()=>1,once:lasting},
 };
-const ORDER=['passwords','history','reading','notes','boards','items','spectrum'],ALL='*';
+const ORDER=['passwords','history','reading','notes','boards','items','spectrum','profiles','spaces','cards','contacts','passkeys','signins'],ALL='*';
+// Need a yes on both devices. Cards and contacts are one switch.
+const SECRETS=['passwords','cards','passkeys','signins'],secret=kind=>kind==='contacts'?'cards':SECRETS.includes(kind)?kind:'';
 
 function createLedger({mac=false,saved=null,now=Date.now}={}){
  // A little ahead of what was saved: a number given out just before Prism stopped is never used for something else.
@@ -65,6 +101,7 @@ function createLedger({mac=false,saved=null,now=Date.now}={}){
   if(kind==='history'){const h=hash(value.title),all=kinds.history.get(ALL);
    if(!e||e.x){if(value.at>(e?.t||0)&&value.at>(all?.t||0))kinds.history.set(key,mark({t:value.at,n:value.visits,h}));}
    else if(value.at>e.t||value.visits>e.n||h!==e.h&&value.at===e.t)kinds.history.set(key,mark({t:Math.max(e.t,value.at),n:Math.max(e.n,value.visits),h}));return;}
+  if(K.once){const known=e?.k||[],news=K.once(value).filter(n=>!known.includes(n));if(news.length)kinds[kind].set(key,mark({t:later(e),k:[...known,...news]}));return;}
   const h=hash(value);if(e&&!e.x&&e.h===h)return;kinds[kind].set(key,mark({t:e?later(e):K.first(value,mac,raw),h}));}
  function drop(kind,key){const e=kinds[kind].get(key);if(e?.x)return;kinds[kind].set(key,mark({t:later(e),x:1}));}
  // What the store holds now. `all`: this is everything, so what is missing was deleted; otherwise only `gone` was.
@@ -73,7 +110,7 @@ function createLedger({mac=false,saved=null,now=Date.now}={}){
   if(gone==='all'){if(kind==='history'){map.clear();map.set(ALL,mark({t:now(),x:1}));}else for(const [key,e] of map)if(!e.x)drop(kind,key);}
   else for(const v of gone){const key=KINDS[kind].key(v);if(key)drop(kind,key);}
   for(const raw of values){const v=KINDS[kind].clean(raw);if(!v)continue;const key=KINDS[kind].key(v);if(!key||seen.has(key))continue;seen.add(key);note(kind,key,v,raw);}
-  if(!all)return;const live=[...map].filter(([,e])=>!e.x),lost=live.filter(([key])=>!seen.has(key)),damaged=lost.length>=10&&(kind==='passwords'?lost.length>live.length/2:lost.length===live.length);
+  if(!all)return;const live=[...map].filter(([,e])=>!e.x),lost=live.filter(([key])=>!seen.has(key)),damaged=lost.length>=10&&(secret(kind)?lost.length>live.length/2:lost.length===live.length);
   for(const [key] of lost)if(damaged)map.delete(key);else drop(kind,key);}
  // Joins the other side's records. Answers what the store has to change, and which keys the other side needn't get back.
  function join(kind,rows){const map=kinds[kind],put=[],gone=[],same=new Set();let cleared=0;
@@ -89,6 +126,7 @@ function createLedger({mac=false,saved=null,now=Date.now}={}){
     if(!e||e.x){map.set(key,keep({t:v.at,n:v.visits,h}));put.push(v);same.add(key);continue;}
     const ahead=e.t>v.at||e.n>v.visits;if(v.at>e.t||v.visits>e.n||v.at===e.t&&h!==e.h){put.push(v);const next={t:Math.max(e.t,v.at),n:Math.max(e.n,v.visits),h:v.at>=e.t?h:e.h};map.set(key,ahead?mark(next):keep(next));}
     if(!ahead)same.add(key);continue;}
+   if(KINDS[kind].once){const known=e?.k||[],news=KINDS[kind].once(v).filter(n=>!known.includes(n));same.add(key);if(news.length){map.set(key,keep({t,k:[...known,...news]}));put.push(v);}continue;}
    const h=hash(v);if(e&&!e.x&&e.h===h){if(t>e.t)e.t=t;same.add(key);continue;}
    if(e&&(e.t>t||e.t===t&&(e.x||e.h>h)))continue;
    map.set(key,keep({t,h}));put.push(v);same.add(key);}
@@ -96,7 +134,7 @@ function createLedger({mac=false,saved=null,now=Date.now}={}){
  // On the Mac an accepted record is news for its other phones; on the phone there is nobody else to tell.
  const keep=e=>{if(mac)e.s=++seq;return e;};
  // After writing: what the store made of a record is what it is, and one it didn't take was never here.
- function settle(kind,put,values){if(kind==='history')return;const now=new Map();for(const raw of values){const v=KINDS[kind].clean(raw);if(v)now.set(KINDS[kind].key(v),v);}
+ function settle(kind,put,values){if(kind==='history'||KINDS[kind].once)return;const now=new Map();for(const raw of values){const v=KINDS[kind].clean(raw);if(v)now.set(KINDS[kind].key(v),v);}
   for(const v of put){const key=KINDS[kind].key(v),e=kinds[kind].get(key);if(!e||e.x)continue;if(now.has(key))e.h=hash(now.get(key));else kinds[kind].delete(key);}}
  // Rows for the other side, oldest change first, a few megabytes at a time.
  function rows(kind,wanted,values,{skip=()=>false}={}){const now=new Map();for(const raw of values){const v=KINDS[kind].clean(raw);if(v){const key=KINDS[kind].key(v);if(!now.has(key))now.set(key,v);}}
@@ -129,4 +167,4 @@ function createDirectSync({stores,ledger,newEpoch,now=Date.now,log=()=>{}}){
  // History is only ever deleted by the person, so main.cjs says when; the oldest rows falling off the list isn't one.
  function forget(kind,gone){if(!ledger.exists())return;try{open().look(kind,[],{gone});ledger.write(book.save());}catch{const before=lost.get(kind);lost.set(kind,gone==='all'||before==='all'?'all':[...(before||[]),...gone]);}}
  return {answer,forget,reset(){book=null;lost.clear();ledger.write(null);}};}
-module.exports={createLedger,createDirectSync,KINDS,ORDER,HISTORY,ALL,address,page,hash};
+module.exports={createLedger,createDirectSync,KINDS,ORDER,SECRETS,secret,HISTORY,ALL,address,page,hash,site,person};
