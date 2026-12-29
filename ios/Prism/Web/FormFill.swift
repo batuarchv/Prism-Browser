@@ -13,6 +13,8 @@ final class FormFill {
 
     @ObservationIgnored private weak var page: WKWebView?
     @ObservationIgnored private var frame: WKFrameInfo?
+    /// Filling moves through the fields itself.
+    @ObservationIgnored private var filled = Date.distantPast
     @ObservationIgnored private lazy var js: JSRuntime = {
         let js = JSRuntime(storage: { _ in nil }, save: { _, _ in })
         js.context.evaluateScript("globalThis.PrismFill={script:payload=>require('autofill-fields.cjs').fillScript(JSON.parse(payload))}")
@@ -20,17 +22,9 @@ final class FormFill {
     }()
 
     private static let world = WKContentWorld.world(name: "prism-forms")
-    /// Says which kind of field got the focus. A contact is offered where a form asks for at least two parts of one, and
-    /// not next to a password, where a saved login is what helps.
     private static let script = """
     (()=>{if(window.__prismForms)return;window.__prismForms=1;
-    const part=/name|address|street|city|town|zip|postal|phone|mobile|country|province|(^|[^a-z])tel|adres|şehir|ilçe|posta|telefon|soyad|ülke/i,not=/user.?name|nick|search|card|coupon|promo|kart|one-time/i;
-    const words=i=>[i.autocomplete,i.name,i.id,i.placeholder,i.getAttribute('aria-label'),...[...(i.labels||[])].map(l=>l.textContent)].join(' ').slice(0,300);
-    const asks=i=>i.offsetParent!==null&&!i.readOnly&&!/^(password|hidden|search|checkbox|radio|submit|button|file)$/.test(i.type)&&!not.test(words(i))&&(i.type==='email'||i.type==='tel'||part.test(words(i)));
-    document.addEventListener('focusin',e=>{const t=e.target;if(!(t instanceof HTMLInputElement||t instanceof HTMLTextAreaElement))return;
-      const all=[...(t.form||document).querySelectorAll('input,textarea')];
-      const contact=asks(t)&&!all.some(i=>i.type==='password'&&i.offsetParent!==null)&&all.filter(asks).length>1;
-      try{webkit.messageHandlers.prismForms.postMessage({contact})}catch(e){}},true);
+    addEventListener('focusin',e=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement)try{webkit.messageHandlers.prismForms.postMessage(0)}catch{}},true);
     })();
     """
 
@@ -39,18 +33,14 @@ final class FormFill {
         controller.add(FormMessages(), contentWorld: Self.world, name: "prismForms")
     }
 
-    fileprivate func focused(_ body: Any, frame: WKFrameInfo, in webView: WKWebView?) {
-        guard let webView else { return }
-        let contact = (body as? [String: Any])?["contact"] as? Bool == true, wallet = Wallet.shared
-        guard wallet.readable(), !wallet.cards.isEmpty, let probe = script(["probe": true]) else {
-            offer(cards: [], contacts: contact ? wallet.contactChoices : [], frame: frame, in: webView)
-            return
-        }
+    fileprivate func focused(in frame: WKFrameInfo, of webView: WKWebView?) {
+        let wallet = Wallet.shared
+        guard let webView, Date().timeIntervalSince(filled) > 1, wallet.readable(), !(wallet.cards.isEmpty && wallet.contacts.isEmpty), let probe = script(["probe": true, "contacts": true]) else { return }
         webView.evaluateJavaScript(probe, in: frame, in: Self.world) { [weak self, weak webView] result in
             MainActor.assumeIsolated {
                 guard let self, let webView else { return }
                 let kind = ((try? result.get()) as? [String: Any])?["kind"] as? String
-                self.offer(cards: kind == "card" ? wallet.cardChoices : [], contacts: kind != "card" && contact ? wallet.contactChoices : [], frame: frame, in: webView)
+                self.offer(cards: kind == "card" ? wallet.cardChoices : [], contacts: kind == "contact" ? wallet.contactChoices : [], frame: frame, in: webView)
             }
         }
     }
@@ -81,6 +71,7 @@ final class FormFill {
     }
 
     private func put(_ payload: [String: Any]) {
+        filled = Date()
         if let page, let frame, let script = script(payload) { page.evaluateJavaScript(script, in: frame, in: Self.world) }
         dismiss()
     }
@@ -90,7 +81,7 @@ final class FormFill {
 
 private final class FormMessages: NSObject, WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        let body = message.body, frame = message.frameInfo, webView = message.webView
-        Task { @MainActor in FormFill.shared.focused(body, frame: frame, in: webView) }
+        let frame = message.frameInfo, webView = message.webView
+        Task { @MainActor in FormFill.shared.focused(in: frame, of: webView) }
     }
 }
