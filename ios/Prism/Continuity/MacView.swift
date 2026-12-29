@@ -19,7 +19,7 @@ struct MacView: View {
                         if mac.busy { ProgressView() } else { Text(mac.lastSync?.formatted(.relative(presentation: .named)) ?? T("Not yet")) }
                     }
                     ForEach(mac.devices) { device in
-                        LabeledContent(device.name) { Text(TF("{n} tabs", ["n": "\(device.tabs.count)"])) }
+                        LabeledContent(device.name) { Text(device.tabs.count == 1 ? T("1 tab") : TF("{n} tabs", ["n": "\(device.tabs.count)"])) }
                     }
                     Button(T("Sync Now")) { Task { await mac.sync() } }.disabled(mac.busy)
                     Button(T("Disconnect"), role: .destructive) { Task { await mac.disconnect() } }

@@ -13,7 +13,7 @@ final class FormFill {
 
     @ObservationIgnored private weak var page: WKWebView?
     @ObservationIgnored private var frame: WKFrameInfo?
-    /// Filling moves through the fields itself.
+    /// Filling moves through the fields itself, and Face ID hands the page its field back a moment later.
     @ObservationIgnored private var filled = Date.distantPast
     @ObservationIgnored private lazy var js: JSRuntime = {
         let js = JSRuntime(storage: { _ in nil }, save: { _, _ in })
@@ -35,7 +35,7 @@ final class FormFill {
 
     fileprivate func focused(in frame: WKFrameInfo, of webView: WKWebView?) {
         let wallet = Wallet.shared
-        guard let webView, Date().timeIntervalSince(filled) > 1, wallet.readable(), !(wallet.cards.isEmpty && wallet.contacts.isEmpty), let probe = script(["probe": true, "contacts": true]) else { return }
+        guard let webView, Date().timeIntervalSince(filled) > 2.5, wallet.readable(), !(wallet.cards.isEmpty && wallet.contacts.isEmpty), let probe = script(["probe": true, "contacts": true]) else { return }
         webView.evaluateJavaScript(probe, in: frame, in: Self.world) { [weak self, weak webView] result in
             MainActor.assumeIsolated {
                 guard let self, let webView else { return }
