@@ -1,0 +1,42 @@
+// The first launch's window work (src/welcome-flow.cjs): the small centred setup window, the hand-over from the stage and
+// the growth into the browser, with a stand-in stage and window.
+const test=require('node:test'),assert=require('node:assert/strict');
+const {createWelcome,compactFrame,grownFrame,validRect,SIZE}=require('../src/welcome-flow.cjs');
+const area={x:0,y:25,width:1440,height:875};const tick=()=>new Promise(r=>setImmediate(r));
+function fakeWindow(bounds){const calls=[];let b={...bounds},opacity=1,resizable=true;
+ return {calls,isDestroyed:()=>false,show(){calls.push('show');},focus(){calls.push('focus');},setOpacity(v){opacity=v;},getOpacity:()=>opacity,setResizable(v){resizable=v;},isResizable:()=>resizable,setMaximizable(){},setFullScreenable(){},
+  getContentBounds:()=>({...b}),getBounds:()=>({...b}),setBounds(next,animate){b={...next};calls.push(['bounds',next,animate]);}};}
+function fakeStage({supported=true,land=true}={}){const seen=[];return {seen,supported:()=>supported,open:async()=>{seen.push('open');return true;},display:()=>({workArea:area}),active:()=>true,
+ land:async(rect,{onReveal})=>{seen.push(['land',rect]);onReveal(0);return land;},close(){seen.push('close');},hurry(){seen.push('hurry');}};}
+const screen={getCursorScreenPoint:()=>({x:10,y:10}),getDisplayNearestPoint:()=>({workArea:area}),getPrimaryDisplay:()=>({workArea:area}),getDisplayMatching:()=>({workArea:area})};
+const make=(stage,first=true,landed=()=>{})=>createWelcome({screen,settings:()=>({}),accent:()=>'#4f7cff',dark:()=>false,first:()=>first,landed,stageFactory:()=>stage});
+
+test('the setup window is small, centred and never larger than the screen',()=>{
+ const f=compactFrame(area);assert.deepEqual({width:f.width,height:f.height},SIZE);assert.equal(f.x,(1440-880)/2);assert.ok(f.y>25&&f.y+f.height<900);assert.ok(f.y-25<900-(f.y+f.height),'a little above the middle');
+ assert.deepEqual(compactFrame({x:0,y:0,width:800,height:500}),{x:0,y:0,width:800,height:500});});
+test('the grown window keeps a saved place that fits and is centred otherwise',()=>{
+ assert.deepEqual(grownFrame({x:100,y:60,width:1200,height:800},area),{x:100,y:60,width:1200,height:800});
+ assert.deepEqual(grownFrame({width:1200,height:800},area),{x:120,y:63,width:1200,height:800});
+ const big=grownFrame({x:-50,y:0,width:3000,height:2000},area);assert.deepEqual(big,{x:0,y:25,width:1440,height:875});});
+test('only a sane logo box is accepted from the page',()=>{
+ assert.equal(validRect({x:380,y:120,size:120}),true);for(const bad of [null,{},{x:1,y:1,size:4},{x:1,y:1,size:5000},{x:NaN,y:1,size:100},{x:-500,y:1,size:100},{x:'1',y:1,size:100}])assert.equal(validRect(bad),false,JSON.stringify(bad));});
+test('after setup has been done once nothing changes: the usual frame and a plain show',()=>{
+ const stage=fakeStage(),flow=make(stage,false),win=fakeWindow({x:0,y:25,width:1200,height:800});assert.equal(flow.start(),false);assert.equal(flow.frame(),null);flow.attach(win);flow.show(win);
+ assert.equal(win.isResizable(),true);assert.equal(win.getOpacity(),1);assert.deepEqual(flow.state(),{compact:false,stage:'none'});assert.deepEqual(stage.seen,[]);assert.equal(flow.finish({width:1,height:1}),false);});
+test('a first launch waits clear for the stage, lands the logo where the page says, then grows',async()=>{
+ const stage=fakeStage();let landed=0;const flow=make(stage,true,()=>landed++);assert.equal(flow.start(),true);await tick();assert.deepEqual(stage.seen,['open']);
+ const frame=flow.frame();assert.deepEqual(frame,compactFrame(area));const win=fakeWindow(frame);assert.equal(flow.holding(),true,'the app stays open while only the stage shows');flow.attach(win);assert.equal(win.isResizable(),false);
+ flow.show(win);assert.equal(win.getOpacity(),0);assert.deepEqual(flow.state(),{compact:true,stage:'pending'});
+ assert.deepEqual(await flow.ready({x:380,y:120,size:120}),{stage:'landed'});assert.deepEqual(stage.seen[1],['land',{x:frame.x+380,y:frame.y+120,size:120,dark:false}]);
+ assert.equal(win.getOpacity(),1);assert.equal(landed,1);assert.ok(win.calls.includes('focus'));assert.ok(!stage.seen.includes('close'),'a landed stage closes itself');
+ assert.deepEqual(await flow.ready({x:1,y:1,size:100}),{stage:'landed'});assert.equal(stage.seen.filter(x=>x[0]==='land').length,1,'one landing only');
+ assert.equal(flow.finish({x:100,y:60,width:1200,height:800}),true);assert.equal(win.isResizable(),true);assert.deepEqual(win.calls.at(-1),['bounds',{x:100,y:60,width:1200,height:800},true]);assert.equal(flow.state().compact,false);assert.equal(flow.finish({}),false);});
+test('a bad report or a stage that cannot land still shows the window',async()=>{
+ for(const [rect,options] of [[{x:1,y:1,size:2},{}],[{x:380,y:120,size:120},{land:false}]]){const stage=fakeStage(options);let landed=0;const flow=make(stage,true,()=>landed++);flow.start();await tick();const win=fakeWindow(flow.frame());flow.attach(win);flow.show(win);
+  await flow.ready(rect);assert.equal(win.getOpacity(),1);assert.equal(flow.state().stage,'landed');assert.equal(landed,1);assert.ok(stage.seen.includes('close'));}});
+test('without a stage the small window simply shows',()=>{
+ const stage=fakeStage({supported:false}),flow=make(stage),win=fakeWindow(compactFrame(area));assert.equal(flow.start(),true);flow.attach(win);flow.show(win);
+ assert.equal(win.getOpacity(),1);assert.deepEqual(flow.state(),{compact:true,stage:'none'});assert.deepEqual(stage.seen,[]);assert.equal(flow.holding(),false);});
+test('finishing while the stage still plays shows the window first',async()=>{
+ const stage=fakeStage(),flow=make(stage);flow.start();await tick();const win=fakeWindow(flow.frame());flow.attach(win);flow.show(win);flow.skip();assert.ok(stage.seen.includes('hurry'));
+ assert.equal(flow.finish({width:1200,height:800}),true);assert.equal(win.getOpacity(),1);assert.equal(flow.state().stage,'landed');});

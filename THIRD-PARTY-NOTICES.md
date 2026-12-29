@@ -34,3 +34,9 @@ affiliated with or endorsed by them.
 | twitch-glitch.png | File:Twitch Glitch Logo Purple.svg | Public domain |
 | tumblr.png | File:Tumblr.svg | Public domain |
 | yahoo-2009.png | File:Yahoo! icon (2009-2013).svg | Public domain |
+
+## Prism Sans / Inter (src/fonts/)
+
+Prism Sans, the typeface of the first-launch screen, is a modified version of Inter 4.1, Copyright (c) 2016 The Inter
+Project Authors (https://github.com/rsms/inter), under the SIL Open Font License 1.1. Prism Sans is under the same
+licence; the full text is in src/fonts/OFL.txt. Rebuild it from InterVariable.ttf with scripts/build-prism-font.py.

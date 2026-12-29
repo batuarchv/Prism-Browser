@@ -1,19 +1,68 @@
-// First-run strings (0.64). Kept in their own file so the welcome screens can change without touching locales.js;
+// First-run strings (0.64, the use picker added in 0.1 Beta). Kept in their own file so the welcome screens can change without touching locales.js;
 // they only fill in keys the main catalog doesn't already have.
 (function(){const add={
-"Welcome to Prism.": {
-"tr": "Prism’e hoş geldin.",
-"es": "Te damos la bienvenida a Prism.",
-"pt": "Boas-vindas ao Prism.",
-"fr": "Bienvenue dans Prism.",
-"uk": "Вітаємо в Prism."
+"What will you use Prism for?": {
+"tr": "Prism’i ne için kullanacaksın?",
+"es": "¿Para qué vas a usar Prism?",
+"pt": "Para que você vai usar o Prism?",
+"fr": "À quoi Prism va-t-il vous servir ?",
+"uk": "Для чого вам Prism?"
 },
-"Setup takes about a minute.": {
-"tr": "Kurulum yaklaşık bir dakika sürer.",
-"es": "La configuración lleva un minuto.",
-"pt": "A configuração leva cerca de um minuto.",
-"fr": "L’installation prend environ une minute.",
-"uk": "Налаштування займе близько хвилини."
+"something else": {
+"tr": "başka bir şey",
+"es": "otra cosa",
+"pt": "outra coisa",
+"fr": "autre chose",
+"uk": "щось інше"
+},
+"Something else": {
+"tr": "Başka bir şey",
+"es": "Otra cosa",
+"pt": "Outra coisa",
+"fr": "Autre chose",
+"uk": "Щось інше"
+},
+"To try first": {
+"tr": "İlk denenecekler",
+"es": "Para probar primero",
+"pt": "Para experimentar primeiro",
+"fr": "À essayer d’abord",
+"uk": "Спробуйте спершу"
+},
+"Set up by Apple Intelligence, on this Mac.": {
+"tr": "Apple Intelligence bu Mac’te hazırladı.",
+"es": "Configurado por Apple Intelligence, en este Mac.",
+"pt": "Configurado pela Apple Intelligence, neste Mac.",
+"fr": "Configuré par Apple Intelligence, sur ce Mac.",
+"uk": "Налаштовано Apple Intelligence на цьому Mac."
+},
+"Apple Intelligence is setting Prism up…": {
+"tr": "Apple Intelligence Prism’i hazırlıyor…",
+"es": "Apple Intelligence está configurando Prism…",
+"pt": "A Apple Intelligence está configurando o Prism…",
+"fr": "Apple Intelligence configure Prism…",
+"uk": "Apple Intelligence налаштовує Prism…"
+},
+"Setting Prism up…": {
+"tr": "Prism hazırlanıyor…",
+"es": "Configurando Prism…",
+"pt": "Configurando o Prism…",
+"fr": "Configuration de Prism…",
+"uk": "Налаштування Prism…"
+},
+"Say what you do. Apple Intelligence sets Prism up for it, on this Mac.": {
+"tr": "Ne yaptığını yaz. Apple Intelligence Prism’i ona göre bu Mac’te hazırlar.",
+"es": "Di a qué te dedicas. Apple Intelligence configura Prism para ello, en este Mac.",
+"pt": "Diga o que você faz. A Apple Intelligence configura o Prism para isso, neste Mac.",
+"fr": "Dites ce que vous faites. Apple Intelligence configure Prism pour cela, sur ce Mac.",
+"uk": "Напишіть, чим ви займаєтеся. Apple Intelligence налаштує Prism під це на цьому Mac."
+},
+"Say what you do, and Prism sets itself up for it.": {
+"tr": "Ne yaptığını yaz, Prism kendini ona göre hazırlasın.",
+"es": "Di a qué te dedicas y Prism se configura para ello.",
+"pt": "Diga o que você faz e o Prism se configura para isso.",
+"fr": "Dites ce que vous faites et Prism se configure pour cela.",
+"uk": "Напишіть, чим ви займаєтеся, і Prism налаштується під це."
 },
 "Get Started": {
 "tr": "Başla",

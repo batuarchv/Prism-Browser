@@ -6,6 +6,7 @@
 Prism leaves alpha. This is the first public beta, with everything from the last months and a set of new tools for people who make things. New tools stay out of the way: they open from the right-click menu, Beam, the menus or a shortcut, never as new buttons in the toolbar.
 
 ## New
+- **A first launch worth watching.** The first time Prism opens, its glass logo arrives over your desktop, catches the light, turns and lands in a small setup window. Tell Prism what you use it for (design, code, study, teaching, every day, or your own words, which Apple Intelligence turns into a setup on your Mac) and it starts with spaces, a colour and favorites that fit.
 - **Your iPhone syncs more.** Passwords, history, Reading List, notes, boards and Spectrum, straight between your Mac and iPhone. Passwords ask you first.
 - **Discover Prism and tips.** Help → Discover Prism (or the end of Show Me Around) shows the eight things that set Prism apart, each with its keys; click one to try it. A small tip at the foot of the sidebar shows a feature once, when it helps: a song on YouTube, an article, a moodboard site, lots of tabs. Settings → General → Tips turns them off.
 - **Translate this page.** On a page in another language, click the translate button in the address field or press ⌥⌘T. Apple translates on your Mac, nothing is sent, and it works in Private too. Right-click the button to always translate a language or never translate a site.
