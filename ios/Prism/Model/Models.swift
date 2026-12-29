@@ -48,7 +48,7 @@ struct Space: Codable, Identifiable, Hashable {
 /// Sign-ins and site data that some spaces have for themselves, named as on the Mac. Shown only where a space is edited.
 struct Profile: Codable, Identifiable, Hashable {
     /// The same on the Mac.
-    var id = "p-" + UUID().uuidString.lowercased().filter { $0 != "-" }.prefix(12)
+    var id = "p-" + String(UUID().uuidString.lowercased().filter { $0 != "-" }.prefix(12))
     var name: String
     /// Where WebKit keeps its data on this phone.
     var store = UUID()
