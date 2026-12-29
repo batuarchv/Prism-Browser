@@ -7649,7 +7649,13 @@ const catalog={
   "pt": "Em uma aba privada, clique no cadeado ao lado do endereço e ative Manter sessão iniciada. Esses sites guardam a sessão neste Mac; todo o resto no Privado continua sendo apagado.",
   "fr": "Dans un onglet privé, cliquez sur le cadenas à côté de l’adresse et activez Rester connecté. Ces sites gardent votre connexion sur ce Mac ; tout le reste en Privé est toujours effacé.",
   "uk": "У приватній вкладці натисніть замок біля адреси й увімкніть «Залишатися в системі». Ці сайти зберігають вхід на цьому Mac; усе інше в Приватному режимі стирається."
- }
+ },
+ "Use Strong Password": {"tr": "Güçlü Parola Kullan", "es": "Usar contraseña segura", "pt": "Usar senha forte", "fr": "Utiliser un mot de passe fort", "uk": "Використати надійний пароль"},
+ "Strong password": {"tr": "Güçlü parola", "es": "Contraseña segura", "pt": "Senha forte", "fr": "Mot de passe fort", "uk": "Надійний пароль"},
+ "Prism · Saved in Prism when you use it": {"tr": "Prism · Kullandığında Prism'e kaydedilir", "es": "Prism · Se guarda en Prism al usarla", "pt": "Prism · Fica salva no Prism quando você a usa", "fr": "Prism · Enregistré dans Prism quand vous l’utilisez", "uk": "Prism · Зберігається в Prism, коли ви його використовуєте"},
+ "Prism · Review the form before you send it": {"tr": "Prism · Göndermeden önce formu kontrol et", "es": "Prism · Revisa el formulario antes de enviarlo", "pt": "Prism · Revise o formulário antes de enviar", "fr": "Prism · Vérifiez le formulaire avant de l’envoyer", "uk": "Prism · Перевірте форму перед надсиланням"},
+ "Saved for {site}": {"tr": "{site} için kayıtlı", "es": "Guardada para {site}", "pt": "Salva para {site}", "fr": "Enregistré pour {site}", "uk": "Збережено для {site}"},
+ "Strong password saved in Prism.": {"tr": "Güçlü parola Prism'e kaydedildi.", "es": "Contraseña segura guardada en Prism.", "pt": "Senha forte salva no Prism.", "fr": "Mot de passe fort enregistré dans Prism.", "uk": "Надійний пароль збережено в Prism."}
 };
 const languages=["en","tr","es","pt","fr","uk"];
 function translate(language,text){return catalog[text]?.[language]||text;}

@@ -47,11 +47,20 @@ function pageFill(payload){
   // A phone-type box with no other words is a phone number.
   return el instanceof HTMLInputElement&&el.type==='tel'?'tel':null;}
  const want=payload.kind==='card'?CARD:CONTACT;
+ const fieldsIn=root=>[...root.querySelectorAll('input,select,textarea')].filter(fillable);
  let target=document.activeElement;if(!fillable(target)){const at=Number.isFinite(payload.x)?document.elementFromPoint(payload.x,payload.y):null;target=at?.closest?.('input,select,textarea')||null;}
  // probe: what the focused field is, for the dropdown under it. Only a visible card field counts (never a security code).
- if(payload.probe){if(!(target instanceof HTMLInputElement)||!visible(target))return null;const kind=classify(target);if(!CARD.has(kind))return null;const r=target.getBoundingClientRect();return {kind:'card',field:kind,origin:location.origin,rect:{x:r.x,y:r.y,width:r.width,height:r.height}};}
+ // 0.72: a contact field counts too (name, email, phone, address, company), outside sign-in forms. It needs an
+ // autocomplete token that says so, or a form (or box) with another contact field, so a lone "name" box stays quiet.
+ if(payload.probe){if(!(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement)||!visible(target))return null;const kind=classify(target),r=target.getBoundingClientRect(),rect={x:r.x,y:r.y,width:r.width,height:r.height};
+  if(CARD.has(kind)&&target instanceof HTMLInputElement)return {kind:'card',field:kind,origin:location.origin,rect};
+  if(!CONTACT.has(kind)||!payload.contacts||target.value&&!(target instanceof HTMLInputElement&&target.type==='email'))return null;
+  let box=target.form;if(!box)for(let n=target.parentElement,depth=0;n&&depth<6&&n!==document.body;n=n.parentElement,depth++){if(fieldsIn(n).filter(visible).length>=2){box=n;break;}}
+  if(box?.querySelector('input[type=password]'))return null;
+  const tokens=String(target.getAttribute('autocomplete')||'').toLowerCase().trim().split(/\s+/),said=AC[tokens.at(-1)]&&AC[tokens.at(-1)]!=='skip';
+  const others=box?new Set(fieldsIn(box).filter(el=>el!==target&&visible(el)).map(classify).filter(k=>CONTACT.has(k)&&k!==kind)).size:0;
+  if(!said&&!others)return null;return {kind:'contact',field:kind,origin:location.origin,rect};}
  // The scope is the field's form, or the smallest box around it that holds a couple of fields of this kind.
- const fieldsIn=root=>[...root.querySelectorAll('input,select,textarea')].filter(fillable);
  let scope=target?.form||null;
  if(!scope&&target){for(let n=target.parentElement,depth=0;n&&depth<10;n=n.parentElement,depth++){const kinds=fieldsIn(n).map(classify).filter(k=>want.has(k));if(new Set(kinds).size>=2){scope=n;break;}if(n===document.body)break;}}
  // A payment frame often holds one field only (the card number on its own page); then the frame is the scope.
@@ -91,5 +100,5 @@ function pageFill(payload){
  return {filled,number};
 }
 function fillScript(payload){return '('+pageFill.toString()+')('+JSON.stringify(payload)+')';}
-const probeScript=fillScript({probe:true});
+const probeScript=fillScript({probe:true,contacts:true});
 module.exports={pageFill,fillScript,probeScript};
