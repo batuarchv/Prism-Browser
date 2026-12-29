@@ -2,7 +2,7 @@
 // this Mac's own stores on one side, the phone's own JavaScript on the other.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {ask,readCode,raw}=require('./phone-client.cjs'),{createPhone}=require('./direct-phone.cjs');
-const {MAC}=require('../src/direct-stores.cjs'),{createLedger,address,page}=require('../src/direct-sync.cjs');
+const {MAC}=require('../src/direct-stores.cjs'),{createLedger,address,page,site,person}=require('../src/direct-sync.cjs');
 const {createSpectrum,dayKey,weave}=require('../src/spectrum.cjs');
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),{createMac,png,sha}=require('./direct-mac.cjs');
 const running=new Set();test.after(()=>{for(const m of running)m.sync.stop();});
@@ -88,6 +88,61 @@ both('Spectrum: the two days are one, without counting an overlap twice',async()
  const macs=p.data.spectrum.find(s=>s.device===MAC);assert.deepEqual(macs.segments.map(s=>s[2]),['github.com'],'a locked space’s sites stay on the Mac');assert.equal(p.data.spectrum.length,2);
  await m.sync.action('integration-phone-unlink',p.device);assert.equal(m.day.view().segments.length,2);
  assert.deepEqual(weave([{from:0,to:9000,host:'a'}],[{from:0,to:3000,host:'b'}]).map(s=>[s.host,s.from,s.to]),[['b',0,3000],['a',3000,9000]]);});
+
+const yes=(p,...kinds)=>{for(const k of kinds)p.secrets[k]=crypto.randomUUID();};
+both('secrets: one question for all that wait, nothing before the yes, and older phones only get passwords',async()=>{
+ const card={id:'c1',name:'ADA L',number:'4242424242424242',month:4,year:2031,addedAt:1,usedAt:9,uses:3},m=await mac({cards:[card],vault:[{origin:'https://a.example',username:'u',password:'p'}],yes:false});
+ const p=await linked(m,{kinds:['passwords','cards','contacts','passkeys','signins']});yes(p,'passwords','cards');
+ await p.sync();assert.deepEqual(p.last.kinds,{});await wait(5);assert.deepEqual(m.askedFor,[['passwords','cards']]);await p.sync();assert.deepEqual(p.last.secrets,{passwords:'no',cards:'no'});assert.deepEqual(p.data.cards,[]);
+ m.yes=true;yes(p,'cards');await p.sync();await wait(5);await p.sync();assert.deepEqual(Object.keys(p.last.kinds).sort(),['cards','contacts']);assert.equal(p.data.passwords.length,0,'a yes to cards is not one to passwords');
+ assert.deepEqual(p.data.cards,[{number:card.number,name:'ADA L',month:4,year:2031}],'its id and use stay on the Mac');assert.deepEqual(m.sync.snapshot().phone.phones[0].secrets,['cards']);
+ await m.restart();await p.sync();assert.equal(p.last.secrets.cards,'on','kept over a restart');
+ delete p.secrets.cards;await p.sync();assert.equal(p.last.kinds.cards,undefined);assert.deepEqual(m.sync.snapshot().phone.phones[0].secrets,[]);
+ const old=await linked(await mac({cards:[card]}),{kinds:['passwords','cards']});old.token=crypto.randomUUID();await old.sync();await wait(5);await old.sync();assert.equal(old.last.passwords,'on');assert.equal(old.last.kinds.cards,undefined);});
+
+both('cards and contacts: both ways, one per number or person, edits and deletions too',async()=>{
+ const m=await mac({cards:[{id:'c1',name:'ADA L',number:'4242424242424242',month:4,year:2031,addedAt:1,uses:3}],contacts:[{id:'a1',name:'Ada L',email:'ada@x.example',street:'1 Way\nFlat 2',addedAt:1}]}),p=await linked(m,{kinds:['cards','contacts']});yes(p,'cards');
+ p.data.cards=[{number:'4242 4242 4242 4242',name:'Ada',month:1,year:2029},{number:'5555555555554444',name:'Ada L',month:2,year:2030,nickname:'Travel',code:'123'}];p.data.contacts=[{name:'Bob B',phone:'+90 555 000 00 00',city:'İzmir'}];
+ await p.sync();await wait(5);await p.sync();assert.deepEqual(m.cards.map(c=>[c.name,c.number.slice(-4),c.month]),[['ADA L','4242',4],['Ada L','4444',2]]);assert.equal(m.cards[0].id,'c1');assert.equal(m.cards[0].uses,3);assert.match(m.cards[1].id,/^[0-9a-f-]{36}$/);
+ assert.equal(JSON.stringify(m.cards).includes('123'),false,'never the security code');assert.equal(p.data.cards.length,2);assert.equal(m.contacts.length,2);assert.equal(p.data.contacts.find(c=>c.name==='Ada L').street,'1 Way\nFlat 2');
+ p.data.cards.find(c=>c.nickname).year=2033;await p.sync();assert.equal(m.cards[1].year,2033);
+ const bob=p.data.contacts.find(c=>c.name==='Bob B');p.remove('contacts',c=>c===bob);p.data.contacts.push({...bob,email:'bob@x.example'});await p.sync();assert.deepEqual(m.contacts.map(c=>c.email).sort(),['ada@x.example','bob@x.example']);
+ m.cards=m.cards.slice(1);m.contacts=[];await p.sync();assert.equal(p.data.cards.length,1);assert.deepEqual(p.data.contacts,[]);
+ assert.deepEqual(Object.keys((await p.sync(),p.last.kinds)).sort(),['cards','contacts']);assert.deepEqual(Object.values(p.last.kinds).flatMap(k=>k.rows),[]);
+ const {createWallet}=require('../src/wallet.cjs'),w=createWallet({read:()=>[],write(){},readAddresses:()=>[{id:'x',name:'A. B, C',email:'Q@x.example',street:'S 1',postalCode:'34 000'}],writeAddresses:async rows=>w.rows=rows});await w.saveAddress({name:'A B C',email:'q@X.example',street:'s1',postalCode:'34000'});assert.equal(w.rows.length,1);
+ assert.equal(person({name:'A. B, C',email:'Q@x.example',street:'S 1',postalCode:'34 000'}),person({name:'A B C',email:'q@X.example',street:'s1',postalCode:'34000'}),'the same person here and in wallet.cjs');});
+
+both('passkeys: one made on either device signs in on both, with the key it was made with',async()=>{
+ const {createPasskeys,clean}=require('../src/passkeys.cjs'),key=()=>crypto.generateKeyPairSync('ec',{namedCurve:'P-256'}),of=(name,k,extra={})=>({credentialId:crypto.randomBytes(16).toString('base64'),rpId:'site.example',privateKey:k.privateKey.export({format:'der',type:'pkcs8'}).toString('base64'),userHandle:'dQ==',userName:name,userDisplayName:name,created:'2026-12-01T10:00:00.000Z',...extra});
+ const a=key(),b=key(),m=await mac({passkeys:[of('mac',a,{signCount:0,lastUsed:'2026-12-02T10:00:00.000Z'})]}),p=await linked(m,{kinds:['passkeys']});yes(p,'passkeys');p.data.passkeys=[of('phone',b)];
+ await p.sync();await wait(5);await p.sync();assert.deepEqual(m.passkeys.map(k=>k.userName),['mac','phone']);assert.deepEqual(p.data.passkeys.map(k=>k.userName).sort(),['mac','phone']);assert.ok(m.passkeys.every(clean));assert.ok(m.passkeys[0].lastUsed);
+ const url='https://site.example/',frame={url},wc={mainFrame:frame,isDestroyed:()=>false},keys=createPasskeys({read:()=>m.passkeys,write:r=>m.passkeys=r,confirmOwner:async()=>true,tabFor:()=>({space:'personal'}),choose:async(_,rows)=>rows.findIndex(r=>r.userName==='phone')});
+ const {result}=await keys.request({sender:wc,senderFrame:frame},{kind:'get',rpId:'site.example',publicKey:{challenge:'Y2g'}}),bytes=s=>Buffer.from(s,'base64url');
+ assert.ok(crypto.verify('sha256',Buffer.concat([bytes(result.authenticatorData),crypto.createHash('sha256').update(bytes(result.clientDataJSON)).digest()]),b.publicKey,bytes(result.signature)));
+ await p.sync();assert.deepEqual(Object.values(p.last.kinds).flatMap(k=>k.rows),[],'using one is not news');keys.remove(m.passkeys[0].credentialId);await p.sync();assert.deepEqual(p.data.passkeys.map(k=>k.userName),['phone']);});
+
+both('spaces and profiles: both ways, a locked space stays behind, a deleted one takes nothing with it',async()=>{
+ const m=await mac({profiles:[{id:'p-work1',name:'Work'},{id:'p-hidden',name:'Hidden'}]}),kinds=['profiles','spaces'],p=await linked(m,{kinds});Object.assign(m.spaces.find(s=>s.id==='work'),{profile:'p-work1',icon:'briefcase',color:'preset:Moss',routes:['figma.com']});m.spaces.find(s=>s.id==='secret').profile='p-hidden';
+ const id=crypto.randomUUID();p.data.profiles=[{id:'p-phone1',name:'Client'}];p.data.spaces=[{id:'personal',name:'Kişisel',icon:'sun',color:'#386f9d'},{id,name:'Client',icon:'plane',color:'#112233',profile:'p-phone1'}];await p.sync();
+ assert.deepEqual(p.data.spaces.map(s=>s.name).sort(),['Client','Personal','Work']);assert.deepEqual(p.data.profiles.map(x=>x.name).sort(),['Client','Work']);
+ assert.deepEqual(m.spaces.find(s=>s.id===id),{id,name:'Client',icon:'plane',color:'#112233',profile:'p-phone1'});assert.equal(m.profiles.length,3);assert.equal(m.spaces.find(s=>s.id==='secret').locked,true);
+ Object.assign(p.data.spaces.find(s=>s.id==='work'),{name:'Studio',profile:undefined});await p.sync();const work=m.spaces.find(s=>s.id==='work');assert.deepEqual([work.name,work.profile,work.routes],['Studio',undefined,['figma.com']]);
+ m.spaces.find(s=>s.id===id).locked=true;await p.sync();assert.ok(p.data.spaces.some(s=>s.id===id),'locking is not deleting');m.spaces.find(s=>s.id===id).locked=undefined;
+ m.spaces=m.spaces.filter(s=>s.id!=='work');m.sync.forget('spaces',[{id:'work'}]);await p.sync();assert.equal(p.data.spaces.some(s=>s.id==='work'),false);
+ p.remove('profiles',x=>x.id==='p-phone1');await p.sync();assert.deepEqual(m.erased,['p-phone1']);assert.equal(m.spaces.find(s=>s.id===id).profile,undefined);});
+
+both('site sign-ins: carried once, never over a session that is there, robots’ and visitors’ cookies stay',async()=>{
+ const soon=Math.round(Date.now()/1000)+1e6,c=(name,domain,more={})=>({name,value:name+'-mac',domain,hostOnly:domain[0]!=='.',path:'/',secure:true,httpOnly:true,session:false,expirationDate:soon,sameSite:'lax',...more});
+ const been=['github.com','www.google.com','bank.com.tr','shop.example','appleid.apple.com'].map(h=>({url:`https://${h}/`,title:h,visitedAt:T,visits:1})),m=await mac({history:been}),p=await linked(m,{kinds:['signins']});yes(p,'signins');
+ m.jars['']=[c('user_session','github.com',{sameSite:'strict'}),c('logged_in','.github.com',{httpOnly:false}),c('__cf_bm','.github.com'),c('SID','.google.com',{sameSite:'unspecified'}),c('NID','.google.com'),c('JSESSIONID','bank.com.tr',{session:true,expirationDate:undefined}),c('id','.tracker.example'),c('myacinfo','.apple.com'),c('visitor','shop.example',{httpOnly:false})];
+ await p.sync();await wait(5);await p.sync();const at=home=>p.data.signins.find(s=>s.site===home)?.cookies.map(x=>x.name).sort();
+ assert.deepEqual(p.data.signins.map(s=>s.site).sort(),['github.com','google.com'],'only lasting sign-ins of places the person went');assert.deepEqual(at('github.com'),['logged_in','user_session']);
+ const session=p.data.signins.find(s=>s.site==='github.com').cookies.find(x=>x.name==='user_session');assert.deepEqual([session.domain,session.same,session.http,session.secure],['github.com','strict',true,true],'a host’s own cookie stays its own');
+ session.value='changed on the phone';await p.sync();assert.equal(m.jars[''].find(x=>x.name==='user_session').value,'user_session-mac','each goes on with its own');
+ p.data.signins=p.data.signins.filter(s=>s.site!=='github.com');await p.sync();await p.sync();assert.equal(at('github.com'),undefined,'signed out here stays signed out');assert.ok(m.jars[''].some(x=>x.name==='user_session'));
+ p.data.signins.push({profile:'',site:'shop.example',cookies:[{name:'auth',value:'from the phone',domain:'.shop.example',path:'/',expires:soon*1000,secure:true,http:true,same:'none'}]},{profile:'p-nobody',site:'shop.example',cookies:[{name:'auth',value:'x',domain:'.shop.example',path:'/',expires:soon*1000,http:true}]});await p.sync();
+ const auth=m.jars[''].find(x=>x.name==='auth');assert.deepEqual([auth.value,auth.domain,auth.sameSite,auth.expirationDate,auth.hostOnly],['from the phone','.shop.example','no_restriction',soon,false]);assert.equal(m.jars['p-nobody'],undefined);
+ assert.deepEqual(['a.b.com.tr','www.x.co.uk','accounts.google.com','.x.com','1.2.3.4','localhost','t.co'].map(site),['b.com.tr','x.co.uk','google.com','x.com','','','t.co']);});
 
 both('a restart on either side, or a Mac that starts over, loses nothing and brings nothing back',async()=>{
  const m=await mac(),p=await linked(m);m.lib.readingList=[1,2,3].map(i=>({id:'r'+i+'xx',url:`https://r${i}.example/`,title:'R'+i,at:T+i}));await p.sync();p.restart();
