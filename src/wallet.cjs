@@ -69,6 +69,11 @@ function createWallet({read,write,readAddresses=()=>[],writeAddresses=async()=>{
   saveAddress(value){const v=address(value);const rows=readAddresses();const i=rows.findIndex(a=>value?.id&&a.id===value.id||addressKey(a)===addressKey(v));
    if(i>=0){const next=[...rows],old=rows[i],keep=old.name===v.name?{...(old.given&&!v.given?{given:old.given}:{}),...(old.family&&!v.family?{family:old.family}:{})}:{};next[i]={id:old.id,...keep,...v,addedAt:old.addedAt,...(rows[i].usedAt?{usedAt:rows[i].usedAt}:{}),...(rows[i].source?{source:rows[i].source}:{})};return writeAddresses(next);}
    return writeAddresses([...rows,{id:randomUUID(),...v,addedAt:Date.now(),...(value?.source?{source:oneLine(value.source,60)}:{})}]);},
+  // For the save offer: 'same' (saved, nothing new in it), 'newer' (this name at this street, with a field that is new or
+  // different; id and what the saved one already has are kept in value), or null.
+  knownAddress(value){let v;try{v=address(value);}catch{return null;}const norm=x=>String(x||'').toLowerCase().replace(/[\s,.\-()]+/g,''),near=k=>rows.filter(a=>norm(a[k])===norm(v[k]));const rows=readAddresses();
+   const hit=near('name').find(a=>norm(a.street)===norm(v.street)&&(!a.postalCode||!v.postalCode||norm(a.postalCode)===norm(v.postalCode)));if(!hit)return null;
+   const changed=Object.keys(v).some(k=>k!=='given'&&k!=='family'&&norm(v[k])!==norm(hit[k]));return changed?{state:'newer',id:hit.id,value:{...hit,...v,id:hit.id}}:{state:'same',id:hit.id};},
   removeAddress(id){return writeAddresses(readAddresses().filter(a=>a.id!==id));},
   touchAddress(id){const rows=readAddresses();if(!rows.some(a=>a.id===id))return;return writeAddresses(rows.map(a=>a.id===id?{...a,usedAt:Date.now()}:a));},
   // Same address (name, email, street, postcode) → missing fields are filled in, nothing is overwritten.

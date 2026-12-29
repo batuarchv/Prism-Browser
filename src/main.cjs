@@ -1039,6 +1039,17 @@ async function offerCard(origin,v,known){
  if(reply?.action!=='save'){if(reply?.reason!=='replaced')cardDismissed.set(origin,(cardDismissed.get(origin)||0)+1);return;}
  try{await wallet.save({...v,name:reply.username});}catch(error){feedback('note',{message:translate(settings.language,error.message)});}
 }
+// 0.72 "Save contact?": the same panel, with the name to edit and the address in one line.
+const contactDismissed=new Map();
+async function offerContact(origin,v,known){
+ const labels=Object.fromEntries(Object.entries({save:'Save contact?',update:'Update contact?',username:'Name',card:'Address',never:'Never for This Site',later:'Not Now',saveButton:'Save',updateButton:'Update',note:'Encrypted on this Mac with Keychain',saved:'Contact saved',updated:'Contact updated'}).map(([k,x])=>[k,translate(settings.language,x)]));
+ const reply=await savePrompt.ask({kind:'contact',origin,username:v.name,cardSummary:[v.street.split('\n')[0],v.city,v.postalCode].filter(Boolean).join(', '),update:known?.state==='newer',dark:nativeTheme.shouldUseDarkColors,reduceMotion:settings.reduceMotion||false,labels});
+ if(reply?.action==='never'){settings.neverSaveContacts=[...new Set([...(settings.neverSaveContacts||[]),origin])].slice(-500);saveSettings();emit();return;}
+ if(reply?.action!=='save'){if(reply?.reason!=='replaced')contactDismissed.set(origin,(contactDismissed.get(origin)||0)+1);return;}
+ // A name changed in the panel no longer matches the first and last name the form had.
+ const next={...(known?.value||v)},name=String(reply.username||'').trim();if(name!==v.name){delete next.given;delete next.family;}
+ try{await wallet.saveAddress({...next,name});}catch(error){feedback('note',{message:translate(settings.language,error.message)});}
+}
 let clipboardWipe=null;async function confirmOwner(reason,kind){if(smoke)return !process.env.PRISM_TEST_DENY_TOUCH_ID;
  return require('./owner-check.cjs').confirmOwner({reason,touchID:systemPreferences,native:isMac?scriptAddon():null,
   // Last resort: no Touch ID and no login password on this Mac (or no native helper), or Windows.
@@ -1965,7 +1976,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
    openSettings:where=>where==='languages'?shell.openExternal('x-apple.systempreferences:com.apple.Localization-Settings.extension').catch(()=>{}):(win.webContents.send('open-panel','ai'))});
   app.on('will-quit',()=>ai?.stop?.());
   savePrompt=require('./password-save.cjs').createSavePrompt({BrowserWindow,ipcMain,parent:()=>win,area:()=>pageArea,glass:host=>{try{require('./native/glass.node').popover?.(host.getNativeWindowHandle());}catch{}return surfaceGlass(host,corners.window);}});
-  passwords=createPasswords({ask:details=>savePrompt.ask({...details,reduceMotion:settings.reduceMotion||false,labels:Object.fromEntries(Object.entries({save:'Save password?',update:'Update password?',username:'Username',password:'Password',never:'Never for This Site',later:'Not Now',saveButton:'Save',updateButton:'Update',note:'Encrypted on this Mac with Keychain',saved:'Password saved',updated:'Password updated',show:'Show password'}).map(([k,v])=>[k,menuLabel(v)]))}),never:origin=>{settings.neverSavePasswords=[...new Set([...(settings.neverSavePasswords||[]),origin])].slice(-500);saveSettings();emit();},app,window:()=>win,settings,readVault,writeVault:entries=>saveEncrypted(vaultFile,entries),importVault:next=>commitWithUndo({...importStore('passwords'),next}),activeTab:()=>tabs.find(t=>t.id===activeId),emit,customPicker:true,confirm:confirmOwner,openApple:async()=>{if(smoke)return;const error=await shell.openPath('/System/Applications/Passwords.app');if(error)throw Error(error);},trash:file=>shell.trashItem(file),fetch:smoke&&process.env.PRISM_TEST_HIBP?require('../test/hibp-stub.cjs'):(url,options)=>require('electron').net.fetch(url,options)});
+  passwords=createPasswords({forget:rows=>{try{integrations?.forget('passwords',rows);}catch{}},ask:details=>savePrompt.ask({...details,reduceMotion:settings.reduceMotion||false,labels:Object.fromEntries(Object.entries({save:'Save password?',update:'Update password?',username:'Username',password:'Password',never:'Never for This Site',later:'Not Now',saveButton:'Save',updateButton:'Update',note:'Encrypted on this Mac with Keychain',saved:'Password saved',updated:'Password updated',show:'Show password'}).map(([k,v])=>[k,menuLabel(v)]))}),never:origin=>{settings.neverSavePasswords=[...new Set([...(settings.neverSavePasswords||[]),origin])].slice(-500);saveSettings();emit();},app,window:()=>win,settings,readVault,writeVault:entries=>saveEncrypted(vaultFile,entries),importVault:next=>commitWithUndo({...importStore('passwords'),next}),activeTab:()=>tabs.find(t=>t.id===activeId),emit,customPicker:true,confirm:confirmOwner,openApple:async()=>{if(smoke)return;const error=await shell.openPath('/System/Applications/Passwords.app');if(error)throw Error(error);},trash:file=>shell.trashItem(file),fetch:smoke&&process.env.PRISM_TEST_HIBP?require('../test/hibp-stub.cjs'):(url,options)=>require('electron').net.fetch(url,options)});
   pageAssistant=require('./page-assistant.cjs').createPageAssistant({activeTab:()=>tabs.find(t=>t.id===activeId),isPrivate:()=>space==='private',getKey:()=>ai.pageKey(),getProvider:()=>ai.provider(),local:{summarize:input=>ai.summarize(input),translate:input=>ai.translate(input)}});
   // Web Share from the active tab's main frame: re-validated here, then shown in the native macOS share menu.
   // 0.62: passkeys from a phone (iPhone / iCloud Keychain): QR code + Bluetooth (helper src/native/prism-cable) + hybrid tunnel.
@@ -2026,6 +2037,20 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
     if(t.cardSeq!==seq)return;if(still){if(Date.now()-started<12000)setTimeout(check,800);return;}
     if(t.id!==activeId||t.space==='private'||t.cardOffered===version)return;t.cardOffered=version;offerCard(origin,v,known).catch(()=>{});};
    setTimeout(check,1200);});
+  // 0.72 Save contact?: the reader goes into the page's isolated world once a contact field is typed in; a sent address
+  // form is offered after the page has moved on, and after any password or card question.
+  const contactTab=event=>{const t=tabs.find(t=>t.view?.webContents===event.sender);return t&&t.space!=='private'&&t.id===activeId&&settings.offerSaveContacts&&event.senderFrame===event.sender.mainFrame?t:null;};
+  ipcMain.on('prism-contact-typing',event=>{if(contactTab(event))event.sender.executeJavaScriptInIsolatedWorld(999,[{code:require('./autofill-fields.cjs').contactReaderScript}]).catch(()=>{});});
+  ipcMain.on('prism-contact-submitted',(event,value)=>{const t=contactTab(event);if(!t)return;const wc=event.sender,url=wc.getURL();let origin;try{const u=new URL(url);if(u.protocol!=='https:')return;origin=u.origin;}catch{return;}
+   if((settings.neverSaveContacts||[]).includes(origin)||(contactDismissed.get(origin)||0)>=3)return;
+   let v;try{v=require('./wallet.cjs').address(value);}catch{return;}if(!v.name||!v.street||!(v.city||v.postalCode))return;
+   const known=wallet.knownAddress(v);if(known?.state==='same')return;
+   const seq=(t.contactSeq=(t.contactSeq||0)+1),started=Date.now(),street=v.street.split('\n')[0];
+   const check=async()=>{if(t.contactSeq!==seq||wc.isDestroyed())return;let still=false;
+    try{still=wc.getURL()!==url?false:await wc.executeJavaScriptInIsolatedWorld(999,[{code:`[...document.querySelectorAll('input,textarea')].some(e=>e.value.includes(${JSON.stringify(street)})&&e.getClientRects().length)`}]);}catch{}
+    if(t.contactSeq!==seq)return;const waited=Date.now()-started;if(still||savePrompt.visible()){if(waited<(still?12000:90000))setTimeout(check,800);return;}
+    if(t.id!==activeId||t.space==='private')return;offerContact(origin,v,known).catch(()=>{});};
+   setTimeout(check,2500);});
   ipcMain.on('prism-login-submitted',(event,value)=>{const t=tabs.find(t=>t.view?.webContents===event.sender);if(!t||t.space==='private'||t.id!==activeId||!event.senderFrame||event.senderFrame.top!==event.sender.mainFrame)return;
    const frame=event.senderFrame,url=frame.url;let origin;try{origin=new URL(url).origin;}catch{return;}
    if(!value?.username&&t.loginUsername?.origin===origin&&Date.now()-t.loginUsername.at<5*60*1000)value={...value,username:t.loginUsername.username};
@@ -2059,7 +2084,10 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
     return action(name,value);
   });
   wallet=require('./wallet.cjs').createWallet({read:readCards,write:rows=>saveEncrypted(walletFile,rows),readAddresses,writeAddresses:rows=>saveEncrypted(addressFile,rows)});
-  autofill=require('./autofill.cjs').createAutofill({WebContentsView,ipcMain,window:()=>win,activeTab:()=>tabs.find(t=>t.id===activeId),readVault,wallet,settings,nativeTheme,isOverlay:()=>overlay||toolWindows?.visible(),fillCard:(tab,frame,id,expect)=>fillCard(tab,frame,id,expect).then(notifyFill).catch(()=>{})});
+  autofill=require('./autofill.cjs').createAutofill({WebContentsView,ipcMain,window:()=>win,activeTab:()=>tabs.find(t=>t.id===activeId),readVault,wallet,settings,nativeTheme,isOverlay:()=>overlay||toolWindows?.visible(),fillCard:(tab,frame,id,expect)=>fillCard(tab,frame,id,expect).then(notifyFill).catch(()=>{}),
+   // 0.72: contacts and "Use Strong Password" from the same list under the field.
+   fillContact:(tab,frame,id)=>fillContact(tab,frame,id).then(notifyFill).catch(()=>{}),strongPassword:()=>require('./page-menu.cjs').strongPassword(),
+   useStrongPassword:(tab,value)=>tab.space==='private'?null:passwords.saveGenerated(value).then(notifyFill).catch(()=>{})});
   win.on('blur',()=>autofill.dismiss());
   const front=()=>tabs.find(t=>t.id===activeId);win.on('blur',()=>spectrum.focus(false,'',quiet(space)));win.on('focus',()=>{spectrum.focus(true,front()?.url,quiet(space));beamPrewarm();});
   updater=localUpdater?.snapshot().configured?localUpdater:createUpdater({autoUpdater,app,config:require('./update-config.json'),onChange:emit});updater.schedule(settings.automaticUpdates);if(settings.automaticUpdates&&localUpdater?.snapshot().configured){localUpdater.watchFeed();app.on('did-become-active',()=>localUpdater.resumed());}checkWhatsNew();

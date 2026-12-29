@@ -47,11 +47,25 @@ function pageFill(payload){
   // A phone-type box with no other words is a phone number.
   return el instanceof HTMLInputElement&&el.type==='tel'?'tel':null;}
  const want=payload.kind==='card'?CARD:CONTACT;
+ const fieldsIn=root=>[...root.querySelectorAll('input,select,textarea')].filter(fillable);
+ // 0.72 save contact: what a sent address form holds, read once by page-preload.cjs in its own isolated world. Contact
+ // fields only: card fields, security codes and passwords are never part of it. The first field of a kind wins.
+ if(payload.capture){const out={};for(const el of fieldsIn(payload.root)){if(!visible(el))continue;const kind=classify(el);if(!CONTACT.has(kind)||out[kind])continue;
+   const o=el instanceof HTMLSelectElement?el.selectedOptions[0]:null,v=String(el instanceof HTMLSelectElement?(o&&o.value?o.textContent:''):el.value).trim().slice(0,300);if(v)out[kind]=v;}
+  return {name:out.fullName||[out.given,out.family].filter(Boolean).join(' '),given:out.given,family:out.family,organization:out.org,email:out.email,phone:out.tel,street:[out.street,out.line2].filter(Boolean).join('\n'),district:out.district,city:out.city,state:out.state,postalCode:out.zip,country:out.country};}
  let target=document.activeElement;if(!fillable(target)){const at=Number.isFinite(payload.x)?document.elementFromPoint(payload.x,payload.y):null;target=at?.closest?.('input,select,textarea')||null;}
  // probe: what the focused field is, for the dropdown under it. Only a visible card field counts (never a security code).
- if(payload.probe){if(!(target instanceof HTMLInputElement)||!visible(target))return null;const kind=classify(target);if(!CARD.has(kind))return null;const r=target.getBoundingClientRect();return {kind:'card',field:kind,origin:location.origin,rect:{x:r.x,y:r.y,width:r.width,height:r.height}};}
+ // 0.72: a contact field counts too (name, email, phone, address, company), outside sign-in forms. It needs an
+ // autocomplete token that says so, or a form (or box) with another contact field, so a lone "name" box stays quiet.
+ if(payload.probe){if(!(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement)||!visible(target))return null;const kind=classify(target),r=target.getBoundingClientRect(),rect={x:r.x,y:r.y,width:r.width,height:r.height};
+  if(CARD.has(kind)&&target instanceof HTMLInputElement)return {kind:'card',field:kind,origin:location.origin,rect};
+  if(!CONTACT.has(kind)||!payload.contacts||target.value&&!(target instanceof HTMLInputElement&&target.type==='email'))return null;
+  let box=target.form;if(!box)for(let n=target.parentElement,depth=0;n&&depth<6&&n!==document.body;n=n.parentElement,depth++){if(fieldsIn(n).filter(visible).length>=2){box=n;break;}}
+  if(box?.querySelector('input[type=password]'))return null;
+  const tokens=String(target.getAttribute('autocomplete')||'').toLowerCase().trim().split(/\s+/),said=AC[tokens.at(-1)]&&AC[tokens.at(-1)]!=='skip';
+  const others=box?new Set(fieldsIn(box).filter(el=>el!==target&&visible(el)).map(classify).filter(k=>CONTACT.has(k)&&k!==kind)).size:0;
+  if(!said&&!others)return null;return {kind:'contact',field:kind,origin:location.origin,rect};}
  // The scope is the field's form, or the smallest box around it that holds a couple of fields of this kind.
- const fieldsIn=root=>[...root.querySelectorAll('input,select,textarea')].filter(fillable);
  let scope=target?.form||null;
  if(!scope&&target){for(let n=target.parentElement,depth=0;n&&depth<10;n=n.parentElement,depth++){const kinds=fieldsIn(n).map(classify).filter(k=>want.has(k));if(new Set(kinds).size>=2){scope=n;break;}if(n===document.body)break;}}
  // A payment frame often holds one field only (the card number on its own page); then the frame is the scope.
@@ -91,5 +105,7 @@ function pageFill(payload){
  return {filled,number};
 }
 function fillScript(payload){return '('+pageFill.toString()+')('+JSON.stringify(payload)+')';}
-const probeScript=fillScript({probe:true});
-module.exports={pageFill,fillScript,probeScript};
+const probeScript=fillScript({probe:true,contacts:true});
+// Puts the reader above into the page's isolated world, for the moment a form is sent (page-preload.cjs, contacts).
+const contactReaderScript='globalThis.__prismReadContact=root=>('+pageFill.toString()+')({capture:true,root});1';
+module.exports={pageFill,fillScript,probeScript,contactReaderScript};
