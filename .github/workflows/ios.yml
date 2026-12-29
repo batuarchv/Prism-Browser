@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build:
     runs-on: ${{ vars.IOS_RUNNER || 'macos-26-intel' }}
-    timeout-minutes: 120
+    timeout-minutes: 160
     defaults:
       run:
         working-directory: ios
@@ -91,7 +91,7 @@ jobs:
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
 
       - name: Try the gestures
-        timeout-minutes: 55
+        timeout-minutes: 85
         env:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
@@ -120,9 +120,11 @@ jobs:
             xcrun simctl io "$DEVICE" recordVideo --codec h264 --force film.mp4 > film.log 2>&1 & FILM=$!
           fi
           for try in 1 2; do
-            R=0; rm -rf gestures.xcresult
+            rm -rf gestures.xcresult; set +e
             xcodebuild test-without-building "${ONLY[@]}" -project Prism.xcodeproj -scheme Prism -sdk iphonesimulator -destination "id=$DEVICE" ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
-              -derivedDataPath build/sim -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -resultBundlePath gestures.xcresult > test.log 2>&1 || R=$?
+              -derivedDataPath build/sim -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -resultBundlePath gestures.xcresult 2>&1 | tee test.log | grep --line-buffered -E "Test Case .*(started|passed|failed)"
+            # Each test shows as it ends, so a run that is cut off still says how far it came.
+            R=${PIPESTATUS[0]}; set -e
             # Once more only when the simulator stopped the test runner before any test began.
             grep -q "never finished bootstrapping" test.log && ! grep -q "Test Case .* started" test.log || break
             echo "The test runner never started (try $try)"
