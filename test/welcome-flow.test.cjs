@@ -1,7 +1,7 @@
 // The first launch's window work (src/welcome-flow.cjs): the small centred setup window, the hand-over from the stage and
 // the growth into the browser, with a stand-in stage and window.
 const test=require('node:test'),assert=require('node:assert/strict');
-const {createWelcome,compactFrame,grownFrame,validRect,SIZE}=require('../src/welcome-flow.cjs');
+const {createWelcome,pickLanguage,compactFrame,grownFrame,validRect,SIZE}=require('../src/welcome-flow.cjs');
 const area={x:0,y:25,width:1440,height:875};const tick=()=>new Promise(r=>setImmediate(r));
 function fakeWindow(bounds){const calls=[];let b={...bounds},opacity=1,resizable=true;
  return {calls,isDestroyed:()=>false,show(){calls.push('show');},focus(){calls.push('focus');},setOpacity(v){opacity=v;},getOpacity:()=>opacity,setResizable(v){resizable=v;},isResizable:()=>resizable,setMaximizable(){},setFullScreenable(){},
@@ -18,6 +18,8 @@ test('the grown window keeps a saved place that fits and is centred otherwise',(
  assert.deepEqual(grownFrame({x:100,y:60,width:1200,height:800},area),{x:100,y:60,width:1200,height:800});
  assert.deepEqual(grownFrame({width:1200,height:800},area),{x:120,y:63,width:1200,height:800});
  const big=grownFrame({x:-50,y:0,width:3000,height:2000},area);assert.deepEqual(big,{x:0,y:25,width:1440,height:875});});
+test('a first launch speaks the first of the computer’s languages that Prism has',()=>{const has=['en','tr','es','pt','fr','uk'];
+ assert.equal(pickLanguage(['tr-TR','en-US'],has),'tr');assert.equal(pickLanguage(['de-DE','pt-BR','en'],has),'pt');assert.equal(pickLanguage(['uk_UA'],has),'uk');assert.equal(pickLanguage(['ja-JP'],has),'en');assert.equal(pickLanguage(undefined,has),'en');});
 test('only a sane logo box is accepted from the page',()=>{
  assert.equal(validRect({x:380,y:120,size:120}),true);for(const bad of [null,{},{x:1,y:1,size:4},{x:1,y:1,size:5000},{x:NaN,y:1,size:100},{x:-500,y:1,size:100},{x:'1',y:1,size:100}])assert.equal(validRect(bad),false,JSON.stringify(bad));});
 test('after setup has been done once nothing changes: the usual frame and a plain show',()=>{

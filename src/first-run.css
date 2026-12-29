@@ -2,11 +2,9 @@
    own small window (welcome-flow.cjs), opened again from Settings it floats over Prism. One idea per page, a big title,
    and Continue in the same corner every time. Scoped to #onboarding.first-run so it wins over the older welcome-guide
    rules in style.css without touching them. */
-/* Prism Sans (src/fonts, scripts/build-prism-font.py): Inter with prism-cut stems and, in the wordmark's weight, a tiny
-   prism over the i. Used here only. */
+/* Prism Sans (src/fonts, scripts/build-prism-font.py): Inter with prism-cut stems and round dots. Used here only. */
 @font-face{font-family:"Prism Sans";src:url(fonts/PrismSans-Medium.woff2) format("woff2");font-weight:500;font-display:block}
 @font-face{font-family:"Prism Sans";src:url(fonts/PrismSans-Semibold.woff2) format("woff2");font-weight:600 700;font-display:block}
-@property --fr-turn{syntax:'<angle>';inherits:false;initial-value:0deg}
 #onboarding.first-run{padding:0;display:grid;place-items:center;overflow:hidden;background:color-mix(in srgb,var(--surface) 58%,transparent);-webkit-backdrop-filter:blur(30px) saturate(1.15);backdrop-filter:blur(30px) saturate(1.15);--fr-prism:"Prism Sans",ui-rounded,-apple-system,BlinkMacSystemFont,sans-serif}
 #onboarding.first-run[hidden]{display:none}
 #onboarding.first-run:before{display:none}
@@ -63,20 +61,15 @@
 #onboarding.first-run .fr-roll-word .fr-ch{opacity:0;filter:blur(6px);transform:translateY(.62em);transition:transform 520ms var(--e-morph),opacity 300ms,filter 300ms;transition-delay:calc(var(--i)*18ms)}
 #onboarding.first-run .fr-roll-word.on .fr-ch{opacity:1;filter:none;transform:none}
 #onboarding.first-run .fr-roll-word.out .fr-ch{opacity:0;filter:blur(6px);transform:translateY(-.62em);transition-duration:300ms,200ms,200ms}
-/* The arrival. While the stage brings the logo (wait) the card is empty; then the letters come together out of their
-   colours, the dot drops in, the line and the button follow, and one sweep of the spectrum runs round the edge. */
+/* The arrival. While the stage brings the logo (wait) the card is empty; then the letters fade in one after another,
+   and the line and the button follow. Nothing else moves. */
 #onboarding.first-run[data-intro=wait] :is(.fr-logo,.fr-word,.fr-for,.setup-footer,.fr-top select){opacity:0}
-#onboarding.first-run[data-intro=play] .fr-word .fr-l{animation:fr-letter 900ms var(--e-morph) both;animation-delay:calc(var(--i)*70ms + 60ms)}
-#onboarding.first-run[data-intro=play] .fr-word .fr-dot{animation:fr-dot 560ms 640ms var(--e-lens) both}
-#onboarding.first-run[data-intro=play] .fr-for{animation:fr-rise 560ms 880ms var(--e-morph) both}
-#onboarding.first-run[data-intro=play] :is(.setup-footer,.fr-top select){animation:fr-fade 420ms 1350ms both}
-@keyframes fr-letter{0%{opacity:0;transform:translateY(.16em) scale(.97);filter:blur(9px);text-shadow:-.2em 0 0 rgb(255 72 96/.85),.2em 0 0 rgb(64 140 255/.85),0 .1em 0 rgb(70 214 140/.6)}45%{opacity:1;filter:blur(0)}100%{opacity:1;transform:none;filter:blur(0);text-shadow:0 0 0 rgb(255 72 96/0),0 0 0 rgb(64 140 255/0),0 0 0 rgb(70 214 140/0)}}
-@keyframes fr-dot{0%{opacity:0;transform:translateY(-.55em) scale(.4)}55%{opacity:1}100%{opacity:1;transform:none}}
-@keyframes fr-rise{0%{opacity:0;transform:translateY(10px);filter:blur(4px)}100%{opacity:1;transform:none;filter:blur(0)}}
+#onboarding.first-run[data-intro=play] .fr-word :is(.fr-l,.fr-dot){animation:fr-letter 620ms cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i)*55ms + 60ms)}
+#onboarding.first-run[data-intro=play] .fr-for{animation:fr-rise 560ms 620ms var(--e-morph) both}
+#onboarding.first-run[data-intro=play] :is(.setup-footer,.fr-top select){animation:fr-fade 420ms 1000ms both}
+@keyframes fr-letter{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:none}}
+@keyframes fr-rise{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
 @keyframes fr-fade{0%{opacity:0}100%{opacity:1}}
-#onboarding.first-run .fr-rim{position:absolute;inset:0;z-index:3;padding:1.5px;border-radius:inherit;pointer-events:none;opacity:0;background:conic-gradient(from var(--fr-turn),transparent 0 52%,#ff4860 60%,#ff9d3c 66%,#ffd84a 72%,#4ad68c 78%,#3c9bff 84%,#8a5cff 90%,transparent 97%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-#onboarding.first-run[data-intro=play] .fr-rim{animation:fr-rim 1500ms 80ms cubic-bezier(.3,.1,.3,1) both}
-@keyframes fr-rim{0%{opacity:0;--fr-turn:150deg}18%{opacity:.9}70%{opacity:.7}100%{opacity:0;--fr-turn:500deg}}
 
 /* 2 · what will you use Prism for. Left: the wordmark and the rows that finish its sentence. Right: the Prism it makes. */
 #onboarding.first-run[data-step=purpose] #setup-content{width:min(808px,100%);text-align:left}
@@ -88,17 +81,18 @@
 #onboarding.first-run h1.fr-ask{margin:0 0 12px;font-size:15px;line-height:1.4;font-weight:500;letter-spacing:0;color:var(--muted);text-align:left}
 #onboarding.first-run .fr-uses{display:grid;gap:1px;margin-left:-14px}
 #onboarding.first-run .fr-use{display:flex;align-items:center;box-sizing:border-box;width:100%;height:44px;padding:0 14px;border:0;border-radius:12px;background:none;box-shadow:none;text-align:left;font-family:var(--fr-prism);font-size:25px;font-weight:500;line-height:1;letter-spacing:-.012em;color:color-mix(in srgb,var(--ink) 50%,transparent);cursor:default;transition:color 160ms,background-color 160ms}
+#onboarding.first-run .fr-ch-rest{color:color-mix(in srgb,var(--ink) 42%,transparent)}
 #onboarding.first-run .fr-use-text{display:flex;flex:1;align-items:baseline;white-space:pre;min-width:0}
 #onboarding.first-run .fr-use .fr-for-rest{color:color-mix(in srgb,var(--ink) 30%,transparent);transition:color 160ms}
 #onboarding.first-run .fr-use:hover{color:var(--ink)}
 #onboarding.first-run .fr-use[aria-checked=true]{color:var(--ink);background:color-mix(in srgb,var(--ink) 6.5%,transparent)}
 #onboarding.first-run .fr-use[aria-checked=true] .fr-for-rest{color:color-mix(in srgb,var(--ink) 46%,transparent)}
 #onboarding.first-run .fr-use:active{transform:none}
-#onboarding.first-run .fr-own{box-sizing:border-box;flex:1;width:0;min-width:0;height:34px;padding:0 0 2px;border:0;border-bottom:1.5px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:0;background:none;box-shadow:none;outline:none;font:inherit;letter-spacing:inherit;color:var(--ink)}
+#onboarding.first-run .fr-own{box-sizing:border-box;flex:0 1 auto;field-sizing:content;min-width:2em;max-width:100%;height:34px;padding:0 0 2px;border:0;border-bottom:1.5px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:0;background:none;box-shadow:none;outline:none;font:inherit;letter-spacing:inherit;color:var(--ink)}
 #onboarding.first-run .fr-own::placeholder{color:color-mix(in srgb,var(--ink) 34%,transparent)}
 #onboarding.first-run .fr-own:focus{border-bottom-color:var(--accent)}
 /* The plan: a small Prism. Its sidebar holds the favorites and the spaces; the page says what to try first. */
-#onboarding.first-run .fr-plan{position:relative;display:grid;grid-template-columns:156px minmax(0,1fr);height:296px;border-radius:16px;overflow:hidden;background:color-mix(in srgb,var(--raised) 86%,transparent);box-shadow:var(--shadow-2);--plan:var(--accent)}
+#onboarding.first-run .fr-plan{position:relative;display:grid;grid-template-columns:168px minmax(0,1fr);height:296px;border-radius:16px;overflow:hidden;background:color-mix(in srgb,var(--raised) 86%,transparent);box-shadow:var(--shadow-2);--plan:var(--accent)}
 #onboarding.first-run .fr-plan-side{display:flex;flex-direction:column;gap:14px;padding:14px 12px;background:color-mix(in srgb,var(--plan) 10%,var(--surface))}
 #onboarding.first-run .fr-plan-sites{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #onboarding.first-run .fr-plan-site{display:grid;place-items:center;aspect-ratio:1;border-radius:8px;background:var(--c);color:#fff;font-size:12px;font-weight:700;overflow:hidden}
@@ -120,9 +114,9 @@
 /* While Apple Intelligence works, the prism's light passes over the small window. */
 #onboarding.first-run .fr-plan[data-mode=busy]:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 30%,rgb(255 84 110/.16) 41%,rgb(255 196 84/.16) 47%,rgb(84 214 148/.16) 53%,rgb(84 150 255/.18) 59%,rgb(150 100 255/.14) 64%,transparent 74%) 0 0/260% 100%;animation:fr-sweep 1500ms linear infinite}
 @keyframes fr-sweep{0%{background-position:130% 0}100%{background-position:-60% 0}}
-:root[data-motion=reduced] #onboarding.first-run :is(.fr-l,.fr-dot,.fr-for,.fr-rim,.setup-footer,.fr-top select,.fr-plan:after){animation:none!important}
+:root[data-motion=reduced] #onboarding.first-run :is(.fr-l,.fr-dot,.fr-for,.setup-footer,.fr-top select,.fr-plan:after){animation:none!important}
 :root[data-motion=reduced] #onboarding.first-run .fr-roll-word .fr-ch{transition:opacity 160ms}
-@media (prefers-reduced-motion:reduce){#onboarding.first-run :is(.fr-l,.fr-dot,.fr-for,.fr-rim,.setup-footer,.fr-top select,.fr-plan:after){animation:none!important}}
+@media (prefers-reduced-motion:reduce){#onboarding.first-run :is(.fr-l,.fr-dot,.fr-for,.setup-footer,.fr-top select,.fr-plan:after){animation:none!important}}
 
 /* 2 · bring your things */
 #onboarding.first-run .fr-arc{display:grid;grid-template-columns:52px 1fr auto;gap:4px 16px;align-items:center;padding:16px 18px;margin-bottom:14px;border-radius:18px;background:color-mix(in srgb,var(--raised) 82%,transparent);border:1px solid color-mix(in srgb,var(--line) 80%,transparent);box-shadow:0 12px 32px -18px color-mix(in srgb,var(--ink) 40%,transparent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}

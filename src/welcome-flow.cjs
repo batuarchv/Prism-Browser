@@ -12,6 +12,8 @@ function grownFrame(frame,area){const width=Math.min(Math.round(frame.width),are
  const inside=Number.isFinite(frame.x)&&Number.isFinite(frame.y)&&frame.x>=area.x&&frame.y>=area.y&&frame.x+width<=area.x+area.width&&frame.y+height<=area.y+area.height;
  return inside?{x:Math.round(frame.x),y:Math.round(frame.y),width,height}:{x:Math.round(area.x+(area.width-width)/2),y:Math.round(area.y+(area.height-height)/2),width,height};}
 const validRect=r=>!!r&&[r.x,r.y,r.size].every(Number.isFinite)&&r.size>=16&&r.size<=1024&&r.x>=-8&&r.y>=-8&&r.x<8000&&r.y<8000;
+// A first launch speaks the computer's language when Prism does: the first of the person's languages it has.
+function pickLanguage(preferred,supported,fallback='en'){for(const tag of Array.isArray(preferred)?preferred:[]){const code=String(tag).toLowerCase().split(/[-_]/)[0];if(supported.includes(code))return code;}return fallback;}
 const WAIT={report:7000};
 
 function createWelcome({BrowserWindow,screen,nativeTheme,ipcMain,app,settings,accent,dark,first,landed=()=>{},stageFactory=null,log=null}){
@@ -42,4 +44,4 @@ function createWelcome({BrowserWindow,screen,nativeTheme,ipcMain,app,settings,ac
   for(const set of ['setResizable','setMaximizable','setFullScreenable'])try{win[set](true);}catch{}
   let work=null;try{work=screen.getDisplayMatching(win.getBounds()).workArea;}catch{}try{win.setBounds(grownFrame(usual,work||area()),true);}catch{}return true;}
  return {start,frame,attach,show,ready,skip,finish,state:()=>({compact,stage:phase}),holding:()=>phase==='pending'&&!win,stage};}
-module.exports={createWelcome,compactFrame,grownFrame,validRect,SIZE};
+module.exports={createWelcome,pickLanguage,compactFrame,grownFrame,validRect,SIZE};

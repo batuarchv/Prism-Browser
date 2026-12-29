@@ -1,4 +1,5 @@
-// The first launch (PRISM_TEST_FLOW=welcome-launch-flow.cjs PRISM_TEST_WELCOME=1, with PRISM_TEST_STAGE=1 for the stage):
+// The first launch (PRISM_TEST_FLOW=welcome-launch-flow.cjs PRISM_TEST_WELCOME=1, with PRISM_TEST_STAGE=1 for the stage and
+// PRISM_TEST_LANGUAGES=tr-TR,en for a Turkish computer):
 // setup runs in a small window in the middle of the screen, the stage hands its logo over, the chosen use becomes spaces
 // and a colour, and the window grows into the browser at the end. Screenshots go to reports/welcome/.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');const {screen}=require('electron');
@@ -26,7 +27,8 @@ exports.run=async({app,win,snapshot,settings,library})=>{const js=code=>win.webC
   await next();assert.equal(await step(),'purpose');assert.equal(await js("document.querySelectorAll('#onboarding .fr-use').length"),6);
   await js("document.querySelector('#onboarding .fr-use[data-use=designers]').click()");await until(()=>js("document.querySelectorAll('#onboarding .fr-plan-space').length===3"),3000,'the plan shows three spaces');await shot('2-purpose');
   await next();assert.equal(await step(),'import');const state=snapshot();
-  assert.deepEqual(state.settings.spaces.map(s=>s.name),['Studio','Inspiration','Personal']);assert.equal(state.settings.setupPurpose,'designers');await shot('3-import');
+  const tr=/^tr/.test(process.env.PRISM_TEST_LANGUAGES||'');assert.equal(state.settings.language,tr?'tr':'en','setup speaks the computer’s language');
+  assert.deepEqual(state.settings.spaces.map(s=>s.name),tr?['Stüdyo','İlham','Kişisel']:['Studio','Inspiration','Personal']);assert.equal(state.settings.setupPurpose,'designers');await shot('3-import');
   await next();assert.equal(await step(),'look');await next();assert.equal(await step(),'favorites');
   assert.equal(await js("document.querySelectorAll('#onboarding .fr-site.on, #onboarding .fr-site[aria-checked=true], #onboarding .fr-site[aria-pressed=true]').length")>0,true,'the setup ticks its favorites');await shot('4-favorites');
   await next();assert.equal(await step(),'done');await shot('5-done');

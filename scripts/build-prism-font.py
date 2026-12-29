@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Builds Prism Sans (src/fonts/PrismSans-*.woff2), the first-run display face, from Inter (SIL OFL 1.1).
 
-Inter Display is instanced at two weights, then stems get a slanted "prism cut" on top. In Semibold (the wordmark)
-i/j also get a triangular dot; Medium keeps round dots, because at text size the triangle reads as a circumflex.
+Inter Display is instanced at two weights, then stems get a slanted "prism cut" on top. Dots stay round, as in Inter.
 Inter is not kept in the repo: take InterVariable.ttf from Inter-4.1.zip at https://github.com/rsms/inter/releases/tag/v4.1
 Needs: pip install fonttools brotli.  Usage: python3 -I scripts/build-prism-font.py path/to/InterVariable.ttf [out-dir]
 """
@@ -11,7 +10,6 @@ from io import BytesIO
 from math import radians, tan
 from pathlib import Path
 
-from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
@@ -20,16 +18,11 @@ VERSION = '1.000'
 WEIGHTS = {'Medium': (520, 500), 'Semibold': (650, 600)}  # style: (Inter wght, OS/2 usWeightClass)
 ANGLE = 28          # degrees from horizontal; the cut rises left to right
 RISE = 18           # the right corner overshoots like a round letter, so cut stems don't look short
-TITTLE = 1.16       # triangle base / Inter's dot diameter
-ASPECT = 0.94       # triangle height / base (the logo's 0.86 reads as a circumflex at text size)
-SOFT = 0.085        # corner softening / base
 UNICODES = [*range(0x20, 0x7F), *range(0xA0, 0x180), *range(0x218, 0x21C), *range(0x400, 0x460), 0x490, 0x491,
             0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E, 0x2022, 0x2026, 0x2039, 0x203A, 0x20AC,
             0x20BA, 0x2212]
 SKIP = {'uni0436', 'uni044A'}                                   # ж ъ: only one of several flat tops would be cut
 EXTRA_TOPS = {'t': 1344, 'tbar': 1344, 'uni0491': 1344}        # tops that sit on neither x-height nor ascender
-PRISM_TITTLES = {'Semibold'}                                    # weights whose i/j dot is a triangle
-PRISM_DIERESIS = 'ïїÏЇ'                                         # these match i; ä ö ü ё keep Inter's round dots
 
 
 def stem_tops(glyph, heights, stem):
@@ -70,42 +63,6 @@ def cut_stems(font):
     return done
 
 
-def triangle(pen, cx, cy, dot):
-    """Upright prism silhouette, clockwise, corners softened by one quadratic each."""
-    w = dot * TITTLE
-    h = w * ASPECT
-    corners = [(cx - w / 2, cy - h / 2), (cx, cy + h / 2), (cx + w / 2, cy - h / 2)]
-    toward = lambda p, q: tuple(a + (b - a) * SOFT * w / ((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) ** .5 for a, b in zip(p, q))
-    for i, p in enumerate(corners):
-        a, b = toward(p, corners[i - 1]), toward(p, corners[(i + 1) % 3])
-        pen.lineTo(a) if i else pen.moveTo(a)
-        pen.qCurveTo(p, b)
-    pen.closePath()
-
-
-def prism_dots(font, name):
-    glyf = font['glyf']
-    glyph, start, pen = glyf[name], 0, TTGlyphPen(None)
-    for end in glyph.endPtsOfContours:
-        xs, ys = zip(*glyph.coordinates[start:end + 1])
-        triangle(pen, (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(ys) - min(ys))
-        start = end + 1
-    new = pen.glyph()
-    new.coordinates.toInt()
-    return new
-
-
-def set_tittles(font):
-    glyf = font['glyf']
-    glyf['uni0307'] = prism_dots(font, 'uni0307')               # i j і ј İ and the other single-dotted letters
-    glyf['uni0308.prism'] = prism_dots(font, 'uni0308')         # ï ї Ï Ї match i; ä ö ü ё keep Inter's round dots
-    font['hmtx']['uni0308.prism'] = font['hmtx']['uni0308']
-    for char in PRISM_DIERESIS:
-        for part in glyf[font.getBestCmap()[ord(char)]].components:
-            if part.glyphName == 'uni0308':
-                part.glyphName = 'uni0308.prism'
-
-
 def rename(font, style, weight):
     names = font['name']
     copyright_line = names.getDebugName(0)
@@ -138,8 +95,6 @@ def build(source, style, out):
     font.save(buffer := BytesIO())                              # rounds the instanced coordinates
     font = TTFont(buffer, recalcTimestamp=False)
     cuts = cut_stems(font)
-    if style in PRISM_TITTLES:
-        set_tittles(font)
     for name in font.getGlyphOrder():
         font['glyf'][name].recalcBounds(font['glyf'])
         font['hmtx'][name] = (font['hmtx'][name][0], getattr(font['glyf'][name], 'xMin', 0))

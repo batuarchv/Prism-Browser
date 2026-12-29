@@ -35,7 +35,7 @@
 "es": "para {el día a día}",
 "pt": "para {o dia a dia}",
 "fr": "pour {tous les jours}",
-"uk": "на {щодень}"
+"uk": "для {щоденних справ}"
 },
 "for {…}": {
 "tr": "{…} için",

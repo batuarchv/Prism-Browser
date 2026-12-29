@@ -1873,6 +1873,7 @@ app.on('login',(event,wc,details,authInfo,callback)=>{event.preventDefault();sig
 // The first launch (welcome-flow.cjs): a small setup window, and on the Mac the stage that plays before it.
 let welcomeFlow=null;
 app.whenReady().then(async()=>{bootMark('ready');
+  if(!settings.onboardingComplete&&rawSettings.language===undefined)try{settings.language=require('./welcome-flow.cjs').pickLanguage(smoke?(process.env.PRISM_TEST_LANGUAGES||'en').split(','):app.getPreferredSystemLanguages(),['en','tr','es','pt','fr','uk']);}catch{}
   try{welcomeFlow=require('./welcome-flow.cjs').createWelcome({BrowserWindow,screen,nativeTheme,ipcMain,app,settings:()=>settings,accent:()=>accent(),dark:()=>settings.theme==='dark'||settings.theme!=='light'&&nativeTheme.shouldUseDarkColors,first:()=>!settings.onboardingComplete,landed:()=>{feedback('welcome-landed');emit();}});welcomeFlow.start();}catch(error){console.error('Welcome: '+error.message);welcomeFlow=null;}
   const widevine=require('./widevine.cjs');widevine.start();for(const file of [vaultFile,walletFile,addressFile,passkeyFile])secureFile(file).load().catch(error=>console.error('Prism could not unlock '+path.basename(file)+': '+error.message));
   app.setAboutPanelOptions({applicationName:'Prism',applicationVersion:require('./beta-report.cjs').displayVersion(require('../package.json')),version:'Build '+require('../package.json').version,iconPath:path.join(__dirname,'..','assets','prism-current-mark.png')});
