@@ -188,7 +188,9 @@ async function finishSetup(tour=false,skipping=false){if(state?.passwords?.impor
  // The small window grows into the browser (welcome-flow.cjs) while the card lets go.
  if(grows&&!reducedMotion()){try{await setup.animate([{opacity:1},{opacity:0}],{duration:360,easing:'ease-out'}).finished;}catch{}}setup.hidden=true;delete document.documentElement.dataset.welcome;overlay();
  if(arcMoved)act('moving-from-arc');
- if(tour&&window.prismTour){window.prismTour.start();return;}$('address').focus();}
+ if(tour&&window.prismTour){window.prismTour.start();return;}
+ // The first look is the start page itself: focusing the address here would cover it with suggestions.
+ if(!grows)$('address').focus();}
 // Steps slide sideways: forward brings the next one in from the right, back from the left. Between the first two pages
 // the logo, the wordmark and the line that was showing travel to their new places instead. Reduce Motion crossfades.
 let setupMoving=false;
