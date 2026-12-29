@@ -16,6 +16,7 @@ exports.run=async({app,win,makeTab,action,snapshot,settings,savePrompt,autofill,
   '/signup':()=>page(`<form onsubmit="event.preventDefault();setTimeout(()=>location.href='/welcome',300)"><input id=email type=email autocomplete=email placeholder=Email><input id=p1 type=password autocomplete=new-password placeholder=Password><input id=p2 type=password autocomplete=new-password placeholder="Confirm password"><button id=go>Create account</button></form>`),
   '/signup2':()=>page(`<form onsubmit="event.preventDefault();setTimeout(()=>location.href='/welcome',300)"><input id=user name=username placeholder=Username><input id=p1 type=password placeholder=Password><input id=p2 type=password placeholder="Repeat password"><button id=go>Sign up</button></form>`),
   '/login':()=>page('<form><input id=user autocomplete=username placeholder=Username><input id=pw type=password autocomplete=current-password placeholder=Password><button>Sign in</button></form>'),
+  '/deliver':()=>page(`<form onsubmit="event.preventDefault();setTimeout(()=>location.href='/welcome',300)"><input id=first name=firstName placeholder="First name"><input id=last name=lastName placeholder="Last name"><input id=street name=address1 placeholder="Street address"><input id=city name=city placeholder=City><input id=zip name=postalCode placeholder="Postal code"><input id=tel name=phone placeholder=Phone><input id=card autocomplete=cc-number><button id=go>Continue</button></form>`),
   '/welcome':()=>page('<h1>Welcome</h1>')};
  const handler=(req,res)=>{res.setHeader('Content-Type','text/html');res.end((pages[req.url.split('?')[0]]||pages['/welcome'])());};
  const server=https.createServer({key:fs.readFileSync(key),cert:fs.readFileSync(cert)},handler);await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -71,6 +72,18 @@ exports.run=async({app,win,makeTab,action,snapshot,settings,savePrompt,autofill,
   ok(autofill.status().rows.find(x=>x.label==='sub-user').detail.includes('login.prism.test'),'and says where it was saved');
   await autofill.view().webContents.executeJavaScript("[...document.querySelectorAll('#rows button')].find(b=>b.innerText.includes('sub-user')).click()");
   ok(await until(async()=>await val(wc,'#pw')==='Sub-pass-456'&&await val(wc,'#user')==='sub-user'),'choosing it fills the page');
+  // 6. Save contact? after an address form the person typed; nothing the second time; a new phone updates it.
+  const contacts=()=>action('contact-list'),send=async phone=>{tab=await open('/deliver');wc=tab.view.webContents;await type(wc,'#first','Grace');await type(wc,'#last','Hopper');await type(wc,'#street','5 Navy Yard');await type(wc,'#city','Arlington');await type(wc,'#zip','22202');await type(wc,'#tel',phone);await click(wc,'#go');};
+  const contactPanel=()=>savePrompt().window().webContents.executeJavaScript(`({title:document.getElementById('title').textContent,name:document.getElementById('username').value,summary:document.getElementById('card-summary').textContent})`);
+  const answer=id=>savePrompt().window().webContents.executeJavaScript(`document.getElementById('${id}').click()`);
+  const before=(await contacts()).length;await send('555 0100');ok(await until(()=>savePrompt().visible(),9000),'a typed address form offers to save a contact');await wait(500);
+  let cp=await contactPanel();ok(cp.title==='Save contact?'&&cp.name==='Grace Hopper'&&cp.summary==='5 Navy Yard, Arlington, 22202','the panel shows name and address: '+JSON.stringify(cp));
+  try{fs.writeFileSync(path.join(shots,'save-contact.png'),(await savePrompt().window().webContents.capturePage()).toPNG());}catch{}
+  await answer('save');ok(await until(async()=>(await contacts()).some(a=>a.name==='Grace Hopper'&&a.given==='Grace'&&a.phone==='555 0100'&&a.postalCode==='22202')),'Save stores it');await until(()=>!savePrompt().window().isVisible(),3000);
+  await send('555 0100');await wait(5000);ok(!savePrompt().visible(),'the same address is not offered again');
+  const kept=(await contacts()).find(a=>a.name==='Grace Hopper').id;await send('555 0199');ok(await until(()=>savePrompt().visible(),9000),'a new phone number is offered');await wait(500);cp=await contactPanel();ok(cp.title==='Update contact?','as an update');
+  await answer('save');ok(await until(async()=>(await contacts()).some(a=>a.id===kept&&a.phone==='555 0199'))&&(await contacts()).length===before+1,'the saved contact is updated, not doubled');await until(()=>!savePrompt().window().isVisible(),3000);
+  await action('set-setting',{key:'offerSaveContacts',value:false});await send('555 0300');await wait(5000);ok(!savePrompt().visible(),'turned off in Settings: no offer');
   console.log('AUTOFILL 072 OK');
  }catch(error){console.error(error);server.close();app.exit(1);return;}
  server.close();app.exit(0);

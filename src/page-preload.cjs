@@ -75,6 +75,20 @@ if(process.isMainFrame){
  addEventListener('click',event=>{const b=event.target?.closest?.('button,input[type="submit"],[role="button"]');if(!b)return;const text=(b.textContent||b.value||b.getAttribute('aria-label')||'').trim();
   if(!(b.type==='submit'&&b.form)&&!/(pay|order|checkout|purchase|buy|place|confirm|complete|submit|save|add card|öde|satın|sipariş|onayla|tamamla|kaydet|pagar|comprar|finalizar|payer|commander|valider|bezahlen|kaufen|bestellen|сплат|оплат|замов)/i.test(text))return;capture(scopeOf(b),event.isTrusted);},true);
 }
+// 0.72 save contact: when a form with a street the person typed is sent (or its continue button pressed), its contact
+// fields go to Prism, which asks "Save contact?" once the page has moved on. Prism puts the reader (autofill-fields.cjs)
+// here, out of the page's reach, the first time a contact field is typed in. HTTPS main frames only.
+if(process.isMainFrame){let ready=false,typed=false,last='',lastAt=0;
+ const contactField=e=>(e instanceof HTMLInputElement&&['text','tel','email',''].includes(e.type)||e instanceof HTMLTextAreaElement)&&(contactAuto.test(String(e.autocomplete).toLowerCase().trim().split(/\s+/).at(-1))||contactWords.test([e.name,e.id,e.placeholder,e.getAttribute('aria-label'),...[...(e.labels||[])].map(l=>l.textContent)].join(' ')));
+ addEventListener('input',event=>{if(typed||!event.isTrusted||location.protocol!=='https:'||!contactField(event.target))return;typed=true;if(!ready){ready=true;ipcRenderer.send('prism-contact-typing');}},true);
+ const capture=(scope,trusted)=>{if(!trusted||!typed||location.protocol!=='https:'||!globalThis.__prismReadContact)return;let value=null;try{value=globalThis.__prismReadContact(scope);}catch{}
+  if(!value?.street||!value.name||!(value.city||value.postalCode))return;const key=JSON.stringify(value);if(key===last&&Date.now()-lastAt<10000)return;last=key;lastAt=Date.now();ipcRenderer.send('prism-contact-submitted',value);};
+ const scopeOf=el=>el?.closest?.('form')||document;
+ addEventListener('submit',event=>{if(event.target instanceof HTMLFormElement)capture(event.target,event.isTrusted);},true);
+ addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target instanceof HTMLInputElement)capture(scopeOf(event.target),event.isTrusted);},true);
+ addEventListener('click',event=>{const b=event.target?.closest?.('button,input[type="submit"],[role="button"]');if(!b)return;const text=(b.textContent||b.value||b.getAttribute('aria-label')||'').trim();
+  if(!(b.type==='submit'&&b.form)&&!/(continue|next|save|submit|ship|deliver|order|checkout|pay|confirm|complete|devam|ileri|kaydet|onayla|öde|sipariş|tamamla|continuar|siguiente|guardar|avançar|salvar|continuer|suivant|enregistrer|valider|weiter|speichern|далі|зберегти|продовжити)/i.test(text))return;capture(scopeOf(b),event.isTrusted);},true);
+}
 // Focus suggestions are requested only following a real pointer/keyboard interaction.
 // Websites receive no account metadata and have no IPC bridge.
 // 0.56: card fields without autocomplete=cc-* are recognised by their words; main checks the field again.

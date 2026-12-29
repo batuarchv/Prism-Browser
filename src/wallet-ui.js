@@ -63,11 +63,12 @@
  const addCard=el('details',{className:'wallet-add',id:'wallet-add'},el('summary',{textContent:t('Add a card')}),cardForm(null));
  const addContact=el('details',{className:'wallet-add'},el('summary',{textContent:t('Add a contact')}),contactForm(null));
  const toggle=(key,label,hint)=>{const box=el('input',{type:'checkbox'});box.setAttribute('role','switch');box.dataset.wallet=key;box.onchange=()=>act('set-setting',{key,value:box.checked});return el('label',{className:'setting-row'},el('span',{},t(label),el('small',{textContent:t(hint)})),box);};
- const neverList=el('small'),neverRow=el('div',{className:'setting-row',hidden:true},el('span',{},t('Never offered on'),neverList),el('button',{type:'button',textContent:t('Reset'),onclick:()=>act('set-setting',{key:'neverSaveCards',value:[]})}));
+ const neverList=el('small'),neverRow=el('div',{className:'setting-row',hidden:true},el('span',{},t('Never offered on'),neverList),el('button',{type:'button',textContent:t('Reset'),onclick:async()=>{await act('set-setting',{key:'neverSaveCards',value:[]});await act('set-setting',{key:'neverSaveContacts',value:[]});}}));
  pane.append(
   el('div',{className:'settings-card'},
-   toggle('autofillSuggestions','Suggestions under fields','Saved accounts and cards appear when you click a sign-in or card field. HTTPS sites only.'),
+   toggle('autofillSuggestions','Suggestions under fields','Saved accounts, cards and contacts appear when you click a field they fit. HTTPS sites only.'),
    toggle('offerSaveCards','Offer to save cards','After you pay on an HTTPS website with a card you typed, ask to save it. Never the security code.'),
+   toggle('offerSaveContacts','Offer to save contacts','After you fill in an address form yourself, ask to save it for AutoFill.'),
    neverRow),
   el('h3',{textContent:t('Payment cards')}),el('p',{className:'section-description',textContent:t('Encrypted on this Mac with Keychain. Filling or showing a card asks for Touch ID first.')}),cardRows,addCard,
   el('h3',{textContent:t('Contacts')}),el('p',{className:'section-description',textContent:t('Names, email, phone and address for AutoFill → Contact.')}),contactRows,
@@ -76,6 +77,6 @@
  async function refresh(){if(panel!=='autofill')return;const [c,a]=await Promise.all([act('wallet-list'),act('contact-list')]);if(panel!=='autofill')return;cards=Array.isArray(c)?c:[];contacts=Array.isArray(a)?a:[];if(c?.error)say(c);draw();}
  const previous=window.refreshPasswordManager;window.refreshPasswordManager=()=>{previous?.();refresh();};
  const previousClose=window.closePasswordManager;window.closePasswordManager=()=>{revealed.clear();editing=null;clearTimeout(hideTimer);pane.querySelectorAll('form').forEach(f=>f.reset());addCard.open=addContact.open=false;cardRows.replaceChildren();contactRows.replaceChildren();status.textContent='';previousClose?.();};
- window.prism.onState(s=>{for(const box of pane.querySelectorAll('[data-wallet]'))box.checked=!!s.settings[box.dataset.wallet];const never=s.settings.neverSaveCards||[];neverRow.hidden=!never.length;neverList.textContent=never.map(o=>String(o).replace(/^https:\/\//,'')).join(', ');
+ window.prism.onState(s=>{for(const box of pane.querySelectorAll('[data-wallet]'))box.checked=!!s.settings[box.dataset.wallet];const never=[...new Set([...(s.settings.neverSaveCards||[]),...(s.settings.neverSaveContacts||[])])];neverRow.hidden=!never.length;neverList.textContent=never.map(o=>String(o).replace(/^https:\/\//,'')).join(', ');
   const priv=s.space==='private';pane.querySelectorAll('input,button,textarea').forEach(node=>node.disabled=priv);if(priv){revealed.clear();cards=[];contacts=[];draw();}});
 })();
