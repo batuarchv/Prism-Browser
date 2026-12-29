@@ -316,7 +316,7 @@ final class GestureTests: XCTestCase {
     }
 
     /// A passkey is made and used on a site that checks it as real ones do (ios/Tests/shop.cjs), and a saved card fills its form.
-    func testAPasskeyAndACardWorkOnASite() throws {
+    func testPasskeysAndCardsWorkOnASite() throws {
         guard ProcessInfo.processInfo.environment["PRISM_LINK"]?.isEmpty == false else { throw XCTSkip("No site to try it on") }
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
@@ -353,14 +353,19 @@ final class GestureTests: XCTestCase {
         passcode()
         XCTAssertTrue(app.webViews.staticTexts["Passkey made"].waitForExistence(timeout: slow))
         app.webViews.buttons["Use a passkey"].tap()
-        XCTAssertTrue(app.alerts.buttons["Continue"].waitForExistence(timeout: slow))
-        app.alerts.buttons["Continue"].tap()
+        // With the Mac's passkey here too (the test before this one), Prism asks which.
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: slow))
+        (app.alerts.buttons["ada"].exists ? app.alerts.buttons["ada"] : app.alerts.buttons["Continue"]).tap()
         passcode()
         XCTAssertTrue(app.webViews.staticTexts["Passkey accepted"].waitForExistence(timeout: slow))
         app.webViews.textFields["Card number"].tap()
         let card = app.buttons["Visa •••• 1111"]
         XCTAssertTrue(card.waitForExistence(timeout: slow))
-        picture("card-over-the-bar")
+        sleep(3)
+        picture("card-over-the-keyboard")
+        // Clear of the keyboard and of WebKit's row of arrows above it.
+        let done = app.buttons["Done"].firstMatch, keys = app.keyboards.firstMatch
+        XCTAssertLessThanOrEqual(card.frame.maxY, (done.exists ? done : keys).frame.minY + 1)
         card.tap()
         passcode()
         let filled = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Form: 4111111111111111, Ada Test, 09'")).firstMatch
@@ -373,6 +378,8 @@ final class GestureTests: XCTestCase {
 
     private func passcode() {
         let field = passcodeField
+        // A busy simulator can refuse the question before it shows it. Passwords has a button to ask again.
+        if !field.waitForExistence(timeout: 45), app.buttons["Unlock"].exists { app.buttons["Unlock"].tap() }
         XCTAssertTrue(field.waitForExistence(timeout: slow))
         field.tap()
         field.typeText("1\n")

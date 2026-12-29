@@ -6,6 +6,7 @@ import WebKit
 struct BrowserView: View {
     @Environment(BrowserStore.self) private var store
     private let ui = BrowserUI.shared
+    private let keyboard = PageKeyboard.shared
 
     static let barHeight: CGFloat = 50
     static let tabGap: CGFloat = 18
@@ -13,12 +14,14 @@ struct BrowserView: View {
     var body: some View {
         ZStack {
             // Beam's keyboard moves nothing under Beam: the bar keeps its place, so the field leaves from it and comes back to it.
+            // A page's keyboard comes up over the bar. Only the search among the tabs makes room for its own.
             GeometryReader { geo in layers(geo.size.width, safe: geo.safeAreaInsets) }
-                .ignoresSafeArea(ui.still ? .keyboard : [], edges: .bottom)
+                .ignoresSafeArea(ui.still || !ui.overview ? .keyboard : [], edges: .bottom)
             if ui.beam { BeamView(newTab: ui.beamNewTab).transition(.identity) }
         }
             .modifier(BrowserSheets())
             .modifier(BrowserEvents())
+            .modifier(WatchesPageKeyboard())
             .background { KeyboardShortcuts() }
             .translatesPages()
             .userActivity(NSUserActivityTypeBrowsingWeb, isActive: handoffURL != nil) { activity in
@@ -48,16 +51,25 @@ struct BrowserView: View {
     }
 
     private func bar(_ width: CGFloat) -> some View {
-        VStack(spacing: 10) {
-            ToastView()
-            if let tool = store.pageTool {
-                PageToolPanel(state: tool)
-            } else {
-                if !ui.beam && !ui.sidebarMounted && !ui.overview { PasswordBanner() }
-                BottomBar(width: width)
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 10) {
+                if keyboard.cover == nil { notices }
+                if let tool = store.pageTool { PageToolPanel(state: tool) } else { BottomBar(width: width) }
+            }
+            .opacity(keyboard.cover == nil ? 1 : 0)
+            .accessibilityHidden(keyboard.cover != nil)
+            if let cover = keyboard.cover {
+                VStack(spacing: 10) { notices }.padding(.bottom, cover + 8)
             }
         }
         .accessibilityHidden(ui.overview || ui.sidebarMounted || ui.beam)
+    }
+
+    /// What Prism says above the bar, or above the keyboard while the person types in the page.
+    @ViewBuilder
+    private var notices: some View {
+        ToastView()
+        if store.pageTool == nil && !ui.beam && !ui.sidebarMounted && !ui.overview { PasswordBanner() }
     }
 
     @ViewBuilder

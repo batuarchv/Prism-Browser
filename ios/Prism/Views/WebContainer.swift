@@ -62,6 +62,8 @@ final class PageHolder: UIView {
         // pulled down so its buttons couldn't be tapped, and ended pages short of the bar with an empty band.
         let scroll = page.scrollView
         if scroll.contentInsetAdjustmentBehavior != .never { scroll.contentInsetAdjustmentBehavior = .never }
+        // While the person types, WebKit adds the keyboard's height itself, so the page can scroll its last field clear of it.
+        if main, PageKeyboard.shared.cover != nil, scroll.contentInset.bottom > covered.bottom { return }
         if scroll.contentInset != covered {
             let atTop = scroll.contentOffset.y <= -scroll.adjustedContentInset.top + 1
             scroll.contentInset = covered
