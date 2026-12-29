@@ -112,6 +112,17 @@ enum Dialogs {
         }
     }
 
+    /// One of the options, or nil for Cancel.
+    static func choose(title: String, message: String, options: [String]) async -> Int? {
+        await withCheckedContinuation { c in
+            let a = UIAlertController(title: title, message: message, preferredStyle: .alert)
+            for (i, option) in options.enumerated() { a.addAction(UIAlertAction(title: option, style: .default) { _ in c.resume(returning: i) }) }
+            a.addAction(UIAlertAction(title: T("Cancel"), style: .cancel) { _ in c.resume(returning: nil) })
+            guard let top else { c.resume(returning: nil); return }
+            top.present(a, animated: true)
+        }
+    }
+
     static func prompt(message: String, defaultText: String?, host: String) async -> String? {
         await withCheckedContinuation { c in
             let a = UIAlertController(title: host, message: message, preferredStyle: .alert)

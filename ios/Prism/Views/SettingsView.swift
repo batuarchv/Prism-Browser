@@ -111,17 +111,18 @@ struct GesturesView: View {
     private func label(_ symbol: String, _ text: String) -> some View { Label(text, systemImage: symbol) }
 }
 
-/// Name, symbol and colour of a space. Own sign-ins can only be chosen when the space is made.
+/// Name, symbol, colour and sign-ins of a space. Profiles are shown only here, as on the Mac.
 struct SpaceEditor: View {
     @Environment(BrowserStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State var space: Space
     let isNew: Bool
-    @State private var ownSignIns = false
+    @State private var profileName = ""
     @State private var confirmDelete = false
+    @State private var confirmProfile = false
 
-    private let symbols = ["sun.max", "briefcase", "paintpalette", "book", "music.note", "camera", "gamecontroller", "graduationcap",
-                           "heart", "leaf", "airplane", "cart", "house", "hammer", "sparkles", "moon.stars", "circle.hexagongrid", "eye.slash"]
+    private static let newProfile = UUID()
+    private var symbols: [String] { Space.icons.map(\.symbol) + ["eye.slash"] }
 
     var body: some View {
         NavigationStack {
@@ -155,17 +156,24 @@ struct SpaceEditor: View {
                     }
                 }
                 if isNew {
+                    Section { Toggle(T("Private"), isOn: $space.isPrivate) } footer: {
+                        if space.isPrivate { Text(T("Nothing from this space is saved.")) }
+                    }
+                }
+                if !space.isPrivate {
                     Section {
-                        Toggle(T("Private"), isOn: $space.isPrivate)
-                        if !space.isPrivate {
-                            Toggle(T("Own sign-ins"), isOn: $ownSignIns)
+                        Picker(T("Sign-ins"), selection: $space.profile) {
+                            Text(T("Shared")).tag(UUID?.none)
+                            ForEach(store.profiles) { Text($0.name).tag(UUID?.some($0.store)) }
+                            Text(T("New Profile…")).tag(UUID?.some(Self.newProfile))
+                        }
+                        .accessibilityIdentifier("space-profile")
+                        if space.profile == Self.newProfile { TextField(T("Profile name"), text: $profileName) } else if chosenProfile != nil {
+                            Button(T("Delete Profile…"), role: .destructive) { confirmProfile = true }
                         }
                     } footer: {
-                        Text(space.isPrivate ? T("Nothing from this space is saved.")
-                             : T("With own sign-ins, this space keeps its own cookies and accounts, separate from your other spaces."))
+                        Text(T("A profile keeps its own cookies and accounts, separate from your other spaces. Changing it reloads this space's tabs."))
                     }
-                } else if space.profile != nil {
-                    Section { Label(T("This space has its own sign-ins."), systemImage: "person.crop.circle.badge.checkmark") }
                 }
                 if !space.isPrivate {
                     Section {
@@ -185,14 +193,13 @@ struct SpaceEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isNew ? T("Create") : T("Done")) {
                         let name = space.name.trimmingCharacters(in: .whitespaces)
-                        if isNew {
-                            store.addSpace(name: name.isEmpty ? T("Space") : name, symbol: space.symbol, colorHex: space.colorHex,
-                                           ownSignIns: ownSignIns, isPrivate: space.isPrivate, making: space.making)
-                        } else {
-                            var s = space
-                            s.name = name.isEmpty ? T("Space") : name
-                            store.updateSpace(s)
+                        var s = space
+                        s.name = name.isEmpty ? T("Space") : name
+                        if s.isPrivate { (s.profile, s.making) = (nil, nil) } else if s.profile == Self.newProfile {
+                            let given = profileName.trimmingCharacters(in: .whitespaces)
+                            s.profile = store.addProfile(name: given.isEmpty ? s.name : given).store
                         }
+                        if isNew { store.addSpace(s) } else { store.updateSpace(s) }
                         dismiss()
                     }
                 }
@@ -200,6 +207,14 @@ struct SpaceEditor: View {
             .confirmationDialog(T("Delete this space and its tabs?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button(T("Delete Space"), role: .destructive) { store.deleteSpace(space.id); dismiss() }
             }
+            .confirmationDialog(TF("Delete the profile “{name}”? It signs you out of its sites and erases their data.", ["name": chosenProfile?.name ?? ""]), isPresented: $confirmProfile, titleVisibility: .visible) {
+                Button(T("Delete Profile"), role: .destructive) {
+                    if let chosenProfile { store.deleteProfile(chosenProfile.store) }
+                    space.profile = nil
+                }
+            }
         }
     }
+
+    private var chosenProfile: Profile? { store.profiles.first { $0.store == space.profile } }
 }

@@ -32,10 +32,26 @@ struct Space: Codable, Identifiable, Hashable {
     var isPrivate = false
     /// Time here counts as making in Spectrum, without a focus timer.
     var making: Bool?
-    /// Own cookies and site data (WKWebsiteDataStore(forIdentifier:)). nil = the shared store.
+    /// Own cookies and site data (`Profile.store`). nil = the shared ones.
     var profile: UUID?
+    /// The id it has on both devices.
+    var wire: String?
+    /// The Mac knows it: one made there later with the same name is another space.
+    var met: Bool?
+    /// The colour as the Mac has it (its theme's, or a preset by name) and what the phone shows for it. Sent back as it came until the person picks another.
+    var macColor: String?
+    var macHex: String?
     var tabs: [TabState] = []
     var activeTab: UUID?
+}
+
+/// Sign-ins and site data that some spaces have for themselves, named as on the Mac. Shown only where a space is edited.
+struct Profile: Codable, Identifiable, Hashable {
+    /// The same on the Mac.
+    var id = "p-" + UUID().uuidString.lowercased().filter { $0 != "-" }.prefix(12)
+    var name: String
+    /// Where WebKit keeps its data on this phone.
+    var store = UUID()
 }
 
 struct HistoryEntry: Codable, Hashable {
@@ -183,10 +199,11 @@ struct SavedState: Codable {
     var settings: PrismSettings
     var closed: [TabState]
     var favicons: [String: URL]
+    var profiles: [Profile]
 
-    init(spaces: [Space], activeSpace: UUID?, bookmarks: [Bookmark], folders: [String], settings: PrismSettings, closed: [TabState], favicons: [String: URL]) {
+    init(spaces: [Space], activeSpace: UUID?, bookmarks: [Bookmark], folders: [String], settings: PrismSettings, closed: [TabState], favicons: [String: URL], profiles: [Profile]) {
         self.spaces = spaces; self.activeSpace = activeSpace; self.bookmarks = bookmarks; self.folders = folders
-        self.settings = settings; self.closed = closed; self.favicons = favicons
+        self.settings = settings; self.closed = closed; self.favicons = favicons; self.profiles = profiles
     }
 
     init(from decoder: Decoder) throws {
@@ -198,6 +215,7 @@ struct SavedState: Codable {
         settings = (try? c.decode(PrismSettings.self, forKey: .settings)) ?? PrismSettings()
         closed = (try? c.decode([TabState].self, forKey: .closed)) ?? []
         favicons = (try? c.decode([String: URL].self, forKey: .favicons)) ?? [:]
+        profiles = (try? c.decode([Profile].self, forKey: .profiles)) ?? []
     }
 }
 

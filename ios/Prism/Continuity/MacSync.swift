@@ -99,7 +99,7 @@ final class MacSync {
                 while !Task.isCancelled {
                     guard let self else { return }
                     // A Mac that isn't here is looked for less often.
-                    try? await Task.sleep(for: .seconds(problem != nil ? 60 : direct.passwords == .asking ? 3 : 15))
+                    try? await Task.sleep(for: .seconds(problem != nil ? 60 : direct.asking ? 3 : 15))
                     if !Task.isCancelled, saved.link != nil { await sync(quiet: true) }
                 }
             }

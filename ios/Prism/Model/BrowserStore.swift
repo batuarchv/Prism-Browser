@@ -10,6 +10,7 @@ final class BrowserStore {
     static let shared = BrowserStore(screenshotScene: LaunchOptions.screenshotScene)
 
     var spaces: [Space] = []
+    var profiles: [Profile] = []
     var activeSpaceID: UUID?
     var bookmarks: [Bookmark] = []
     var folders: [String] = []
@@ -49,10 +50,13 @@ final class BrowserStore {
             settings = saved.settings
             closed = saved.closed
             favicons = saved.favicons
+            profiles = saved.profiles
+            nameOldProfiles()
             history = Persistence.loadHistory()
             picks = Persistence.loadPicks()
         }
         if spaces.isEmpty { seed() }
+        Space.name(&spaces)
         if activeSpaceID == nil || !spaces.contains(where: { $0.id == activeSpaceID }) { activeSpaceID = spaces.first?.id }
         if let scene = screenshotScene { ScreenshotScenes.prepare(scene, store: self) }
         Shield.shared.onReady = { [weak self] in self?.sessions.values.forEach { $0.refreshShield(reload: false) } }
@@ -404,10 +408,10 @@ final class BrowserStore {
     }
 
     @discardableResult
-    func addSpace(name: String, symbol: String, colorHex: String, ownSignIns: Bool, isPrivate: Bool = false, making: Bool? = nil) -> UUID {
-        let space = Space(name: name, symbol: symbol, colorHex: colorHex, isPrivate: isPrivate, making: isPrivate ? nil : making, profile: ownSignIns && !isPrivate ? UUID() : nil)
+    func addSpace(_ space: Space) -> UUID {
         spaces.append(space)
-        makingSpacesChanged()
+        spaces[spaces.count - 1].wire = space.syncID
+        placesChanged()
         selectSpace(space.id)
         return space.id
     }
@@ -418,17 +422,110 @@ final class BrowserStore {
         spaces[i].symbol = space.symbol
         spaces[i].colorHex = space.colorHex
         spaces[i].making = space.making
-        makingSpacesChanged()
-        scheduleSave()
+        useProfile(space.profile, in: i)
+        placesChanged()
     }
 
     func deleteSpace(_ id: UUID) {
         guard spaces.count > 1, let i = spaces.firstIndex(where: { $0.id == id }) else { return }
-        for tab in spaces[i].tabs { sessions.removeValue(forKey: tab.id)?.webView?.removeFromSuperview() }
-        let profile = spaces[i].profile
+        if !spaces[i].isPrivate { MacDirect.shared.deleted("spaces", [["id": spaces[i].syncID]]) }
+        putAway(spaces[i].tabs)
         spaces.remove(at: i)
         if activeSpaceID == id { activeSpaceID = spaces[max(0, i - 1)].id }
-        if let profile { WKWebsiteDataStore.remove(forIdentifier: profile) { _ in } }
+        placesChanged()
+    }
+
+    private func placesChanged() {
+        makingSpacesChanged()
+        scheduleSave()
+        MacDirect.shared.changed()
+    }
+
+    /// Their pages are opened again when they are next looked at.
+    private func putAway(_ tabs: [TabState]) {
+        for tab in tabs { sessions.removeValue(forKey: tab.id)?.webView?.removeFromSuperview() }
+    }
+
+    // MARK: Profiles
+
+    func addProfile(name: String) -> Profile {
+        let profile = Profile(name: name)
+        profiles.append(profile)
+        return profile
+    }
+
+    /// Its spaces go on with the shared sign-ins; its own are erased.
+    func deleteProfile(_ store: UUID) {
+        guard let profile = profiles.first(where: { $0.store == store }) else { return }
+        MacDirect.shared.deleted("profiles", [["id": profile.id]])
+        erase(profile)
+        placesChanged()
+    }
+
+    private func erase(_ profile: Profile) {
+        for i in spaces.indices where spaces[i].profile == profile.store { useProfile(nil, in: i) }
+        profiles.removeAll { $0.id == profile.id }
+        // WebKit only lets go of a store once its last page is gone.
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            await WKWebsiteDataStore(forIdentifier: profile.store).removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+            WKWebsiteDataStore.remove(forIdentifier: profile.store) { _ in }
+        }
+    }
+
+    /// A page can't change its sign-ins while it is open.
+    private func useProfile(_ profile: UUID?, in i: Int) {
+        guard spaces[i].profile != profile, !spaces[i].isPrivate else { return }
+        spaces[i].profile = profile
+        putAway(spaces[i].tabs)
+    }
+
+    /// Before 1.0 a space's own sign-ins had no name.
+    private func nameOldProfiles() {
+        for space in spaces { if let own = space.profile, !profiles.contains(where: { $0.store == own }) { profiles.append(Profile(name: space.name, store: own)) } }
+    }
+
+    // MARK: Spaces and profiles with the Mac
+
+    func takeProfiles(_ rows: [MacDirect.Row], gone: Set<String>) {
+        for profile in profiles where gone.contains(profile.id) { erase(profile) }
+        for row in rows {
+            guard let id = row["id"] as? String, let name = row["name"] as? String else { continue }
+            if let i = profiles.firstIndex(where: { $0.id == id }) { profiles[i].name = name } else { profiles.append(Profile(id: id, name: name)) }
+        }
+        scheduleSave()
+    }
+
+    /// Tabs stay each device's own, so a space from the Mac starts empty, and one deleted there leaves its tabs to the first space.
+    func takeSpaces(_ rows: [MacDirect.Row], gone: Set<String>) {
+        for row in rows {
+            guard let id = row["id"] as? String, let name = row["name"] as? String else { continue }
+            let shown = Space.starters[id] == name ? T(name) : name
+            var i = spaces.firstIndex { !$0.isPrivate && $0.syncID == id }
+            if i == nil, let same = spaces.firstIndex(where: { !$0.isPrivate && $0.met == nil && $0.name.localizedCaseInsensitiveCompare(shown) == .orderedSame }) {
+                // Made on both before they met: one space, under the Mac's id.
+                MacDirect.shared.deleted("spaces", [["id": spaces[same].syncID]])
+                i = same
+            }
+            let at = i ?? spaces.firstIndex(where: \.isPrivate) ?? spaces.count
+            if i == nil { spaces.insert(Space(name: shown, symbol: "star", colorHex: SpaceColors.all[0]), at: at) }
+            spaces[at].wire = id
+            spaces[at].name = shown
+            spaces[at].making = row["making"] as? Bool == true ? true : nil
+            spaces[at].take(icon: row["icon"] as? String ?? "", color: row["color"] as? String ?? "")
+            useProfile((row["profile"] as? String).flatMap { id in profiles.first { $0.id == id }?.store }, in: at)
+        }
+        for i in spaces.indices { spaces[i].met = true }
+        for id in gone {
+            guard let i = spaces.firstIndex(where: { !$0.isPrivate && $0.syncID == id }), let heir = spaces.indices.first(where: { $0 != i && !spaces[$0].isPrivate }) else { continue }
+            let left = spaces[i]
+            if left.profile != spaces[heir].profile { putAway(left.tabs) }
+            spaces[heir].tabs += left.tabs
+            if spaces[heir].activeTab == nil { spaces[heir].activeTab = left.activeTab }
+            if activeSpaceID == left.id { activeSpaceID = spaces[heir].id }
+            spaces.remove(at: i)
+        }
+        makingSpacesChanged()
         scheduleSave()
     }
 
@@ -527,6 +624,26 @@ final class BrowserStore {
         scheduleSave()
     }
 
+    /// Visits of another browser on this phone.
+    func importHistory(_ entries: [HistoryEntry]) -> Int {
+        var known: [URL: Int] = [:], next = history, count = 0
+        for (i, entry) in next.enumerated() { known[entry.url] = i }
+        for entry in entries.sorted(by: { $0.lastVisit > $1.lastVisit }).prefix(5000) {
+            if let i = known[entry.url] {
+                next[i].visits = max(next[i].visits, entry.visits)
+                next[i].lastVisit = max(next[i].lastVisit, entry.lastVisit)
+            } else {
+                known[entry.url] = next.count
+                next.append(entry)
+                count += 1
+            }
+        }
+        history = Array(next.sorted { $0.lastVisit > $1.lastVisit }.prefix(5000))
+        scheduleSave()
+        MacDirect.shared.historyJoined()
+        return count
+    }
+
     func forget(_ url: URL) {
         MacDirect.shared.deleted("history", [["url": url.absoluteString]])
         history.removeAll { $0.url == url }
@@ -546,7 +663,7 @@ final class BrowserStore {
     func clearWebsiteData() async {
         let all = WKWebsiteDataStore.allWebsiteDataTypes()
         await WKWebsiteDataStore.default().removeData(ofTypes: all, modifiedSince: .distantPast)
-        for space in spaces { if let p = space.profile { await WKWebsiteDataStore(forIdentifier: p).removeData(ofTypes: all, modifiedSince: .distantPast) } }
+        for profile in profiles { await WKWebsiteDataStore(forIdentifier: profile.store).removeData(ofTypes: all, modifiedSince: .distantPast) }
     }
 
     // MARK: Favorites
@@ -664,7 +781,7 @@ final class BrowserStore {
         // Private tabs are never written to disk.
         let kept = spaces.map { s -> Space in var c = s; if c.isPrivate { c.tabs = []; c.activeTab = nil }; return c }
         Persistence.saveState(SavedState(spaces: kept, activeSpace: activeSpaceID, bookmarks: bookmarks, folders: folders, settings: settings,
-                                         closed: closed, favicons: favicons))
+                                         closed: closed, favicons: favicons, profiles: profiles))
         Persistence.saveHistory(history)
         Persistence.savePicks(picks)
         for space in spaces where !space.isPrivate {

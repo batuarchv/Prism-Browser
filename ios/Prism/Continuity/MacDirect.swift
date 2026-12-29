@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import Observation
 
-/// Passwords, history, Reading List, notes, boards and Spectrum with the linked Mac. They go only over MacLink, straight
+/// Passwords, cards, passkeys, site sign-ins, spaces, history, Reading List, notes, boards and Spectrum with the linked Mac. They go only over MacLink, straight
 /// between the two and sealed, never into the iCloud folder. The rules are the Mac's own (direct.js over
 /// src/direct-sync.cjs); this hands over what the phone has and writes down what comes back.
 @MainActor
@@ -11,24 +11,42 @@ final class MacDirect {
     static let shared = MacDirect()
 
     enum Kind: String, CaseIterable, Codable, Identifiable {
-        case passwords, history, reading, notes, boards, spectrum
+        case passwords, cards, passkeys, signins, spaces, history, reading, notes, boards, spectrum
         var id: String { rawValue }
-        /// Boards travel as two lists: their names and what is on them.
-        fileprivate var lists: [String] { self == .boards ? ["boards", "items"] : [rawValue] }
+        /// Needs Face ID here and a yes on the Mac (SECRETS in direct-sync.cjs).
+        var secret: Bool { [.passwords, .cards, .passkeys, .signins].contains(self) }
+        /// Some travel as two lists, the one the other needs first.
+        fileprivate var lists: [String] {
+            switch self {
+            case .boards: ["boards", "items"]
+            case .spaces: ["profiles", "spaces"]
+            case .cards: ["cards", "contacts"]
+            default: [rawValue]
+            }
+        }
     }
-    enum Passwords { case off, asking, on, refused }
 
     private(set) var kinds: Set<Kind> = []
-    private(set) var passwords = Passwords.off
+    /// Switched on here and waiting for a yes on the Mac.
+    private(set) var asking = false
+    private(set) var declined = false
     /// The Mac's Prism is from before it could sync these.
     private(set) var outdated = false
+    /// It knows passwords, but not the other secrets.
+    private(set) var older = false
 
     typealias Row = [String: Any]
+    private struct Secret: Codable {
+        /// One per switching on; the Mac asks its owner once for each.
+        var token = UUID().uuidString.lowercased()
+        var agreed = false
+    }
     private struct Saved: Codable {
         var off: Set<Kind> = []
-        /// One per switching on of passwords; the Mac asks its owner once for each.
+        /// Only passwords, before 1.0.
         var token: String?
         var agreed = false
+        var secrets: [String: Secret]?
         var ledger: String?
         /// Deleted here and not in the ledger yet: JSON rows, or nil for a cleared history.
         var gone: [String: [String]] = [:]
@@ -51,6 +69,8 @@ final class MacDirect {
     @ObservationIgnored private var onMac: Set<String> = []
     @ObservationIgnored private var refused: Set<String> = []
     @ObservationIgnored private var fetching = false
+    /// Every cookie of every site is a lot to read for a look every few seconds.
+    @ObservationIgnored private var jar: (at: Date, rows: [Row])?
 
     private static let file = "mac-direct.sealed"
 
@@ -59,14 +79,17 @@ final class MacDirect {
         self.device = device
         active = linked
         saved = Persistence.loadSealed(Saved.self, Self.file) ?? Saved()
+        if saved.secrets == nil { saved.secrets = saved.token.map { ["passwords": Secret(token: $0, agreed: saved.agreed)] } ?? [:] }
         show()
     }
 
     private func keep() { Persistence.saveSealed(saved, Self.file) }
 
+    private func secret(_ kind: Kind) -> Secret? { saved.secrets?[kind.rawValue] }
+
     private func show() {
-        kinds = Set(Kind.allCases).subtracting(saved.off).subtracting(saved.token == nil ? [.passwords] : [])
-        if saved.token != nil { passwords = saved.agreed ? .on : .asking } else if passwords != .refused { passwords = .off }
+        kinds = Set(Kind.allCases.filter { $0.secret ? secret($0) != nil : !saved.off.contains($0) })
+        asking = Kind.allCases.contains { secret($0)?.agreed == false && (!older || $0 == .passwords) }
     }
 
     /// A new link starts over: what both have is joined, nothing is taken for deleted.
@@ -80,35 +103,39 @@ final class MacDirect {
     private func reset(device: String, linked: Bool) {
         self.device = device
         active = linked
-        saved = Saved(off: saved.off)
+        saved = Saved(off: saved.off, secrets: [:])
         worker = nil
         epoch = ""
         historySince = .distantPast
         talks = false
         outdated = false
         onMac = []
-        passwords = .off
+        jar = nil
+        older = false
+        declined = false
         keep()
         show()
     }
 
     // MARK: Switches
 
-    func set(_ kind: Kind, on: Bool) async {
-        if kind == .passwords {
-            if on {
-                // The switch follows the finger and goes back if Face ID says no.
-                kinds.insert(.passwords)
-                guard await PasswordVault.authenticate(reason: T("Sync your passwords with your Mac")) else { show(); return }
-            }
-            saved.token = on ? UUID().uuidString.lowercased() : nil
-            saved.agreed = false
-            passwords = .off
-        } else if on { saved.off.remove(kind) } else { saved.off.insert(kind) }
+    func set(_ kind: Kind, on: Bool) async { await set([kind], on: on) }
+
+    func set(_ chosen: [Kind], on: Bool) async {
+        let secrets = chosen.filter(\.secret)
+        if on, !secrets.isEmpty {
+            // The switches follow the finger and go back if Face ID says no.
+            kinds.formUnion(secrets)
+            guard await PasswordVault.authenticate(reason: T("Sync your passwords and cards with your Mac")) else { show(); return }
+        }
+        for kind in chosen {
+            if kind.secret { saved.secrets?[kind.rawValue] = on ? Secret() : nil } else if on { saved.off.remove(kind) } else { saved.off.insert(kind) }
+        }
+        if !secrets.isEmpty { declined = false }
         // Switched on again later, the two are joined anew.
-        let lists = kind.lists, engine = engine
+        let lists = chosen.flatMap(\.lists), engine = engine
         for list in lists { saved.gone[list] = nil }
-        if kind == .history { saved.cleared = false; historySince = .distantPast }
+        if chosen.contains(.history) { saved.cleared = false; historySince = .distantPast }
         keep()
         show()
         let ledger = await engine.run { call in
@@ -118,7 +145,8 @@ final class MacDirect {
         guard engine === worker else { return }
         if let ledger { saved.ledger = ledger }
         keep()
-        store?.mac.syncSoon(after: 0.2)
+        // A moment for the next switch, so the Mac asks once for all of them.
+        store?.mac.syncSoon(after: secrets.isEmpty ? 0.2 : 1.5)
     }
 
     // MARK: Changes on the phone
@@ -136,6 +164,12 @@ final class MacDirect {
     /// Clearing history here clears it there.
     var sharesHistory: Bool { active && kinds.contains(.history) && !outdated }
 
+    /// Older visits joined the list, so all of it is looked at again.
+    func historyJoined() {
+        historySince = .distantPast
+        changed()
+    }
+
     func historyCleared() {
         guard active, sending.contains("history") else { return }
         clearings += 1
@@ -147,7 +181,22 @@ final class MacDirect {
 
     // MARK: One question to the Mac
 
-    private var sending: [String] { Kind.allCases.filter { kinds.contains($0) && ($0 != .passwords || saved.agreed && PasswordVault.shared.readable()) }.flatMap(\.lists) }
+    private var sending: [String] { Kind.allCases.filter { kinds.contains($0) && (!$0.secret || secret($0)?.agreed == true && readable($0)) }.flatMap(\.lists) }
+
+    /// The Keychain is closed while the phone is locked, and then an empty list would mean nothing.
+    private func readable(_ kind: Kind) -> Bool {
+        switch kind {
+        case .passwords: PasswordVault.shared.readable()
+        case .cards: Wallet.shared.readable()
+        case .passkeys: Passkeys.shared.readable()
+        default: true
+        }
+    }
+
+    private func readSignIns() async {
+        guard let store, sending.contains("signins"), Date().timeIntervalSince(jar?.at ?? .distantPast) > 45 else { return }
+        jar = (Date(), await SignIns.read(store))
+    }
 
     // The rules run away from the main thread, because history and passwords can be long. Meanwhile the person goes on:
     // what they delete or switch in that time is kept for the next question.
@@ -203,6 +252,7 @@ final class MacDirect {
         guard active, !kinds.isEmpty else { return nil }
         let quiet = quiet && saved.gone.isEmpty && !saved.cleared
         askedAt = Date()
+        if !quiet { await readSignIns() }
         // A tile goes once the Mac has its picture.
         let hold = quiet ? [] : Boards.shared.pictures.keys.filter { !onMac.contains($0) }
         let engine = engine, input = input(quiet: quiet), deletions = deletions
@@ -215,7 +265,10 @@ final class MacDirect {
         // Nothing of a list that was switched off in the meantime.
         let on = Set(sending)
         more["kinds"] = (more["kinds"] as? Row ?? [:]).filter { on.contains($0.key) }
-        more["passwords"] = saved.token
+        let tokens = (saved.secrets ?? [:]).mapValues(\.token)
+        more["secrets"] = tokens
+        // What a Mac from before the other secrets looks for.
+        more["passwords"] = tokens["passwords"]
         return more
     }
 
@@ -227,35 +280,37 @@ final class MacDirect {
         // The first answer only shows that this Mac understands; pictures can go from now on.
         var again = !talks && Boards.shared.hasPictures
         talks = true
-        if saved.token != nil, let answer = more["passwords"] as? String {
-            if answer == "on", !saved.agreed {
-                saved.agreed = true
+        let answers = more["secrets"] as? [String: String]
+        older = answers == nil && kinds.contains { $0.secret && $0 != .passwords }
+        for (kind, answer) in answers ?? (more["passwords"] as? String).map({ ["passwords": $0] }) ?? [:] {
+            guard let mine = saved.secrets?[kind] else { continue }
+            if answer == "on", !mine.agreed {
+                saved.secrets?[kind]?.agreed = true
                 again = true
-                keep()
-            } else if answer == "ask", saved.agreed {
-                saved.agreed = false
-                keep()
+            } else if answer == "ask", mine.agreed {
+                saved.secrets?[kind]?.agreed = false
             } else if answer == "no" {
-                saved.token = nil
-                saved.agreed = false
-                passwords = .refused
-                keep()
-            }
-            show()
+                saved.secrets?[kind] = nil
+                declined = true
+            } else { continue }
+            keep()
         }
+        show()
         let news = lists.values.contains { ($0["rows"] as? [Any])?.isEmpty == false }, same = more["epoch"] as? String == epoch
         if quiet, !news, same { return again }
         epoch = more["epoch"] as? String ?? ""
         if !same { historySince = .distantPast }
+        await readSignIns()
         let engine = engine, before = input(), deletions = deletions
         let taken = await engine.run { call in Self.run(call, "take", ["input": before(), "more": more]) }
         guard engine === worker else { return false }
         guard let taken else { return again }
         let on = Set(sending)
         let changes = (taken["changes"] as? [String: Row] ?? [:]).filter { on.contains($0.key) }, next = taken["next"] as? Bool == true
-        for list in ["passwords", "history", "reading", "notes", "boards", "items", "spectrum"] {
+        // Profiles before the spaces and sign-ins that name them.
+        for list in ["passwords", "history", "reading", "notes", "boards", "items", "spectrum", "profiles", "spaces", "cards", "contacts", "passkeys", "signins"] {
             guard let change = changes[list] else { continue }
-            write(list, put: change["put"] as? [Row] ?? [], gone: change["gone"] as? [String] ?? [], cleared: (change["cleared"] as? NSNumber)?.doubleValue ?? 0)
+            await write(list, put: change["put"] as? [Row] ?? [], gone: change["gone"] as? [String] ?? [], cleared: (change["cleared"] as? NSNumber)?.doubleValue ?? 0)
         }
         let after = input()
         let ledger = await engine.run { call -> String? in
@@ -332,11 +387,29 @@ final class MacDirect {
         case "spectrum":
             let records = store?.spectrum.records(device: device) ?? []
             return { records.compactMap { Self.object($0) as? Row } }
+        case "profiles":
+            let profiles = store?.profiles ?? []
+            return { profiles.map { ["id": $0.id, "name": $0.name] } }
+        case "spaces":
+            let spaces = store?.spaces.filter { !$0.isPrivate } ?? [], profiles = store?.profiles ?? []
+            return { spaces.map { $0.row(profiles) } }
+        case "cards":
+            let cards = Wallet.shared.cards
+            return { cards.map(\.row) }
+        case "contacts":
+            let contacts = Wallet.shared.contacts
+            return { contacts.map(\.values) }
+        case "passkeys":
+            let passkeys = Passkeys.shared.all
+            return { passkeys.map(\.row) }
+        case "signins":
+            let rows = jar?.rows ?? []
+            return { rows }
         default: return { [] }
         }
     }
 
-    private func write(_ list: String, put: [Row], gone: [String], cleared: Double) {
+    private func write(_ list: String, put: [Row], gone: [String], cleared: Double) async {
         switch list {
         case "passwords": PasswordVault.shared.take(put, gone: Set(gone))
         case "history": store?.takeHistory(put, gone: Set(gone), before: cleared > 0 ? Self.date(cleared) : nil)
@@ -346,6 +419,15 @@ final class MacDirect {
         case "items": Boards.shared.takeItems(put, gone: Set(gone))
         case "spectrum":
             for record in put { if let from = record["device"] as? String, from != device, let text = Self.json(record) { store?.spectrum.setOther(from, text) } }
+        case "profiles": store?.takeProfiles(put, gone: Set(gone))
+        case "spaces": store?.takeSpaces(put, gone: Set(gone))
+        case "cards": Wallet.shared.takeCards(put, gone: Set(gone))
+        case "contacts": Wallet.shared.takeContacts(put, gone: Set(gone))
+        case "passkeys": Passkeys.shared.take(put, gone: Set(gone))
+        case "signins":
+            guard let store else { break }
+            await SignIns.write(put, store: store)
+            jar = nil
         default: break
         }
     }

@@ -107,3 +107,18 @@ test('Translate and Password Checkup use the Mac modules as they are', () => {
   const weak = (p, u, o) => run(`require('password-health.cjs').strength(${JSON.stringify(p)},{username:${JSON.stringify(u)},origin:${JSON.stringify(o)}}).weak`);
   assert.equal(weak('galatasaray1905', '', ''), true); assert.equal(weak('github-2024-x', 'me', 'https://github.com'), true); assert.equal(weak('vR7#qLm2!xTz9Kp', 'me', 'https://github.com'), false);
 });
+
+test('Passkeys: pages see the same thing on the phone as on the Mac', () => {
+  const mac = read('src/page-preload.cjs'), start = mac.indexOf('executeJavaScript(`(()=>{const c=navigator.credentials,P=') + 'executeJavaScript('.length, end = mac.indexOf('`)', start) + 1;
+  assert.equal(read('ios/Prism/Web/passkeys-page.js').replace(/^(\/\/.*\n)+/, '').trim(), vm.runInNewContext(mac.slice(start, end)).trim());
+});
+test('Cards and contacts: the Mac\'s form code runs in the phone\'s engine', () => {
+  const context = phone().load('Model/day.js'), script = payload => vm.runInContext(`require('autofill-fields.cjs').fillScript(${JSON.stringify(payload)})`, context);
+  for (const payload of [{probe: true}, {kind: 'card', allowNumber: true, data: {number: '4111111111111111'}}, {kind: 'contact', data: {name: 'Ada'}}]) assert.doesNotThrow(() => new vm.Script(script(payload)));
+});
+test('Sign-ins: the phone names sites the way the Mac does', () => {
+  const swift = read('ios/Prism/Continuity/SignIns.swift'), list = JSON.parse('[' + /\[("com"[^\]]+)\]/.exec(swift)[1] + ']');
+  const {site} = require('../../src/direct-sync.cjs');
+  for (const second of list) assert.equal(site(`www.shop.${second}.tr`), `shop.${second}.tr`);
+  assert.equal(site('www.shop.example.tr'), 'example.tr');
+});

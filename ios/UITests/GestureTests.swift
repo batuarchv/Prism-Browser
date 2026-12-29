@@ -259,13 +259,12 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(app.buttons["Your Mac"].waitForExistence(timeout: slow))
         app.buttons["Your Mac"].tap()
         XCTAssertTrue(app.staticTexts["Test Mac"].waitForExistence(timeout: slow))
-        // Passwords wait for a yes on both sides: the passcode here, and the stand-in Mac says yes.
-        let passwords = app.switches["sync-passwords"]
-        for _ in 0..<4 where !passwords.isHittable { app.swipeUp() }
-        let knob = passwords.switches.firstMatch.exists ? passwords.switches.firstMatch : passwords
-        knob.tap()
-        // A busy simulator can refuse the question before it shows it; the switch is off again then.
-        if !passcodeField.waitForExistence(timeout: 45), knob.value as? String == "0" { knob.tap() }
+        // Passwords, cards, passkeys and sign-ins wait for a yes on both sides: the passcode here, and the stand-in Mac says yes.
+        let all = app.buttons["sync-all-secrets"]
+        for _ in 0..<6 where !(all.exists && all.isHittable) { app.swipeUp() }
+        all.tap()
+        // A busy simulator can refuse the question before it shows it; the button is back then.
+        if !passcodeField.waitForExistence(timeout: 45), all.exists { all.tap() }
         passcode()
         picture("your-mac")
         app.navigationBars.buttons.firstMatch.tap()
@@ -273,18 +272,97 @@ final class GestureTests: XCTestCase {
         app.buttons["Passwords"].tap()
         passcode()
         XCTAssertTrue(app.staticTexts["login.example"].waitForExistence(timeout: slow))
+        app.staticTexts["Cards"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Mastercard •••• 4444"].waitForExistence(timeout: slow))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.staticTexts["Passkeys"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["ada-mac"].waitForExistence(timeout: slow))
+        picture("passkeys-from-the-mac")
+        // The Mac's sign-in to a site and its passkey both work here, and the new sign-in goes back to the Mac.
+        app.terminate()
+        app.launch()
+        openShop()
+        XCTAssertTrue(app.webViews.staticTexts["Signed in as Ada of the Mac"].waitForExistence(timeout: slow))
+        app.webViews.buttons["Use a passkey"].tap()
+        let mine = app.alerts.buttons["ada-mac"], only = app.alerts.buttons["Continue"]
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: slow))
+        (mine.exists ? mine : only).tap()
+        passcode()
+        XCTAssertTrue(app.webViews.staticTexts["Passkey accepted"].waitForExistence(timeout: slow))
+        // The site keeps this sign-in under another name than the Mac's, so it is news there.
+        app.webViews.firstMatch.swipeDown()
         // Everything else is on from the start: the Mac's board, with its picture.
         app.terminate()
         app.launch()
         XCTAssertTrue(element("sidebar-button").waitForExistence(timeout: slow))
         element("sidebar-button").tap()
         XCTAssertTrue(element("sidebar-square.grid.2x2").waitForExistence(timeout: slow))
+        picture("spaces-from-the-mac")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Studio'")).firstMatch.exists)
         element("sidebar-square.grid.2x2").tap()
         let board = app.staticTexts["Board from the Mac"]
         XCTAssertTrue(board.waitForExistence(timeout: slow))
         board.tap()
         XCTAssertTrue(element("Image").waitForExistence(timeout: slow))
         picture("board-from-the-mac")
+    }
+
+    private func openShop() {
+        XCTAssertTrue(element("address").waitForExistence(timeout: slow) || element("sidebar-button").exists)
+        app.open(URL(string: "prism://open?url=https://shop.prism.test:8443/")!)
+    }
+
+    /// A passkey is made and used on a site that checks it as real ones do (ios/Tests/shop.cjs), and a saved card fills its form.
+    func testAPasskeyAndACardWorkOnASite() throws {
+        guard ProcessInfo.processInfo.environment["PRISM_LINK"]?.isEmpty == false else { throw XCTSkip("No site to try it on") }
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(element("sidebar-button").waitForExistence(timeout: slow))
+        element("sidebar-button").tap()
+        XCTAssertTrue(element("sidebar-gearshape").waitForExistence(timeout: slow))
+        element("sidebar-gearshape").tap()
+        XCTAssertTrue(app.buttons["Passwords"].waitForExistence(timeout: slow))
+        app.buttons["Passwords"].tap()
+        passcode()
+        XCTAssertTrue(app.staticTexts["Cards"].firstMatch.waitForExistence(timeout: slow))
+        picture("passwords")
+        app.staticTexts["Cards"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Add Card"].waitForExistence(timeout: slow))
+        app.buttons["Add Card"].tap()
+        for (field, text) in [("card-number", "4111111111111111"), ("card-name", "Ada Test"), ("card-expiry", "0931")] {
+            let box = app.textFields[field]
+            XCTAssertTrue(box.waitForExistence(timeout: slow))
+            box.tap()
+            box.typeText(text)
+        }
+        picture("add-card")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Visa •••• 1111"].waitForExistence(timeout: slow))
+        app.terminate()
+        app.launch()
+        openShop()
+        let make = app.webViews.buttons["Make a passkey"]
+        XCTAssertTrue(make.waitForExistence(timeout: slow))
+        make.tap()
+        XCTAssertTrue(app.alerts.buttons["Save"].waitForExistence(timeout: slow))
+        picture("make-a-passkey")
+        app.alerts.buttons["Save"].tap()
+        passcode()
+        XCTAssertTrue(app.webViews.staticTexts["Passkey made"].waitForExistence(timeout: slow))
+        app.webViews.buttons["Use a passkey"].tap()
+        XCTAssertTrue(app.alerts.buttons["Continue"].waitForExistence(timeout: slow))
+        app.alerts.buttons["Continue"].tap()
+        passcode()
+        XCTAssertTrue(app.webViews.staticTexts["Passkey accepted"].waitForExistence(timeout: slow))
+        app.webViews.textFields["Card number"].tap()
+        let card = app.buttons["Visa •••• 1111"]
+        XCTAssertTrue(card.waitForExistence(timeout: slow))
+        picture("card-over-the-bar")
+        card.tap()
+        passcode()
+        let filled = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Form: 4111111111111111, Ada Test, 09'")).firstMatch
+        XCTAssertTrue(filled.waitForExistence(timeout: slow))
+        picture("card-filled")
     }
 
     /// The system asks for the passcode over the app. The simulator has none and takes any.

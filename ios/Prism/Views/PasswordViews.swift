@@ -1,10 +1,11 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Above the bar: "Save password?" after a sign-in, or the saved accounts for the field you're in.
+/// Above the bar: "Save password?" after a sign-in, or the saved accounts, cards or contacts for the field you're in.
 struct PasswordBanner: View {
     @Environment(BrowserStore.self) private var store
     @State private var vault = PasswordVault.shared
+    private let forms = FormFill.shared
 
     var body: some View {
         if let offer = vault.offer {
@@ -33,29 +34,43 @@ struct PasswordBanner: View {
             .padding(.horizontal, 12)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else if !vault.fillChoices.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(vault.fillChoices) { login in
-                        Button { vault.fill(login) } label: {
-                            Label(login.username.isEmpty ? login.host : login.username, systemImage: "key.fill")
-                                .font(.subheadline.weight(.medium))
-                                .padding(.horizontal, 14)
-                                .frame(height: 40)
-                        }
-                        .buttonStyle(.plain)
-                        .prismGlass(in: Capsule(), style: store.settings.glass, interactive: true)
-                    }
-                    Button { withAnimation { vault.fillChoices = [] } } label: {
-                        Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).frame(width: 40, height: 40)
-                    }
-                    .buttonStyle(.plain)
-                    .prismGlass(in: Circle(), style: store.settings.glass, interactive: true)
-                    .accessibilityLabel(T("Close"))
-                }
-                .padding(.horizontal, 12)
-            }
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            choices {
+                ForEach(vault.fillChoices) { login in chip(login.username.isEmpty ? login.host : login.username, "key.fill") { vault.fill(login) } }
+            } close: { vault.fillChoices = [] }
+        } else if !forms.cards.isEmpty || !forms.contacts.isEmpty {
+            choices {
+                ForEach(forms.cards) { card in chip(card.label, "creditcard.fill") { Task { await forms.fill(card) } } }
+                ForEach(forms.contacts) { contact in chip(contact.label, "person.crop.circle.fill") { forms.fill(contact) } }
+            } close: { forms.dismiss() }
         }
+    }
+
+    private func choices(@ViewBuilder _ content: () -> some View, close: @escaping () -> Void) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                content()
+                Button { withAnimation { close() } } label: {
+                    Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).frame(width: 40, height: 40)
+                }
+                .buttonStyle(.plain)
+                .prismGlass(in: Circle(), style: store.settings.glass, interactive: true)
+                .accessibilityLabel(T("Close"))
+            }
+            .padding(.horizontal, 12)
+        }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    private func chip(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.subheadline.weight(.medium))
+                .lineLimit(1)
+                .padding(.horizontal, 14)
+                .frame(height: 40)
+        }
+        .buttonStyle(.plain)
+        .prismGlass(in: Capsule(), style: store.settings.glass, interactive: true)
     }
 }
 
@@ -74,8 +89,14 @@ struct PasswordsView: View {
                 List {
                     let list = vault.logins.filter { search.isEmpty || $0.host.localizedCaseInsensitiveContains(search) || $0.username.localizedCaseInsensitiveContains(search) }
                         .sorted { $0.host < $1.host }
-                    if !vault.logins.isEmpty, search.isEmpty {
-                        NavigationLink { PasswordCheckupView() } label: { Label(T("Password Checkup"), systemImage: "checkmark.shield") }
+                    if search.isEmpty {
+                        Section {
+                            NavigationLink { CardsView() } label: { count(T("Cards"), "creditcard", Wallet.shared.cards.count) }
+                            NavigationLink { ContactsView() } label: { count(T("Contacts"), "person.crop.circle", Wallet.shared.contacts.count) }
+                            NavigationLink { PasskeysView() } label: { count(T("Passkeys"), "person.badge.key", Passkeys.shared.all.count) }
+                            if !vault.logins.isEmpty { NavigationLink { PasswordCheckupView() } label: { Label(T("Password Checkup"), systemImage: "checkmark.shield") } }
+                            NavigationLink { SafariImportView() } label: { Label(T("Import from Safari"), systemImage: "square.and.arrow.down") }
+                        }
                     }
                     if list.isEmpty {
                         Text(T("No saved passwords")).foregroundStyle(.secondary)
@@ -125,6 +146,10 @@ struct PasswordsView: View {
         }
         .navigationTitle(T("Passwords"))
         .task { await unlock() }
+    }
+
+    private func count(_ title: String, _ symbol: String, _ n: Int) -> some View {
+        LabeledContent { Text("\(n)") } label: { Label(title, systemImage: symbol) }
     }
 
     private func unlock() async {

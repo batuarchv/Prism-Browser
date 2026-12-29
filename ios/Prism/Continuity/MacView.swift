@@ -68,29 +68,41 @@ struct MacView: View {
     private var privacy: String { T("They sync straight with each other, encrypted. Private tabs are never shared.") }
 
     /// Bookmarks and tabs always sync; the rest each has a switch.
+    @ViewBuilder
     private func kinds(_ mac: MacSync) -> some View {
         Section {
-            ForEach(MacDirect.Kind.allCases) { kind in
-                Toggle(isOn: Binding(get: { direct.kinds.contains(kind) }, set: { on in Task { await direct.set(kind, on: on) } })) {
-                    Label(Self.name(kind), systemImage: Self.symbol(kind))
-                }
-                .accessibilityIdentifier("sync-" + kind.rawValue)
-            }
+            ForEach(MacDirect.Kind.allCases.filter { !$0.secret }) { toggle($0) }
         } header: { Text(T("Also Sync")) } footer: {
             if direct.outdated { Text(T("Update Prism on your Mac to sync these.")).foregroundStyle(.red) }
-            else {
-                switch direct.passwords {
-                case .asking: Text(T("Passwords start once you approve them on your Mac. It is asking now."))
-                case .refused: Text(T("Passwords weren't approved on your Mac. Turn them on again when you're at it.")).foregroundStyle(.red)
-                default: Text(T("Passwords go only from one device to the other, never through iCloud. Payment cards and sign-ins stay where they are."))
-                }
-            }
         }
+        Section {
+            let secrets = MacDirect.Kind.allCases.filter(\.secret), off = secrets.filter { !direct.kinds.contains($0) }
+            if off.count > 1 {
+                Button(T("Turn All On")) { Task { await direct.set(off, on: true) } }.accessibilityIdentifier("sync-all-secrets")
+            }
+            ForEach(secrets) { toggle($0) }
+        } header: { Text(T("Passwords and Sign-ins")) } footer: {
+            if direct.older { Text(T("Update Prism on your Mac to sync these.")).foregroundStyle(.red) }
+            else if direct.asking { Text(T("These start once you approve them on your Mac. It is asking now.")) }
+            else if direct.declined { Text(T("This wasn't approved on your Mac. Turn it on again when you're at it.")).foregroundStyle(.red) }
+            else { Text(T("They go only from one device to the other, encrypted, never through iCloud. A site you're signed in to on one device opens signed in on the other; a few sites may still ask again.")) }
+        }
+    }
+
+    private func toggle(_ kind: MacDirect.Kind) -> some View {
+        Toggle(isOn: Binding(get: { direct.kinds.contains(kind) }, set: { on in Task { await direct.set(kind, on: on) } })) {
+            Label(Self.name(kind), systemImage: Self.symbol(kind))
+        }
+        .accessibilityIdentifier("sync-" + kind.rawValue)
     }
 
     private static func name(_ kind: MacDirect.Kind) -> String {
         switch kind {
         case .passwords: T("Passwords")
+        case .cards: T("Cards and Contacts")
+        case .passkeys: T("Passkeys")
+        case .signins: T("Site Sign-ins")
+        case .spaces: T("Spaces")
         case .history: T("History")
         case .reading: T("Reading List")
         case .notes: T("Notes")
@@ -102,6 +114,10 @@ struct MacView: View {
     private static func symbol(_ kind: MacDirect.Kind) -> String {
         switch kind {
         case .passwords: "key"
+        case .cards: "creditcard"
+        case .passkeys: "person.badge.key"
+        case .signins: "person.crop.circle.badge.checkmark"
+        case .spaces: "square.stack.3d.up"
         case .history: "clock"
         case .reading: "eyeglasses"
         case .notes: "note.text"

@@ -56,10 +56,18 @@ final class PasswordVault {
         return two
     }
 
-    func save(_ login: Login) {
-        let same = logins.indices.filter { Self.site(logins[$0].host) == Self.site(login.host) && logins[$0].username == login.username }
-        for i in same { logins[i].password = login.password }
-        if same.isEmpty { logins.append(login) }
+    func save(_ login: Login) { save([login]) }
+
+    func save(_ news: [Login]) {
+        guard readable() else { return }
+        var known = Dictionary(grouping: logins.indices) { Self.site(logins[$0].host) + "\n" + logins[$0].username }
+        for login in news {
+            let key = Self.site(login.host) + "\n" + login.username
+            if let same = known[key] { for i in same { logins[i].password = login.password } } else {
+                known[key] = [logins.count]
+                logins.append(login)
+            }
+        }
         persist()
         MacDirect.shared.changed()
     }
@@ -91,13 +99,13 @@ final class PasswordVault {
         let user = header.firstIndex { ["username", "login", "login_username", "user name"].contains($0) }
         let pass = header.firstIndex { ["password", "login_password"].contains($0) }
         guard let url, let user, let pass else { return 0 }
-        var n = 0
+        var found: [Login] = []
         for r in rows where r.count > max(url, user, pass) {
             guard let host = URL(string: r[url])?.host() ?? (r[url].isEmpty ? nil : r[url]), !r[pass].isEmpty else { continue }
-            save(Login(host: host, username: r[user], password: r[pass]))
-            n += 1
+            found.append(Login(host: host, username: r[user], password: r[pass]))
         }
-        return n
+        if !found.isEmpty { save(found) }
+        return found.count
     }
 
     static func authenticate(reason: String) async -> Bool {

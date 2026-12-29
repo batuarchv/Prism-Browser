@@ -11,7 +11,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
-    MARKETING_VERSION: "0.9"
+    MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
 schemes:
@@ -54,6 +54,8 @@ targets:
         buildPhase: resources
       - path: ../src/direct-sync.cjs
         buildPhase: resources
+      - path: ../src/autofill-fields.cjs
+        buildPhase: resources
       - path: ../src/page-translate.cjs
         buildPhase: resources
       - path: ../src/password-health.cjs
@@ -91,7 +93,7 @@ targets:
         NSMicrophoneUsageDescription: Sites you allow can use the microphone, for example for video calls.
         NSLocationWhenInUseUsageDescription: Sites you allow can see your location, for example maps.
         NSPhotoLibraryAddUsageDescription: Prism saves the images you choose to your photo library.
-        NSFaceIDUsageDescription: Prism uses Face ID to open your saved passwords.
+        NSFaceIDUsageDescription: Prism uses Face ID for your saved passwords, cards and passkeys.
         CFBundleLocalizations: [en, tr]
         NSUserActivityTypes: [NSUserActivityTypeBrowsingWeb]
         CFBundleURLTypes:
