@@ -36,8 +36,9 @@ const page = (who, challenge) => `<!doctype html><html lang="en"><meta charset="
 <script>
 const say = t => { document.getElementById('say').textContent = t; }, challenge = Uint8Array.from('${challenge}', c => c.charCodeAt(0));
 const post = async (path, credential) => (await fetch(path, {method: 'POST', body: JSON.stringify(credential)})).text();
-document.getElementById('make').onclick = async () => { try { say(await post('/make', await navigator.credentials.create({publicKey: {challenge, rp: {name: 'Shop'}, user: {id: new Uint8Array([1, 2, 3]), name: 'ada', displayName: 'Ada'}, pubKeyCredParams: [{type: 'public-key', alg: -7}], authenticatorSelection: {residentKey: 'required', userVerification: 'required'}}}))); } catch (e) { say('Failed: ' + e.name); } };
-document.getElementById('use').onclick = async () => { try { say(await post('/use', await navigator.credentials.get({publicKey: {challenge, userVerification: 'required'}}))); } catch (e) { say('Failed: ' + e.name); } };
+const why = e => say('Failed: ' + e.name + ', asked ' + (Object.hasOwn(navigator.credentials, 'get') ? 'Prism' : 'the system'));
+document.getElementById('make').onclick = async () => { try { say(await post('/make', await navigator.credentials.create({publicKey: {challenge, rp: {name: 'Shop'}, user: {id: new Uint8Array([1, 2, 3]), name: 'ada', displayName: 'Ada'}, pubKeyCredParams: [{type: 'public-key', alg: -7}], authenticatorSelection: {residentKey: 'required', userVerification: 'required'}}}))); } catch (e) { why(e); } };
+document.getElementById('use').onclick = async () => { try { say(await post('/use', await navigator.credentials.get({publicKey: {challenge, userVerification: 'required'}}))); } catch (e) { why(e); } };
 document.querySelector('form').oninput = () => say('Form: ' + [...document.querySelectorAll('input')].map(i => i.value || 'empty').join(', '));
 </script></html>`;
 

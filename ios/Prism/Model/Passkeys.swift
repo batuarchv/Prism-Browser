@@ -209,10 +209,13 @@ final class Passkeys {
     private static let scripts = (page: JSRuntime.resource("passkeys-page.js") ?? "", bridge: JSRuntime.resource("passkeys-bridge.js") ?? "")
     // Apple's own sign-in pages offer passkeys whenever they see this, and Prism has none for them.
     private static let apple = "if(/(^|\\.)(apple\\.com|icloud\\.com)$/i.test(location.hostname)){try{delete window.PublicKeyCredential}catch{}}else{\n"
+    // WebKit forgets what a script added to navigator.credentials once nothing holds that object, and hands pages a plain
+    // one: this listener holds it for as long as the page lives.
+    private static let hold = "\n;{const held=navigator.credentials;addEventListener('prism-passkey-result',()=>held);}\n}"
 
     static func install(in controller: WKUserContentController) {
         controller.addUserScript(WKUserScript(source: scripts.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: world))
-        controller.addUserScript(WKUserScript(source: apple + scripts.page + "\n}", injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
+        controller.addUserScript(WKUserScript(source: apple + scripts.page + hold, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
         controller.addScriptMessageHandler(PasskeyMessages(), contentWorld: world, name: "prismPasskeys")
     }
 }

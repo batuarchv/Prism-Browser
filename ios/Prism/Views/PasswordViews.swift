@@ -145,7 +145,7 @@ struct PasswordsView: View {
             }
         }
         .navigationTitle(T("Passwords"))
-        .task { await unlock() }
+        .task { if !unlocked { await unlock() } }
     }
 
     private func count(_ title: String, _ symbol: String, _ n: Int) -> some View {

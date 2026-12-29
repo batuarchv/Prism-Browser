@@ -262,10 +262,13 @@ final class GestureTests: XCTestCase {
         // Passwords, cards, passkeys and sign-ins wait for a yes on both sides: the passcode here, and the stand-in Mac says yes.
         let all = app.buttons["sync-all-secrets"]
         for _ in 0..<6 where !(all.exists && all.isHittable) { app.swipeUp() }
-        all.tap()
-        // A busy simulator can refuse the question before it shows it; the button is back then.
-        if !passcodeField.waitForExistence(timeout: 45), all.exists { all.tap() }
-        passcode()
+        // A second try of this test finds them on already.
+        if all.exists {
+            all.tap()
+            // A busy simulator can refuse the question before it shows it; the button is back then.
+            if !passcodeField.waitForExistence(timeout: 45), all.exists { all.tap() }
+            passcode()
+        }
         picture("your-mac")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons["Passwords"].waitForExistence(timeout: slow))
