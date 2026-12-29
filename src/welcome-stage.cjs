@@ -39,8 +39,8 @@ function createWelcomeStage({BrowserWindow,screen,nativeTheme,ipcMain,app,settin
  function supported(){const s=settings()||{};
   if(process.env.PRISM_NO_STAGE==='1')return false;
   if(process.platform!=='darwin'&&process.env.PRISM_TEST_STAGE!=='1')return false;
-  if(s.hardwareAcceleration===false||s.reduceMotion||s.reduceTransparency)return false;
-  try{if(nativeTheme?.prefersReducedTransparency)return false;}catch{}
+  // Reduce Transparency is about reading text over see-through surfaces; the stage carries no text, so only Reduce Motion skips it.
+  if(s.hardwareAcceleration===false||s.reduceMotion)return false;
   try{if(require('electron').systemPreferences?.getAnimationSettings?.().prefersReducedMotion)return false;}catch{}
   return true;}
  // The desktop's picture, small, as a data URL; null when it can't be had quietly.

@@ -44,7 +44,9 @@ test('a place on the screen becomes a place in the stage’s own window',()=>{as
 
 test('without a stage the setup window is told at once, and nothing throws',async()=>{const calls=[],fake={BrowserWindow:function(){throw new Error('no window');},screen:{getCursorScreenPoint:()=>({x:0,y:0}),getDisplayNearestPoint:()=>({bounds:{x:0,y:0,width:1440,height:900}}),getPrimaryDisplay:()=>({bounds:{x:0,y:0,width:1440,height:900}})},
   nativeTheme:{shouldUseDarkColors:false},ipcMain:{on(){},removeListener(){},off(){}},app:{},settings:()=>({reduceMotion:true})};
- const stage=createWelcomeStage(fake);assert.equal(stage.supported(),false,'Reduce Motion means no stage');assert.equal(await stage.open(),false);assert.equal(stage.active(),false);
+ const stage=createWelcomeStage(fake);assert.equal(stage.supported(),false,'Reduce Motion means no stage');
+ {const was=process.env.PRISM_TEST_STAGE;process.env.PRISM_TEST_STAGE='1';assert.equal(createWelcomeStage({...fake,settings:()=>({reduceTransparency:true})}).supported(),true,'Reduce Transparency keeps it');if(was===undefined)delete process.env.PRISM_TEST_STAGE;else process.env.PRISM_TEST_STAGE=was;}
+assert.equal(await stage.open(),false);assert.equal(stage.active(),false);
  assert.equal(await stage.land({x:1,y:2,size:120},{onReveal:ms=>calls.push(ms)}),false);assert.deepEqual(calls,[0]);stage.close();stage.close();});
 
 test('the stage is built from the logo’s own shader, and its pages keep Prism’s rules',()=>{const src=f=>fs.readFileSync(path.join(__dirname,'../src',f),'utf8');
