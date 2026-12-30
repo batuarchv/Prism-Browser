@@ -1,12 +1,12 @@
-"""Draws the "prism" wallpaper: flat plates of glass with ground edges. The faces stay flat and calm, only the edges draw p, r, i, s and m.
-One stroke width, leaning; strokes only touch, and p's top left corner sits in the corner of the screen.
+"""Draws the "prism" wallpaper: p, R, i, s and m as leaning strokes that fill the screen. Only the right side of a letter is glass, a fine bright line
+like the edge of Prism's sidebar, with a little light inside; its left side has almost the color of the ground. Strokes only touch, and p sits in the corner.
 Usage: wall.py <width> <height> <out folder> [color ...]   (numpy, scipy, pillow); writes prism-<color>-light.png and -dark.png"""
 import sys, numpy as np
 from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter,map_coordinates
 from PIL import Image
 W,H=int(sys.argv[1]),int(sys.argv[2]); out=sys.argv[3]; only=sys.argv[4:]; SS=2
-B=.197; SK=.186; TALL=6.2*B; TOP=.5-TALL/2; X0=-SK*.5-(B-np.sqrt(B*B-(B+TOP)**2)); SHIFT=3.5; h2,w2=H*SS,W*SS
+B=.197*10/11; SK=.186; TALL=1.2214; TOP=.5-TALL/2; X0=-SK*.5-(B-np.sqrt(B*B-(B+TOP)**2)); SHIFT=3.5; h2,w2=H*SS,W*SS
 # units: the height of a 16:9 screen; taller pictures show more of the rows above and below
 UNIT=W*9/16*SS; Y,X=np.mgrid[0:h2,0:w2].astype(np.float32); X=(X+.5)/UNIT; Y=(Y+.5-h2/2)/UNIT+.5; U=X-SK*(.5-Y)
 FOLD=[]
@@ -16,19 +16,20 @@ def path(*pts,r=.5):                                                     # point
         u=(a-b)/np.linalg.norm(a-b); v=(c-b)/np.linalg.norm(c-b); s=b+u*r; e=b+v*r; k=b+(u+v)*r
         FOLD.append(k); o.append(np.linspace(prev,s,n(prev,s))); t=np.linspace(0,np.pi/2,170)[:,None]; o.append(k-v*r*np.cos(t)-u*r*np.sin(t)); prev=e
     o.append(np.linspace(prev,pts[-1],n(prev,pts[-1]))); return np.concatenate(o)
-L=TALL/B; b=L-.5; t=.5; BOWL=3.75; M=L/2
+L=TALL/B; b=L-.5; t=.5; BOWL=4.1; RB=3.05; M=L/2+.25; PER=11
 word=[path((.5,b),(.5,t),(1.5,t),(1.5,BOWL-.5),(.55,BOWL-.5)),             # p
- path((2.5,b),(2.5,t),(3.5,t),(3.5,1.55)),                                 # r
- path((3.5,2.56),(3.5,2.58)), path((3.5,3.58),(3.5,b)),                   # i
- path((5.5,M-1.0),(5.5,t),(4.5,t),(4.5,M),(5.5,M),(5.5,b),(4.5,b),(4.5,M+1.0)),   # s
- path((6.5,b),(6.5,t),(7.5,t),(7.5,b),(8.5,b),(8.5,t),(9.5,t),(9.5,b))]   # m
+ path((2.5,b),(2.5,t),(3.5,t),(3.5,RB-.5),(2.55,RB-.5)), path((2.55,RB+.5),(3.5,RB+.5),(3.5,b)),   # R: a closed bowl, and a leg that leaves the stem under it
+ path((4.5,t),(4.5,b)),                                                    # i, without a dot
+ path((6.5,M-1.0),(6.5,t),(5.5,t),(5.5,M),(6.5,M),(6.5,b),(5.5,b),(5.5,M+1.0)),   # s
+ path((7.5,b),(7.5,t),(8.5,t),(8.5,b),(9.5,b),(9.5,t),(10.5,t),(10.5,b))]  # m
+JOIN=((1,BOWL-1,1),(1,BOWL,-1),(3,RB-1,1),(3,RB+1,-1)); BARS=((0,BOWL-.5,0),(2,RB-.5,1),(2,RB+.5,-1)); EXTRA={(1.0,BOWL),(3.0,RB),(3.0,RB+1)}
 pts=[];ids=[]
 rows=range(-2,3); n=0; O=[]
 for row in rows:
     for rep in range(-2,3):
-        O.append((X0+(rep*10-row*SHIFT)*B,TOP+row*TALL))
+        O.append((X0+(rep*PER-row*SHIFT)*B,TOP+row*TALL))
         for k,p in enumerate(word):
-            q=p*B+[X0+(rep*10-row*SHIFT)*B,TOP+row*TALL]; n+=1
+            q=p*B+[X0+(rep*PER-row*SHIFT)*B,TOP+row*TALL]; n+=1
             if q[:,0].max()<-.6 or q[:,0].min()>W/(W*9/16)+.6 or q[:,1].max()<Y[0,0]-.2 or q[:,1].min()>Y[-1,0]+.2: continue
             pts.append(q); ids.append(np.full(len(q),n*10+k))
 P=np.concatenate(pts); I=np.concatenate(ids)
@@ -39,20 +40,43 @@ for i in range(0,h2,256):                                                # in st
     VX[z]=((U[z].ravel()-P[k,0])/(B/2)).reshape(n_); VY[z]=((Y[z].ravel()-P[k,1])/(B/2)).reshape(n_); D[z]=np.where(END[k],(np.abs(VX[z].ravel())**ROUND+np.abs(VY[z].ravel())**ROUND)**(1/ROUND),d/(B/2)).reshape(n_); ID[z]=I[k].reshape(n_)
 smooth=lambda v,a,b: (lambda q:q*q*(3-2*q))(np.clip((v-a)/(b-a),0,1))
 for ox,oy in O:                                                          # p: the edge turns round where bowl and stem meet
-    for ky,up_ in ((BOWL-1,1),(BOWL,-1)):
-        cy=oy+ky*B; cx=ox+B+SK*(.5-cy); a,b_=[int(np.clip((v-.5)*UNIT+h2/2,0,h2)) for v in (cy-.3*B,cy+.3*B)]; c,d_=[int(np.clip(v*UNIT,0,w2)) for v in (cx-.5*B,cx+.5*B)]; w=np.s_[a:b_,c:d_]
+    for kx,ky,up_ in JOIN:
+        cy=oy+ky*B; cx=ox+kx*B+SK*(.5-cy); a,b_=[int(np.clip((v-.5)*UNIT+h2/2,0,h2)) for v in (cy-.3*B,cy+.3*B)]; c,d_=[int(np.clip(v*UNIT,0,w2)) for v in (cx-.5*B,cx+.5*B)]; w=np.s_[a:b_,c:d_]
         if not X[w].size: continue
-        p_=1-(U[w]-ox)/B; q_=((Y[w]-oy)/B-ky)*up_; t_=np.maximum(np.hypot(p_,q_),1e-4); m=(p_>0)&(q_>0)&(t_<.25)
+        p_=kx-(U[w]-ox)/B; q_=((Y[w]-oy)/B-ky)*up_; t_=np.maximum(np.hypot(p_,q_),1e-4); m=(p_>0)&(q_>0)&(t_<.25)
         D[w]=np.where(m,1-2*t_,D[w]); VX[w]=np.where(m,D[w]*p_/t_,VX[w]); VY[w]=np.where(m,-up_*D[w]*q_/t_,VY[w])
+for ox,oy in O:                                                          # i turns in at the top and bottom exactly like s, and as high
+    a,b_=[int(np.clip((v-.5)*UNIT+h2/2,0,h2)) for v in (oy,oy+TALL)]
+    if b_<=a: continue
+    p_=(U[a:b_]-ox)/B-4; q_=(Y[a:b_]-oy)/B; v_=np.where(q_<1,q_-1,q_-(L-1)); m=(p_>0)&(p_<1)&((q_<1)|(q_>L-1)); t_=np.maximum(np.hypot(p_,v_),1e-4)
+    D[a:b_]=np.where(m,np.abs(t_-.5)*2,D[a:b_]); VX[a:b_]=np.where(m,(t_-.5)*2*p_/t_,VX[a:b_]); VY[a:b_]=np.where(m,(t_-.5)*2*v_/t_,VY[a:b_])
 on=D<1; small=lambda v: v.reshape((H,SS,W,SS)+v.shape[2:]).mean((1,3))
 nx,ny=VX/np.maximum(D,1e-3),VY/np.maximum(D,1e-3); side=-(nx*.80+ny*.60)      # which way an edge faces; + is towards the light, up on the left
-EDGE=.15; dep=np.where(on,1-D,0); face=smooth(dep,EDGE-.012,EDGE+.012)          # 0 on the ground edge, 1 on the flat face
-key=(ID%997)*2.399%6.283*on
-flow=np.clip(.5+.30*np.sin(1.25*X+.9*Y-.6)+.10*np.sin(2.1*Y-1.3*X+1)+.04*np.sin(key),0,1)   # one slow change of tone over the whole picture
-g_=X*.9+Y*.52+.05*np.sin(key*1.7); sheen=np.exp(-(((g_*.95)%1-.45)/.20)**2)*.7+np.exp(-(((g_*.95)%1-.80)/.045)**2)*.3   # window light, a touch offset on every plate
-inner=np.exp(-np.maximum(dep-EDGE,0)/.10)*face                                  # light gathers just inside an edge
-rim=np.exp(-((dep-EDGE)/.016)**2); lip=np.exp(-(dep/.022)**2)*on
-m_=small(on.astype(np.float32)); u=UNIT/SS; lee=(gaussian_filter(np.roll(m_,(int(.016*u),int(.012*u)),(0,1)),.014*u)*.75+gaussian_filter(m_,.035*u)*.35).repeat(SS,0).repeat(SS,1).astype(np.float32)  # the ground lies a little lower: soft shade beside the plates
+dep=np.where(on,1-D,0); u=UNIT/SS
+flow=np.clip(.5+.30*np.sin(1.25*X+.9*Y-.6)+.12*np.sin(2.1*Y-1.3*X+1),0,1)       # one slow change of tone over the whole picture, the same on every letter
+right=smooth(nx+.10*ny,.02,.92)*on; bend=np.clip(np.abs(ny)*1.6,0,1)            # only edges that face right; the light is strongest where they turn a corner
+amt=right*(.62+.38*bend)
+for ox,oy in O:                                                          # where a line begins inside a letter it fades in, like the light on Prism's own glass
+    for fx,fy in {(round(float(x),3),round(float(y),3)) for x,y in FOLD}|EXTRA:
+        cx,cy=ox+fx*B,oy+fy*B; mx=cx+SK*(.5-cy); a_,b_=[int(np.clip((v-.5)*UNIT+h2/2,0,h2)) for v in (cy-.95*B,cy+.95*B)]; c_,d_=[int(np.clip(v*UNIT,0,w2)) for v in (mx-.95*B,mx+.95*B)]; w=np.s_[a_:b_,c_:d_]
+        if X[w].size: amt[w]*=smooth(np.hypot(U[w]-cx,Y[w]-cy)/B,.02,.80)
+SX,SY=VX.copy(),VY.copy(); calm=np.ones_like(X)                          # light inside a letter: the left side stays the color of the ground, the color deepens to the right
+for ox,oy in O:
+  a,b_=[int(np.clip((v-.5)*UNIT+h2/2,0,h2)) for v in (oy,oy+TALL)]; q_=(U[a:b_]-ox)/B; m=(q_>4)&(q_<5); SX[a:b_]=np.where(m,(q_-4.5)*2,SX[a:b_]); SY[a:b_]=np.where(m,0,SY[a:b_])
+  for kx,ky,to in BARS:                                                    # to: the side where two bars of R lie against each other
+    cy=oy+ky*B; mx=ox+(kx+.5)*B+SK*(.5-cy); a_,b_=[int(np.clip((v-.5)*UNIT+h2/2,0,h2)) for v in (cy-.6*B,cy+.6*B)]; c_,d_=[int(np.clip(v*UNIT,0,w2)) for v in (mx-.8*B,mx+.8*B)]; w=np.s_[a_:b_,c_:d_]
+    if X[w].size:
+        p_=(U[w]-ox)/B-kx; q_=(Y[w]-oy)/B; g=np.clip(np.where((q_-ky)*to>0,0,np.abs(q_-ky)*2),0,1)**2; m=(p_>0)&(p_<1)&(q_>ky-.5)&(q_<ky+.5); f=smooth((p_-.42-.5*g)/(.58-.5*g),0,1)
+        SX[w]=np.where(m,(p_-.5)*2*(1-f),SX[w]); SY[w]=np.where(m,f*(q_-ky)*2,SY[w])
+  for fx,fy in {(round(float(x),3),round(float(y),3)) for x,y in FOLD}|EXTRA:
+        cx,cy=ox+fx*B,oy+fy*B; mx=cx+SK*(.5-cy); a_,b_=[int(np.clip((v-.5)*UNIT+h2/2,0,h2)) for v in (cy-1.1*B,cy+1.1*B)]; c_,d_=[int(np.clip(v*UNIT,0,w2)) for v in (mx-1.1*B,mx+1.1*B)]; w=np.s_[a_:b_,c_:d_]
+        if X[w].size: calm[w]=np.minimum(calm[w],smooth(np.hypot(U[w]-cx,Y[w]-cy)/B,0,1.0))
+lx=SX+.15*SY*calm; e=lx-.55; deepen=np.exp(-(e/np.where(e<0,.72,1.5))**2)*smooth(lx,-.90,.35)*(.55+.45*smooth(calm,0,.7))*(1-smooth(np.abs(SY),.35,1)*(1-smooth(SX,.05,.65)))*on
+near=1-smooth(dep,0,.40); deepen*=1-near*(1-smooth(calm,.0,.42))
+rim=(1-smooth(dep,.020,.030))*amt; second=np.exp(-((dep-.075)/.012)**2)*amt     # a fine bright line, and its fainter reflection inside the glass
+fill=np.exp(-dep/.20)*amt; pane=(1-smooth(dep,.066,.078))*amt
+r_=small(rim); shade=(gaussian_filter(np.roll(r_,(int(.006*u),int(.010*u)),(0,1)),.012*u)*3.2+gaussian_filter(np.roll(r_,int(.03*u),1),.034*u)*3.4)
+halo=(gaussian_filter(r_,.010*u)*1.6).repeat(SS,0).repeat(SS,1); shade=np.clip(shade,0,1).repeat(SS,0).repeat(SS,1)*(1-np.clip(right*1.5,0,1))
 def oklch(c):
     c=np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4); r,g,b_=c[...,0],c[...,1],c[...,2]
     l=np.cbrt(.4122214708*r+.5363325363*g+.0514459929*b_); m=np.cbrt(.2119034982*r+.6806995451*g+.1073969566*b_); n_=np.cbrt(.0883024619*r+.2817188376*g+.6299787005*b_)
@@ -80,13 +104,10 @@ noise=np.random.default_rng(3).normal(0,.005,(H,W,1)).astype(np.float32); mix=la
 for name in only or COLORS:
     hue,force,up,turn=COLORS[name]
     for dark in (False,True):
-        h=np.float32(hue)+(flow-.55)*20*turn
-        if dark: L,C=.265+.15*flow+up*.4,.135*force; hi=fit(np.full((1,1),.88),.07*force,hue)[0,0]; low=fit(np.full((1,1),.17),.09*force,hue)[0,0]
-        else: L,C=.655+.15*flow+up*.6,.122*force; hi=fit(np.full((1,1),.985),.012*force,hue)[0,0]; low=fit(np.full((1,1),.52+up),.19*force,hue+3*turn)[0,0]
-        L=np.float32(L); body=fit(L,C,h); body=mix(body,hi,sheen*(.09 if dark else .22)); lit=np.clip(side,0,1); shy=np.clip(-side,0,1); go=np.clip(dep/EDGE,0,1)
-        edge=fit(L+(.05 if dark else -.03),C*1.2,h)                      # the ground edge bends the light: bright towards it, deep color away from it, clearer further in
-        edge=mix(edge,hi,lit*(.62-.34*go)*(.70 if dark else 1)); edge=mix(edge,low,shy*(.42+.30*go)*(.95 if dark else .85)); edge=mix(edge,hi,shy*np.exp(-((go-.30)/.13)**2)*(.16 if dark else .30))
-        plate=mix(edge,body,face); plate=mix(plate,hi,inner*(.07 if dark else .12)); plate=mix(plate,hi,rim*(.30+.40*np.abs(side))*(.50 if dark else .95)); plate=mix(plate,hi,lip*(.18+.62*lit)*(.6 if dark else .95))
-        ground=fit(L-(.035 if dark else .02),C*1.02,h); ground=mix(ground,hi,sheen*(.05 if dark else .12)); ground=mix(ground,low,lee*(.42 if dark else .20))
-        img=small(np.where(on[...,None],plate,ground))+noise
+        h=np.float32(hue)+(flow-.85)*20*turn
+        if dark: L,C=.235+.09*flow+up*.4,.10*force; hi=fit(np.full((1,1),.95),.035*force,hue)[0,0]; low=fit(np.full((1,1),.12),.07*force,hue)[0,0]
+        else: L,C=.775+.075*flow+up*.5,.082*force; hi=fit(np.full((1,1),.99),.008*force,hue)[0,0]; low=fit(np.full((1,1),.45+up),.18*force,hue+3*turn)[0,0]
+        L=np.float32(L); body=fit(L,C,h); tone=fit(np.full_like(L,.43+up*.4) if dark else np.float32(.585+.05*flow+up*.6),(.17 if dark else .165)*force,h+1*turn); body=mix(body,tone,deepen*(.78 if dark else .66)); v=mix(body,low,shade*(.50 if dark else .34))
+        v=mix(v,hi,fill*(.26 if dark else .42)); v=mix(v,hi,pane*(.10 if dark else .16)); v=mix(v,hi,second*(.14 if dark else .28)); v=mix(v,hi,halo*(.10 if dark else .12)*on); v=mix(v,hi,rim*(.80 if dark else .97))
+        img=small(v)+noise
         Image.fromarray((np.clip(img,0,1)*255+.5).astype(np.uint8)).save(f"{out}/prism-{name}-{'dark' if dark else 'light'}.png",compress_level=4)
