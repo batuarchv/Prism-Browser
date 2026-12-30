@@ -3,8 +3,8 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 exports.run=async({app,win,makeTab,action,snapshot,tabs})=>{
  const server=http.createServer((_req,res)=>{res.setHeader('Content-Type','text/html');res.end('<title>Essentials fixture</title><h1>Prism search</h1><p>Prism browser</p>');});await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}/`;
  const tab=makeTab(url);await new Promise(r=>tab.view.webContents.once('did-stop-loading',r));await delay(200);
- await action('find',{query:'Prism'});await delay(250);assert.equal(snapshot().find.matches,2);assert.equal(tab.view.getBounds().y,52);const first=snapshot().find.active;await action('find',{query:'Prism',next:true});await delay(200);assert.notEqual(snapshot().find.active,first);
- await action('find-close');assert.equal(tab.view.getBounds().y,52);
+ const top=tab.view.getBounds().y;await action('find',{query:'Prism'});await delay(250);assert.equal(snapshot().find.matches,2);assert.equal(tab.view.getBounds().y,top);const first=snapshot().find.active;await action('find',{query:'Prism',next:true});await delay(200);assert.notEqual(snapshot().find.active,first);
+ await action('find-close');assert.equal(tab.view.getBounds().y,top);
  await win.webContents.executeJavaScript("openPanel('history')");await delay(150);assert.equal(await win.webContents.executeJavaScript("document.querySelector('#history-rows strong').textContent"),'Essentials fixture');
  await win.webContents.executeJavaScript("openPanel('permissions')");await delay(150);assert.match(await win.webContents.executeJavaScript("document.querySelector('#permissions-rows').textContent"),/No saved/);await win.webContents.executeJavaScript('closePanel()');
  await action('close',tab.id);await action('reopen');const restored=tabs.find(t=>t.id===snapshot().activeId);assert.equal(restored.url,url);assert.notEqual(restored.id,tab.id);
