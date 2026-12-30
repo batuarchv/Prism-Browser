@@ -61,12 +61,12 @@
   // Favorites always come first; the visited sites only fill a fan of seven.
   const shown=asking?[...answers.children]:all.slice(0,Math.max(Math.min(room,7),Math.min(room,favorites.children.length)));
   for(const el of all)el.classList.toggle('off',!shown.includes(el));wrap.toggleAttribute('data-asking',asking);fan.toggleAttribute('data-asking',asking);answers.hidden=!asking;
-  ends=shown;const n=ends.length,step=asking?Math.min(56,g.step):n>1?Math.min(n<5?78:g.step,g.h*.76/(n-1)):0;
+  ends=shown;const n=ends.length,step=asking?Math.min(n>5?46:56,g.step):n>1?Math.min(n<5?78:g.step,g.h*.76/(n-1)):0;
   for(const [k,v]of Object.entries({'--fan-y':g.y+'px','--fan-out':g.out+'px','--fan-size':g.size+'px','--reach':g.reach+'px'}))welcome.style.setProperty(k,v);
   while(rays.children.length>Math.max(n,1))rays.lastChild.remove();while(rays.children.length<Math.max(n,1))rays.append(make('i'));
   // With nowhere to go yet, the light still leaves as one soft spectrum.
   rays.toggleAttribute('data-whole',!n);
-  ends.forEach((el,i)=>{const dy=(asking?i-picked:i-(n-1)/2)*step,out=Math.abs(dy)>g.reach*.86,a=Math.asin(Math.max(-.86,Math.min(.86,dy/g.reach))),x=Math.cos(a)*g.reach,ray=rays.children[i],k=n>1?i/(n-1):.5,h=asking?[232,290,24,70,148,205,304][i%7]:hue(k);
+  ends.forEach((el,i)=>{const dy=(asking?i-picked:i-(n-1)/2)*step,out=Math.abs(dy)>g.reach*.92,a=Math.asin(Math.max(-.92,Math.min(.92,dy/g.reach))),x=Math.cos(a)*g.reach,ray=rays.children[i],k=n>1?i/(n-1):.5,h=asking?[232,290,24,70,148,205,304][i%7]:hue(k);
    el.style.setProperty('--x',Math.round(g.out+x)+'px');el.style.setProperty('--y',Math.round(g.y+dy)+'px');el.style.setProperty('--hue',h);el.style.setProperty('--i',i);el.classList.toggle('far',asking&&out);
    ray.style.setProperty('--a',(a*180/Math.PI).toFixed(2)+'deg');ray.style.setProperty('--half',(Math.max(3,Math.min(9,step/g.reach*36))).toFixed(2)+'deg');ray.style.setProperty('--hue',h);ray.style.setProperty('--i',i);ray.classList.toggle('far',asking&&out);});
   lit();}
@@ -81,14 +81,19 @@
  wrap.addEventListener('focusin',e=>heat(ends.indexOf(e.target.closest('.home-favorite,.start-site'))));wrap.addEventListener('focusout',()=>heat(-1));
  fan.addEventListener('click',e=>{const el=ends[rayAt(e)];if(el)el.click();else field.focus();});
  // Answers, ranked like Beam's: open tabs, favorites, history, sums and conversions, Prism's own actions, and a search.
- // Nothing typed here leaves the Mac before Enter.
+ // Under them come the chosen search engine's own suggestions, as in Beam: only with Settings → Search suggestions on,
+ // never in Private or with Privacy everywhere, and never for an address (main.cjs, startSuggests).
  const names={google:'Google',duckduckgo:'DuckDuckGo',bing:'Bing',brave:'Brave Search',ecosia:'Ecosia',kagi:'Kagi',perplexity:'Perplexity',startpage:'Startpage',yandex:'Yandex'},host=url=>{try{return shortHost(new URL(url).hostname);}catch{return '';}},HINT={tab:'Switch to tab',calc:'Copy',convert:'Copy',archive:'Archived',action:'Action'};
  // An answer that stays while you go on typing keeps its button and slides to its new ray; a new one appears on its ray.
  function answer(items){found=items;const old=new Map([...answers.children].map(b=>[b.dataset.row,b]));answers.replaceChildren(...items.map(item=>{const kept=item.id!=='go'&&old.get(item.id);if(kept&&kept.dataset.title===item.title){kept.classList.remove('fresh');return kept;}const b=make('button','fan-answer');if(item.id!=='go'||!old.has('go'))b.classList.add('fresh');else b.style.cssText=old.get('go').style.cssText;b.dataset.title=item.title;b.type='button';b.tabIndex=-1;b.setAttribute('role','option');const art=make('span','start-site-icon');art.append(item.icon?icon(item.icon):symbol(item.detail,item.title));
-   const label=make('span','start-site-title');const search=item.kind==='go'&&item.icon==='search';label.textContent=search?field.value.trim():item.kind==='action'?t(item.title):item.title;const from=search?names[live?.settings.searchEngine]||'':HINT[item.kind]||item.kind==='go'?t(HINT[item.kind]||'Open'):host(item.detail);if(from&&from.toLowerCase()!==item.title.toLowerCase()){const s=make('small');s.textContent=from;b.append(s);}b.prepend(art,label);b.dataset.row=item.id;b.dataset.key=item.key||'';b.dataset.kind=item.kind;b.dataset.url=item.kind==='go'?field.value.trim():item.detail||'';return b;}));place();}
+   const label=make('span','start-site-title');const search=item.kind==='go'&&item.icon==='search';label.textContent=search?field.value.trim():item.kind==='action'?t(item.title):item.title;const from=search?names[live?.settings.searchEngine]||'':HINT[item.kind]||item.kind==='go'?t(HINT[item.kind]||'Open'):host(item.detail);if(from&&from.toLowerCase()!==item.title.toLowerCase()){const s=make('small');s.textContent=from;b.append(s);}b.prepend(art,label);b.dataset.row=item.id;b.dataset.key=item.key||'';b.dataset.kind=item.kind;b.dataset.url=item.kind==='go'?field.value.trim():item.kind==='suggest'?item.title:item.detail||'';return b;}));place();}
  function ask(){const q=field.value.trim(),turn=++asked;clearTimeout(askTimer);picked=0;hot=-1;if(!geo?.wide)return;if(!q){answer([]);return;}
   const first={id:'go',kind:'go',title:q,icon:'search'};if(!found.length)answer([first]);
-  askTimer=setTimeout(async()=>{const rows=await window.prism.action('start-query',q).catch(()=>null);if(turn===asked)answer(Array.isArray(rows)&&rows.length?rows:[first]);},found.length?30:0);}
+  const low=q.toLocaleLowerCase();
+  // Suggestions that still fit stay in place while the next ones are on their way, so the fan does not flicker.
+  const under=(own,more)=>{const have=new Set([low,...own.map(r=>String(r.title).toLocaleLowerCase())]);return [...own,...more.filter(r=>{const k=r.title.toLocaleLowerCase();return !have.has(k)&&have.add(k);}).slice(0,Math.max(0,7-own.length))];};
+  askTimer=setTimeout(async()=>{const rows=await window.prism.action('start-query',q).catch(()=>null);if(turn!==asked)return;const own=Array.isArray(rows)&&rows.length?rows:[first];answer(under(own,found.filter(r=>r.kind==='suggest'&&r.title.toLocaleLowerCase().startsWith(low))));
+   askTimer=setTimeout(async()=>{const more=await window.prism.action('start-suggest',q).catch(()=>null);if(turn===asked&&typing())answer(under(own,Array.isArray(more)?more:[]));},60);},found.length?30:0);}
  field.addEventListener('input',ask);
  field.addEventListener('keydown',e=>{if(e.isComposing||!geo?.wide)return;if(e.key==='Escape'&&field.value){e.preventDefault();e.stopPropagation();field.value='';ask();return;}
   if(!['ArrowDown','ArrowUp'].includes(e.key)||!typing()||!found.length)return;e.preventDefault();picked=Math.max(0,Math.min(found.length-1,picked+(e.key==='ArrowDown'?1:-1)));place();});
@@ -136,7 +141,7 @@
  // The favorites' own handler (renderer.js) opens a site plainly; here its tile opens it.
  wrap.addEventListener('click',e=>{const b=e.target.closest?.('.home-favorite,.start-site,.fan-answer,.start-left');if(!b||!wrap.contains(b))return;e.preventDefault();e.stopImmediatePropagation();if(typeof panel!=='undefined'&&panel)closePanel();
   const id=b.dataset.favoriteId;
-  if(b.dataset.row){const kind=b.dataset.kind,q=field.value,web=['go','site','history','bookmark','favorite','archive'].includes(kind)&&b.dataset.url&&!(kind==='go'&&!b.dataset.url);++asked;clearTimeout(askTimer);if(b.dataset.key&&kind!=='go')act('start-picked',{query:q,key:b.dataset.key});
+  if(b.dataset.row){const kind=b.dataset.kind,q=field.value,web=['go','site','history','bookmark','favorite','archive','suggest'].includes(kind)&&b.dataset.url&&!(kind==='go'&&!b.dataset.url);++asked;clearTimeout(askTimer);if(b.dataset.key&&kind!=='go')act('start-picked',{query:q,key:b.dataset.key});
    if(web){const favorite=kind==='favorite'&&live?.tabs.some(x=>x.favoriteId===b.dataset.row.slice(9)&&x.url);if(favorite)act('open-bookmark',b.dataset.row.slice(9));else open(b,()=>act('navigate',kind==='site'?b.dataset.row.slice(5):b.dataset.url));}else act('start-run',{id:b.dataset.row,query:q});
    if(['calc','convert'].includes(kind))field.select();else{field.value='';found=[];}return;}
   if(!id){open(b,()=>{act('navigate',b.dataset.url);if(b.dataset.reading)act('reading-mark',{id:b.dataset.reading});});return;}

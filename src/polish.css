@@ -90,7 +90,7 @@
 #welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon) svg{width:21px;height:21px}
 #welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon) .monogram{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;font-size:16px;font-weight:640;color:var(--ink);background:color-mix(in oklab,oklch(.76 .13 var(--hue)) 26%,color-mix(in srgb,var(--ink) 7%,transparent))}
 #welcome#welcome[data-fan] .start-grid :is(.bookmark-title,.start-site-title){display:block;max-width:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:14.5px;font-weight:540;letter-spacing:-.008em;color:color-mix(in srgb,var(--ink) 80%,transparent);transition:color 170ms ease-out,opacity 170ms ease-out}
-.fan-answer small{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:clip;white-space:nowrap;margin-left:-4px;font-size:12.5px;font-weight:450;color:color-mix(in srgb,var(--ink) 48%,transparent)}
+.fan-answer small{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:-4px;font-size:12.5px;font-weight:450;color:color-mix(in srgb,var(--ink) 48%,transparent)}
 #welcome#welcome[data-fan] .start-grid[data-hot] :is(.home-favorite,.start-site,.fan-answer):not(.lit){opacity:.5}#welcome#welcome[data-fan] .start-grid[data-hot] .far{opacity:0}
 #welcome#welcome[data-fan] .start-grid .lit :is(.bookmark-title,.start-site-title){color:var(--ink)}
 #welcome#welcome[data-fan] .start-grid .lit :is(.bookmark-icon,.start-site-icon){transform:scale(1.14)}
@@ -106,6 +106,8 @@
 .start-left-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.start-left small{flex:none;font-size:11.5px;color:color-mix(in srgb,var(--ink) 46%,transparent)}
 #welcome#welcome[data-fan] .start-left .start-site-icon{width:20px;height:20px;border-radius:6px}#welcome#welcome[data-fan] .start-left .start-site-icon :is(img,.site-icon,.monogram){width:20px;height:20px;border-radius:5.5px;font-size:11px}
 #welcome#welcome[data-fan] .fan-answer.fresh{transition:opacity 170ms ease-out;animation:light-on 150ms ease-out}
+.fan-answer:is([data-kind=tab],[data-kind=calc],[data-kind=convert]) small{flex-shrink:0}
+#welcome#welcome[data-fan] .start-grid[data-asking][data-hot] .fan-answer:not(.lit):not(.far){opacity:.72}
 /* A new tab: the light comes in, meets the glass, and opens. Once, and done before the first word is typed. */
 :root[data-start] .fan-beam{animation:beam-in 200ms cubic-bezier(.3,0,.7,1) both}
 :root[data-start] .fan-inside{animation:light-on 160ms 170ms ease-out both}
