@@ -7,7 +7,7 @@ const added=require('../src/setup-locales.js'),{catalog,translate}=require('../s
 
 test('the lists match the rest of Prism',()=>{
  assert.deepEqual(P.ICONS,S.ICONS,'same 40 icons as spaces.cjs');assert.deepEqual(P.ACCENTS,prismPresets.map(p=>p.name));
- assert.deepEqual(P.ORDER,['designers','developers','students','teachers','everyday']);assert.deepEqual(Object.keys(P.PURPOSES),P.ORDER);
+ assert.deepEqual(P.ORDER,['everyday','designers','developers','students','teachers']);assert.deepEqual(Object.keys(P.PURPOSES),P.ORDER);
  const urls=new Set();for(const [key,s] of Object.entries(P.SITES)){assert.match(key,/^[a-z0-9]+$/);const u=new URL(s.url);assert.equal(u.protocol,'https:',key);assert.ok(!urls.has(s.url),key);urls.add(s.url);assert.ok(s.title&&s.title.length<=24,key);assert.match(s.color,/^#[0-9a-f]{6}$/,key);}
  assert.ok(urls.size>=40&&urls.size<=60);
  // The twelve everyday sites the favorites page has always offered are all here, with the same addresses.

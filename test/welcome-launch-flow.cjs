@@ -7,7 +7,7 @@ const {SIZE,compactFrame}=require('../src/welcome-flow.cjs');const delay=ms=>new
 exports.run=async({app,win,snapshot,settings,library})=>{const js=code=>win.webContents.executeJavaScript(code);
  const reports=path.resolve(__dirname,'../reports/welcome');fs.mkdirSync(reports,{recursive:true});const shot=async(name,wait=600)=>{await delay(wait);fs.writeFileSync(path.join(reports,name+'.png'),(await win.webContents.capturePage()).toPNG());};
  const until=async(test,ms,what)=>{const end=Date.now()+ms;while(Date.now()<end){if(await test())return;await delay(100);}assert.fail('timed out: '+what);};
- const step=()=>js("document.getElementById('onboarding').dataset.step");const next=async()=>{await js("document.getElementById('setup-next').click()");await delay(700);};
+ const step=()=>js("document.getElementById('onboarding').dataset.step");const next=async()=>{const from=await step();await js("document.getElementById('setup-next').click()");for(let i=0;i<60&&await step()===from;i++)await delay(100);await delay(700);};
  const staged=process.env.PRISM_TEST_STAGE==='1';
  try{assert.equal(process.env.PRISM_TEST_WELCOME,'1','run with PRISM_TEST_WELCOME=1');assert.equal(settings.onboardingComplete,false);
   // The window is the small setup window, centred and fixed in size.
@@ -31,11 +31,11 @@ exports.run=async({app,win,snapshot,settings,library})=>{const js=code=>win.webC
   assert.deepEqual(state.settings.spaces.map(s=>s.name),tr?['Stüdyo','İlham','Kişisel']:['Studio','Inspiration','Personal']);assert.equal(state.settings.setupPurpose,'designers');await shot('3-import');
   await next();assert.equal(await step(),'look');await next();assert.equal(await step(),'favorites');
   assert.equal(await js("document.querySelectorAll('#onboarding .fr-site.on, #onboarding .fr-site[aria-checked=true], #onboarding .fr-site[aria-pressed=true]').length")>0,true,'the setup ticks its favorites');await shot('4-favorites');
-  await next();assert.equal(await step(),'done');await shot('5-done');
+  await next();assert.equal(await step(),'basics');assert.equal(await js("document.querySelector('#onboarding .fr-engine[aria-checked=true]').dataset.engine"),'google');await shot('5-basics');await next();assert.equal(await step(),'done');await shot('6-done');
   // Start Browsing: the small window grows into the browser.
   await js("document.getElementById('setup-next').click()");await until(()=>snapshot().settings.onboardingComplete===true,3000,'setup finishes');
   await until(()=>{const now=win.getBounds();return now.width>b.width&&now.height>b.height;},4000,'the window grows');assert.equal(win.isResizable(),true);assert.equal(snapshot().welcome.compact,false);
-  await until(()=>js('!onboardingOpen'),3000,'setup closes');assert.ok(library().bookmarks.some(x=>x.favorite),'favorites were added');await shot('6-browser',900);
+  await until(()=>js("!onboardingOpen&&document.getElementById('onboarding').hidden"),8000,'setup closes');assert.ok(library().bookmarks.some(x=>x.favorite),'favorites were added');await shot('7-browser',900);
   console.log('WELCOME LAUNCH FLOW OK'+(staged?' (stage)':''));
  }catch(error){console.error(error);process.exitCode=1;}finally{app.exit(process.exitCode||0);}
 };

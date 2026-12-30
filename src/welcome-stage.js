@@ -100,7 +100,9 @@
   vec3 L=vec3(0.);
   // The ray on its way in: a thin white line with a faint glow, brightest at its head while it travels.
   vec2 dir=normalize(vec2(1.,uSlope)),nx=vec2(-dir.y,dir.x);float u=dot(p-uE,dir),w=dot(p-uE,nx),total=(uE.x+80.)/dir.x,head=-total*(1.-uHead);
-  float end=1.-smoothstep(-uW,uW*2.5,u),edge=smoothstep(-60.,120.,p.x),core=exp(-w*w*1.35/(uW*uW))*(1.-smoothstep(head-4.,head+6.,u)),glow=exp(-w*w/(uW*uW*60.))*.06*(1.-smoothstep(head-uW*22.,head+uW*2.,u));
+  // It runs on under the glass and fades there: the body's edges are rounded, so a ray that stopped at the sharp outline
+  // would end in the air just short of them.
+  float end=mix(1.,.5,smoothstep(0.,uW*2.,u))*(1.-smoothstep(uW*2.,uW*13.,u)),edge=smoothstep(-60.,120.,p.x),core=exp(-w*w*1.35/(uW*uW))*(1.-smoothstep(head-4.,head+6.,u)),glow=exp(-w*w/(uW*uW*60.))*.06*(1.-smoothstep(head-uW*22.,head+uW*2.,u));
   float tip=exp(-pow((u-head)/(uW*7.),2.)-w*w/(uW*uW*7.))*(1.-uHead)*step(.001,uHead)*.55;
   L+=vec3(.93,.96,1.)*((core*.92+glow)*end*edge+tip)*uBig;
   // The colours leaving: one smooth fan from the way out, as wide there as the ray is inside, thinning into the air.
@@ -110,7 +112,7 @@
   L+=(hc*side*(1.+.25*exp(-far/(uW*9.)))+mix(hc,vec3(1.),.35)*bloom)*fall*go*uBurst*uBig*mix(.92,1.,uBack);
   // Where the ray meets the glass, and where the colours are born.
   float fe=exp(-dot(p-uE,p-uE)/(uR*uR*.030)),fx=exp(-dot(p-uX,p-uX)/(uR*uR*.045));
-  L+=(vec3(1.,.98,.95)*fe*uFlash*.9+mix(vec3(1.),hc,.4)*fx*(uFlash*.55*uCross+.10*uBurst))*uBig;
+  L+=(vec3(1.,.98,.95)*fe*(uFlash*.9+.16*uCross)+mix(vec3(1.),hc,.4)*fx*(uFlash*.55*uCross+.10*uBurst))*uBig;
   float m=max(L.r,max(L.g,L.b)),a=v+(1.-v)*clamp(m*mix(.34,.62,uBack),0.,1.);
   vec4 o=vec4(L*(1.-v*.25)+vec3(.012,.02,.05)*v,a);
   if(uTop>0.)o*=smoothstep(0.,uTop,p.y);

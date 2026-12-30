@@ -40,3 +40,9 @@ affiliated with or endorsed by them.
 Prism Sans, the typeface of the first-launch screen, is a modified version of Inter 4.1, Copyright (c) 2016 The Inter
 Project Authors (https://github.com/rsms/inter), under the SIL Open Font License 1.1. Prism Sans is under the same
 licence; the full text is in src/fonts/OFL.txt. Rebuild it from InterVariable.ttf with scripts/build-prism-font.py.
+
+## Site icons in setup (src/setup-icons.js)
+
+The marks come from Simple Icons (https://simpleicons.org, versions 16.42.0 and 9.21.0) and gilbarbara/logos
+(https://github.com/gilbarbara/logos), both CC0 1.0. The marks themselves belong to their owners; Prism is not affiliated
+with or endorsed by them.

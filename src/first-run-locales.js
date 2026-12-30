@@ -1,6 +1,27 @@
 // First-run strings (0.64, the use picker added in 0.1 Beta). Kept in their own file so the welcome screens can change without touching locales.js;
 // they only fill in keys the main catalog doesn't already have.
 (function(){const add={
+"A few basics": {
+"tr": "Birkaç temel ayar",
+"es": "Lo básico",
+"pt": "O básico",
+"fr": "L’essentiel",
+"uk": "Основне"
+},
+"Search with": {
+"tr": "Arama motoru",
+"es": "Buscar con",
+"pt": "Pesquisar com",
+"fr": "Rechercher avec",
+"uk": "Шукати через"
+},
+"Three things to try first.": {
+"tr": "İlk denenecek üç şey.",
+"es": "Tres cosas para probar primero.",
+"pt": "Três coisas para experimentar primeiro.",
+"fr": "Trois choses à essayer d’abord.",
+"uk": "Три речі, які варто спробувати."
+},
 "What will you use Prism for?": {
 "tr": "Prism’i ne için kullanacaksın?",
 "es": "¿Para qué vas a usar Prism?",

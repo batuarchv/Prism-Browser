@@ -80,7 +80,7 @@ img[data-live=moving]{opacity:0!important;transition:opacity 60ms linear 120ms!i
 .welcome-logo{display:block;width:156px;height:84px;object-fit:cover;margin:0 auto 4px}
 /* The start page wordmark (0.69.4): .identity-wordmark from the profile card, at start page size. The dot drops in when
    the page shows and hops when pointed at. Transform and opacity only, nothing runs at rest. */
-.start-wordmark{width:max-content;margin:0 auto 26px;padding:0 6px;font-size:52px;line-height:1.1;font-weight:650;letter-spacing:-.047em;color:var(--ink);cursor:default;user-select:none;-webkit-user-select:none}
+.start-wordmark{width:max-content;margin:0 auto 26px;padding:0 6px;font-family:"Prism Sans",ui-rounded,-apple-system,BlinkMacSystemFont,sans-serif;font-size:56px;line-height:1.1;font-weight:650;letter-spacing:-.02em;color:var(--ink);cursor:default;user-select:none;-webkit-user-select:none}
 /* Two boxes, so the hop ending does not play the drop again. */
 .start-wordmark-dot,.start-wordmark-dot>span{display:inline-block;color:var(--accent)}
 :root[data-start] .start-wordmark{animation:start-word 260ms var(--ease-out) both}

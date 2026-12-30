@@ -60,6 +60,10 @@
  // id 'work' and 'personal' are Prism's two starting spaces: a setup renames them in place, so tabs, sync and every
  // fallback that names them keep working. A space without an id is added. Colour '' is the theme's accent.
  const PURPOSES={
+  everyday:{id:'everyday',phrase:'for {every day}',accent:'Glacier',
+   spaces:[{id:'personal',name:'Personal',icon:'person',color:''},{id:'work',name:'Work',icon:'briefcase',color:'preset:Graphite'}],
+   sites:['youtube','google','gmail','whatsapp','wikipedia','spotify','instagram','netflix'],settings:{},
+   highlights:[F('shield'),F('beam'),F('lens')]},
   designers:{id:'designers',phrase:'for {designers}',accent:'Dusk',
    spaces:[{id:'work',name:'Studio',icon:'palette',color:'',making:true},{name:'Inspiration',icon:'star',color:'preset:Rose'},{id:'personal',name:'Personal',icon:'person',color:'preset:Glacier'}],
    sites:['figma','pinterest','behance','dribbble','cosmos','arena','googlefonts','unsplash'],settings:{},
@@ -75,12 +79,8 @@
   teachers:{id:'teachers',phrase:'for {teachers}',accent:'Clay',
    spaces:[{id:'work',name:'Classes',icon:'book',color:''},{name:'Materials',icon:'pencil',color:'preset:Honey'},{id:'personal',name:'Personal',icon:'person',color:'preset:Glacier'}],
    sites:['classroom','docs','slides','drive','youtube','canva','gmail','wikipedia'],settings:{archiveAfter:'week'},
-   highlights:[F('screenshot'),F('reader'),F('web-panels')]},
-  everyday:{id:'everyday',phrase:'for {every day}',accent:'Glacier',
-   spaces:[{id:'personal',name:'Personal',icon:'person',color:''},{id:'work',name:'Work',icon:'briefcase',color:'preset:Graphite'}],
-   sites:['youtube','google','gmail','whatsapp','wikipedia','spotify','instagram','netflix'],settings:{},
-   highlights:[F('shield'),F('beam'),F('lens')]}};
- const ORDER=['designers','developers','students','teachers','everyday'];
+   highlights:[F('screenshot'),F('reader'),F('web-panels')]}};
+ const ORDER=['everyday','designers','developers','students','teachers'];
  const CUSTOM_PHRASE='for {…}';
  // 'for {designers}' → {before:'for ',word:'designers',after:''}. A phrase without braces is all word.
  function split(phrase){const text=String(phrase??''),m=/^([^{}]*)\{([^{}]*)\}([^{}]*)$/.exec(text);return m?{before:m[1],word:m[2],after:m[3]}:{before:'',word:text,after:''};}
