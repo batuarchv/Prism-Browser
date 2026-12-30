@@ -160,6 +160,8 @@
    breathing bead at its edge. Under the light the band keeps its colours, so the day still reads. */
 .sp-focus{position:absolute;left:0;top:50%;height:6px;margin-top:-3px;width:calc(var(--focus,0)*100%);border-radius:3px;pointer-events:none;opacity:0;background:linear-gradient(90deg,#fff0,#fffc 70%,#fff);mix-blend-mode:plus-lighter;transform:scaleY(.5);transition:opacity .4s var(--sp-out),transform .32s var(--sp-spring),width 1.2s var(--sp-out)}
 .sp-focus:after{content:'';position:absolute;right:-3px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#fff;box-shadow:0 0 8px 2px color-mix(in srgb,var(--accent) 55%,#fff);transform:scaleY(2);animation:spBreathe 4s ease-in-out infinite}
+/* Outside a focus session the light is fully transparent: its breathing rests too, or it would redraw forever unseen. */
+#spectrum:not(.focusing) .sp-focus:after{animation:none}
 #spectrum.focusing .sp-focus{opacity:1}
 #spectrum.focusing .sp-track:empty:not([style*=gradient]){background:color-mix(in srgb,var(--ink) 10%,transparent)}
 #spectrum.focusing.hover .sp-focus{transform:none}
