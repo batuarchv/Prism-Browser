@@ -5,8 +5,7 @@ const {ask,readCode,raw}=require('./phone-client.cjs'),{createPhone}=require('./
 const {MAC}=require('../src/direct-stores.cjs'),{createLedger,address,page,site,person}=require('../src/direct-sync.cjs');
 const {createSpectrum,dayKey,weave}=require('../src/spectrum.cjs');
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),{createMac,png,sha}=require('./direct-mac.cjs');
-// Each Mac picks its port by chance: one left running could sit on the next one's port and turn its phone away.
-const running=new Set();test.afterEach(()=>{for(const m of running)m.sync.stop();running.clear();});
+const running=new Set();test.after(()=>{for(const m of running)m.sync.stop();});
 const mac=async options=>{const m=await createMac(options);running.add(m);return m;};
 async function linked(m,options){const who={id:crypto.randomUUID(),name:'iPhone'},c=await readCode(()=>m.sync.action('integration-phone-code'));
  let r;for(let i=0;i<100&&!r;i++)r=await ask(+c.p,raw(c.i),raw(c.k),{op:'link',device:who}).catch(()=>wait(10));
@@ -28,20 +27,19 @@ both('history: both ways, visits and titles join, a deletion stays deleted, a cl
  m.historyOff=true;m.lib.history=[{url:'https://b.example/',title:'B',visitedAt:Date.now(),visits:1}];await p.sync();assert.deepEqual(p.data.history,[]);});
 
 both('passwords: only after the owner says yes on the Mac, then both ways and deletions too; nothing in the sync folder',async()=>{
- const m=await mac({vault:[{origin:'https://a.example',username:'ada.l',password:'mac-secret'},{origin:'https://b.example',username:'ada.l',password:'b'}],yes:false}),p=await linked(m,{kinds:['passwords','history']});
- p.data.passwords=[{origin:'https://a.example',username:'ada.l',password:'older'},{origin:'https://c.example',username:'bob.b',password:'phone-secret'}];
+ const m=await mac({vault:[{origin:'https://a.example',username:'ada',password:'mac-secret'},{origin:'https://b.example',username:'ada',password:'b'}],yes:false}),p=await linked(m,{kinds:['passwords','history']});
+ p.data.passwords=[{origin:'https://a.example',username:'ada',password:'older'},{origin:'https://c.example',username:'bob',password:'phone-secret'}];
  await p.sync();assert.equal(p.last.passwords,undefined);assert.equal(p.data.passwords.length,2,'nothing without asking');assert.equal(m.asked.length,0);
  p.token=crypto.randomUUID();await p.sync();assert.equal(p.last.passwords,'ask');await wait(5);await p.sync();assert.equal(p.last.passwords,'no');assert.equal(m.asked.length,1,'asked once');assert.equal(m.vault.length,2);
  m.yes=true;p.token=crypto.randomUUID();await p.sync();await wait(5);await p.sync();assert.equal(p.last.passwords,'on');
- const list=rows=>rows.map(r=>[r.origin,r.username,r.password]).sort(),all=[['https://a.example','ada.l','mac-secret'],['https://b.example','ada.l','b'],['https://c.example','bob.b','phone-secret']];
+ const list=rows=>rows.map(r=>[r.origin,r.username,r.password]).sort(),all=[['https://a.example','ada','mac-secret'],['https://b.example','ada','b'],['https://c.example','bob','phone-secret']];
  assert.deepEqual(list(m.vault),all);assert.deepEqual(list(p.data.passwords),all,'at the first meeting the Mac wins');
  p.data.passwords.find(r=>r.origin==='https://a.example').password='changed on the phone';await p.sync();assert.equal(m.vault.find(r=>r.origin==='https://a.example').password,'changed on the phone');
  m.vault=m.vault.filter(r=>r.origin!=='https://b.example');await p.sync();assert.equal(p.data.passwords.length,2);
- p.remove('passwords',r=>r.username==='bob.b');await p.sync();assert.deepEqual(m.vault.map(r=>r.origin),['https://a.example']);
+ p.remove('passwords',r=>r.username==='bob');await p.sync();assert.deepEqual(m.vault.map(r=>r.origin),['https://a.example']);
  const vault=m.vault;m.vault=null;await p.sync();assert.equal(p.data.passwords.length,1,'a locked vault is not an empty one');m.vault=vault;
  const plain=[];const walk=d=>{for(const f of fs.readdirSync(d,{withFileTypes:true}))f.isDirectory()?walk(path.join(d,f.name)):plain.push(fs.readFileSync(path.join(d,f.name),'utf8'));};walk(m.dir);
- // Names with a dot: three plain letters turn up by chance in an encrypted file's base64.
- for(const word of ['secret','changed on','ada.l','bob.b'])assert.equal(plain.some(t=>t.includes(word)),false,word+' is in no plain file');
+ for(const word of ['secret','changed on','ada','bob'])assert.equal(plain.some(t=>t.includes(word)),false,word+' is in no plain file');
  assert.equal(plain.some(t=>/"key"/.test(t)),false,'nor are the link’s keys');
  p.token=null;await p.sync();assert.equal(p.last.kinds.passwords,undefined);});
 
