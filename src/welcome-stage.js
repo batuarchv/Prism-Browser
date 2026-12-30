@@ -10,7 +10,7 @@
  // ---- The timeline (pure; test/welcome-stage.test.cjs)
  const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t,ss=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t);},out3=t=>1-Math.pow(1-clamp(t),3);
  // Seconds. hit: the ray reaches the glass. ready: the earliest the landing may start (the colours have had their moment).
- const TIME={veil:.7,glass:.15,grow:1.0,beam:1.0,travel:.45,cross:.14,burst:.8,hold:1.4,land:1.25,hurry:.45,reveal:.35,revealMs:420,rest:.08,fade:.16,drift:.3};
+ const TIME={veil:.7,glass:.15,grow:1.0,beam:1.0,travel:.45,cross:.14,burst:.8,hold:1.4,land:1.55,hurry:.45,reveal:.35,revealMs:420,rest:.08,fade:.16,drift:.3};
  TIME.hit=TIME.beam+TIME.travel;TIME.ready=TIME.hit+TIME.hold;
  // What the arrival shows at t seconds: every part 0…1, yaw in radians.
  function arrive(t){const g=t-TIME.glass,after=Math.max(0,t-TIME.hit-.35);
@@ -19,18 +19,16 @@
    yaw:-.7*(1-out3(g/1.25))+TIME.drift*(after-.9*(1-Math.exp(-after/.9))),
    head:Math.pow(clamp((t-TIME.beam)/TIME.travel),1.7),cross:clamp((t-TIME.hit)/TIME.cross),burst:out3((t-TIME.hit-TIME.cross)/TIME.burst),
    flash:t<TIME.hit?0:Math.exp(-(t-TIME.hit)/.16)};}
- // A spring from rest: quick to speed up, long to settle, a small swing past the end. 0 at 0, exactly 1 at 1.
- function spring(s){s=clamp(s);const z=.82,w=9.5,wd=w*Math.sqrt(1-z*z),f=x=>1-Math.exp(-z*w*x)*(Math.cos(wd*x)+z*w/wd*Math.sin(wd*x));return f(s)+(1-f(1))*s;}
  // What the landing shows at s (0…1 of the flight).
- function landing(s){s=clamp(s);const m=clamp((s-.04)/.96);
-  return {move:m*m*m*(m*(m*6-15)+10),turn:spring(s),veil:1-ss(.05,.7,s),big:1-ss(.06,.5,s),clear:1-ss(.42,.9,s),small:ss(.6,.98,s)};}
+ function landing(s){s=clamp(s);const m=clamp((s-.04)/.96),q=1-Math.pow(1-s,1.25);   // one calm turn: it starts and stops softly, a breath ahead of the way
+  return {move:m*m*m*(m*(m*6-15)+10),turn:q*q*q*(q*(q*6-15)+10),veil:1-ss(.05,.7,s),big:1-ss(.06,.5,s),clear:1-ss(.42,.9,s),small:ss(.6,.98,s)};}
  // The pyramid looks the same every quarter turn, so the spin ends on the first quarter after `turns` whole turns.
  function endYaw(yaw,turns){const q=Math.PI/2;return Math.ceil((yaw+turns*2*Math.PI)/q-1e-9)*q;}
  // Where the logo's box is on the way: a gentle arc, and a size that shrinks evenly to the eye.
  function path(from,to,m){const dx=to.x-from.x,dy=to.y-from.y,bow=Math.sin(Math.PI*m)*.08;return {x:from.x+dx*m-dy*bow,y:from.y+dy*m+dx*bow,box:from.box*Math.pow(to.box/from.box,m)};}
  // The glass at the middle of the screen: the pyramid is about two fifths of the screen's height; box is the logo's image box.
  function startBox(w,h,span){const wide=Math.min(.40*h,.30*w,440);return {x:w/2,y:h*.47,box:wide/span};}
- const pure={TIME,arrive,landing,spring,endYaw,path,startBox,clamp,ss};
+ const pure={TIME,arrive,landing,endYaw,path,startBox,clamp,ss};
  if(typeof module!=='undefined'&&module.exports){module.exports=pure;return;}
 
  // ---- The page
@@ -91,22 +89,26 @@
  // The veil and the light over the desktop, in the window's own points. Light is laid on mostly as light (colour with
  // little alpha), the veil as shade.
  const LIGHT=`precision highp float;
- uniform vec2 uRes,uC,uE,uX,uFan;uniform float uPx,uVeil,uBig,uHead,uBurst,uFlash,uW,uLen,uBack,uTop,uR,uSlope,uShow,uCross;
+ uniform vec2 uRes,uC,uE,uX,uFan;uniform float uPx,uVeil,uBig,uHead,uBurst,uFlash,uW,uLen,uBack,uTop,uR,uSlope,uShow,uCross;uniform vec2 uHull[5];
 `+S.HUE+`
+ // How deep a point lies inside the pyramid's outline (negative outside). The edges lean, so light that has a width meets
+ // them at a slant: it has to end, and the colours have to begin, along the edge and not across the ray.
+ float edgeOf(vec2 p,vec2 a,vec2 b){vec2 e=b-a;float l=length(e);return l<.01?1e5:((p.x-a.x)*e.y-(p.y-a.y)*e.x)/l;}
+ float depth(vec2 p){return min(min(edgeOf(p,uHull[0],uHull[1]),edgeOf(p,uHull[1],uHull[2])),min(min(edgeOf(p,uHull[2],uHull[3]),edgeOf(p,uHull[3],uHull[4])),edgeOf(p,uHull[4],uHull[0])));}
  void main(){vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)*uPx,sz=uRes*uPx;
   // The veil: the desktop steps back, more at the edges; a soft shade under the glass lifts it off the desktop.
   float rr=length((p-uC)/sz.y),v=uVeil*mix(mix(.16,.21,uBack),mix(.50,.54,uBack),smoothstep(.10,1.05,rr));
   vec2 sp=(p-uC-vec2(uR*.04,uR*.62))/vec2(uR*.95,uR*.16);v+=uShow*uVeil*.20*exp(-dot(sp,sp))*(1.-v);
-  vec3 L=vec3(0.);
+  vec3 L=vec3(0.);float in_=depth(p);
   // The ray on its way in: a thin white line with a faint glow, brightest at its head while it travels.
-  vec2 dir=normalize(vec2(1.,uSlope)),nx=vec2(-dir.y,dir.x);float u=dot(p-uE,dir),w=dot(p-uE,nx),total=(uE.x+80.)/dir.x,head=-total*(1.-uHead);
+  vec2 dir=normalize(vec2(1.,uSlope)),nx=vec2(-dir.y,dir.x);float u=dot(p-uE,dir),w=dot(p-uE,nx),total=(uE.x+80.)/dir.x,head=-total*(1.-uHead)+uCross*uW*14.;
   // It runs on under the glass and fades there: the body's edges are rounded, so a ray that stopped at the sharp outline
-  // would end in the air just short of them.
-  float end=mix(1.,.5,smoothstep(0.,uW*2.,u))*(1.-smoothstep(uW*2.,uW*13.,u)),edge=smoothstep(-60.,120.,p.x),core=exp(-w*w*1.35/(uW*uW))*(1.-smoothstep(head-4.,head+6.,u)),glow=exp(-w*w/(uW*uW*60.))*.06*(1.-smoothstep(head-uW*22.,head+uW*2.,u));
+  // would end in the air just short of them. Its head goes on inside as well, or the ray would end square, its upper corner in the air.
+  float end=mix(1.,.5,smoothstep(uW*.5,uW*2.5,in_))*(1.-smoothstep(uW*3.,uW*13.,u)),edge=smoothstep(-60.,120.,p.x),core=exp(-w*w*1.35/(uW*uW))*(1.-smoothstep(head-4.,head+6.,u)),glow=exp(-w*w/(uW*uW*60.))*.06*(1.-smoothstep(head-uW*22.,head+uW*2.,u));
   float tip=exp(-pow((u-head)/(uW*7.),2.)-w*w/(uW*uW*7.))*(1.-uHead)*step(.001,uHead)*.55;
   L+=vec3(.93,.96,1.)*((core*.92+glow)*end*edge+tip)*uBig;
   // The colours leaving: one smooth fan from the way out, as wide there as the ray is inside, thinning into the air.
-  vec2 fd=vec2(cos(uFan.x),sin(uFan.x));float w1=uW*1.9,back=w1/tan(uFan.y);vec2 q=p-(uX-fd*back);float r=length(q),an=atan(fd.x*q.y-fd.y*q.x,dot(q,fd)),go=smoothstep(-uW,uW*1.5,dot(p-uX,fd));
+  vec2 fd=vec2(cos(uFan.x),sin(uFan.x));float w1=uW*1.9,back=w1/tan(uFan.y);vec2 q=p-(uX-fd*back);float r=length(q),an=atan(fd.x*q.y-fd.y*q.x,dot(q,fd)),go=(1.-smoothstep(-uW*.3,uW*1.6,in_))*smoothstep(-uW*6.,-uW*3.,dot(p-uX,fd));
   float s=an/uFan.y,far=max(r-back,0.),len=uLen*(.12+.88*uBurst),fall=exp(-pow(far/len,2.)*1.5),side=exp(-s*s*.95),bloom=exp(-s*s*.34)*.16;
   vec3 hc=hue(clamp(s*.44+.5,0.,1.));
   L+=(hc*side*(1.+.25*exp(-far/(uW*9.)))+mix(hc,vec3(1.),.35)*bloom)*fall*go*uBurst*uBig*mix(.92,1.,uBack);
@@ -125,7 +127,7 @@
   gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   return {gl,u:Object.fromEntries(names.map(n=>[n,gl.getUniformLocation(p,n)]))};}
  const glass=program(glassCanvas,GLASS,['uSize','uView','uCam','uEye','uYaw','uDark','uLight','uInk','uRay','uFan','uClear','uSmall','uGlow','uSweep','uBack','uRefr','uPx','uBlur','uWall','uOrigin','uWin','uFit','uMean']);
- const light=glass&&program(lightCanvas,LIGHT,['uRes','uC','uE','uX','uFan','uPx','uVeil','uBig','uHead','uBurst','uFlash','uW','uLen','uBack','uTop','uR','uSlope','uShow','uCross']);
+ const light=glass&&program(lightCanvas,LIGHT,['uRes','uC','uE','uX','uFan','uPx','uVeil','uBig','uHead','uBurst','uFlash','uW','uLen','uBack','uTop','uR','uSlope','uShow','uCross','uHull']);
  if(!glass||!light){say('failed','webgl');return;}
 
  // -- The desktop's picture inside the glass. Until (or unless) the wallpaper arrives it is a soft picture made from the
@@ -161,6 +163,8 @@
   let ox=f.x-W/dpr/2,oy=f.y-W/dpr/2;if(f.snap){ox=Math.round(ox*DPR)/DPR;oy=Math.round(oy*DPR)/DPR;}
   const place=p=>[p[0]*scale/size,p[1]*scale/size],hull=outline(f.yaw,place),from=[RAY.from[0]+(pad-cx)/size,RAY.from[1]+(pad-cy)/size],hit=crossing(hull,from,RAY.slope),{mid,spread}=sway(f.yaw),{eye,cols}=camera(f.yaw,0),thin=lerp(1,.6,f.clear);
   const toView=p=>[ox+(p[0]*size+cx)/dpr,oy+(p[1]*size+cy)/dpr],E=hit?toView(hit[0]):[f.x-f.box*.2,f.y],X=hit?toView(hit[1]):[f.x+f.box*.2,f.y];
+  // The outline in the window's points, always five corners (the last one repeats) and always the same way round.
+  const ring=hull.map(toView),area=ring.reduce((a,p,i)=>{const n=ring[(i+1)%ring.length];return a+p[0]*n[1]-n[0]*p[1];},0);if(area>0)ring.reverse();while(ring.length<5)ring.push(ring[ring.length-1]);
   // The glass
   {const {gl,u}=glass,lm=Math.max(f.small,f.glow),dark=lerp(f.dark?1:0,state.back<.42?1:0,f.clear);
    gl.viewport(0,0,MAX,MAX);gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.SCISSOR_TEST);
@@ -175,7 +179,7 @@
   // The veil and the light
   {const {gl,u}=light,cw=lightCanvas.width,ch=lightCanvas.height,wide=RAY.width*f.box*thin;
    gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-   if(f.veil>.002||f.big>.002){gl.uniform2f(u.uRes,cw,ch);gl.uniform1f(u.uPx,w/cw);gl.uniform2f(u.uC,f.x,f.y);gl.uniform2f(u.uE,E[0],E[1]);gl.uniform2f(u.uX,X[0],X[1]);gl.uniform2f(u.uFan,mid,spread);
+   if(f.veil>.002||f.big>.002){gl.uniform2f(u.uRes,cw,ch);gl.uniform1f(u.uPx,w/cw);gl.uniform2f(u.uC,f.x,f.y);gl.uniform2f(u.uE,E[0],E[1]);gl.uniform2f(u.uX,X[0],X[1]);gl.uniform2f(u.uFan,mid,spread);gl.uniform2fv(u.uHull,new Float32Array(ring.slice(0,5).flat()));
     gl.uniform1f(u.uVeil,f.veil);gl.uniform1f(u.uBig,hit?f.big:0);gl.uniform1f(u.uHead,f.head);gl.uniform1f(u.uBurst,f.burst);gl.uniform1f(u.uFlash,f.flash);gl.uniform1f(u.uCross,f.sweep);gl.uniform1f(u.uW,wide);
     gl.uniform1f(u.uLen,Math.hypot(w-X[0],X[1])*.92+f.box*.4);gl.uniform1f(u.uBack,state.back);gl.uniform1f(u.uTop,state.origin.y>0?44:0);gl.uniform1f(u.uR,f.box*SPAN/2);gl.uniform1f(u.uSlope,RAY.slope);gl.uniform1f(u.uShow,f.show);
     gl.drawArrays(gl.TRIANGLES,0,3);}}
@@ -188,11 +192,11 @@
   meltWall(.09);const t=clock,A=arrive(t);
   // A hurry runs the arrival fast up to the point where it may land.
   rate=hurry&&!flight&&t<TIME.ready?5:1;
-  if(target&&!flight&&(t>=TIME.ready||hurry&&t>=TIME.hit+.25)){const from={x:start.x,y:start.y,box:start.box*A.grow,yaw:A.yaw};flight={at:t,from,dur:hurry?TIME.hurry:TIME.land,end:endYaw(A.yaw,hurry?.5:2.5),burst:A.burst};}
+  if(target&&!flight&&(t>=TIME.ready||hurry&&t>=TIME.hit+.25)){const from={x:start.x,y:start.y,box:start.box*A.grow,yaw:A.yaw};flight={at:t,from,dur:hurry?TIME.hurry:TIME.land,end:endYaw(A.yaw,hurry?0:.25),burst:A.burst};}
   let f;
   if(!flight)f={x:start.x,y:start.y,box:start.box*A.grow,yaw:A.yaw,show:A.show,clear:1,small:0,glow:A.cross>0?1:0,sweep:A.cross,veil:A.veil,big:1,head:A.head,burst:A.burst,flash:A.flash,dark:state.dark};
   else{const s=clamp((t-flight.at)/flight.dur),L=landing(s),to={x:target.x+target.size/2,y:target.y+target.size/2,box:target.size},at=path(flight.from,to,L.move),done=s>=1;
-   f={...at,yaw:done?0:lerp(flight.from.yaw,flight.end,L.turn),show:1,clear:done?0:L.clear,small:done?1:L.small,glow:L.big,sweep:1,veil:A.veil*L.veil,big:L.big,head:1,burst:Math.max(flight.burst,A.burst),flash:0,dark:!!target.dark,snap:s>.97};
+   f={...at,yaw:done?0:lerp(flight.from.yaw+TIME.drift*(t-flight.at),flight.end,L.turn),show:1,clear:done?0:L.clear,small:done?1:L.small,glow:L.big,sweep:1,veil:A.veil*L.veil,big:L.big,head:1,burst:Math.max(flight.burst,A.burst),flash:0,dark:!!target.dark,snap:s>.97};
    if(done){f.x=to.x;f.y=to.y;f.box=to.box;}
    if(!revealed&&s>=TIME.reveal){revealed=true;say('reveal',{ms:hurry?160:TIME.revealMs});}
    if(done&&landedAt===null){landedAt=t;lastDraw=draw(f);say('landed');return;}
