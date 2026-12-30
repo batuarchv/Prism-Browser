@@ -3,9 +3,9 @@ name: Tests
 on:
   push:
     branches: [main]
-    paths-ignore: ['site/**', '**.md']
+    paths-ignore: ['site/**', '**.md', 'ios/**']
   pull_request:
-    paths-ignore: ['site/**', '**.md']
+    paths-ignore: ['site/**', '**.md', 'ios/**']
   workflow_dispatch:
 
 permissions:
