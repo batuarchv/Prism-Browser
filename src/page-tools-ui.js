@@ -25,7 +25,7 @@
   const box=document.createElement('div');box.className='undo-toast screenshot-toast';box.setAttribute('role','status');box.hidden=true;
   const text=document.createElement('span'),show=document.createElement('button');show.type='button';show.className='undo-button';box.append(text,show);(document.querySelector('#sidebar .sidebar-bottom')||document.body).append(box);let timer,file='',hiddenSidebar=false;window.prism.onState(s=>{hiddenSidebar=!!(s.settings.sidebarCollapsed||s.settings.compactMode);});
   show.onclick=()=>{box.hidden=true;clearTimeout(timer);if(file)act('screenshot-show',file);};
-  window.prism.onFeedback(({kind,detail})=>{if(kind!=='screenshot')return;file=String(detail?.file||'');if(hiddenSidebar){if(typeof toast==='function')toast(t(String(detail?.message||'Screenshot saved · copied')));return;}text.textContent=t(String(detail?.message||'Screenshot saved · copied'));show.textContent=t('Show in Finder');box.hidden=false;box.classList.remove('show');void box.offsetWidth;box.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>{box.hidden=true;},6000);});
+  window.prism.onFeedback(({kind,detail})=>{if(kind==='undo'||kind==='offer')box.hidden=true;if(kind!=='screenshot')return;file=String(detail?.file||'');if(hiddenSidebar){if(typeof toast==='function')toast(t(String(detail?.message||'Screenshot saved · copied')));return;}text.textContent=t(String(detail?.message||'Screenshot saved · copied'));show.textContent=t('Show in Finder');box.hidden=false;box.classList.remove('show');void box.offsetWidth;box.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>{box.hidden=true;},6000);});
   return;}
  // ---- The note popover
  const content=$('prefs-content');if(!content)return;

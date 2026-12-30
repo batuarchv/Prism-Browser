@@ -82,10 +82,13 @@
   if(settling){const x=visualX(),to=settling.to;settling.anim.cancel();if(settling.next){base=settling.next;origin=x-to;}else origin=x;settling=null;}
   else{base=state.space;origin=0;}
   open();ask();}
- function move(offset){const w=width();if(reduced()){window.prismSpaceStrip?.track(offset/w);return;}
+ // A light tick under the fingers where letting go would change the space, and again on the way back.
+ let past=false;function tick(next){if(next===past)return;past=next;act('haptic');}
+ function move(offset){const w=width();{const dir=offset>0?1:-1;tick(Math.abs(offset)>=w*.4&&!!beside(-dir));}if(reduced()){window.prismSpaceStrip?.track(offset/w);return;}
   const x=origin+offset;shift=beside(x<0?1:-1)?Math.max(-w-GAP,Math.min(w+GAP,x)):rubber(x,w);if(!frame)frame=requestAnimationFrame(draw);
   if(base===state.space)window.prismSpaceStrip?.track(shift/(w+GAP));}
  function end(dir,offset,v){
+  past=false;
   if(reduced()){const o=order(),next=dir?o[o.indexOf(state.space)+(dir<0?1:-1)]:undefined;window.prismSpaceStrip?.release(!!next);if(next)act('space',next);return;}
   if(!strip)return;if(frame){cancelAnimationFrame(frame);draw();}
   const w=width()+GAP,next=dir?beside(dir<0?1:-1):undefined,to=next?dir*w:0,from=shift,pending=base!==state.space;

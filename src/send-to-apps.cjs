@@ -68,7 +68,7 @@ function createSendToApps({run,shell,clipboard,nativeImage,ShareMenu,platform=pr
   await fs.promises.mkdir(folder,{recursive:true});const file=path.join(folder,fileName(image,n=>fs.existsSync(path.join(folder,n))));
   await fs.promises.writeFile(file,image.bytes);await tagSource(file,[image.url,image.page].filter(u=>/^https?:/i.test(u||'')));
   if(app.how==='open'){await run('open',['-b',app.bundle,file]);return {file};}
-  if(app.how==='paste'){const picture=nativeImage.createFromBuffer(image.bytes);if(picture.isEmpty()){const shown=await image.shown?.();if(shown&&!shown.isEmpty())clipboard.writeImage(shown);else throw Error('This picture’s format can’t be copied.');}else clipboard.writeImage(picture);
+  if(app.how==='paste'){const copy=async p=>{if(!await require('./copy-image.cjs').copyImage(p,clipboard))throw Error('The picture could not be copied.');};const picture=nativeImage.createFromBuffer(image.bytes);if(picture.isEmpty()){const shown=await image.shown?.();if(shown&&!shown.isEmpty())await copy(shown);else throw Error('This picture’s format can’t be copied.');}else await copy(picture);
    await run('open',['-b',app.bundle]).catch(()=>{});return {file,message:'paste-in-figma'};}
   if(app.how==='blender'){await run('open',['-n','-b',app.bundle,'--args','--python-expr',blenderScript(file,image.name)]);return {file};}
   if(app.how==='airdrop'){await new Promise(resolve=>{try{new ShareMenu({filePaths:[file]}).popup({window,callback:()=>resolve()});}catch{shell.showItemInFolder(file);resolve();}});return {file};}

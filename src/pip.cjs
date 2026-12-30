@@ -28,7 +28,7 @@ function settle(bounds,area,velocity={},margin=MARGIN){const vx=Number(velocity.
 // The first window opens where the last one was left (corner and width), bottom right at first.
 function startBounds(ratio,area,saved){const width=Math.round(Math.max(200,Math.min(area.width*.6,Number(saved?.width)||Math.max(260,Math.min(480,area.width*.26))))),height=Math.round(width/ratio),corner=/^[tb][lr]$/.test(saved?.corner||'')?saved.corner:'br';
  return {x:corner[1]==='r'?area.x+area.width-width-MARGIN:area.x+MARGIN,y:corner[0]==='b'?area.y+area.height-height-MARGIN:area.y+MARGIN,width,height};}
-function createPip({BrowserWindow,WebContentsView,screen,parent,surfaces,detach,attachBack,onChange,reduceMotion,language=()=>'en',savedPlace=()=>null,savePlace=()=>{}}){
+function createPip({BrowserWindow,WebContentsView,screen,parent,surfaces,detach,attachBack,onChange,reduceMotion,haptic=()=>{},language=()=>'en',savedPlace=()=>null,savePlace=()=>{}}){
  let current=null;
  function send(){if(current&&!current.controls.webContents.isDestroyed())surfaces.send(current.controls.webContents,current.status);}
  async function poll(){const c=current;if(!c)return;const wc=c.tab.view?.webContents;if(!wc||wc.isDestroyed())return;try{const s=await wc.executeJavaScriptInIsolatedWorld(999,[{code:STATUS}]);if(current!==c)return;if(!s){end('return');return;}c.status={...c.status,...s,title:c.tab.customTitle||c.tab.title||''};send();}catch{}}
@@ -51,7 +51,7 @@ function createPip({BrowserWindow,WebContentsView,screen,parent,surfaces,detach,
    else if(name==='hover'){clearInterval(c.timer);c.timer=value?setInterval(poll,500):null;if(value)poll();}
    else if(name==='drag-start'&&Number.isFinite(value?.x)){const [x,y]=win.getPosition();c.drag={dx:value.x-x,dy:value.y-y};}
    else if(name==='drag'&&c.drag&&Number.isFinite(value?.x)){win.setPosition(Math.round(value.x-c.drag.dx),Math.round(value.y-c.drag.dy));}
-   else if(name==='drag-end'&&c.drag){c.drag=null;const now=win.getBounds(),area=screen.getDisplayMatching(now).workArea,rest=settle(now,area,value||{});win.setBounds(rest.bounds,!reduceMotion());c.stashed=rest.stashed;c.status={...c.status,stashed:rest.stashed};send();if(!rest.stashed)savePlace({corner:rest.corner,width:rest.bounds.width});}
+   else if(name==='drag-end'&&c.drag){c.drag=null;const now=win.getBounds(),area=screen.getDisplayMatching(now).workArea,rest=settle(now,area,value||{});win.setBounds(rest.bounds,!reduceMotion());c.stashed=rest.stashed;c.status={...c.status,stashed:rest.stashed};send();haptic();if(!rest.stashed)savePlace({corner:rest.corner,width:rest.bounds.width});}
    // A tucked-away window comes back to the corner on its side when its sliver is clicked.
    else if(name==='unstash'&&c.stashed){const now=win.getBounds(),area=screen.getDisplayMatching(now).workArea,rest=settle({...now,x:c.stashed==='right'?area.x+area.width-now.width:area.x},area);win.setBounds(rest.bounds,!reduceMotion());c.stashed=null;c.status={...c.status,stashed:null};send();}
    else if(name==='ready'){poll();}}});

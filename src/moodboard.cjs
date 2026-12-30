@@ -214,7 +214,7 @@ function createMoodboard({dir,app=process.versions.electron?require('electron').
   if(name==='view'&&entry(active)&&['grid','canvas'].includes(v)){touch(active,{view:v});return;}
   if(name==='open'&&web(v?.url)){openTab(web(v.url),active);return;}
   if(name==='copy'&&typeof v==='string'){clipboard.writeText(v.slice(0,20000));return;}
-  if(name==='copy-image'&&references.get(v)){try{clipboard.writeImage(image.createFromPath(references.filePath(references.get(v))));}catch{}return;}
+  if(name==='copy-image'&&references.get(v)){require('./copy-image.cjs').copyImage(image.createFromPath(references.filePath(references.get(v))),clipboard);return;}
   if(name==='reveal'&&references.get(v)){shell.showItemInFolder(references.filePath(references.get(v)));return;}
   // Drag a reference out to Finder, Figma, Photoshop…: macOS gets the file itself.
   if(name==='drag-out'&&references.get(v)&&win){const r=references.get(v);let icon;try{icon=image.createFromPath(references.thumbPath(r)).resize({width:96});}catch{}try{win.webContents.startDrag({file:references.filePath(r),icon:icon&&!icon.isEmpty()?icon:image.createEmpty()});}catch{}return;}

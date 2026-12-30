@@ -24,7 +24,7 @@ async function takeScreenshot({wc,full,dir,url,nativeImage,clipboard,fs=require(
  if(full)try{const r=await fullPage(wc);png=r.data;clip=r.clip;}catch{fallback=true;}
  if(!png){const image=await wc.capturePage();if(image.isEmpty())throw Error('The page could not be captured.');png=image.toPNG();}
  fs.mkdirSync(dir,{recursive:true});const file=uniquePath(dir,screenshotName(url||wc.getURL(),now),f=>fs.existsSync(f));fs.writeFileSync(file,png);
- try{clipboard?.writeImage(nativeImage.createFromBuffer(png));}catch{}
+ if(clipboard)await require('./copy-image.cjs').copyImage(nativeImage.createFromBuffer(png),clipboard);
  return {file,full:!!full&&!fallback,fallback,cut:!!clip&&clip.height>=MAX_CSS_HEIGHT};}
 
 // ---- Notes

@@ -25,12 +25,12 @@ exports.run=async({app,win,action,makeTab,selectTab,tabs,snapshot})=>{
   hold=1200;const slow=makeTab(base+'/slow');selectTab(slow.id);await until(()=>js(`document.querySelector('.load-light i').getAnimations().length>0`),'light on');await loaded(slow);
   await until(()=>js(`document.querySelector('.load-light').getAnimations({subtree:true}).length===0`),'light off');hold=0;check('the loading light ends with the page');
   // Find.
-  const place=JSON.stringify(slow.view.getBounds());menu('Find in page').click();const find=await until(()=>{const f=windowOf('find.html');return f?.isVisible()&&f;},'find window');
+  const place=JSON.stringify(slow.view.getBounds());menu('Find in Page').click();const find=await until(()=>{const f=windowOf('find.html');return f?.isVisible()&&f;},'find window');
   const inFind=code=>find.webContents.executeJavaScript(code);const type=text=>inFind(`(()=>{const i=document.getElementById('find-text');i.value=${JSON.stringify(text)};i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await until(()=>inFind(`document.activeElement.id==='find-text'`),'ready to type');await type('light');await until(()=>snapshot().find.matches===3,'three matches');await until(()=>inFind(`document.getElementById('find-count').textContent==='1 / 3'`),'count');
   await inFind(`document.getElementById('find-on').click()`);await until(()=>inFind(`document.getElementById('find-count').textContent==='2 / 3'`),'next');await type('nothing here');await until(()=>inFind(`document.body.classList.contains('none')`),'none');
   assert.equal(JSON.stringify(slow.view.getBounds()),place,'the page never moved');await inFind(`document.getElementById('find-close').click()`);await until(()=>!find.isVisible()&&!snapshot().find.open,'find closes');
-  menu('Find in page').click();await until(()=>find.isVisible(),'find again');assert.equal(await inFind(`document.getElementById('find-text').value`),'','starts empty');selectTab(tab.id);await until(()=>!find.isVisible(),'find goes with its tab');check('find floats over the page');
+  menu('Find in Page').click();await until(()=>find.isVisible(),'find again');assert.equal(await inFind(`document.getElementById('find-text').value`),'','starts empty');selectTab(tab.id);await until(()=>!find.isVisible(),'find goes with its tab');check('find floats over the page');
   // Suggestions belong to the tab they were typed over.
   await js(`(()=>{const a=document.getElementById('address');a.focus();a.dispatchEvent(new Event('focus'));a.value='pag';a.dispatchEvent(new Event('input',{bubbles:true}));})()`);await until(()=>js('suggestionsOpen'),'suggestions');selectTab(slow.id);
   await until(()=>js('!suggestionsOpen'),'suggestions close');await until(()=>slow.view._prismVisible,'the page is back');check('suggestions go with their tab');

@@ -20,7 +20,7 @@ exports.run=async({app,win,makeTab,selectTab,action,snapshot,tabs,peek})=>{const
   await js(l,`(()=>{const f=document.getElementById('peek-address');f.focus();f.value=${JSON.stringify(base+'/b')};document.getElementById('peek-form').requestSubmit();return true;})()`);
   await eventually(()=>page(l).getURL()===base+'/b'&&!page(l).isLoading(),'Lens loads a typed address');
   await eventually(async()=>!await js(l,"document.getElementById('peek-back').disabled"),'Back is available');
-  await js(l,"document.getElementById('peek-back').click();true");await eventually(()=>page(l).getURL()===base+'/a','Back goes back');
+  await js(l,"document.getElementById('peek-back').click();true");await eventually(()=>page(l).getURL()===base+'/a'&&!page(l).isLoading(),'Back goes back');
   // Copy link copies the clean address.
   await page(l).loadURL(base+'/c?id=7&utm_source=news&fbclid=abc');await eventually(()=>!page(l).isLoading(),'tracked page');
   await clipboard.writeText('');await js(l,"document.getElementById('peek-copy').click();true");let copied='';await eventually(async()=>(copied=await clipboard.readText())===base+'/c?id=7','clean link copied: '+copied);
@@ -34,7 +34,7 @@ exports.run=async({app,win,makeTab,selectTab,action,snapshot,tabs,peek})=>{const
    await eventually(()=>{const now=l.win.getBounds(),[nx,ny]=win.getPosition();return nx===x+30?Math.abs(now.x-(was.x+30))<=2&&Math.abs(now.y-(was.y+(ny-y)))<=2:true;},'Lens follows the browser window: '+JSON.stringify([was,l.win.getBounds()]));
    win.setPosition(x,y);await delay(200);}
   // Keep open: same page, now a Lens window that stays and can move.
-  await js(l,"document.getElementById('peek-detach').click();true");await eventually(()=>!peek().isOpen()&&peek().windows().length===1,'Lens becomes a Lens window');
+  await js(l,"document.getElementById('peek-detach').click();true").catch(()=>{});await eventually(()=>!peek().isOpen()&&peek().windows().length===1,'Lens becomes a Lens window');
   l=peek().windows()[0];assert.equal(l.win.isResizable(),true);assert.equal(l.win.isMovable(),true);assert.match(page(l).getURL(),/\/c\?id=7/,'same page after Keep open');
   await eventually(async()=>await js(l,"document.body.dataset.kind")==='window'&&await js(l,"document.getElementById('peek-detach').hidden"),'window bar');
   win.focus();await delay(400);assert.equal(peek().windows().length,1,'a Lens window stays when the browser has focus');
@@ -45,7 +45,8 @@ exports.run=async({app,win,makeTab,selectTab,action,snapshot,tabs,peek})=>{const
   await js(blank,`(()=>{const f=document.getElementById('peek-address');f.value=${JSON.stringify(base+'/d')};document.getElementById('peek-form').requestSubmit();return true;})()`);
   await eventually(()=>page(blank).getURL()===base+'/d','blank window loads');await eventually(async()=>await js(blank,"document.getElementById('peek-empty').hidden"),'hint hides');
   // Open as tab promotes the page.
-  const before=snapshot().tabs.length;await js(blank,"document.getElementById('peek-tab').click();true");
+  const before=snapshot().tabs.length;await js(blank,"document.getElementById('peek-tab').click();true").catch(()=>{});// the window may close before it answers
+ 
   await eventually(()=>snapshot().tabs.length===before+1&&peek().windows().length===1,'Open as tab');assert.ok(snapshot().tabs.some(x=>x.url===base+'/d'));
   peek().closeAll();assert.equal(peek().windows().length,0);
   // A click on the browser window (its focus) or minimising it closes the Lens over the page; a Lens window stays.
