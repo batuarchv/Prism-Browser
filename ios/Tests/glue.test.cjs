@@ -122,3 +122,11 @@ test('Sign-ins: the phone names sites the way the Mac does', () => {
   for (const second of list) assert.equal(site(`www.shop.${second}.tr`), `shop.${second}.tr`);
   assert.equal(site('www.shop.example.tr'), 'example.tr');
 });
+
+test('the iPhone and the Mac share one app icon, with its own clear and tinted look', () => {
+  const files = dir => fs.readdirSync(path.join(root, dir, 'Assets')).sort().map(f => [f, crypto.createHash('sha256').update(fs.readFileSync(path.join(root, dir, 'Assets', f))).digest('hex')]);
+  assert.deepEqual(files('ios/Prism/AppIcon.icon'), files('assets/Prism-current.icon'));
+  assert.equal(read('ios/Prism/AppIcon.icon/icon.json'), read('assets/Prism-current.icon/icon.json'));
+  const layer = JSON.parse(read('assets/Prism-current.icon/icon.json')).groups[0].layers[0];
+  assert.ok(layer['image-name-specializations'].some(s => s.appearance === 'tinted'), 'Clear and Tinted use the white pyramid');
+});

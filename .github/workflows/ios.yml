@@ -47,6 +47,30 @@ jobs:
           echo "a2e905fb68446e9bb4008cdfe2e13e3f176d0cbcca828b71770f8e53fca91b73  /tmp/xcodegen.zip" | shasum -a 256 -c
           unzip -q /tmp/xcodegen.zip -d /tmp
           /tmp/xcodegen/bin/xcodegen generate
+          # XcodeGen doesn't know Icon Composer files yet; tell Xcode what AppIcon.icon is so actool compiles it.
+          perl -pi -e 'if (/isa = PBXFileReference;/ && /path = AppIcon\.icon;/) { s/ (lastKnownFileType|explicitFileType) = [^;]+;//g; s/isa = PBXFileReference;/isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon;/ }' Prism.xcodeproj/project.pbxproj
+          grep -n "AppIcon.icon" Prism.xcodeproj/project.pbxproj | head -5
+
+      # Every look of the app icon (light, dark, clear and tinted) on iPhone and Mac, drawn by Icon Composer's own renderer.
+      - name: Draw the app icon's looks
+        continue-on-error: true
+        run: |
+          ICTOOL="$(dirname "$(xcode-select -p)")/Applications/Icon Composer.app/Contents/Executables/ictool"
+          [ -x "$ICTOOL" ] || ICTOOL=$(find /Applications/Xcode*.app -name ictool -type f 2>/dev/null | head -1)
+          "$ICTOOL" --version
+          mkdir -p icon-looks
+          for platform in iOS macOS; do for look in Default Dark ClearLight ClearDark TintedLight TintedDark; do
+            "$ICTOOL" Prism/AppIcon.icon --export-image --output-file "icon-looks/$platform-$look.png" \
+              --platform $platform --rendition $look --width 512 --height 512 --scale 1 || echo "failed: $platform $look"
+          done; done
+          ls -l icon-looks
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Prism-icon-looks
+          path: ios/icon-looks
+          if-no-files-found: ignore
 
       # The logo's glass is a Metal shader; newer Xcodes bring its compiler as a separate download.
       - name: Get the Metal compiler
@@ -64,6 +88,8 @@ jobs:
         run: |
           mkdir -p out/Payload
           cp -R build/device/Build/Products/Release-iphoneos/Prism.app out/Payload/
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons" out/Payload/Prism.app/Info.plist || true
+          xcrun assetutil --info out/Payload/Prism.app/Assets.car | grep -E '"(Name|Appearance|RenditionName)"' | grep -i -B1 -A1 icon | head -40 || true
           cd out && zip -qry Prism-iOS-unsigned.ipa Payload && ls -lh Prism-iOS-unsigned.ipa
 
       - uses: actions/upload-artifact@v4

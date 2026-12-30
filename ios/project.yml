@@ -7,6 +7,10 @@ options:
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
+  # AppIcon.icon is an Icon Composer icon (light, dark, clear and tinted). It is one file to Xcode, compiled into Assets.car.
+  # The same icon as the Mac's assets/Prism-current.icon: change both together.
+  fileTypes:
+    icon: {file: true, buildPhase: resources}
 settings:
   base:
     SWIFT_VERSION: "5.0"
