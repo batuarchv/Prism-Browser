@@ -14,8 +14,8 @@ function page(){
  ctx.window=ctx;return ctx;
 }
 test('start tiles clear across empty spaces, ignore late results, and never show in Private or privacy everywhere',async()=>{
- const p=page(),requests=[];p.prism.action=()=>new Promise(resolve=>requests.push(resolve));
- p.matchMedia=()=>({matches:false});p.queueMicrotask=queueMicrotask;p.performance=performance;const el=p.document.createElement;
+ const p=page(),requests=[];p.prism.action=name=>name==='top-sites'?new Promise(resolve=>requests.push(resolve)):Promise.resolve([]);
+ p.matchMedia=()=>({matches:false});p.ResizeObserver=class{observe(){}disconnect(){}};p.queueMicrotask=queueMicrotask;p.performance=performance;const el=p.document.createElement;
  p.document.createElement=()=>Object.assign(el(),{before(){},prepend(){}});for(const id of ['welcome','home-favorites'])Object.assign(p.$(id),{before(){},prepend(){}});
  p.run('start-page');
  const grid=p.nodes.find(n=>n.id==='start-sites'),site=host=>({host,url:'https://'+host+'/'}),show=(space,privacyEverywhere=false)=>p.emit({space,activeId:null,tabs:[],settings:{privacyEverywhere}});

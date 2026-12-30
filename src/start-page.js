@@ -148,7 +148,7 @@
  window.prism.onState(next=>{const before=live;live=next;const tab=next.tabs?.find(x=>x.id===next.activeId),empty=!tab||!tab.url;
   if(coming){if(tab?.arriving){if(coming.tab===null){coming.tab=tab.id;if(coming.grown)act('arrive-landed',tab.id);}else if(coming.tab!==tab.id)away();}else if(coming.tab!==null||tab?.url&&!tab.sleeping&&performance.now()-coming.at>250)away();}
   showStopped(!!tab?.crashed&&!!tab.sleeping);
-  const front=empty?String(next.activeId)+'|'+next.space:null;if(front&&front!==lastActive){++asked;clearTimeout(askTimer);picked=0;hot=-1;found=[];queueMicrotask(()=>answer([]));draw();refresh();drawLeft();resume();
+  const front=empty?String(next.activeId)+'|'+next.space:null;if(front&&front!==lastActive){++asked;clearTimeout(askTimer);picked=0;hot=-1;found=[];queueMicrotask(()=>answer([]));draw();if(!(next.space==='private'||next.settings?.privacyEverywhere))refresh();drawLeft();resume();
    // A new tab's caret stands on the light, not in the field beside it.
    queueMicrotask(()=>{place();const address=document.getElementById('address');if(document.activeElement===address&&!address.value)window.prismStartField?.()?.focus();});}lastActive=front;if(empty)queueMicrotask(place);
   if(empty&&before&&(before.imageRevision!==next.imageRevision||before.bookmarks!==next.bookmarks))queueMicrotask(draw);});
