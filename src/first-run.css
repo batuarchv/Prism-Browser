@@ -2,10 +2,9 @@
    own small window (welcome-flow.cjs), opened again from Settings it floats over Prism. One idea per page, a big title,
    and Continue in the same corner every time. Scoped to #onboarding.first-run so it wins over the older welcome-guide
    rules in style.css without touching them. */
-/* Prism Sans (src/fonts, scripts/build-prism-font.py): Prism's own heavy display face with square counters, round dots and
-   a width axis (font-stretch 100 to 200%) that the type here opens and closes. Setup and the start page's wordmark only. */
-@font-face{font-family:"Prism Sans";src:url(fonts/PrismSans-Variable.woff2) format("woff2");font-weight:400 700;font-stretch:100% 200%;font-display:block}
-@property --plan{syntax:'<color>';inherits:true;initial-value:#5e6570}
+/* Prism Sans (src/fonts, scripts/build-prism-font.py): Inter with prism-cut stems, round dots and its own width axis. The
+   type here moves along weight (100 to 900) and width (75 to 200%). Setup and the start page's wordmark only. */
+@font-face{font-family:"Prism Sans";src:url(fonts/PrismSans-Variable.woff2) format("woff2");font-weight:100 900;font-stretch:75% 200%;font-display:block}
 #onboarding.first-run{padding:0;display:grid;place-items:center;overflow:hidden;background:color-mix(in srgb,var(--surface) 30%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);--fr-prism:"Prism Sans",ui-rounded,-apple-system,BlinkMacSystemFont,sans-serif;--plan:var(--accent);transition:--plan .6s ease;
  --fr-quiet:color-mix(in srgb,var(--ink) 62%,transparent);--fr-edge:inset 0 .5px 0 var(--pz-hi),inset 0 -.5px 0 var(--pz-lo);--fr-cap:var(--pz-cap);--fr-glass:var(--fr-edge),0 .5px 1px var(--pz-sh);--fr-float:var(--fr-edge),0 1px 2px var(--pz-sh),0 18px 40px -20px var(--pz-sh)}
 #onboarding.first-run[hidden]{display:none}
@@ -77,26 +76,26 @@
 #onboarding.first-run .fr-logo{display:grid;place-items:center;width:120px;height:120px;margin:0 auto 10px}
 #onboarding.first-run .fr-logo img,#onboarding.first-run .fr-logo canvas{width:120px;height:120px}
 #onboarding.first-run .fr-logo img{filter:drop-shadow(0 20px 26px color-mix(in srgb,var(--ink) 20%,transparent))}
-#onboarding.first-run .fr-word,#onboarding.first-run .fr-brand-word{font-family:var(--fr-prism);font-weight:650;font-stretch:130%;letter-spacing:0;color:var(--ink);cursor:default;user-select:none;-webkit-user-select:none}
+#onboarding.first-run .fr-word,#onboarding.first-run .fr-brand-word{font-family:var(--fr-prism);font-weight:650;letter-spacing:-.02em;color:var(--ink);cursor:default;user-select:none;-webkit-user-select:none}
 #onboarding.first-run .fr-word{width:max-content;margin:0 auto 8px;font-size:88px;line-height:1.1}
 #onboarding.first-run :is(.fr-l,.fr-dot,.fr-ch){display:inline-block;white-space:pre}
 #onboarding.first-run .fr-dot{color:var(--accent)}
-#onboarding.first-run .fr-for{display:flex;justify-content:center;align-items:flex-start;width:max-content;margin:0 auto;font-family:var(--fr-prism);font-size:26px;font-weight:500;line-height:36px;letter-spacing:.005em;color:var(--ink);white-space:pre}
+#onboarding.first-run .fr-for{display:flex;justify-content:center;align-items:flex-start;width:max-content;margin:0 auto;font-family:var(--fr-prism);font-size:26px;font-weight:520;line-height:36px;letter-spacing:-.012em;color:var(--ink);white-space:pre}
 #onboarding.first-run .fr-for-rest{color:color-mix(in srgb,var(--ink) 42%,transparent);white-space:pre}
-/* The word that changes: the new one rises letter by letter, wide first and then closing up, as the old one leaves upward; the box follows its width. */
+/* The word that changes: the new one rises letter by letter, wide and light first, as the old one narrows and leaves upward; the box follows its width. */
 #onboarding.first-run .fr-roll{position:relative;display:inline-block;height:36px;transition:width 520ms var(--e-morph)}
 #onboarding.first-run .fr-roll-word{position:absolute;left:0;top:0;white-space:pre}
-#onboarding.first-run .fr-roll-word .fr-ch{opacity:0;filter:blur(6px);transform:translateY(.62em);font-stretch:200%;transition:transform 520ms var(--e-morph),font-stretch 760ms var(--e-morph),opacity 300ms,filter 300ms;transition-delay:calc(var(--i)*18ms)}
-#onboarding.first-run .fr-roll-word.on .fr-ch{opacity:1;filter:none;transform:none;font-stretch:100%}
+#onboarding.first-run .fr-roll-word .fr-ch{opacity:0;filter:blur(6px);transform:translateY(.62em);font-stretch:200%;font-weight:260;transition:transform 520ms var(--e-morph),font-stretch 760ms var(--e-morph),font-weight 760ms var(--e-morph),opacity 300ms,filter 300ms;transition-delay:calc(var(--i)*18ms)}
+#onboarding.first-run .fr-roll-word.on .fr-ch{opacity:1;filter:none;transform:none;font-stretch:100%;font-weight:520}
 #onboarding.first-run .fr-roll-word.still .fr-ch{transition:none}
-#onboarding.first-run .fr-roll-word.out .fr-ch{opacity:0;filter:blur(6px);transform:translateY(-.62em);font-stretch:100%;transition-duration:300ms,1ms,200ms,200ms}
-/* The arrival. While the stage brings the logo (wait) the card is empty; then the letters fade in one after another
-   and open wide and close again, like light through the glass; the line and the button follow. */
+#onboarding.first-run .fr-roll-word.out .fr-ch{opacity:0;filter:blur(6px);transform:translateY(-.62em);font-stretch:75%;font-weight:520;transition-duration:300ms,300ms,1ms,200ms,200ms}
+/* The arrival. While the stage brings the logo (wait) the card is empty; then the letters fade in one after another,
+   open wide and close to their own width, like light through the glass; the line and the button follow. */
 #onboarding.first-run[data-intro=wait] :is(.fr-logo,.fr-word,.fr-for,.setup-footer,.fr-top select){opacity:0}
-#onboarding.first-run[data-intro=play] .fr-word :is(.fr-l,.fr-dot){animation:fr-letter 620ms cubic-bezier(.2,.7,.2,1) both,fr-open 1700ms cubic-bezier(.6,0,.25,1) both;animation-delay:calc(var(--i)*55ms + 60ms),calc(var(--i)*70ms + 60ms)}
+#onboarding.first-run[data-intro=play] .fr-word :is(.fr-l,.fr-dot){animation:fr-letter 620ms cubic-bezier(.2,.7,.2,1) both,fr-open 1800ms both;animation-delay:calc(var(--i)*55ms + 60ms),calc(var(--i)*70ms + 60ms)}
 #onboarding.first-run[data-intro=play] .fr-for{animation:fr-rise 560ms 620ms var(--e-morph) both}
 #onboarding.first-run[data-intro=play] :is(.setup-footer,.fr-top select){animation:fr-fade 420ms 1000ms both}
-@keyframes fr-open{0%{font-stretch:100%}48%{font-stretch:200%}100%{font-stretch:130%}}
+@keyframes fr-open{0%{font-stretch:75%;font-weight:300;animation-timing-function:cubic-bezier(.3,0,.2,1)}46%{font-stretch:200%;font-weight:560;animation-timing-function:cubic-bezier(.5,0,.15,1)}100%{font-stretch:100%;font-weight:650}}
 @keyframes fr-letter{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:none}}
 @keyframes fr-rise{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
 @keyframes fr-fade{0%{opacity:0}100%{opacity:1}}
@@ -108,7 +107,7 @@
 #onboarding.first-run .fr-brand-word{font-size:25px;line-height:1}
 #onboarding.first-run h1.fr-ask{margin:0 0 16px}
 #onboarding.first-run .fr-uses{display:grid;gap:2px;margin:0 -14px}
-#onboarding.first-run .fr-use{display:flex;align-items:center;box-sizing:border-box;width:100%;height:43px;padding:0 14px;border:0;border-radius:12px;background:none;box-shadow:none;text-align:left;font-family:var(--fr-prism);font-size:22px;font-weight:500;line-height:1;letter-spacing:.005em;color:color-mix(in srgb,var(--ink) 58%,transparent);cursor:default;transition:color 200ms}
+#onboarding.first-run .fr-use{display:flex;align-items:center;box-sizing:border-box;width:100%;height:43px;padding:0 14px;border:0;border-radius:12px;background:none;box-shadow:none;text-align:left;font-family:var(--fr-prism);font-size:23px;font-weight:520;line-height:1;letter-spacing:-.012em;color:color-mix(in srgb,var(--ink) 58%,transparent);cursor:default;transition:color 200ms}
 #onboarding.first-run .fr-ch-rest{color:color-mix(in srgb,var(--ink) 42%,transparent)}
 #onboarding.first-run .fr-use-text{display:flex;flex:1;align-items:baseline;white-space:pre;min-width:0}
 #onboarding.first-run .fr-use .fr-for-rest{color:color-mix(in srgb,var(--ink) 30%,transparent);transition:color 160ms}
@@ -153,7 +152,7 @@
 #onboarding.first-run .fr-plan[data-mode=busy]:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 34%,color-mix(in srgb,#fff 34%,transparent) 50%,transparent 66%) 0 0/260% 100%;animation:fr-sweep 1500ms linear infinite}
 @keyframes fr-sweep{0%{background-position:130% 0}100%{background-position:-60% 0}}
 :root[data-motion=reduced] #onboarding.first-run :is(.fr-l,.fr-dot,.fr-for,.setup-footer,.fr-top select,.fr-plan:after){animation:none!important}
-:root[data-motion=reduced] #onboarding.first-run .fr-roll-word .fr-ch{font-stretch:100%;transition:opacity 160ms}
+:root[data-motion=reduced] #onboarding.first-run .fr-roll-word .fr-ch{font-stretch:100%;font-weight:520;transition:opacity 160ms}
 @media (prefers-reduced-motion:reduce){#onboarding.first-run :is(.fr-l,.fr-dot,.fr-for,.setup-footer,.fr-top select,.fr-plan:after){animation:none!important}}
 
 /* 2 · bring your things */
@@ -271,8 +270,8 @@
 .sc-loupe{border-radius:50%;box-shadow:0 0 0 3px #fff,0 0 0 3.5px rgb(0 0 0/.2),0 12px 24px -8px rgb(0 0 0/.5);overflow:hidden}.sc-loupe-in{background-image:linear-gradient(rgb(0 0 0/.12) 1px,transparent 1px),linear-gradient(90deg,rgb(0 0 0/.12) 1px,transparent 1px);background-size:9.6px 9.6px;border-radius:50%}
 .sc-dot{border-radius:50%}.sc-ink-dot{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 .sc-mono{font:500 12px ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}.sc-small .sc-mono{font-size:10.5px}
-.sc-word{font:600 13px "Prism Sans",sans-serif;white-space:nowrap}.sc-num{font:600 13px -apple-system,BlinkMacSystemFont,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-.sc-big{font:500 62px/1 "Prism Sans",sans-serif}
+.sc-word{font:650 13px "Prism Sans",sans-serif;white-space:nowrap}.sc-num{font:600 13px -apple-system,BlinkMacSystemFont,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sc-big{font:520 62px/1 "Prism Sans",sans-serif;letter-spacing:-.03em}
 .sc-mark{border-radius:7px;background:color-mix(in oklab,var(--plan) 20%,transparent);box-shadow:inset 0 0 0 1.5px var(--plan);transform-origin:0 0!important}
 .sc-cursor{width:21px;height:21px;z-index:9;filter:drop-shadow(0 2px 3px rgb(0 0 0/.35))}.sc-cursor svg{display:block;width:21px;height:21px}
 .sc-btn{border-radius:99px;background:var(--plan)}
@@ -294,7 +293,7 @@
 .sc-gauge{border-radius:10px;overflow:hidden;background:var(--line-c)}.sc-gauge-in{border-radius:10px;background:var(--plan)}
 .sc-ad{border-radius:7px;background:repeating-linear-gradient(135deg,#f0a35e 0 9px,#ec8d4e 9px 18px)}
 .sc-mark-img{display:block;width:100%;height:100%;object-fit:contain}
-.sc-start-word{text-align:center;font:650 40px/1.1 "Prism Sans",sans-serif;font-stretch:130%}.sc-accent{color:var(--plan)}
+.sc-start-word{text-align:center;font:650 40px/1.1 "Prism Sans",sans-serif;letter-spacing:-.02em}.sc-accent{color:var(--plan)}
 
 @media (max-height:640px){#onboarding.first-run .fr-word{font-size:72px}}
 /* Too narrow for two: the small Prism steps aside. */
