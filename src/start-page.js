@@ -17,7 +17,7 @@
  favorites.before(wrap);wrap.append(favorites,grid);
  // news.ycombinator.com → ycombinator.com, en.wikipedia.org → wikipedia.org: short enough to read under an icon.
  const shortHost=host=>{const h=String(host).replace(/^(www|m|mobile|[a-z]{2})\./,'');const parts=h.split('.');return h.length>15&&parts.length>2?parts.slice(-2).join('.'):h;};
- const known=new Map();let shownKey='',lastActive=null,busy=false,live=null;
+ const known=new Map();let shownKey='',lastActive=null,asked=0,live=null;
  // Six to a row. The visited sites fill what the favorites leave free of two rows, and a second row is never a leftover:
  // eight sites stand four and four.
  const ROW=6,columns=n=>n<=ROW?n:n<ROW*2?Math.ceil(n/2):ROW;
@@ -33,7 +33,7 @@
    if(img.complete&&img.naturalWidth)set();else img.addEventListener('load',set,{once:true});}}
  // The list is drawn from the last answer at once, so the grid never jumps; a fresh one is asked for each time an empty
  // tab comes to the front.
- async function refresh(){if(busy)return;busy=true;const space=live?.space;try{const sites=await window.prism.action('top-sites',8).catch(()=>[]);const priv=live?.space==='private'||!!live?.settings?.privacyEverywhere;if(priv||live?.space!==space)return;known.set(space,Array.isArray(sites)?sites:[]);draw();}finally{busy=false;}}
+ async function refresh(){const turn=++asked,space=live?.space,sites=await window.prism.action('top-sites',8).catch(()=>[]);const priv=live?.space==='private'||!!live?.settings?.privacyEverywhere;if(turn!==asked||priv||live?.space!==space)return;known.set(space,Array.isArray(sites)?sites:[]);draw();}
 
  // ---- Light
  const light=make('div','start-light');light.setAttribute('aria-hidden','true');light.append(make('i'));welcome.prepend(light);

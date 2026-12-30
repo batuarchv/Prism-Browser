@@ -9,17 +9,23 @@ function page(){
   closest:()=>$('address-form'),querySelectorAll:()=>[]};nodes.push(node);return node;}
  const $=id=>ids[id]??=Object.assign(el(),{id}),document={addEventListener(){},createElement:el,getElementById:$,querySelector:$,documentElement:el(),body:el()};
  const ctx=vm.createContext({...el(),$,document,nodes,timers,icon:el,symbol:el,makeButton:(text,onclick)=>({text,onclick,dataset:{},setAttribute(){}}),
-  toolMode:false,prism:{onState:f=>states.push(f)},emit(s){ctx.state=s;for(const f of states)f(s);},requestAnimationFrame(){},getComputedStyle:()=>({}),innerWidth:900,innerHeight:700,
+  toolMode:false,prism:{onState:f=>states.push(f),action:async()=>null},emit(s){ctx.state=s;for(const f of states)f(s);},requestAnimationFrame(){},getComputedStyle:()=>({}),innerWidth:900,innerHeight:700,
   setTimeout:f=>{timers.add(f);return f;},clearTimeout:f=>timers.delete(f),run:(name,code=source(name))=>vm.runInContext(code,ctx,{filename:name})});
  ctx.window=ctx;return ctx;
 }
-test('start tiles clear across empty spaces and ignore late results in Private and privacy everywhere',async()=>{
+test('start tiles clear across empty spaces, ignore late results, and never show in Private or privacy everywhere',async()=>{
  const p=page(),requests=[];p.prism.action=()=>new Promise(resolve=>requests.push(resolve));
- p.run('renderer',source('renderer').slice(source('renderer').indexOf('// Start page (0.63')));
- const grid=p.nodes.find(n=>n.id==='start-sites'),show=(space,privacyEverywhere=false)=>p.emit({space,activeId:null,tabs:[],settings:{privacyEverywhere}});
- show('home');requests.shift()([{host:'home.test'}]);await tick();assert.equal(grid.children.length,1);
- show('work');assert.equal(grid.children.length,0);show('private');requests.shift()([{host:'work.test'}]);await tick();assert.equal(grid.children.length,0);
- show('work');show('work',true);requests.shift()([{host:'work.test'}]);await tick();assert.equal(grid.children.length,0);
+ p.matchMedia=()=>({matches:false});p.queueMicrotask=queueMicrotask;p.performance=performance;const el=p.document.createElement;
+ p.document.createElement=()=>Object.assign(el(),{before(){},prepend(){}});for(const id of ['welcome','home-favorites'])Object.assign(p.$(id),{before(){},prepend(){}});
+ p.run('start-page');
+ const grid=p.nodes.find(n=>n.id==='start-sites'),site=host=>({host,url:'https://'+host+'/'}),show=(space,privacyEverywhere=false)=>p.emit({space,activeId:null,tabs:[],settings:{privacyEverywhere}});
+ const urls=()=>grid.children.map(b=>b.dataset.url);
+ show('home');requests.shift()([site('home.test')]);await tick();assert.deepEqual(urls(),['https://home.test/']);
+ show('work');assert.deepEqual(urls(),[]);show('play');assert.equal(requests.length,2,'a space asks even while another answer is on its way');
+ const [work,play]=requests.splice(0);work([site('work.test')]);await tick();assert.deepEqual(urls(),[]);play([site('play.test')]);await tick();assert.deepEqual(urls(),['https://play.test/']);
+ show('private');assert.deepEqual(urls(),[]);assert.equal(requests.length,0);
+ show('work');show('work',true);requests.shift()([site('work.test')]);await tick();assert.deepEqual(urls(),[]);
+ show('home',true);assert.deepEqual(urls(),[]);assert.equal(requests.length,0);
 });
 test('archive replaces equal counts and ignores out-of-order results',async()=>{
  const p=page(),requests=[];p.$('tabs').after=box=>p.box=box;p.act=()=>new Promise(resolve=>requests.push(resolve));p.run('archive-ui');
@@ -41,7 +47,8 @@ test('focus restores the deep URL before suggestions, then expansion follows tab
  Object.assign(p,{URL,overlay(){},panel:null,suggestionsOpen:false,act:(...a)=>calls.push(a)});
  p.$('settings').parentElement=p.icon();p.run('suggestions');p.run('address-dock');p.run('address-expand');
  const show=(space,id,url,addressBar)=>p.emit({space,activeId:id,tabs:[{id,url}],settings:{addressBar},bookmarks:[]});
- show('work',1,url,'top');assert.equal(input.value,'host.test');input.focus();p.run('suggestions','acceptSuggestion()');assert.equal(calls[0][1],url);
+ show('work',1,url,'top');assert.equal(input.value,'host.test');input.focus();assert.equal(input.value,url);assert.equal(p.suggestionsOpen,false,'an unchanged address opens no list');
+ input.fire('input');p.run('suggestions','acceptSuggestion()');assert.equal(calls[0][1],url);
  show('work',1,url,'expanding');input.focus();assert.equal(area.value,url);show('work',2,'','expanding');assert.equal(area.value,'');assert.equal(p.suggestionsOpen,false);
  show('private',2,'https://other.test/','expanding');area.blur();for(const f of p.timers)f();assert.equal(input.value,'https://other.test/');
 });
