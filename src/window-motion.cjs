@@ -12,8 +12,9 @@ function glide(win,{to,opacity=1,ms=320,fade=ms*.4,ease=spring,now=()=>performan
  return new Promise(resolve=>{if(win.isDestroyed())return resolve(false);
   const [x0,y0]=win.getPosition(),o0=win.getOpacity?.()??1,start=now();let timer=null,last='';
   const end=done=>{clearInterval(timer);if(running.get(win)===stop)running.delete(win);resolve(done);},stop=()=>end(false);running.set(win,stop);
+  // "+0": Electron refuses the -0 that rounding can give.
   const step=()=>{if(win.isDestroyed())return end(false);const t=(now()-start)/ms,k=ease(Math.min(1,t)),f=Math.min(1,(now()-start)/fade);
-   if(to){const x=Math.round(x0+(to.x-x0)*k),y=Math.round(y0+(to.y-y0)*k),key=x+','+y;if(key!==last){last=key;win.setPosition(x,y);}}
+   if(to){const x=Math.round(x0+(to.x-x0)*k)+0,y=Math.round(y0+(to.y-y0)*k)+0,key=x+','+y;if(key!==last){last=key;win.setPosition(x,y);}}
    win.setOpacity?.(o0+(opacity-o0)*f);if(t>=1&&f>=1)end(true);};
   timer=setInterval(step,FRAME);step();});}
 const settle=win=>running.get(win)?.(),gliding=win=>running.has(win);

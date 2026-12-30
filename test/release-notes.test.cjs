@@ -1,0 +1,4 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');const {render}=require('../src/release-notes.cjs');const strings=require('../src/polish-locales.js');
+const markdown='## 0.70.0 — Prism 0.1 Beta\n\n### New\n- **Boards.** Keep `pictures`.\n\n### Install\n- Open the file\n\n## 0.69.0 — Before\n\n- Old\n';
+test('the installed version goes by its public name, older ones by their number',()=>{const html=render({markdown,version:'0.70.0',shown:'0.1 Beta'});assert.match(html,/You have Prism 0\.1 Beta\./);assert.match(html,/<span class="version">0\.1 Beta<\/span>/);assert.match(html,/<span class="version">0\.69\.0<\/span>/);assert.doesNotMatch(html,/Open the file/);assert.match(html,/<strong>Boards\.<\/strong> Keep <code>pictures<\/code>/);});
+test('the new strings exist in every language',()=>{for(const [key,value] of Object.entries(strings))assert.deepEqual(Object.keys(value).sort(),['es','fr','pt','tr','uk'],key);});

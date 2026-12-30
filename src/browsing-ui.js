@@ -1,12 +1,6 @@
 (() => {
- const bar=document.createElement('form');bar.id='page-find';bar.hidden=true;bar.setAttribute('role','search');bar.innerHTML='<input aria-label="Find in page" placeholder="Find in page" maxlength="500"><span role="status" aria-live="polite"></span><button type="button" aria-label="Previous match">↑</button><button type="submit" aria-label="Next match">↓</button><button type="button" aria-label="Close find">×</button>';
- document.querySelector('main').append(bar);const input=bar.querySelector('input'),counter=bar.querySelector('span'),buttons=bar.querySelectorAll('button');let debounce;
- const search=(next=false,forward=true)=>{clearTimeout(debounce);act('find',{query:input.value,next,forward});};
- input.oninput=()=>{clearTimeout(debounce);debounce=setTimeout(()=>search(),100);};
- bar.onsubmit=e=>{e.preventDefault();search(true);};buttons[0].onclick=()=>search(true,false);buttons[2].onclick=()=>{clearTimeout(debounce);act('find-close');};
- input.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();buttons[2].click();}if(e.key==='Enter'&&e.shiftKey){e.preventDefault();search(true,false);}};
- window.showPageFind=()=>{dismissSuggestions();bar.hidden=false;input.focus();input.select();};
- window.prism.onState(s=>{bar.hidden=!s.find?.open;if(!s.find?.open){clearTimeout(debounce);input.value='';}counter.textContent=s.find?.query?(s.find.matches?`${s.find.active} of ${s.find.matches}`:'No matches'):'';});
+ // ⌘F has a small window of its own over the page (find-window.cjs); here it only puts the suggestions away.
+ window.showPageFind=()=>dismissSuggestions();
  for(const [id,title] of [['history','History'],['permissions','Site permissions']]){const nav=makeButton(title,()=>openPanel(id),id==='history'?'history':'lock');nav.dataset.section=id;$('prefs-nav').append(nav);const pane=document.createElement('section');pane.dataset.pane=id;pane.hidden=true;const h=document.createElement('h2');h.textContent=title;pane.append(h);if(id==='history'){const search=document.createElement('input');search.id='history-search';search.placeholder='Search history';search.setAttribute('aria-label','Search history');search.oninput=()=>refresh();pane.append(search,makeButton('Clear history',async()=>{await act('history-clear');refresh();}));}else{const p=document.createElement('p');p.textContent='Sites ask before they use your camera, microphone, location or notifications.';pane.append(p);
   // Device access (0.43): sites can ask for keyboards and other USB, HID, serial and Bluetooth devices you choose.
   const devices=document.createElement('div');devices.className='settings-group';devices.innerHTML='<label class="setting-row"><span>Let sites ask to connect to devices<small>Keyboard and mouse configurators, controllers, microcontrollers and other USB, serial and Bluetooth devices. You choose each device; Private never gets one.</small></span><input type="checkbox" role="switch" data-setting="deviceAccess"></label>';
