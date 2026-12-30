@@ -1,5 +1,4 @@
 // Editable design tokens are data only; no imported HTML, CSS or JavaScript is executed.
-const prismAsset=name=>`../assets/${name}`;
 const footer=document.querySelector('.prefs-footer');if(footer)footer.firstChild.textContent='Prism 0.15.3 ';
 const prismMark=document.createElement('img');prismMark.className='space-logo';prismMark.dataset.glassLogo='';prismMark.src=window.prismGlassLogo.src();prismMark.alt='Prism';document.querySelector('.space-switcher').prepend(prismMark);
 // Every Prism logo is live (0.68, prism-live.js): the still 3D render at rest, ray-traced glass while it moves. In the

@@ -58,7 +58,7 @@ function createSiteControls({permissions,devices=null,privateKeep=null,activeTab
    settings.siteZoom={...(settings.siteZoom||{})};if(Math.abs(next-defaultZoom())<.001)delete settings.siteZoom[site];else settings.siteZoom[site]=next;saveSettings();wc.setZoomFactor(next);return info();}
   if(name==='site-erase'){wc.focus();const found=await wc.executeJavaScriptInIsolatedWorld(998,[{code:eraseScript({hint:translate('Click to hide · ⌥-click hides all similar · Esc when done'),similar:translate('{n} similar'),all:translate('hide all {n}')})}],true).catch(()=>[]);
    if(Array.isArray(found)&&found.length&&origin(wc.getURL())===site){hidden={...hidden,[site]:[...new Set([...(hidden[site]||[]),...found.map(String).filter(s=>s.length<600)])].slice(-200)};writeHidden(hidden);await apply(wc);}return info();}
-  if(name==='site-look'){const key=String(value?.key||'');if(!['dark','font','tint','css'].includes(key))return info();
+  if(name==='site-look'){const key=String(value?.key||'');if(!['dark','font','tint','css'].includes(key)||key==='css'&&value.site!==undefined&&value.site!==site)return info();
    const next=siteLook.patchLook(settings.siteLook?.[site],key,value?.value);settings.siteLook={...(settings.siteLook||{})};if(next)settings.siteLook[site]=next;else delete settings.siteLook[site];saveSettings();reapply(site);return info();}
   if(name==='site-look-reset'){if(settings.siteLook?.[site]){settings.siteLook={...settings.siteLook};delete settings.siteLook[site];saveSettings();reapply(site);}return info();}
   if(name==='site-erase-restore'){delete hidden[site];hidden={...hidden};writeHidden(hidden);await apply(wc);wc.reload();return info();}

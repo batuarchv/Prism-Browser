@@ -3,7 +3,7 @@
 // Info.plist; main.cjs sees the PrismWebApp keys and hands over to run() here before anything else starts. The app is
 // one site in one window: its own sign-ins (its own profile folder), Dock icon, badge and notifications. Links to
 // other sites open in Prism; sign-in pages and popups stay in the app so logging in with Google or Apple works.
-const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const fs=require('node:fs'),path=require('node:path');
 const {readPlist}=require('./web-apps.cjs');
 const BAR=38;
 // The bundle's own Info.plist, or null when this is Prism itself.

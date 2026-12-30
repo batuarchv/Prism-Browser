@@ -68,7 +68,7 @@ function createPeek({BrowserWindow,WebContentsView,screen,parent,pageArea,webPre
    else if(input.meta&&!input.shift&&k==='l'){win.webContents.focus();surfaces.send(win.webContents,{focusAddress:true});}
    else if(input.meta&&!input.shift&&k==='w')close(l);else if(input.meta&&!input.shift&&k==='r')wc.reload();else if(input.meta&&input.shift&&k==='r')wc.reloadIgnoringCache();
    else if(input.meta&&input.key==='[')nav.canGoBack()&&nav.goBack();else if(input.meta&&input.key===']')nav.canGoForward()&&nav.goForward();
-   else if(input.meta&&input.shift&&k==='c'){const url=wc.getURL();if(/^https?:/.test(url))copy(cleanLink(url)||url);}
+   else if(input.meta&&input.shift&&k==='c'){const url=content?content.url:wc.getURL();if(/^https?:/.test(url))copy(cleanLink(url)||url);}
    else done=false;if(done)event.preventDefault();};
   wc.on('before-input-event',keys);win.webContents.on('before-input-event',keys);
   wc.on('render-process-gone',()=>close(l));
@@ -110,6 +110,6 @@ function createPeek({BrowserWindow,WebContentsView,screen,parent,pageArea,webPre
  function openReader(content,space){if(!content?.view||!/^https?:\/\//i.test(content.url||''))return null;return open(content.url,space,content)?current:null;}
  function follow(){if(!current||current.win.isDestroyed())return;const owner=parent(),area=pageArea();if(!owner||!area)return;current.win.setBounds(peekBounds(owner.getContentBounds(),area));place(current);}
  function restyle(){for(const l of all())state(l);}
- return {closeView:view=>{const l=all().find(x=>x.view===view);if(l)close(l);return !!l;},open,openReader,openWindow,detach:()=>detach(),close:()=>close(),closeAll:()=>{for(const l of all())close(l);},promote:()=>promote(),follow,restyle,isOpen:()=>!!current,windows:()=>[...windows],url:()=>current?.view.webContents.getURL()||'',lens:()=>current};
+ return {closeView:view=>{const l=all().find(x=>x.view===view);if(l)close(l);return !!l;},open,openReader,openWindow,detach:()=>detach(),close:()=>close(),closeAll:()=>{for(const l of all())close(l);},closeSpace:space=>{for(const l of all())if(l.space===space)close(l);},promote:()=>promote(),follow,restyle,isOpen:()=>!!current,windows:()=>[...windows],url:()=>current?.view.webContents.getURL()||'',lens:()=>current};
 }
 module.exports={createPeek,peekBounds,windowBounds,display};

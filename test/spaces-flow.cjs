@@ -33,7 +33,7 @@ exports.run=async({app,win,action,snapshot,toolWindows,tabs})=>{
   assert.equal(snapshot().settings.spaces.length,2,'nothing is created before Create space');
   await js("document.querySelector('.space-done').click()");await closed();
   const design=snapshot().settings.spaces[2];assert.deepEqual({name:design.name,icon:design.icon,color:design.color},{name:'Design',icon:'palette',color:'#33aa88'});
-  assert.equal(snapshot().space,design.id);assert(tabs.some(t=>t.space===design.id),'the new space opens with a tab');
+  assert.equal(snapshot().space,design.id);assert(!tabs.some(t=>t.space===design.id)&&!snapshot().activeId,'the new space opens empty, on the start page');
   await until(async()=>await win.webContents.executeJavaScript("getComputedStyle(document.documentElement).getPropertyValue('--space-accent').trim()")==='#33aa88','window tinted');
   check('create a space with name, icon and hex colour; it becomes current and tints the window');
   // Customize: rename (saved after typing stops), preset colour, icon; Esc goes back to the list.
@@ -74,7 +74,7 @@ exports.run=async({app,win,action,snapshot,toolWindows,tabs})=>{
   await js("const s=document.getElementById('space-search');s.value='desi';s.dispatchEvent(new Event('input'))");
   await key('Enter');await closed();assert.equal(snapshot().space,design.id);check('search filters and Enter opens the match');
   // Delete the current space from the editor: asks in place, closes its tabs, moves to the first space.
-  const designTabs=snapshot().spaceTabs[design.id]||0;assert(designTabs>0);
+  await action('new');const designTabs=snapshot().spaceTabs[design.id]||0;assert(designTabs>0);
   await open();await js(`document.querySelector('.space-row[data-id="${design.id}"] .space-edit').click()`);await until(()=>js("!!document.querySelector('.space-delete')"),'editor');
   await js("document.querySelector('.space-delete').click()");assert.match(await js("document.querySelector('.space-confirm-text').textContent"),/tab/);
   await key('Escape');assert.equal(await js("!!document.querySelector('.space-delete')"),true,'Esc cancels the question');assert(snapshot().settings.spaces.some(s=>s.id===design.id));

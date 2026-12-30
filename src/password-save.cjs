@@ -23,7 +23,7 @@ function createSavePrompt({BrowserWindow,ipcMain,parent,area,glass=()=>'none',ti
   if(action!=='save')hide();});
  ipcMain.on('prism-save-hide',event=>{if(own(event)&&!current)hide();});
  ipcMain.on('prism-save-fit',(event,h)=>{if(!own(event)||!Number.isFinite(h))return;height=Math.max(150,Math.min(420,Math.round(h)));place();});
- function hide(){clearTimeout(hide.timer);if(host&&!host.isDestroyed()&&host.isVisible()){host.hide();const w=parent();if(w&&!w.isDestroyed()&&w.isVisible()&&!w.isMinimized())w.focus();}}
+ function hide(){clearTimeout(hide.timer);if(!host||host.isDestroyed())return;host.webContents.send('prism-save-dismiss');if(host.isVisible()){host.hide();const w=parent();if(w&&!w.isDestroyed()&&w.isVisible()&&!w.isMinimized())w.focus();}}
  function close(reason='dismiss'){if(current){const c=current;current=null;c.resolve({action:'dismiss',reason});}hide();}
  // details: {origin, username, password, update}. Resolves {action:'save', username, password} | {action:'never'} | {action:'dismiss'}.
  async function ask(details){close('replaced');if(!host||host.isDestroyed())create();const id=++seq;

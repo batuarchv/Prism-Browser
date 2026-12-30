@@ -11,6 +11,6 @@ function tabMemory(tabs,metrics){
 // "142 MB", "About 90 MB · shares with 2 tabs", "Sleeping · no memory".
 function memoryLabel(entry,T=s=>s){if(!entry)return '';if(entry.sleeping)return T('Sleeping · no memory');if(!entry.mb)return T('Memory: less than 1 MB');
  return entry.shared?T('Memory: about {mb} MB · shared by {n} tabs').replace('{mb}',entry.mb).replace('{n}',entry.shared):T('Memory: {mb} MB').replace('{mb}',entry.mb);}
-// The heaviest awake tabs first, for Settings (title, site and reading; never Private's tabs).
-function heaviest(tabs,metrics,limit=8){const m=tabMemory(tabs,metrics);return tabs.filter(t=>t.view&&t.space!=='private').map(t=>({id:t.id,title:t.customTitle||t.title||t.url||'',url:t.url||'',...m.get(t.id)})).filter(r=>!r.sleeping).sort((a,b)=>b.mb-a.mb).slice(0,limit);}
+// The heaviest awake tabs first, for Settings (title, site and reading; never Private's tabs, nor a locked space's).
+function heaviest(tabs,metrics,limit=8,shown=()=>true){const m=tabMemory(tabs,metrics);return tabs.filter(t=>t.view&&t.space!=='private'&&shown(t)).map(t=>({id:t.id,title:t.customTitle||t.title||t.url||'',url:t.url||'',...m.get(t.id)})).filter(r=>!r.sleeping).sort((a,b)=>b.mb-a.mb).slice(0,limit);}
 module.exports={tabMemory,memoryLabel,heaviest};

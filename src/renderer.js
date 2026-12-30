@@ -108,7 +108,7 @@ function renderExtensions(){const query=($('extension-search')?.value||'').trim(
    if(e.icon){const img=document.createElement('img');img.src=e.icon;img.alt='';button.append(img);}else button.append(icon('extension'));
    button.onclick=()=>act('extension-action',{id:e.id});button.oncontextmenu=event=>{event.preventDefault();act('extension-menu',{id:e.id});};list.append(button);}
   return;}
- if($('extension-search'))$('extension-search').hidden=state.extensions.length<6;
+ if($('extension-search'))$('extension-search').hidden=state.extensions.length<6&&!query;
  if(!state.extensions.length){list.append(emptyState('extension','No extensions yet','Add one from the Chrome Web Store.'));return;}
  // One row per extension: its own icon, name, version and state, a short description, the switch, then icon actions.
  for(const e of state.extensions.filter(e=>!query||(e.name+' '+(e.description||'')).toLowerCase().includes(query))){const row=document.createElement('article');row.className='extension-row'+(e.enabled?'':' disabled');
@@ -226,12 +226,14 @@ if(!toolMode)document.addEventListener('contextmenu',event=>{if(event.defaultPre
  favorites.after(heading,grid);
  // news.ycombinator.com → ycombinator.com, en.wikipedia.org → wikipedia.org: short enough to read under an icon.
  const shortHost=host=>{const h=String(host).replace(/^(www|m|mobile|[a-z]{2})\./,'');const parts=h.split('.');return h.length>15&&parts.length>2?parts.slice(-2).join('.'):h;};
- let lastActive=null,busy=false;
- async function refresh(){if(busy)return;busy=true;try{const sites=await window.prism.action('top-sites',8).catch(()=>[]);
+ let lastActive,lastSpace,privateMode,request=0;
+ async function refresh(){const gen=++request,sites=await window.prism.action('top-sites',8).catch(()=>[]);if(gen!==request)return;
   heading.textContent=t('Frequently Visited');heading.hidden=!sites?.length;
   grid.replaceChildren(...(sites||[]).map(site=>{const b=document.createElement('button');b.type='button';b.className='start-site';b.title=site.url;
    const art=document.createElement('span');art.className='start-site-icon';art.append(symbol(site.url,site.host));
    const label=document.createElement('span');label.className='start-site-title';label.textContent=shortHost(site.host);b.append(art,label);
-   b.onclick=()=>act('navigate',site.url);return b;}));}finally{busy=false;}}
- window.prism.onState(next=>{const tab=next.tabs?.find(x=>x.id===next.activeId);const empty=!!tab&&!tab.url;if(empty&&next.activeId!==lastActive)refresh();lastActive=empty?next.activeId:null;});
+   b.onclick=()=>act('navigate',site.url);return b;}));}
+ window.prism.onState(next=>{const tab=next.tabs?.find(x=>x.id===next.activeId);const empty=!tab?.url,active=empty?next.activeId:undefined,priv=next.space==='private'||!!next.settings?.privacyEverywhere;
+  const changed=next.space!==lastSpace||priv!==privateMode;if(changed){heading.hidden=true;grid.replaceChildren();lastSpace=next.space;privateMode=priv;}
+  if(changed||lastActive!==active){lastActive=active;if(empty&&!priv)refresh();else request++;}});
 })();

@@ -52,7 +52,7 @@
   if(!container.isConnected)return;
   const cards=(Array.isArray(sources)?sources:[]).map(source=>card(source,container));
   // The other browsers Prism reads (0.47.1): installed ones with nothing to bring over yet, and the rest by name.
-  const names=list=>list.map(b=>b.name).join(', ');const installed=(missing||[]).filter(b=>b.installed),absent=(missing||[]).filter(b=>!b.installed);
+  const installed=(missing||[]).filter(b=>b.installed),absent=(missing||[]).filter(b=>!b.installed);
     // The rest are shown as small app icons with their names (0.63), installed ones first.
   const chip=b=>el('span',{className:'import-chip'+(b.installed?'':' absent'),title:b.installed?t('Nothing to import yet'):''},appIcon(b,'import-chip-icon'),el('span',{textContent:b.name}));
   const others=[...installed,...absent];

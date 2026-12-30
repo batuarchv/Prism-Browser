@@ -6,7 +6,7 @@
 (()=>{if(typeof toolMode!=='undefined'&&toolMode)return;
  const input=document.getElementById('address'),area=document.getElementById('address-expanded'),form=document.getElementById('address-form'),root=document.documentElement;
  if(!input||!area||!form)return;
- let on=false,open=false,original='',sent=false;
+ let on=false,open=false,original='',sent=false,activeId,space;
  const lines=6;
  function fit(){area.style.height='auto';const line=parseFloat(getComputedStyle(area).lineHeight)||20,pad=18;area.style.height=Math.min(area.scrollHeight,line*lines+pad)+'px';}
  function place(){const r=form.getBoundingClientRect(),width=Math.max(r.width+80,Math.min(720,innerWidth-40)),left=Math.max(20,Math.min(innerWidth-width-20,r.left+r.width/2-width/2));
@@ -23,5 +23,7 @@
   else if(event.key==='Escape'){event.preventDefault();area.blur();}});
  area.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==area){hide();if(!sent)input.value=original;}},0));
  addEventListener('resize',()=>{if(open)place();});
- window.prism?.onState?.(s=>{const want=s.settings?.addressBar==='expanding'&&!s.settings.compactMode;if(want!==on){on=want;if(on)root.dataset.addressStyle='expanding';else{delete root.dataset.addressStyle;if(open){area.blur();hide();}}}});
+ window.prism?.onState?.(s=>{if(activeId!==s.activeId||space!==s.space){activeId=s.activeId;space=s.space;
+  if(open){original=area.value=input.value=s.tabs.find(t=>t.id===activeId)?.url||'';sent=false;fit();area.select();if(suggestionsOpen)dismissSuggestions();}}
+  const want=s.settings?.addressBar==='expanding'&&!s.settings.compactMode;if(want!==on){on=want;if(on)root.dataset.addressStyle='expanding';else{delete root.dataset.addressStyle;if(open){area.blur();hide();}}}});
 })();

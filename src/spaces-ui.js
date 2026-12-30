@@ -177,7 +177,6 @@
   let profiles=[...(s.settings.profiles||[])],profileMode='',profileBusy=false;
   const profileBox=el('div','space-profiles');profileBox.setAttribute('role','radiogroup');profileBox.setAttribute('aria-label',t('Profile'));
   const profileNote=el('p','space-profile-note'),profileTools=el('div','space-profile-tools');
-  const profileName=id=>id?profiles.find(p=>p.id===id)?.name||t('Main'):t('Main');
   const nextProfileName=()=>{for(let n=profiles.length+1;;n++)if(!profiles.some(p=>p.name===t('Profile')+' '+n))return t('Profile')+' '+n;};
   function pickProfile(id){if(draft.profile===id)return;save({profile:id});renderProfiles();}
   function profileField(value,placeholder,submit){const input=el('input','space-profile-input');input.maxLength=32;input.spellcheck=false;input.value=value;input.placeholder=placeholder;input.setAttribute('aria-label',t('Profile name'));input.setAttribute('translate','no');

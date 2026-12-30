@@ -9,7 +9,7 @@
 // (src/deno-pin.json, scripts/pin-deno.cjs) set up on the first YouTube save. 0.1 Beta: Prism itself is no longer that
 // runtime, because running Electron as plain Node (ELECTRON_RUN_AS_NODE) is switched off in release builds.
 // The site's cookies are only used, from Prism's session for that site, when a first try asks for a sign-in.
-const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),zlib=require('node:zlib');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),zlib=require('node:zlib');const {fileWriter}=require('./file-writer.cjs');
 const {spawn}=require('node:child_process');
 
 const RECHECK_MS=3*24*36e5;
@@ -86,8 +86,8 @@ function createTools({dir,fetch,platform=process.platform,arch=process.arch,env=
  const denoTarget=platform==='linux'?`linux-${arch}-glibc`:`${platform}-${arch}`;
  async function json(url){const res=await fetch(url,{headers:{accept:'application/vnd.github+json','user-agent':'Prism'}});if(!res.ok)throw Error(`GitHub answered ${res.status}`);return res.json();}
  async function download(url,file,progress){const res=await fetch(url,{headers:{'user-agent':'Prism'}});if(!res.ok||!res.body)throw Error(`Download failed (${res.status})`);
-  const total=Number(res.headers.get('content-length'))||0;let received=0;const part=file+'.part',out=fs.createWriteStream(part);
-  try{for await(const chunk of res.body){received+=chunk.length;if(!out.write(chunk))await new Promise(r=>out.once('drain',r));progress?.(received,total);}await new Promise((r,j)=>out.end(e=>e?j(e):r()));}
+  const total=Number(res.headers.get('content-length'))||0;let received=0;const part=file+'.part',out=fileWriter(part);
+  try{for await(const chunk of res.body){received+=chunk.length;await out.write(chunk);progress?.(received,total);}await out.end();}
   catch(e){out.destroy();try{fs.unlinkSync(part);}catch{}throw e;}return part;}
  const readMeta=file=>{try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return {};}};
  async function setupYtdlp(progress){fs.mkdirSync(dir,{recursive:true});const file=path.join(dir,'yt-dlp'+exe),metaFile=path.join(dir,'yt-dlp.json'),meta=readMeta(metaFile),have=fs.existsSync(file);
@@ -147,10 +147,10 @@ async function fetchDirect({direct,tmp,fetch,signal,status}){
  status('Downloading',0,0);const res=await fetch(direct.url,{signal});if(!res?.ok)throw Error(`The site answered ${res?.status||'nothing'}`);
  const type=String(res.headers?.get?.('content-type')||'');if(/text\/html|json/i.test(type))throw Error('No audio was found on this page.');
  const total=Number(res.headers?.get?.('content-length'))||0,ext=/mpeg|mp3/i.test(type)||/\.mp3$/i.test(new URL(direct.url).pathname)?'mp3':(new URL(direct.url).pathname.match(/\.(m4a|aac|wav|flac|ogg|opus|webm|mp4)$/i)?.[1]||'audio').toLowerCase();
- const out=fs.createWriteStream(path.join(tmp,'audio.'+ext));let got=0;
- try{if(res.body&&res.body[Symbol.asyncIterator]){for await(const chunk of res.body){got+=chunk.length;if(!out.write(chunk))await new Promise(r=>out.once('drain',r));status('Downloading',got,total);}}
-  else{const b=Buffer.from(await res.arrayBuffer());got=b.length;out.write(b);}
-  await new Promise((r,j)=>out.end(e=>e?j(e):r()));}catch(e){out.destroy();throw signal?.aborted?Object.assign(Error('Canceled'),{canceled:true}):e;}
+ const out=fileWriter(path.join(tmp,'audio.'+ext));let got=0;
+ try{if(res.body&&res.body[Symbol.asyncIterator]){for await(const chunk of res.body){got+=chunk.length;await out.write(chunk);status('Downloading',got,total);}}
+  else{const b=Buffer.from(await res.arrayBuffer());got=b.length;await out.write(b);}
+  await out.end();}catch(e){out.destroy();throw signal?.aborted?Object.assign(Error('Canceled'),{canceled:true}):e;}
  fs.writeFileSync(path.join(tmp,'audio.info.json'),JSON.stringify({title:direct.title||'',track:direct.title||undefined,artist:direct.artist||undefined,uploader:direct.artist||'',album:direct.album||'',thumbnail:direct.cover||'',webpage_url:direct.page||'',acodec:ext==='mp3'?'mp3':''}));}
 // The audio the page plays (or last played), with what the page says about it; null when there is none or it is a blob.
 const AUDIO_PROBE=`(()=>{const list=[...document.querySelectorAll('audio')].filter(a=>/^https?:/i.test(a.currentSrc||a.src||''));if(!list.length)return null;
@@ -217,7 +217,9 @@ function createSongDownloader({dir,fetch,folder,track,notify=()=>{}}){
   const key=kind+' '+song.url;
   if(jobs.has(key)){notify(video?'This video is already downloading.':'This song is already downloading.');return null;}
   const controller=new AbortController();const label=String((source.direct?(source.direct.artist?source.direct.artist+' - ':'')+source.direct.title:source.title)||(video?'Video':'Song')).replace(/\.mp3$/i,'').replace(/\s+[-–|]\s+YouTube( Music)?$/i,'').replace(/\s*\|[^|]*SoundCloud[^|]*$/i,'').replace(/^\(\d+\)\s*/,'').replace(/^(Stream|Listen to)\s+/i,'').trim().slice(0,140)||'Song';
-  const handle=track({name:label+(video?'.mp4':'.mp3'),url:song.url,pageTitle:privateMode?'':String(source.title||''),mime:video?'video/mp4':'audio/mpeg',privateMode,cancel:()=>controller.abort()});
+  const handle=track({name:label+(video?'.mp4':'.mp3'),url:song.url,pageTitle:privateMode?'':String(source.title||''),mime:video?'video/mp4':'audio/mpeg',privateMode,cancel:()=>controller.abort(),
+   // What Try again needs to save the same thing again (a video stays a video).
+   again:{kind,any:!!any,...(source.direct?.url?{direct:{url:source.direct.url,title:source.direct.title||'',artist:source.direct.artist||'',album:source.direct.album||'',cover:source.direct.cover||'',page:source.direct.page||''}}:{})}});
   jobs.set(key,controller);
   const status=(text,received,total)=>handle.update({status:text,received:received||0,total:total||0});
   const jar=async()=>{let domains=song.site==='youtube'?['youtube.com','google.com']:song.site==='soundcloud'?['soundcloud.com']:[];if(song.site==='web')try{domains=[new URL(song.url).hostname.replace(/^www\./,'')];}catch{}const all=[];for(const domain of domains)all.push(...await source.session.cookies.get({domain}));return all;};
@@ -225,6 +227,6 @@ function createSongDownloader({dir,fetch,folder,track,notify=()=>{}}){
    handle.done('completed',{name:result.name,path:result.path,received:result.size,total:result.size});return result;}
   catch(e){handle.done(e.canceled?'cancelled':'interrupted',{received:0,total:0,error:String(e.message||e).slice(0,300)});if(!e.canceled)notify((video?'Couldn’t save the video: ':'Couldn’t save the song: ')+String(e.message||e).split('\n')[0].slice(0,160));return null;}
   finally{jobs.delete(key);}}
- return {start,cancelAll:()=>{for(const c of jobs.values())c.abort();},busy:()=>jobs.size>0};}
+ return {start,cancelAll:()=>{for(const c of jobs.values())c.abort();}};}
 
 module.exports={songURL,supports,tags,clean,fileName,cookieFile,ffmpegArgs,createTools,untarFile,saveSong,createSongDownloader,PLAYING,VIDEO_PROBE,AUDIO_PROBE,VIDEO_ARGS,directVideo};
