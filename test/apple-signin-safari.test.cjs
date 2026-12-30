@@ -34,7 +34,7 @@ test('bring copies the sign-in into the session, and says when Safari is signed 
 
 test('offered on Apple\'s sign-in frame and from the File menu',()=>{
  assert.ok(apple.isSignInFrame('https://idmsa.apple.com/appleauth/auth/authorize/signin?x=1'));assert.ok(!apple.isSignInFrame('https://music.apple.com/tr/browse'));
- const main=fs.readFileSync(path.join(__dirname,'..','src','main.cjs'),'utf8');assert.match(main,/did-frame-navigate',\(_event,url\)=>\{if\(!isPrivate&&appleSignin\.isSignInFrame\(url\)\)offerAppleSignin\(t\)/);assert.match(main,/label:'Apple Sign-in from Safari…'/);});
+ const main=fs.readFileSync(path.join(__dirname,'..','src','main.cjs'),'utf8');assert.match(main,/did-frame-navigate',\(_event,url\)=>\{if\(!isPrivate&&appleSignin\.isSignInFrame\(url\)\)offerAppleSignin\(t\)/);assert.match(main,/label:'Apple Sign-In from Safari…'/);});
 
 test('without Full Disk Access, Safari\'s open Apple Music tab hands over the sign-in',async()=>{
  const reply=obj=>async()=>({stdout:JSON.stringify(obj)});

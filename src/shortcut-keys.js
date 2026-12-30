@@ -9,15 +9,15 @@
 (function(root){
 const COMMANDS=[
  // [id, label (as in the menu), menu, default accelerator]
- ['new-tab','New tab','File','CmdOrCtrl+K'],
+ ['new-tab','New Tab','File','CmdOrCtrl+K'],
  ['private-tab','New Private Tab','File','CmdOrCtrl+Shift+N'],
  ['beam','Beam','View','CmdOrCtrl+T'],
  ['lens-window','New Lens Window','File','CmdOrCtrl+Alt+N'],
  // Works from any app (0.71): registered with the system, so it opens a Lens window while another app is in front.
- ['lens-anywhere','Lens From Any App','File','CmdOrCtrl+Control+Alt+N'],
+ ['lens-anywhere','Lens from Any App','File','CmdOrCtrl+Control+Alt+N'],
  ['board','Open Board','File','CmdOrCtrl+Alt+B'],
- ['close-tab','Close tab','File','CmdOrCtrl+W'],
- ['reopen-tab','Reopen closed tab','File','CmdOrCtrl+Shift+T'],
+ ['close-tab','Close Tab','File','CmdOrCtrl+W'],
+ ['reopen-tab','Reopen Closed Tab','File','CmdOrCtrl+Shift+T'],
  ['tidy','Tidy Tabs','File','CmdOrCtrl+Alt+K'],
  ['keep-awake','Never Sleep This Tab','File','CmdOrCtrl+Alt+A'],
  ['save-page','Save Page As…','File','CmdOrCtrl+S'],
@@ -27,18 +27,18 @@ const COMMANDS=[
  ['save-media','Download Video or MP3…','File','CmdOrCtrl+Shift+M'],
  ['save-image','Save Image…','File','CmdOrCtrl+Shift+I'],
  ['print','Print…','File','CmdOrCtrl+P'],
- ['copy-link','Copy page link','Edit','Control+Shift+C'],
- ['bookmark','Bookmark this page','Bookmarks','CmdOrCtrl+D'],
- ['address','Address bar','View','CmdOrCtrl+L'],
- ['find','Find in page','View','CmdOrCtrl+F'],
- ['reload','Reload page','View','CmdOrCtrl+R'],
- ['hard-reload','Reload without cache','View','CmdOrCtrl+Shift+R'],
+ ['copy-link','Copy Page Link','Edit','Control+Shift+C'],
+ ['bookmark','Bookmark This Page','Bookmarks','CmdOrCtrl+D'],
+ ['address','Address Bar','View','CmdOrCtrl+L'],
+ ['find','Find in Page','View','CmdOrCtrl+F'],
+ ['reload','Reload Page','View','CmdOrCtrl+R'],
+ ['hard-reload','Reload Without Cache','View','CmdOrCtrl+Shift+R'],
  ['reader','Show Reader','View','CmdOrCtrl+Alt+R'],
- ['clear-view','Clear view','View','CmdOrCtrl+Shift+L'],
+ ['clear-view','Clear View','View','CmdOrCtrl+Shift+L'],
  ['web-panel','Show or Hide Web Panel','View',''],
  ['focus','Focus','View','CmdOrCtrl+Alt+F'],
  ['tempo','Find Tempo and Key','View',''],
- ['inspect','Inspect page','View','CmdOrCtrl+Alt+I'],
+ ['inspect','Inspect Page','View','CmdOrCtrl+Alt+I'],
  // Design tools (0.70, design-tools.cjs): ⌃⌘C, ⌃⌘T and ⌥⇧⌘I by default.
  ['pick-color','Pick Color','View','CmdOrCtrl+Control+C'],
  ['inspect-fonts','Inspect Fonts','View','CmdOrCtrl+Control+T'],
@@ -51,7 +51,7 @@ const COMMANDS=[
  ['history','Show All History','History','CmdOrCtrl+Y'],
  ['next-tab','Next Tab','Window','Control+Tab'],
  ['previous-tab','Previous Tab','Window','Control+Shift+Tab'],
- ['downloads','Show downloads','Downloads','CmdOrCtrl+Alt+L'],
+ ['downloads','Show Downloads','Downloads','CmdOrCtrl+Alt+L'],
  ['settings','Settings…','Prism','CmdOrCtrl+,']
 ].map(([id,label,menu,key])=>({id,label,menu,key}));
 const byId=new Map(COMMANDS.map(c=>[c.id,c]));
