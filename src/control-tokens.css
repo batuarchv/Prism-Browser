@@ -1,0 +1,6 @@
+/* The measures and fills every small control in Prism shares: buttons, menus, shortcut keys and text fields, in Settings,
+   the popovers, Lens, boards and side panels alike. Pages load this file and use the names; no rule of its own here. */
+:root{--ctl-h:26px;--ctl-r:13px;--ctl-pad:13px;--ctl-fill:color-mix(in srgb,var(--ink) 7%,transparent);--ctl-hover:color-mix(in srgb,var(--ink) 11%,transparent);--ctl-press:color-mix(in srgb,var(--ink) 15%,transparent);
+ --field-h:30px;--field-fill:color-mix(in srgb,var(--ink) 5.5%,transparent);--focus-ring:0 0 0 1px color-mix(in srgb,var(--accent) 70%,transparent),0 0 0 4px color-mix(in srgb,var(--accent) 24%,transparent)}
+:root[data-theme=dark]{--ctl-fill:rgb(255 255 255/.1);--ctl-hover:rgb(255 255 255/.15);--ctl-press:rgb(255 255 255/.2);--field-fill:rgb(255 255 255/.07)}
+:root[data-contrast=high]{--ctl-fill:color-mix(in srgb,var(--ink) 13%,transparent);--ctl-hover:color-mix(in srgb,var(--ink) 18%,transparent);--field-fill:color-mix(in srgb,var(--ink) 10%,transparent)}

@@ -1,0 +1,155 @@
+/* Controls (0.1 Beta, "one of each"). Settings had grown three kinds of button (white with a shadow, grey, blue), three
+   heights (22, 24, 26 px), four corner sizes, text fields with and without borders, and blue text links standing in for
+   buttons. This sheet is loaded last and gives every pane the same small set, the way System Settings does:
+   - a button is a capsule with the control fill; only the one thing a form exists for (Save, Chrome Web Store) is blue;
+   - selects and shortcut keys are the same capsule, so a row's control always lines up with its neighbour's;
+   - a text field is one quiet filled field with a focus ring;
+   - buttons that follow a group sit at its right edge, as in System Settings;
+   - shortcut keys are drawn one way: a capsule where you can change them, plain grey type where you only read them.
+   Nothing here changes behaviour. */
+/* Buttons with words on them. Icon buttons (with an svg), the pickers (themes, accents, modes, layouts) and the
+   segmented controls keep their own look. */
+:root #preferences[data-mode=settings] #prefs-content :is(button:not([class]),button.primary,button.secondary,button.import-link,button.shortcut-restore,.bip-open,.wallet-actions button):not(:has(svg)):not(.segmented *,.prefs-tabs *,.accent-dots *,.mode-cards *,#theme-presets *){
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;height:var(--ctl-h)!important;min-height:var(--ctl-h)!important;margin:0;padding:0 13px!important;border:0!important;border-radius:var(--ctl-r)!important;
+ background:var(--ctl-fill)!important;box-shadow:none!important;color:var(--ink)!important;font-size:13px!important;font-weight:500!important;letter-spacing:0;white-space:nowrap;text-decoration:none!important;
+ transition:background-color .12s ease-out,transform .12s ease-out;cursor:default}
+:root #preferences[data-mode=settings] #prefs-content :is(button:not([class]),button.primary,button.secondary,button.import-link,button.shortcut-restore,.bip-open,.wallet-actions button):not(:has(svg)):not(.segmented *,.prefs-tabs *,.accent-dots *,.mode-cards *,#theme-presets *):hover:not(:disabled){background:var(--ctl-hover)!important}
+:root #preferences[data-mode=settings] #prefs-content :is(button:not([class]),button.primary,button.secondary,button.import-link,button.shortcut-restore,.wallet-actions button):not(:has(svg)):not(.segmented *,.prefs-tabs *,.accent-dots *,.mode-cards *,#theme-presets *):active:not(:disabled){background:var(--ctl-press)!important;transform:scale(.97);transition-duration:0s}
+:root #preferences[data-mode=settings] #prefs-content :is(button:not([class]),button.primary,button.secondary,button.import-link,button.shortcut-restore,.wallet-actions button):not(:has(svg)):disabled{opacity:.45}
+:root #preferences[data-mode=settings] #prefs-content :is(button,.bip-open):focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 60%,transparent)!important;outline-offset:1px}
+
+/* The one blue button: a form's own Save and the Chrome Web Store. Other buttons marked primary (Check for Updates,
+   Import from Apple Passwords) were only grey or blue by accident, so they take the control fill above. */
+:root #preferences[data-mode=settings] #prefs-content :is(#profile-form button.primary,.wallet-form button.primary,form button.primary[type=submit],#open-web-store):not(#_){background:var(--accent)!important;color:#fff!important}
+:root #preferences[data-mode=settings] #prefs-content :is(#profile-form button.primary,.wallet-form button.primary,form button.primary[type=submit],#open-web-store):not(#_):hover{background:color-mix(in srgb,var(--accent) 88%,#000)!important}
+
+/* Selects: the same capsule as a button, with the arrows at the end. */
+:root #preferences[data-mode=settings] #prefs-content select{height:var(--ctl-h)!important;min-height:var(--ctl-h)!important;border-radius:var(--ctl-r)!important;background-color:var(--ctl-fill)!important;box-shadow:none!important;font-size:13px;max-width:240px;text-overflow:ellipsis}
+:root #preferences[data-mode=settings] #prefs-content select:hover{background-color:var(--ctl-hover)!important}
+
+/* Text fields: one filled field everywhere (profile, searches, cards, contacts, memory). */
+:root #preferences[data-mode=settings] #prefs-content :is(input[type=text],input[type=search],input[type=email],input[type=url],input[type=password],input[type=tel],input[type=number],input:not([type]),textarea):not(.accent-dots *,[type=color]){
+ box-sizing:border-box;min-height:30px;height:30px;padding:0 11px!important;border:0!important;border-radius:var(--inner-radius)!important;background:var(--field-fill)!important;box-shadow:none!important;color:var(--ink);font-size:13px;outline:0;transition:box-shadow .12s ease-out,background-color .12s ease-out}
+:root #preferences[data-mode=settings] #prefs-content textarea{height:auto;min-height:64px;padding:8px 11px!important}
+:root #preferences[data-mode=settings] #prefs-content :is(input,textarea):not([type=checkbox],[type=radio],[type=range],[type=color]):focus{background:color-mix(in srgb,var(--raised) 92%,transparent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent),0 0 0 1px color-mix(in srgb,var(--accent) 70%,transparent)!important}
+:root #preferences[data-mode=settings] #prefs-content :is(input,textarea)::placeholder{color:var(--muted);opacity:.85}
+/* A field and its button on one line share their height. */
+:root #preferences[data-mode=settings] #prefs-content :is(.credential-toolbar,.memory-add){display:flex;align-items:center;gap:8px}
+:root #preferences[data-mode=settings] #prefs-content :is(.credential-toolbar,.memory-add) input{flex:1;min-width:0}
+:root #preferences[data-mode=settings] #prefs-content :is(.credential-toolbar,.memory-add) button{height:30px!important;min-height:30px!important;border-radius:15px!important}
+
+/* Buttons after a group sit at its right edge, under the controls they belong with (System Settings does this). */
+:root #preferences[data-mode=settings] #prefs-content :is(.manager-actions,.wallet-actions.start,.update-actions,.release-actions){display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:10px 2px 22px;padding:0}
+
+/* The tab row stays readable when the page scrolls under it: rows soften and blur away beneath it, like the scroll edge
+   macOS 26 draws under a toolbar. prefs-ui.js sets data-scrolled only while something is under the tabs. */
+:root #preferences[data-mode=settings] #prefs-content::before{content:'';position:sticky;top:0;z-index:4;display:block;height:64px;margin:0 -32px -64px;pointer-events:none;
+ background:linear-gradient(color-mix(in srgb,var(--surface) 62%,transparent),transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+ -webkit-mask-image:linear-gradient(#000 52%,transparent);mask-image:linear-gradient(#000 52%,transparent);opacity:0;transition:opacity .18s ease-out}
+:root #preferences[data-mode=settings] #prefs-content[data-scrolled]:has(>.prefs-tabs:not([hidden]))::before{opacity:1}
+:root #preferences[data-mode=settings] .prefs-heading{z-index:6}
+
+/* Shortcut keys you can change: the control capsule, in the same type as the keys in menus. A command with no key
+   shows an empty outline, so it no longer looks like a key called "None". */
+:root #preferences #prefs-content .shortcut-key{height:var(--ctl-h)!important;min-width:58px;padding:0 11px;border-radius:var(--ctl-r)!important;background:var(--ctl-fill)!important;font:500 12px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+:root #preferences #prefs-content .shortcut-key:hover{background:var(--ctl-hover)!important}
+:root #preferences #prefs-content .shortcut-key.empty:not(.listening){background:none!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 16%,transparent)!important;color:var(--muted);letter-spacing:0;font-weight:400}
+:root #preferences #prefs-content .shortcut-key.empty:not(.listening):hover{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 28%,transparent)!important;color:var(--ink)}
+:root #preferences #prefs-content .shortcut-restore{margin:14px 2px 0 auto;display:flex!important}
+
+/* Keys you only read (the Settings menu in the sidebar, the spaces popover, Beam): grey type, no box, wide enough to
+   tell ⌥ from ⇧, as macOS draws them in menus. */
+:is(#tools-menu kbd,#tools-menu .dock-tools button::after,.space-row kbd,.key-hint){font:500 12px/1 -apple-system,BlinkMacSystemFont,sans-serif!important;letter-spacing:.08em!important;font-variant-numeric:tabular-nums;color:var(--muted)!important;background:none!important;box-shadow:none!important;padding:0!important}
+
+/* Imports: the other ways to import are one row, its two buttons at the end. */
+:root #preferences[data-mode=settings] #prefs-content .import-more-group .import-more{margin:0;font-size:13px;font-weight:400}
+:root #preferences[data-mode=settings] #prefs-content .import-more-group .import-links{display:flex;justify-content:flex-end;gap:8px;margin:0}
+
+/* Popovers end the same way: the Extensions popover has no title bar or close button (none of the others do; a click
+   outside closes it), and its way into Settings is a row like Downloads' "Download settings", not a blue link. */
+:root[data-tool] #preferences[data-mode=extensions] .prefs-heading{display:none}
+:root[data-tool] #preferences[data-mode=extensions] #quick-manage.pop-foot{display:flex;align-items:center;gap:10px;min-height:40px;margin:4px 6px 6px;padding:0 14px 0 5px;border:0;border-top:0;border-radius:20px;background:transparent;box-shadow:none;color:var(--ink);font-size:13px;font-weight:450;text-align:left;transition:background-color .14s ease-out}
+:root[data-tool] #preferences[data-mode=extensions] #quick-manage.pop-foot[hidden]{display:none}
+:root[data-tool] #preferences[data-mode=extensions] #quick-manage.pop-foot:hover{background:color-mix(in srgb,var(--ink) 7%,transparent);transition-duration:.05s}
+:root[data-tool] #preferences[data-mode=extensions] #quick-manage.pop-foot .dl-badge{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+:root[data-tool] #preferences[data-mode=extensions] #quick-manage.pop-foot .dl-badge .icon{width:16px;height:16px;stroke-width:1.8}
+
+/* An empty popover is one quiet row in the shape of its other rows. */
+:root[data-tool] #preferences[data-mode=extensions] #prefs-content{padding:6px 6px 0!important}
+:root[data-tool] #preferences[data-mode=extensions] #extension-list.extension-panels:has(.pop-empty){display:block!important}
+:root[data-tool] #preferences[data-mode=extensions] #quick-manage.pop-foot{position:relative;margin-top:9px}
+:root[data-tool] #preferences[data-mode=extensions] #quick-manage.pop-foot::before{content:'';position:absolute;inset:-5px 14px auto;height:.5px;background:var(--set-hair)}
+.pop-empty{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px 0 5px}
+.pop-empty .dl-text{display:flex;flex-direction:column;min-width:0}
+/* The tints in the site popover are round colours again; a later button rule had emptied them. */
+:root #preferences #prefs-content button.site-swatch:not(#_){flex:none;width:20px;height:20px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;background:var(--swatch,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--ink) 26%,transparent);transition:transform var(--t-snap) var(--e-snap),box-shadow .14s ease-out}
+:root #preferences #prefs-content button.site-swatch.none:not(#_){background:linear-gradient(135deg,transparent 46%,color-mix(in srgb,var(--ink) 45%,transparent) 46% 54%,transparent 54%)}
+:root #preferences #prefs-content button.site-swatch:not(#_):hover{transform:scale(1.14)}
+:root #preferences #prefs-content button.site-swatch[aria-checked=true]:not(#_){box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--swatch,var(--accent))}
+
+/* Rows. Values you only read are grey and regular, never bold. */
+:root #preferences[data-mode=settings] #prefs-content .setting-row>strong{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.setting-row[data-none]::after{content:attr(data-none-text);margin-left:auto;color:var(--muted);font-size:13px}
+/* Lists (history, permissions, cards, contacts) are the same card as every group, their rows split by the same line. */
+:root #preferences[data-mode=settings] #prefs-content :is(#history-rows,#permissions-rows,.wallet-list):not(:empty){display:block;border:0;border-radius:14px;background:var(--set-card);box-shadow:var(--set-shadow);overflow:hidden}
+:root #preferences[data-mode=settings] #prefs-content :is(.list-row,.wallet-row){position:relative;padding:9px 12px 9px 16px;border:0;background:none;box-shadow:none}
+:root #preferences[data-mode=settings] #prefs-content :is(.list-row+.list-row,.wallet-row+.wallet-row)::before{content:'';position:absolute;top:0;left:16px;right:16px;height:.5px;background:var(--set-line)}
+:root #preferences[data-mode=settings] #prefs-content .list-row:has(.openable):hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+:root #preferences[data-mode=settings] #prefs-content .list-actions button:not(#_){width:28px;height:28px;min-width:28px;border-radius:50%;background:none;box-shadow:none;color:var(--muted)}
+:root #preferences[data-mode=settings] #prefs-content .list-actions button:not(#_):hover{background:var(--ctl-hover);color:var(--ink)}
+:root #preferences[data-mode=settings] #prefs-content .history-toolbar{margin:0 0 14px}
+:root #preferences[data-mode=settings] #prefs-content .history-toolbar input{width:auto;margin:0}
+/* Nothing there yet: one quiet row in the card the list will use. */
+:root #preferences[data-mode=settings] #prefs-content :is(#history-rows,#permissions-rows,.wallet-list)>p{display:flex;align-items:center;min-height:46px;margin:0;padding:0 16px;color:var(--muted);font-size:13px}
+/* Larger empty states keep icon, line and hint together. */
+:root #preferences[data-mode=settings] #prefs-content .empty-state{gap:3px;padding:30px 16px 32px}
+:root #preferences[data-mode=settings] #prefs-content .empty-state>.icon{width:26px;height:26px;margin:0 0 8px;stroke-width:1.4;opacity:.75}
+:root #preferences[data-mode=settings] #prefs-content .empty-state h3:not(#_){margin:0;font-size:13px;font-weight:600}
+:root #preferences[data-mode=settings] #prefs-content .empty-state p{font-size:12px}
+/* The heading that moved to the top of the page leaves no gap behind. */
+:root #preferences[data-mode=settings] #prefs-content [data-pane=downloads]>.section-toolbar:not(:has(>button:not([hidden]))){display:none}
+
+/* Performance: rows line up with every other row, and the card grows instead of scrolling inside the page. */
+:root #preferences[data-mode=settings] #prefs-content .resource-card{padding:2px 0}
+:root #preferences[data-mode=settings] #prefs-content #resource-processes{max-height:none;overflow:visible;margin:0;padding:0}
+:root #preferences[data-mode=settings] #prefs-content .resource-card>#resource-summary{display:flex;align-items:center;min-height:40px;margin:0;padding:0 16px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+:root #preferences[data-mode=settings] #prefs-content .resource-row{position:relative;align-items:center;min-height:38px;padding:0 16px;border:0}
+:root #preferences[data-mode=settings] #prefs-content .resource-row::before{content:'';position:absolute;top:0;left:16px;right:16px;height:.5px;background:var(--set-line)}
+:root #preferences[data-mode=settings] #prefs-content .resource-row strong{font-weight:400;font-variant-numeric:tabular-nums}
+:root #preferences[data-mode=settings] #prefs-content #resource-tabs-title{margin:12px 0 0;padding:0 16px}
+:root #preferences[data-mode=settings] #prefs-content #resource-tabs{margin:0;padding:0}
+:root #preferences[data-mode=settings] #prefs-content .resource-tab .resource-sleep:not(#_){width:28px;height:28px;min-width:28px;min-height:28px;margin-right:-7px;padding:0;border:0;border-radius:50%;background:none;box-shadow:none}
+:root #preferences[data-mode=settings] #prefs-content .resource-tab .resource-sleep:not(#_):hover{background:var(--ctl-hover);color:var(--ink)}
+:root #preferences[data-mode=settings] #prefs-content #resource-tabs-title+#resource-tabs .resource-row:first-child::before{display:none}
+:root #preferences[data-mode=settings] #prefs-content .memory-budget button[aria-pressed=true]:not(#_){color:var(--ink)!important}
+
+/* Things that open in place (Add a card, Undo an import, How extensions work): one 46 px row, its chevron at the end. */
+:root #preferences[data-mode=settings] #prefs-content details:not(.setting-row,#_){margin:10px 0 0;padding:0!important;border:0;background:var(--set-card);box-shadow:var(--set-shadow);border-radius:14px;overflow:hidden;interpolate-size:allow-keywords}
+:root #preferences[data-mode=settings] #prefs-content details:not(#_)>summary{display:flex;align-items:center;gap:10px;min-height:46px;margin:0!important;padding:0 16px;border-radius:0;color:var(--ink);font-size:13px;font-weight:400}
+:root #preferences[data-mode=settings] #prefs-content details.setting-row:not(#_)>summary{padding:0}
+:root #preferences[data-mode=settings] #prefs-content details:not(#_)>summary::before{display:none!important}
+:root #preferences[data-mode=settings] #prefs-content details:not(.setting-row,#_)>summary::after{content:'';width:6px;height:6px;margin:0 3px 0 auto;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform var(--t-snap) var(--e-snap)}
+:root #preferences[data-mode=settings] #prefs-content details[open]:not(.setting-row,#_)>summary::after{transform:translateY(-2px) rotate(45deg)}
+:root #preferences[data-mode=settings] #prefs-content details:not(.setting-row,#_)>summary:hover{background:color-mix(in srgb,var(--ink) 3.5%,transparent)}
+:root #preferences[data-mode=settings] #prefs-content details:not(.setting-row,#_)>:not(summary){margin-inline:16px}
+:root #preferences[data-mode=settings] #prefs-content details:not(.setting-row,#_)>:not(summary):last-child{margin-bottom:16px}
+:root #preferences[data-mode=settings] #prefs-content details:not(.setting-row)::details-content{height:0;opacity:0;overflow:clip;transition:height 300ms var(--ease-out),opacity 180ms ease-out,content-visibility 300ms allow-discrete}
+:root #preferences[data-mode=settings] #prefs-content details[open]:not(.setting-row)::details-content{height:auto;opacity:1}
+
+/* A form inside a card keeps its Save button in line with the fields above it. */
+:root #preferences[data-mode=settings] #prefs-content .settings-group>.manager-actions{margin:0;padding:8px 16px 14px!important}
+:root #preferences[data-mode=settings] #prefs-content .range-control{display:flex;align-items:center;gap:12px;margin-left:auto}
+:root #preferences[data-mode=settings] #prefs-content .range-control .glass-slider{flex:none;width:200px}
+:root #preferences[data-mode=settings] #prefs-content .range-control output{min-width:38px;text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* Imports: notes in the size of every other note, buttons flush with the edge of the page. */
+:root #preferences[data-mode=settings] #prefs-content button.import-link:not(#_){margin:0}
+:root #preferences[data-mode=settings] #prefs-content .import-undo .import-links{display:flex;flex-wrap:wrap;gap:8px}
+:root #preferences[data-mode=settings] #prefs-content :is(.import-fine,.import-supported,#update-status){font-size:12px;line-height:1.5;color:var(--muted)}
+
+/* Motion. A press answers at once; the release springs back. The switch's knob stretches under the finger, as on macOS. */
+:root #preferences[data-mode=settings] #prefs-content input[role=switch]::before{transition:transform var(--t-snap) var(--e-snap),width var(--t-snap) var(--e-snap)}
+:root #preferences[data-mode=settings] #prefs-content input[role=switch]:active::before{width:26px}
+:root #preferences[data-mode=settings] #prefs-content input[role=switch]:checked:active::before{transform:translateX(8px)}
+:root[data-motion=reduced] #preferences #prefs-content :is(button,summary,input,details)::before,:root[data-motion=reduced] #preferences #prefs-content summary::after,:root[data-motion=reduced] #preferences #prefs-content details::details-content{transition-duration:0s!important}
+:root[data-motion=reduced] #preferences #prefs-content :is(button:active,button.site-swatch:hover):not(#_){transform:none!important}

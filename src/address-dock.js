@@ -31,9 +31,13 @@
   setTimeout(()=>note.classList.add('leaving'),still?3200:4200);setTimeout(()=>note.remove(),still?3500:4600);}
  // The tools are the toolbar's own icon buttons; in the menu each shows its name and, at the end, its shortcut (style.css).
  const NAMES={'blocker-shield':'Prism Shield','bookmark-current':'Add bookmark','fill-password':'Fill password',protect:'Keep awake',extensions:'Extensions','workspace-tools':'Split view'};
+ // Each row shows the key the person has for it now (Settings → Keyboard), the same way the menu bar does.
+ const KEYS={'bookmark-current':'bookmark',protect:'keep-awake'},mac=()=>!/^(win|linux)$/.test(root.dataset.platform||'');
+ const keyOf=id=>id&&window.prismShortcutKeys?window.prismShortcutKeys.label(typeof state==='undefined'?null:state?.settings?.shortcuts,id,mac()):'';
  function nameTools(){const s=typeof state==='undefined'?null:state;let where='';try{const u=new URL(activeURL());if(/^https?:$/.test(u.protocol))where=u.hostname.replace(/^www\./,'');}catch{}site.textContent=where;site.hidden=!where;
   for(const b of tools.children){const name=NAMES[b.id];if(!name)continue;const on=b.id==='bookmark-current'&&b.classList.contains('is-bookmarked');b.dataset.name=t(on?'Bookmarked':name);
-   const n=b.id==='blocker-shield'&&s?.blocking?.active?s.blocking.blocked:0;b.dataset.end=b.id==='blocker-shield'?(n?t('{n} blocked').replace('{n}',n):''):b.title.match(/\(([^()]{2,5})\)$/)?.[1]||'';}}
+   const n=b.id==='blocker-shield'&&s?.blocking?.active?s.blocking.blocked:0;b.dataset.end=b.id==='blocker-shield'?(n?t('{n} blocked').replace('{n}',n):''):keyOf(KEYS[b.id])||b.title.match(/\(([^()]{2,5})\)$/)?.[1]||'';}
+  settingsRow.querySelector('kbd').textContent=keyOf('settings');}
  let closing=null;
  function openMenu(){closing?.cancel();closing=null;nameTools();menu.hidden=false;gear.setAttribute('aria-expanded','true');gear.classList.add('selected');settingsRow.querySelector('span').textContent=t('Settings');menu.querySelector('button:not([disabled])')?.focus({focusVisible:false});}
  function closeMenu(focus=true){if(menu.hidden)return;if(closing)return;gear.setAttribute('aria-expanded','false');gear.classList.remove('selected');if(focus)gear.focus({focusVisible:false});

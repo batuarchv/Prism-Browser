@@ -16,6 +16,12 @@ exports.run=async({app,win,action,toolWindows,snapshot})=>{
   ok('every pane is reachable',old.every(p=>reached.has(p)),{missing:old.filter(p=>!reached.has(p))});
   const keys=await js(`[...document.querySelectorAll('[data-setting]')].map(e=>e.dataset.setting)`);
   for(const k of ['language','theme','material','liquidGlass','addressBar','simpleAddress','searchSuggestions','compactMode','linksInLens','density','favoriteStyle','classicIcons','textScale','pageZoom','reduceMotion','trackpadGestures','forceClickLens','reduceTransparency','highContrast','hardwareAcceleration','sleepMinutes','archiveAfter','autoPip','pageLight','liveLogo','sidebarWidth'])if(!keys.includes(k))ok('setting '+k+' is still there',false);
+  // Two fingers sideways go to the neighbouring tab, give at the ends, and a page that scrolls gets its edge.
+  await press('.prefs-cats [data-cat=general]');await wait(400);const swipe=async dx=>{for(let i=0;i<6;i++){await js(`document.querySelector('#prefs-content').dispatchEvent(new WheelEvent('wheel',{deltaX:${dx},deltaY:0,bubbles:true,cancelable:true}))`);}await wait(700);};
+  await swipe(30);const s1=await where();ok('a sideways swipe opens the next tab',s1.tab==='keyboard',s1);await swipe(-30);const s2=await where();ok('and back again',s2.tab==='general',s2);
+  await swipe(-30);const s3=await where();ok('the first tab only gives',s3.tab==='general'&&await js(`document.querySelector('[data-pane=general]').style.transform===''`),s3);
+  const edge=async y=>{await js(`document.querySelector('#prefs-content').scrollTop=${y}`);await wait(250);return js(`document.querySelector('#prefs-content').hasAttribute('data-scrolled')`);};
+  const down=await edge(300),up=await edge(0);ok('the scroll edge shows only while something is under it',down&&!up,{down,up});
   // Look: pictures, swatches, segments and sliders change the real settings.
   await press('.prefs-cats [data-cat=look]');await wait(150);
   await press('.mode-card[data-mode=dark]');await wait(400);ok('mode card sets the theme',snapshot().settings.theme==='dark'&&await js(`document.querySelector('.mode-card[data-mode=dark]').getAttribute('aria-checked')==='true'`),snapshot().settings.theme);

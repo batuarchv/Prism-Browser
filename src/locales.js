@@ -1,5 +1,6 @@
 (function(root){
 const catalog={
+ "Open in Settings": {"tr": "Ayarlarda aç", "es": "Abrir en Ajustes", "pt": "Abrir nas Definições", "fr": "Ouvrir dans les Réglages", "uk": "Відкрити в Налаштуваннях"},
  "Sites that open here": {"tr": "Burada açılan siteler", "es": "Sitios que se abren aquí", "pt": "Sites que abrem aqui", "fr": "Sites qui s’ouvrent ici", "uk": "Сайти, що відкриваються тут"},
  "Links to these sites from other apps open in this space.": {"tr": "Başka uygulamalardan gelen bu sitelerin linkleri bu alanda açılır.", "es": "Los enlaces a estos sitios desde otras apps se abren en este espacio.", "pt": "Links para esses sites vindos de outros apps abrem neste espaço.", "fr": "Les liens vers ces sites venant d’autres apps s’ouvrent dans cet espace.", "uk": "Посилання на ці сайти з інших програм відкриваються в цьому просторі."},
  "Lock with Touch ID": {"tr": "Touch ID ile kilitle", "es": "Bloquear con Touch ID", "pt": "Bloquear com Touch ID", "fr": "Verrouiller avec Touch ID", "uk": "Блокувати за допомогою Touch ID"},
@@ -2527,6 +2528,13 @@ const catalog={
   "pt": "Sites em pausa",
   "fr": "Sites en pause",
   "uk": "Сайти з призупиненим захистом"
+ },
+ "{n} more": {
+  "tr": "{n} tane daha",
+  "es": "{n} más",
+  "pt": "Mais {n}",
+  "fr": "{n} de plus",
+  "uk": "Ще {n}"
  },
  "None": {
   "tr": "Yok",
@@ -7669,6 +7677,10 @@ const catalog={
  "Saved accounts, cards and contacts appear when you click a field they fit. HTTPS sites only.": {"tr": "Kayıtlı hesaplar, kartlar ve kişiler, uydukları alana tıkladığınızda görünür. Yalnızca HTTPS siteler.", "es": "Las cuentas, tarjetas y contactos guardados aparecen al hacer clic en un campo adecuado. Solo sitios HTTPS.", "pt": "Contas, cartões e contatos salvos aparecem ao clicar em um campo compatível. Somente sites HTTPS.", "fr": "Les comptes, cartes et contacts enregistrés apparaissent quand vous cliquez sur un champ adapté. Sites HTTPS uniquement.", "uk": "Збережені облікові записи, картки й контакти з’являються, коли ви клацаєте відповідне поле. Лише сайти HTTPS."}
 };
 const languages=["en","tr","es","pt","fr","uk"];
-function translate(language,text){return catalog[text]?.[language]||text;}
+// Menus use Apple's Title Case ("Reopen Closed Tab") and Settings sentence case ("Reopen closed tab"); both find the
+// same translation, so a label's capitals never decide whether it is translated.
+let folded=null,foldedSize=0;const fold=text=>String(text).toLocaleLowerCase('en');
+function entry(text){const hit=catalog[text];if(hit)return hit;const keys=Object.keys(catalog);if(!folded||foldedSize!==keys.length){folded=new Map();foldedSize=keys.length;for(const k of keys){const f=fold(k);if(!folded.has(f))folded.set(f,catalog[k]);}}return folded.get(fold(text));}
+function translate(language,text){return entry(text)?.[language]||text;}
 const api={catalog,languages,translate};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.PrismLanguages=api;
 })(globalThis);

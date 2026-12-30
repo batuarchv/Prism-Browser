@@ -37,7 +37,7 @@
  const clearImages=look.querySelector('[data-command=clear-previews]')?.closest('.setting-row'),icons=look.querySelector('.bookmark-icons-row'),sleepNow=content.querySelector('[data-command=sleep]')?.closest('.setting-row');
  const gmailButton=[...look.querySelectorAll(':scope>button')].find(b=>/Gmail/.test(b.textContent)),gmailRow=gmailButton&&make('div',{className:'setting-row'},make('span',{textContent:'Gmail in Favorites'}),gmailButton);if(gmailButton){gmailButton.replaceChildren('Add');gmailButton.setAttribute('aria-label','Add Gmail to Favorites');}
  for(const box of content.querySelectorAll('.setting-row>input[type=checkbox]:not([role])'))box.setAttribute('role','switch');
- general.append(...group('',rowOf('language')),...group('Address bar & search',rowOf('searchEngine'),rowOf('addressBar'),rowOf('simpleAddress'),rowOf('searchSuggestions')),...group('Start page & icons',rowOf('favoriteStyle'),rowOf('classicIcons'),icons,clearImages),...group('Gmail',document.querySelector('#gmail-enabled')?.closest('.setting-row'),document.querySelector('#gmail-keep-unread')?.closest('.setting-row'),gmailRow),...group('Help',rowOf('tips')));
+ general.append(...group('',rowOf('language')),...group('Address bar & search',rowOf('searchEngine'),rowOf('addressBar'),rowOf('simpleAddress'),rowOf('searchSuggestions')),...group('Start page & icons',rowOf('favoriteStyle'),rowOf('classicIcons'),icons,clearImages),...group('Favorites',...['#gmail-enabled','#gmail-keep-unread','#glance-enabled'].map(id=>document.querySelector(id)?.closest('.setting-row')),gmailRow),...group('Help',rowOf('tips')));
  look.after(general);
  const splitHeading=[...tabsPane.children].find(n=>n.tagName==='H2'&&!n.classList.contains('pane-hero-title'));
  const tabGroups=[...group('Idle tabs',rowOf('sleepMinutes'),rowOf('archiveAfter'),sleepNow),...group('Links & video',rowOf('linksInLens'),rowOf('forceClickLens'),rowOf('autoPip')),...group('Window',rowOf('compactMode'),rowOf('trackpadGestures'))];
@@ -45,8 +45,11 @@
  if(splitHeading)splitHeading.replaceWith(make('h3',{textContent:splitHeading.firstChild?.nodeValue||'Split view'}));
 
  const tidy=[...tabsPane.querySelectorAll('h3')].find(h=>/tidier/.test(h.textContent));if(tidy)tidy.firstChild.nodeValue='Arrange tabs';
+ // History: the search field and its button share a line.
+ const past=paneOf('history'),pastSearch=past?.querySelector('#history-search');if(pastSearch){const clear=pastSearch.nextElementSibling;pastSearch.type='search';const bar=make('div',{className:'credential-toolbar history-toolbar'});pastSearch.before(bar);bar.append(pastSearch,clear);}
  // Memory: the switch, the balance and the GPU as rows of one card; what Prism uses right now in the next one.
- const speed=paneOf('performance'),live=speed.querySelector('.resource-card'),budget=live?.querySelector('.memory-budget');if(budget){const [balance]=live.querySelectorAll('h3');const gpu=rowOf('hardwareAcceleration').parentElement;const about=balance.nextElementSibling;const row=make('div',{className:'setting-row'},make('span',{},'Memory balance',make('small',{textContent:about.textContent})),budget);balance.remove();about.remove();const [,box]=group('Memory',live.querySelector(':scope>.setting-row'),row);box.append(...gpu.children);gpu.remove();live.before(box);const heading=live.querySelector('h3');live.before(heading);}
+ const speed=paneOf('performance'),live=speed.querySelector('.resource-card'),budget=live?.querySelector('.memory-budget');if(budget){const [balance]=live.querySelectorAll('h3');const gpu=rowOf('hardwareAcceleration').parentElement;const about=balance.nextElementSibling;const row=make('div',{className:'setting-row'},make('span',{},'Memory balance',make('small',{textContent:about.textContent})),budget);balance.remove();about.remove();const [,box]=group('Memory',live.querySelector(':scope>.setting-row'),row);box.append(...gpu.children);gpu.remove();live.before(box);const heading=live.querySelector('h3');live.before(heading);
+  const free=[...live.children].find(n=>n.tagName==='BUTTON');if(free)live.after(make('div',{className:'manager-actions'},free));}
 
  // ---- Settings bound here (the ones made in this file; renderer.js binds and refreshes all others)
  function bind(input){input.addEventListener(input.type==='range'?'input':'change',()=>{const value=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;if(input.type==='range')fill(input);
@@ -107,6 +110,9 @@
  const colors=document.querySelector('#design-colors');function hexes(){for(const input of colors.querySelectorAll('input[type=color]')){if(input.previousElementSibling?.classList.contains('hex'))continue;const code=make('code',{className:'hex',textContent:input.value.toUpperCase()});input.before(code);input.addEventListener('input',()=>code.textContent=input.value.toUpperCase());}}
  new MutationObserver(hexes).observe(colors,{childList:true});hexes();
 
+ // Every slider in Settings is the same glass one, also the older one for text size.
+ const plain=[...content.querySelectorAll('.range-control>input[type=range]')];for(const input of plain){const box=make('span',{className:'glass-slider'});input.before(box);box.append(input);fill(input);input.addEventListener('input',()=>fill(input));}
+
  // ---- Navigation
  const list=make('div',{className:'prefs-cats'}),lens=make('span',{className:'prefs-lens'});lens.setAttribute('aria-hidden','true');list.append(lens);
  function press(button,run){button.addEventListener('pointerdown',e=>{if(e.button!==0)return;button.dataset.pressed='';run();});button.addEventListener('click',()=>{if('pressed' in button.dataset){delete button.dataset.pressed;return;}run();});}
@@ -117,11 +123,25 @@
  list.addEventListener('keydown',e=>{const step={ArrowDown:1,ArrowUp:-1}[e.key];if(!step)return;e.preventDefault();const all=[...list.querySelectorAll('button')],n=all[all.indexOf(document.activeElement)+step];n?.focus();n?.click();});
  const title=make('h2',{className:'prefs-title-text'}),top=make('div',{className:'prefs-top'},title),tabs=make('div',{className:'prefs-tabs segmented'}),tabLens=make('span',{className:'segment-lens'});tabs.setAttribute('role','tablist');
  content.prepend(top,tabs);let shown='',category=null;
+ // The scroll edge under the tabs shows only while something is under them.
+ const edge=()=>content.toggleAttribute('data-scrolled',content.scrollTop>6);content.addEventListener('scroll',edge,{passive:true});
+ // Changing pane: a neighbour tab comes in from its own side, another category rises a little. Only the new pane moves;
+ // it is laid out and usable from the first frame.
+ function arrive(pane,from,dx){if(still())return;pane.getAnimations().forEach(a=>a.id==='pane'&&a.cancel());const a=pane.animate([{opacity:from,transform:dx?`translateX(${dx}px)`:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:dx?340:260,easing:window.prismMotion?.snap||'cubic-bezier(.2,.8,.2,1)'});a.id='pane';}
  function sync(){if(prefs.hidden||prefs.dataset.mode!=='settings')return;const pane=[...content.children].find(n=>n.matches('section[data-pane]')&&!n.hidden);if(!pane)return;const id=pane.dataset.pane,c=categoryOf(id);if(!c)return;
-  if(c!==category){category=c;title.textContent=c.name;tabs.hidden=c.tabs.length<2;tabLens.at=null;tabs.replaceChildren(tabLens,...c.tabs.map(([target,name])=>{const b=make('button',{type:'button',textContent:name});b.dataset.target=target;b.setAttribute('role','tab');press(b,()=>go(target));return b;}));
+  const sameCategory=c===category,before=shown;if(!sameCategory){category=c;title.textContent=c.name;tabs.hidden=c.tabs.length<2;tabLens.at=null;tabs.replaceChildren(tabLens,...c.tabs.map(([target,name])=>{const b=make('button',{type:'button',textContent:name});b.dataset.target=target;b.setAttribute('role','tab');press(b,()=>go(target));return b;}));
    for(const b of list.querySelectorAll('button')){const on=b.dataset.cat===c.id;b.setAttribute('aria-current',on?'page':'false');if(on)glide(lens,b);}}
   for(const b of tabs.querySelectorAll('button')){const on=b.dataset.target===id;b.setAttribute('aria-selected',String(on));if(on)glide(tabLens,b);}
-  if(shown!==id){shown=id;content.scrollTop=0;for(const s of segments)s();}}
+  if(shown!==id){shown=id;content.scrollTop=0;edge();for(const s of segments)s();if(before){const at=i=>c.tabs.findIndex(([target])=>target===i);arrive(pane,swiped?.55:.0,sameCategory?(at(id)>at(before)?1:-1)*(swiped?46:18):0);}swiped=false;}}
+ // Two fingers sideways on the trackpad go to the tab beside this one, as spaces do in the sidebar. The page follows the
+ // fingers; past the first or last tab it only gives a little and comes back.
+ let pull=0,rest,locked=false,swiped=false;
+ const drop=()=>{const pane=paneOf(shown);if(pull&&pane&&!still()){const a=pane.animate([{transform:`translateX(${pane.dataset.pull||0}px)`},{transform:'none'}],{duration:380,easing:window.prismMotion?.snap||'ease-out'});a.id='pane';}if(pane){pane.style.transform='';delete pane.dataset.pull;}pull=0;};
+ content.addEventListener('wheel',e=>{clearTimeout(rest);rest=setTimeout(()=>{if(!locked)drop();locked=false;pull=0;},140);
+  if(prefs.dataset.mode!=='settings'||tabs.hidden||e.ctrlKey||state?.settings?.trackpadGestures===false||content.dataset.searching==='true')return;if(!pull&&Math.abs(e.deltaX)<Math.abs(e.deltaY)*1.6)return;if(e.target.closest?.('input[type=range],textarea,#theme-presets'))return;
+  e.preventDefault();if(locked)return;pull+=e.deltaX;const at=category.tabs.findIndex(([target])=>target===shown),next=category.tabs[at+Math.sign(pull)],pane=paneOf(shown);if(!pane)return;
+  if(next&&Math.abs(pull)>90){locked=true;swiped=true;pane.style.transform='';delete pane.dataset.pull;pull=0;go(next[0]);return;}
+  if(!still()){const x=next?-pull*.42:-Math.sign(pull)*22*(1-Math.exp(-Math.abs(pull)/160));pane.dataset.pull=x.toFixed(1);pane.style.transform=`translateX(${x.toFixed(1)}px)`;}},{passive:false});
  tabs.addEventListener('keydown',e=>{const step={ArrowRight:1,ArrowLeft:-1}[e.key];if(!step)return;e.preventDefault();const all=[...tabs.querySelectorAll('button')],n=all[(all.indexOf(document.activeElement)+step+all.length)%all.length];n.click();n.focus();});
  new MutationObserver(sync).observe(content,{attributes:true,attributeFilter:['hidden'],subtree:true});new MutationObserver(sync).observe(prefs,{attributes:true,attributeFilter:['hidden','data-mode']});
  new ResizeObserver(()=>{for(const b of tabs.querySelectorAll('[aria-selected=true]'))glide(tabLens,b);for(const b of list.querySelectorAll('[aria-current=page]'))glide(lens,b);}).observe(tabs);
@@ -129,7 +149,10 @@
  document.querySelector('#prefs-search').addEventListener('input',()=>{const hits=new Set([...nav.querySelectorAll('button[data-section].search-hit')].map(b=>categoryOf(b.dataset.section)?.id));for(const b of list.querySelectorAll('button'))b.classList.toggle('no-hit',nav.dataset.searching==='true'&&!hits.has(b.dataset.cat));});
 
  // ---- State
- let key='';window.prism.onState(s=>{for(const f of segments)f();mark();for(const input of [light,width].map(r=>r.querySelector('input')))fill(input);
+ // Colors opens on the look you are using; after that it stays where you put it.
+ const designMode=document.querySelector('#design-mode');let chosen=false,following=false;designMode?.addEventListener('change',()=>{if(!following)chosen=true;});
+ const follow=()=>{const now=document.documentElement.dataset.theme==='dark'?'dark':'light';if(!designMode||chosen||designMode.value===now)return;following=true;designMode.value=now;designMode.dispatchEvent(new Event('change',{bubbles:true}));following=false;};
+ let key='';window.prism.onState(s=>{follow();for(const f of segments)f();mark();for(const input of [...[light,width].map(r=>r.querySelector('input')),...plain])fill(input);
   const next=JSON.stringify([s.designTheme,s.settings.material,s.system.reduceTransparency,s.profile?.name,s.settings.language]);if(next===key)return;key=next;
   for(const w of modes.querySelectorAll('.mini-window'))for(const [k,v] of Object.entries(s.designTheme[w.dataset.tone]))w.style.setProperty('--w-'+k,v);
   modes.dataset.solid=String(s.settings.material==='solid'||!!s.system.reduceTransparency);
