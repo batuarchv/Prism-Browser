@@ -21,7 +21,7 @@ Prism has no account, no analytics and no telemetry. Nobody, including the peopl
 |---|---|---|---|
 | Update check and download | GitHub (`github.com/batuarchv/Prism-Browser/releases`) | Shortly after launch, then every 6 hours | Settings → Updates → Automatic updates |
 | Chromium version check | Google (`versionhistory.googleapis.com`), npm (`registry.npmjs.org`), Electron (`releases.electronjs.org`) | At launch | Settings → Updates |
-| Search suggestions | Google (`suggestqueries.google.com`), with no cookies | While you type in Beam. Never in Private | Settings → Search suggestions |
+| Search suggestions | The search engine you chose, if it offers suggestions (Google: `suggestqueries.google.com`), with no cookies | While you type in Beam or on the start page. Never in Private, and not for an address on the start page | Settings → Search suggestions |
 | Exchange rates for Beam conversions | `open.er-api.com`, or `api.frankfurter.dev` if it fails. Only the list of rates is requested, never what you typed | About twice a day | Not used offline. The rates are cached |
 | Encrypted DNS | Cloudflare (`cloudflare-dns.com`) or Google (`dns.google`) | Only when "Bypass censorship" or "Private protections everywhere" is on | Turn those off |
 | Site icons | The site itself (`/favicon.ico`, `/apple-touch-icon.png`) | When a site is added to Favorites or pinned | — |

@@ -5230,12 +5230,12 @@ const catalog={
   "fr": "Suggestions de recherche",
   "uk": "Пошукові підказки"
  },
- "Beam suggests searches from your search engine as you type. Only the typed text is sent; never in Private.": {
-  "tr": "Işın, sen yazarken arama motorundan arama önerir. Yalnızca yazılan metin gönderilir; Özel’de asla.",
-  "es": "Haz sugiere búsquedas de tu buscador mientras escribes. Solo se envía el texto escrito; nunca en Privado.",
-  "pt": "O Feixe sugere pesquisas do seu motor de pesquisa enquanto escreve. Só é enviado o texto escrito; nunca em Privado.",
-  "fr": "Faisceau suggère des recherches de votre moteur pendant la saisie. Seul le texte tapé est envoyé ; jamais en Privé.",
-  "uk": "Промінь пропонує запити від вашого пошукового рушія, поки ви друкуєте. Надсилається лише набраний текст; ніколи в Приватному."
+ "Beam and the start page suggest searches from your search engine as you type. Only the typed text is sent; never in Private.": {
+  "tr": "Işın ve başlangıç sayfası, sen yazarken arama motorundan arama önerir. Yalnızca yazılan metin gönderilir; Özel’de asla.",
+  "es": "Haz y la página de inicio sugieren búsquedas de tu buscador mientras escribes. Solo se envía el texto escrito; nunca en Privado.",
+  "pt": "O Feixe e a página inicial sugerem pesquisas do seu motor de pesquisa enquanto escreve. Só é enviado o texto escrito; nunca em Privado.",
+  "fr": "Faisceau et la page d’accueil suggèrent des recherches de votre moteur pendant la saisie. Seul le texte tapé est envoyé ; jamais en Privé.",
+  "uk": "Промінь і початкова сторінка пропонують запити від вашого пошукового рушія, поки ви друкуєте. Надсилається лише набраний текст; ніколи в Приватному."
  },
  "Search engine": {
   "tr": "Arama motoru",

@@ -914,12 +914,15 @@ function commandEntries(query){
   for(const mac of integrations?.remoteTabs()||[])for(const t of mac.tabs)out.push({id:'history:'+t.url,kind:'history',title:t.title||t.url,detail:t.url,image:image(t.url),hint:mac.name});}
  out.push(...actions);return out;
 }
-// Search suggestions in Beam (0.39): as you type, the search engine's suggestions appear (0.70: from the chosen engine) under the top results, the way Google's
+// Search suggestions in Beam (0.39) and on the start page (0.1.1): as you type, the search engine's suggestions appear (0.70: from the chosen engine) under the top results, the way Google's
 // own search box completes a query. Only the typed text is sent, without cookies. Never in Private, with privacy
 // everywhere, or with Settings → Search suggestions off.
 const suggestCache=new Map();
+const maySuggest=q=>!(space==='private'||settings.privacyEverywhere||settings.searchSuggestions===false||q.length<2||q.length>120||/^[a-z][a-z0-9+.-]*:\/\//i.test(q));
+// On the start page an address you type is not a search, so it is not sent.
+const startSuggests=q=>{if(!maySuggest(q)||!searchEngines.suggestURL(q,settings.searchEngine,settings.language))return false;const url=normalizeAddress(q);return !!url&&searchEngines.isSearchURL(url);};
 async function searchSuggestions(query){const q=String(query||'').trim();
- if(space==='private'||settings.privacyEverywhere||settings.searchSuggestions===false||q.length<2||q.length>120||/^[a-z][a-z0-9+.-]*:\/\//i.test(q))return [];
+ if(!maySuggest(q))return [];
  const source=searchEngines.suggestURL(q,settings.searchEngine,settings.language);if(!source)return [];
  const key=settings.searchEngine+'\n'+settings.language+'\n'+q.toLowerCase();if(suggestCache.has(key))return suggestCache.get(key);
  try{const res=await require('electron').net.fetch(source,{credentials:'omit',signal:AbortSignal.timeout(2500)});
@@ -1418,8 +1421,10 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   if(name==='top-sites'){if(space==='private'||settings.privacyEverywhere)return [];const fav=new Set(library.bookmarks.filter(b=>b.favorite).map(b=>{try{return new URL(b.url).origin;}catch{return '';}}));const by=new Map();
    for(const h of spaceHistory()){let o;try{const u=new URL(h.url);if(!/^https?:$/.test(u.protocol))continue;o=u.origin;}catch{continue;}if(fav.has(o))continue;const row=by.get(o)||{url:o+'/',host:new URL(o).hostname.replace(/^www\./,''),visits:0,last:0};row.visits+=Number(h.visits)||1;row.last=Math.max(row.last,Number(h.visitedAt)||0);by.set(o,row);}
    return [...by.values()].sort((a,b)=>b.visits-a.visits||b.last-a.last).slice(0,Math.min(12,Math.max(1,Number(value)||8))).map(({url,host})=>({url,host}));}
-  // The start page (0.1.1, start-page.js): what is typed there is answered like in Beam, from this Mac only.
-  if(name==='start-query'&&typeof value==='string'){const q=value.trim().slice(0,300);if(!q)return [];const bar=require('./command-bar.cjs'),asked=bar.words(q).split(/\s+/).filter(Boolean),named=e=>{const have=bar.words(e.title).split(/\s+/);return asked.every(w=>have.some(x=>x.startsWith(w)));};return bar.rank(q,commandEntries(q).filter(e=>e.kind!=='ai'&&(e.kind!=='action'||named(e))),6,Date.now(),beamPicks()).map(e=>({id:e.id,kind:e.kind,title:e.title,detail:e.detail,hint:e.hint,icon:e.icon,key:bar.keyOf(e)}));}
+  // The start page (0.1.1, start-page.js): what is typed there is answered like in Beam, from this Mac. Where the search
+  // engine may suggest too (start-suggest), fewer rows leave room for its suggestions.
+  if(name==='start-query'&&typeof value==='string'){const q=value.trim().slice(0,300);if(!q)return [];const bar=require('./command-bar.cjs'),asked=bar.words(q).split(/\s+/).filter(Boolean),named=e=>{const have=bar.words(e.title).split(/\s+/);return asked.every(w=>have.some(x=>x.startsWith(w)));};return bar.rank(q,commandEntries(q).filter(e=>e.kind!=='ai'&&(e.kind!=='action'||named(e))),startSuggests(q)?4:6,Date.now(),beamPicks()).map(e=>({id:e.id,kind:e.kind,title:e.title,detail:e.detail,hint:e.hint,icon:e.icon,key:bar.keyOf(e)}));}
+  if(name==='start-suggest'&&typeof value==='string'){const q=value.trim().slice(0,300);if(!startSuggests(q))return [];const where=space,rows=await searchSuggestions(q);return space===where?rows.map(({id,kind,title,icon})=>({id,kind,title,icon})):[];}
   if(name==='start-picked'&&typeof value?.query==='string'&&typeof value.key==='string'){beamPicked(value.query.slice(0,300),value.key.slice(0,2000));return;}
   if(name==='start-run'&&typeof value?.id==='string'&&typeof value.query==='string')return commandRun(value.id,{query:value.query.slice(0,300),alt:false});
   // What was left half way: the tabs closed last, the newest unread page of the Reading List, then the latest pages.
