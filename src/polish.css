@@ -105,12 +105,14 @@
 .start-left:is(:hover,:focus-visible){background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
 .start-left-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.start-left small{flex:none;font-size:11.5px;color:color-mix(in srgb,var(--ink) 46%,transparent)}
 #welcome#welcome[data-fan] .start-left .start-site-icon{width:20px;height:20px;border-radius:6px}#welcome#welcome[data-fan] .start-left .start-site-icon :is(img,.site-icon,.monogram){width:20px;height:20px;border-radius:5.5px;font-size:11px}
+#welcome#welcome[data-fan] .fan-answer.fresh{transition:opacity 170ms ease-out;animation:light-on 150ms ease-out}
 /* A new tab: the light comes in, meets the glass, and opens. Once, and done before the first word is typed. */
 :root[data-start] .fan-beam{animation:beam-in 200ms cubic-bezier(.3,0,.7,1) both}
 :root[data-start] .fan-inside{animation:light-on 160ms 170ms ease-out both}
 :root[data-start] .fan-rays>i{animation:ray-out 420ms calc(190ms + var(--i,0)*16ms) cubic-bezier(.16,.84,.3,1) backwards}
 :root[data-start] #welcome#welcome[data-fan] .start-grid{animation:none}
 :root[data-start] #welcome#welcome[data-fan] .start-grid:not([data-asking]) :is(.bookmark-icon,.bookmark-title,.start-site-icon,.start-site-title){animation:light-on 260ms calc(330ms + var(--i,0)*16ms) ease-out backwards}
+:root[data-start] .fan[data-asking] .fan-rays>i{animation:ray-out 240ms cubic-bezier(.16,.84,.3,1) backwards}
 @keyframes beam-in{from{transform:scaleX(0)}}@keyframes light-on{from{opacity:0}}@keyframes ray-out{from{opacity:0;transform:scaleX(.04)}}
 :root[data-motion=reduced] #welcome#welcome[data-fan] *{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){#welcome#welcome[data-fan] *{animation:none!important;transition:none!important}}

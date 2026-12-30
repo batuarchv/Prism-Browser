@@ -60,7 +60,7 @@
   const all=[...favorites.children,...grid.children],asking=typing(),room=Math.max(3,Math.min(9,Math.floor(g.h*.8/g.step)+1));
   // Favorites always come first; the visited sites only fill a fan of seven.
   const shown=asking?[...answers.children]:all.slice(0,Math.max(Math.min(room,7),Math.min(room,favorites.children.length)));
-  for(const el of all)el.classList.toggle('off',!shown.includes(el));wrap.toggleAttribute('data-asking',asking);answers.hidden=!asking;
+  for(const el of all)el.classList.toggle('off',!shown.includes(el));wrap.toggleAttribute('data-asking',asking);fan.toggleAttribute('data-asking',asking);answers.hidden=!asking;
   ends=shown;const n=ends.length,step=asking?Math.min(56,g.step):n>1?Math.min(n<5?78:g.step,g.h*.76/(n-1)):0;
   for(const [k,v]of Object.entries({'--fan-y':g.y+'px','--fan-out':g.out+'px','--fan-size':g.size+'px','--reach':g.reach+'px'}))welcome.style.setProperty(k,v);
   while(rays.children.length>Math.max(n,1))rays.lastChild.remove();while(rays.children.length<Math.max(n,1))rays.append(make('i'));
@@ -83,7 +83,8 @@
  // Answers, ranked like Beam's: open tabs, favorites, history, sums and conversions, Prism's own actions, and a search.
  // Nothing typed here leaves the Mac before Enter.
  const names={google:'Google',duckduckgo:'DuckDuckGo',bing:'Bing',brave:'Brave Search',ecosia:'Ecosia',kagi:'Kagi',perplexity:'Perplexity',startpage:'Startpage',yandex:'Yandex'},host=url=>{try{return shortHost(new URL(url).hostname);}catch{return '';}},HINT={tab:'Switch to tab',calc:'Copy',convert:'Copy',archive:'Archived',action:'Action'};
- function answer(items){found=items;answers.replaceChildren(...items.map(item=>{const b=make('button','fan-answer');b.type='button';b.tabIndex=-1;b.setAttribute('role','option');const art=make('span','start-site-icon');art.append(item.icon?icon(item.icon):symbol(item.detail,item.title));
+ // An answer that stays while you go on typing keeps its button and slides to its new ray; a new one appears on its ray.
+ function answer(items){found=items;const old=new Map([...answers.children].map(b=>[b.dataset.row,b]));answers.replaceChildren(...items.map(item=>{const kept=item.id!=='go'&&old.get(item.id);if(kept&&kept.dataset.title===item.title){kept.classList.remove('fresh');return kept;}const b=make('button','fan-answer');if(item.id!=='go'||!old.has('go'))b.classList.add('fresh');else b.style.cssText=old.get('go').style.cssText;b.dataset.title=item.title;b.type='button';b.tabIndex=-1;b.setAttribute('role','option');const art=make('span','start-site-icon');art.append(item.icon?icon(item.icon):symbol(item.detail,item.title));
    const label=make('span','start-site-title');const search=item.kind==='go'&&item.icon==='search';label.textContent=search?field.value.trim():item.kind==='action'?t(item.title):item.title;const from=search?names[live?.settings.searchEngine]||'':HINT[item.kind]||item.kind==='go'?t(HINT[item.kind]||'Open'):host(item.detail);if(from&&from.toLowerCase()!==item.title.toLowerCase()){const s=make('small');s.textContent=from;b.append(s);}b.prepend(art,label);b.dataset.row=item.id;b.dataset.key=item.key||'';b.dataset.kind=item.kind;b.dataset.url=item.kind==='go'?field.value.trim():item.detail||'';return b;}));place();}
  function ask(){const q=field.value.trim(),turn=++asked;clearTimeout(askTimer);picked=0;hot=-1;if(!geo?.wide)return;if(!q){answer([]);return;}
   const first={id:'go',kind:'go',title:q,icon:'search'};if(!found.length)answer([first]);
