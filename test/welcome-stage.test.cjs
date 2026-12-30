@@ -1,7 +1,7 @@
 // The first launch's stage (src/welcome-stage.js, src/welcome-stage.cjs): its timeline, where it may look for the
 // wallpaper, and how a place on the screen becomes a place in its window.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {TIME,arrive,landing,spring,endYaw,path:arc,startBox}=require('../src/welcome-stage.js');
+const {TIME,arrive,landing,endYaw,path:arc,startBox}=require('../src/welcome-stage.js');
 const {createWelcomeStage,wallpaperAllowed,toStage,validTarget}=require('../src/welcome-stage.cjs');
 const live=require('../src/prism-live.js');
 const near=(a,b,e=1e-9)=>Math.abs(a-b)<=e;
@@ -15,8 +15,9 @@ test('nothing in the arrival goes backwards, and the light never comes before th
  assert.ok(arrive(TIME.hit+.01).flash>.9&&arrive(TIME.hit+1).flash<.01);});
 test('the glass turns into its pose, then keeps turning slowly and never jumps',()=>{assert.ok(near(arrive(TIME.glass).yaw,-.7,1e-9));let last=arrive(0).yaw;for(let t=1/60;t<=12;t+=1/60){const y=arrive(t).yaw;assert.ok(y>=last-1e-9&&y-last<.03,'at '+t.toFixed(2));last=y;}
  const rate=(arrive(11).yaw-arrive(10).yaw);assert.ok(near(rate,TIME.drift,.01),'settles to the slow drift');});
-test('the spring starts at rest, ends exactly on 1 and swings past it only a little',()=>{assert.equal(spring(0),0);assert.ok(near(spring(1),1,1e-12));assert.equal(spring(-1),0);assert.ok(near(spring(2),1,1e-12));
- let peak=0;for(let s=0;s<=1;s+=.001)peak=Math.max(peak,spring(s));assert.ok(peak>1&&peak<1.03,'peak '+peak);assert.ok(spring(.01)<.01,'no kick at the start');assert.ok(spring(.5)>.9,'most of the turn is early');});
+test('the last turn is calm: it starts and stops softly, never goes back and stays under a whole turn',()=>{let last=0,peak=0;for(let k=1;k<=200;k++){const a=landing(k/200).turn;assert.ok(a>=last-1e-12&&a<=1+1e-12);peak=Math.max(peak,(a-last)*200);last=a;}
+ assert.ok(landing(.05).turn<.01&&landing(.97).turn>.985,'soft at both ends');assert.ok(peak<2.6,'no rush in the middle, '+peak);
+ for(let yaw=0;yaw<7;yaw+=.1){const turn=endYaw(yaw,.25)-yaw;assert.ok(turn>=Math.PI/2-1e-9&&turn<=Math.PI+1e-9,'a quarter to a half turn');}});
 test('the landing ends as the small logo: in place, studio glass, small light, no veil',()=>{const a=landing(0),b=landing(1);
  assert.deepEqual([a.move,a.turn,a.veil,a.big,a.clear,a.small],[0,0,1,1,1,0]);assert.deepEqual([b.move,b.veil,b.big,b.clear,b.small],[1,0,0,0,1]);assert.ok(near(b.turn,1,1e-12));
  assert.equal(landing(.7).veil,0,'the veil is gone by 70 %');assert.equal(landing(.42).clear,1,'clear until the window is up');assert.ok(landing(TIME.reveal).veil>.3,'the window fades in under a veil that is still leaving');
