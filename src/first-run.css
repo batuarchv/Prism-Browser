@@ -1,82 +1,196 @@
-/* First run (0.64, onboarding.js). One calm column like a Mac's Setup Assistant: big title, one line, the choice,
-   and Continue in the same corner on every screen. Scoped to #onboarding.first-run so it wins over the older
-   welcome-guide rules in style.css without touching them. */
-#onboarding.first-run{padding:0;display:block;overflow:hidden;background:var(--surface);--fr-col:min(600px,calc(100vw - 64px))}
+/* First run (0.1 Beta, onboarding.js). A small card in the middle, never a full screen: on a first launch it fills its
+   own small window (welcome-flow.cjs), opened again from Settings it floats over Prism. One idea per page, a big title,
+   and Continue in the same corner every time. Scoped to #onboarding.first-run so it wins over the older welcome-guide
+   rules in style.css without touching them. */
+/* Prism Sans (src/fonts, scripts/build-prism-font.py): Inter with prism-cut stems, round dots and its own width axis. The
+   type here moves along weight (100 to 900) and width (75 to 200%). Setup and the start page's wordmark only. */
+@font-face{font-family:"Prism Sans";src:url(fonts/PrismSans-Variable.woff2) format("woff2");font-weight:100 900;font-stretch:75% 200%;font-display:block}
+#onboarding.first-run{padding:0;display:grid;place-items:center;overflow:hidden;background:color-mix(in srgb,var(--surface) 30%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);--fr-prism:"Prism Sans",ui-rounded,-apple-system,BlinkMacSystemFont,sans-serif;--plan:var(--accent);transition:--plan .6s ease;
+ --fr-quiet:color-mix(in srgb,var(--ink) 62%,transparent);--fr-edge:inset 0 .5px 0 var(--pz-hi),inset 0 -.5px 0 var(--pz-lo);--fr-cap:var(--pz-cap);--fr-glass:var(--fr-edge),0 .5px 1px var(--pz-sh);--fr-float:var(--fr-edge),0 1px 2px var(--pz-sh),0 18px 40px -20px var(--pz-sh)}
+#onboarding.first-run[hidden]{display:none}
 #onboarding.first-run:before{display:none}
-#onboarding.first-run .setup-shell{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:100%;max-width:none;min-height:0;height:100vh;margin:0;padding:18px 28px 22px;grid-template-columns:none}
-#onboarding.first-run .fr-top{display:flex;width:100%;align-items:center;justify-content:space-between;height:32px}
-#onboarding.first-run .fr-top select{font-size:12px;padding:4px 24px 4px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--line) 80%,transparent);background:color-mix(in srgb,var(--raised) 60%,transparent);color:var(--muted);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
-#onboarding.first-run .fr-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:12px 0}
-#onboarding.first-run #setup-content{flex:none;width:var(--fr-col);max-width:none;text-align:center;margin:auto 0}
-#onboarding.first-run h1,#onboarding.first-run .fr-sub,#onboarding.first-run .fr-lead,#onboarding.first-run .fr-hello-words span{text-align:center}
-#onboarding.first-run h1{font-size:34px;line-height:1.1;letter-spacing:-.025em;font-weight:700;margin:0 0 8px;outline:none;text-wrap:balance}
-#onboarding.first-run .fr-sub{margin:0 auto 26px;max-width:460px;font-size:15px;line-height:1.5;color:var(--muted);text-wrap:pretty}
-#onboarding.first-run .fr-body{text-align:left}
+#onboarding.first-run .setup-shell{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:min(880px,calc(100vw - 48px));max-width:none;height:min(620px,calc(100vh - 48px));min-height:0;margin:0;padding:14px 32px 22px;grid-template-columns:none;border-radius:16px;overflow:hidden;color:var(--ink);background:color-mix(in srgb,var(--pz-veil) 72%,transparent);-webkit-backdrop-filter:blur(44px) saturate(1.6);backdrop-filter:blur(44px) saturate(1.6);box-shadow:var(--shadow-3),inset 0 .5px 0 var(--pz-hi),inset 0 0 0 .5px var(--pz-lo)}
+/* In its own window the card is the window. On the Mac it is the sidebar's glass: the same veil over the system's Liquid
+   Glass, so the desktop shows through, blurred. Without glass (Windows, Linux, solid material, more contrast) it is solid. */
+:root[data-welcome=window] #onboarding.first-run{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-welcome=window] #onboarding.first-run .setup-shell{width:100vw;height:100vh;box-shadow:none;background:none;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-welcome=window][data-prizma]:not([data-material=solid]):not([data-contrast=high]) #onboarding.first-run{background:var(--chrome)}
+:root:is([data-material=solid],[data-contrast=high]) #onboarding.first-run .setup-shell{background:var(--surface)}
+/* On the way out only the words and the small Prism are left, over the browser coming in under them. */
+#onboarding.first-run[data-leaving],#onboarding.first-run[data-leaving] .setup-shell{background:none!important;box-shadow:none;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* Prism itself waits behind this window; under glass it must not show through. */
+:root[data-welcome=window] body>*:not(#onboarding),:root[data-welcome=window] body>*:not(#onboarding) *{visibility:hidden!important}
+/* The light of the choice falls into the window from the corner of the small Prism. */
+#onboarding.first-run .setup-shell:before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.55;transition:opacity .6s;background:radial-gradient(70% 90% at 100% 0%,color-mix(in oklab,var(--plan) 34%,transparent),transparent 70%),radial-gradient(60% 60% at 0% 108%,color-mix(in oklab,var(--plan) 22%,transparent),transparent 72%)}
+:root[data-theme=dark] #onboarding.first-run .setup-shell:before{opacity:.42}
+#onboarding.first-run[data-step=hello] .setup-shell:before{opacity:0}
+#onboarding.first-run .setup-shell>*{position:relative}
+#onboarding.first-run .fr-top{display:flex;flex:none;box-sizing:border-box;width:100%;align-items:center;justify-content:flex-end;height:32px;margin:0;padding:0}
+:root[data-welcome=window] #onboarding.first-run .fr-top{-webkit-app-region:drag}
+/* Windows and Linux draw their window buttons over the top right corner of the small window. */
+:root[data-welcome=window]:is([data-platform=win],[data-platform=linux]) #onboarding.first-run .fr-top{padding-right:126px}
+#onboarding.first-run .fr-top select{-webkit-app-region:no-drag;font-size:12px;padding:4px 24px 4px 11px;border-radius:999px;border:0;background-color:var(--fr-cap);box-shadow:var(--fr-glass);color:var(--fr-quiet)}
+/* Left: the words and the choices. Right: the Prism being made. Both start on the same line on every page. */
+#onboarding.first-run .fr-stage{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 396px;gap:36px;align-items:center;padding:6px 0 0}
+#onboarding.first-run .fr-left{display:flex;flex-direction:column;align-self:stretch;min-width:0;min-height:0;padding-top:14px}
+#onboarding.first-run #setup-content{flex:1;min-height:0;width:auto;max-width:none;margin:0 -16px;padding:0 16px 8px;overflow:hidden auto;scrollbar-width:none;text-align:left}
+#onboarding.first-run #setup-content::-webkit-scrollbar{display:none}
+#onboarding.first-run[data-step=hello] .fr-stage{grid-template-columns:minmax(0,1fr)}
+#onboarding.first-run[data-step=hello] .fr-left{justify-content:center;padding:0}
+#onboarding.first-run[data-step=hello] #setup-content{flex:none;text-align:center;overflow:visible}
+#onboarding.first-run[data-morph] #setup-content{overflow:visible}
+#onboarding.first-run .fr-brand[hidden],#onboarding.first-run .fr-plan[hidden]{display:none}
+#onboarding.first-run h1{font-size:27px;line-height:1.16;letter-spacing:-.022em;font-weight:680;margin:0;outline:none;text-wrap:balance;text-align:left}
+#onboarding.first-run .fr-w{display:inline-block}
+#onboarding.first-run .fr-sub{margin:7px 0 0;font-size:14px;line-height:1.45;color:var(--fr-quiet);text-align:left;text-wrap:pretty}
+#onboarding.first-run .fr-body{margin-top:20px;text-align:left}
+#onboarding.first-run .fr-ghost,#onboarding.first-run .fr-fly{position:fixed;z-index:5;pointer-events:none}
+/* What is chosen lies under a glass lens with the light of the spaces box (liquid.css .space-frame) running round it. */
+#onboarding.first-run .fr-lens{inset:auto;z-index:0;border-radius:12px;background:var(--pz-lens);box-shadow:var(--fr-edge),0 1px 2px var(--pz-sh),0 10px 22px -12px var(--pz-sh)}
+#onboarding.first-run .fr-lens .frame-base{border-color:transparent;background:none}
+#onboarding.first-run :is(.fr-uses,.fr-modes,.fr-engines,.fr-tries,.fr-plan-spaces,.fr-plan-tries){position:relative}
+#onboarding.first-run :is(.fr-uses,.fr-modes,.fr-engines,.fr-tries,.fr-plan-spaces,.fr-plan-tries)>:not(.fr-lens){position:relative;z-index:1}
 /* Footer: Back on the left, page dots in the middle, Continue on the right. */
-#onboarding.first-run .setup-footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin:0 auto;padding:10px 0 0;width:min(860px,100%);border:0}
+#onboarding.first-run .setup-footer{display:grid;flex:none;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin:0 auto;padding:10px 0 0;width:100%;border:0}
 #onboarding.first-run .setup-footer #setup-back{justify-self:start;margin:0}
 #onboarding.first-run .setup-footer #setup-back[hidden]{display:block;visibility:hidden}
 #onboarding.first-run .fr-footer-end{grid-column:3;justify-self:end;display:flex;gap:8px;align-items:center}
 #onboarding.first-run .setup-footer #setup-skip{margin:0}
 #onboarding.first-run .fr-dots{grid-column:2;display:flex;gap:7px;width:auto;margin:0}
 #onboarding.first-run .fr-dots i{flex:none;width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,var(--ink) 18%,transparent);transition:width .3s var(--ease-out,ease),background-color .3s}
-#onboarding.first-run .fr-dots i.done{background:color-mix(in srgb,var(--accent) 50%,transparent)}
-#onboarding.first-run .fr-dots i.current{width:22px;border-radius:4px;background:var(--accent)}
+#onboarding.first-run .fr-dots i.done{background:color-mix(in srgb,var(--plan) 50%,transparent)}
+#onboarding.first-run .fr-dots i.current{width:22px;border-radius:4px;background:var(--plan)}
 #onboarding.first-run button{font:inherit}
-#onboarding.first-run .setup-footer button{min-height:34px;padding:0 16px;border-radius:999px;font-size:13px;font-weight:500;border:1px solid color-mix(in srgb,var(--line) 90%,transparent);background:color-mix(in srgb,var(--raised) 70%,transparent);color:var(--ink);box-shadow:none;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
-#onboarding.first-run .setup-footer .fr-quiet{border-color:transparent;background:transparent;color:var(--muted)}
-#onboarding.first-run .setup-footer .fr-quiet:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
-#onboarding.first-run .setup-footer .primary,#onboarding.first-run .fr-body .primary{min-width:112px;padding:0 20px;font-weight:600;color:#fff;background:var(--accent);border-color:transparent;box-shadow:0 6px 18px -8px color-mix(in srgb,var(--accent) 80%,transparent)}
+#onboarding.first-run .setup-footer button{white-space:nowrap;min-height:34px;padding:0 16px;border-radius:999px;font-size:13px;font-weight:500;border:0;background:var(--fr-cap);color:var(--ink);box-shadow:var(--fr-glass);transition:background-color .2s,transform .2s var(--e-morph)}
+#onboarding.first-run .setup-footer .fr-quiet{background:transparent;color:var(--fr-quiet);box-shadow:none}
+#onboarding.first-run .setup-footer .fr-quiet:hover{color:var(--ink);background:var(--pz-hv)}
+#onboarding.first-run .setup-footer .primary,#onboarding.first-run .fr-body .primary{min-width:112px;padding:0 20px;font-weight:600;color:#fff;background:linear-gradient(color-mix(in oklab,var(--plan) 88%,#fff),var(--plan));border:0;box-shadow:inset 0 .5px 0 rgb(255 255 255/.5),inset 0 -.5px 0 rgb(0 0 0/.2),0 8px 20px -10px var(--plan)}
 #onboarding.first-run button:not(:disabled):active{transform:scale(.97)}
 #onboarding.first-run button:disabled{opacity:.5}
 #onboarding.first-run .fr-arc .primary.done{opacity:1;background:color-mix(in srgb,#34c759 85%,#000);box-shadow:none}
-[data-theme=dark] #onboarding.first-run .setup-footer .primary,[data-theme=dark] #onboarding.first-run .fr-body .primary:not(.done){background:color-mix(in srgb,var(--accent) 62%,#000)}
+[data-theme=dark] #onboarding.first-run .setup-footer .primary,[data-theme=dark] #onboarding.first-run .fr-body .primary:not(.done){background:linear-gradient(color-mix(in oklab,var(--plan) 66%,#000),color-mix(in oklab,var(--plan) 54%,#000));box-shadow:inset 0 .5px 0 rgb(255 255 255/.32),0 8px 20px -10px color-mix(in oklab,var(--plan) 60%,#000)}
 #onboarding.first-run button:focus-visible,#onboarding.first-run select:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px}
 
-/* 1 · hello */
+/* 1 · prism. The glass logo, the wordmark in Prism Sans, and under it the line that keeps changing. */
 #onboarding.first-run[data-step=hello] #setup-content{text-align:center}
-#onboarding.first-run .fr-logo{display:grid;place-items:center;height:132px;margin-bottom:6px}
-#onboarding.first-run .fr-logo img,#onboarding.first-run .fr-logo canvas{width:120px;height:120px;filter:drop-shadow(0 20px 26px color-mix(in srgb,var(--ink) 22%,transparent))}
-#onboarding.first-run .fr-hello{position:relative;height:104px;margin:0 0 10px;font-family:ui-rounded,"SF Pro Rounded",-apple-system,sans-serif;font-size:88px;font-weight:700;letter-spacing:-.04em;line-height:104px}
-#onboarding.first-run .fr-hello-words span{position:absolute;left:50%;top:0;width:max-content;padding:0 .06em;opacity:0;filter:blur(8px);transform:translate(-50%,8px) scale(.98);transition:opacity .7s var(--ease-out,ease),filter .7s,transform .7s;color:var(--ink)}
-/* The full stop of the “prism.” wordmark. */
-#onboarding.first-run .fr-hello-words span:after{content:'.';color:var(--accent)}
-#onboarding.first-run .fr-hello-words span.on{opacity:1;filter:none;transform:translate(-50%,0)}
-#onboarding.first-run .fr-lead{margin:0 0 6px;font-size:22px;font-weight:600;letter-spacing:-.015em}
-#onboarding.first-run[data-step=hello] .fr-sub{margin-bottom:0}
+#onboarding.first-run .fr-logo{display:grid;place-items:center;width:120px;height:120px;margin:0 auto 10px}
+#onboarding.first-run .fr-logo img,#onboarding.first-run .fr-logo canvas{width:120px;height:120px}
+#onboarding.first-run .fr-logo img{filter:drop-shadow(0 20px 26px color-mix(in srgb,var(--ink) 20%,transparent))}
+#onboarding.first-run .fr-word,#onboarding.first-run .fr-brand-word{font-family:var(--fr-prism);font-weight:650;letter-spacing:-.02em;color:var(--ink);cursor:default;user-select:none;-webkit-user-select:none}
+#onboarding.first-run .fr-word{width:max-content;margin:0 auto 8px;font-size:88px;line-height:1.1}
+#onboarding.first-run :is(.fr-l,.fr-dot,.fr-ch){display:inline-block;white-space:pre}
+#onboarding.first-run .fr-dot{color:var(--accent)}
+#onboarding.first-run .fr-for{display:flex;justify-content:center;align-items:flex-start;width:max-content;margin:0 auto;font-family:var(--fr-prism);font-size:26px;font-weight:520;line-height:36px;letter-spacing:-.012em;color:var(--ink);white-space:pre}
+#onboarding.first-run .fr-for-rest{color:color-mix(in srgb,var(--ink) 42%,transparent);white-space:pre}
+/* The word that changes: the new one rises letter by letter, wide and light first, as the old one narrows and leaves upward; the box follows its width. */
+#onboarding.first-run .fr-roll{position:relative;display:inline-block;height:36px;transition:width 520ms var(--e-morph)}
+#onboarding.first-run .fr-roll-word{position:absolute;left:0;top:0;white-space:pre}
+#onboarding.first-run .fr-roll-word .fr-ch{opacity:0;filter:blur(6px);transform:translateY(.62em);font-stretch:200%;font-weight:260;transition:transform 520ms var(--e-morph),font-stretch 760ms var(--e-morph),font-weight 760ms var(--e-morph),opacity 300ms,filter 300ms;transition-delay:calc(var(--i)*18ms)}
+#onboarding.first-run .fr-roll-word.on .fr-ch{opacity:1;filter:none;transform:none;font-stretch:100%;font-weight:520}
+#onboarding.first-run .fr-roll-word.still .fr-ch{transition:none}
+#onboarding.first-run .fr-roll-word.out .fr-ch{opacity:0;filter:blur(6px);transform:translateY(-.62em);font-stretch:75%;font-weight:520;transition-duration:300ms,300ms,1ms,200ms,200ms}
+/* The arrival. While the stage brings the logo (wait) the card is empty; then the letters fade in one after another,
+   open wide and close to their own width, like light through the glass; the line and the button follow. */
+#onboarding.first-run[data-intro=wait] :is(.fr-logo,.fr-word,.fr-for,.setup-footer,.fr-top select){opacity:0}
+#onboarding.first-run[data-intro=play] .fr-word :is(.fr-l,.fr-dot){animation:fr-letter 620ms cubic-bezier(.2,.7,.2,1) both,fr-open 1800ms both;animation-delay:calc(var(--i)*55ms + 60ms),calc(var(--i)*70ms + 60ms)}
+#onboarding.first-run[data-intro=play] .fr-for{animation:fr-rise 560ms 620ms var(--e-morph) both}
+#onboarding.first-run[data-intro=play] :is(.setup-footer,.fr-top select){animation:fr-fade 420ms 1000ms both}
+@keyframes fr-open{0%{font-stretch:75%;font-weight:300;animation-timing-function:cubic-bezier(.3,0,.2,1)}46%{font-stretch:200%;font-weight:560;animation-timing-function:cubic-bezier(.5,0,.15,1)}100%{font-stretch:100%;font-weight:650}}
+@keyframes fr-letter{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:none}}
+@keyframes fr-rise{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
+@keyframes fr-fade{0%{opacity:0}100%{opacity:1}}
+
+/* 2 · what will you use Prism for. The wordmark in the corner is lined up with everything under it. */
+#onboarding.first-run .fr-brand{display:flex;flex:none;align-items:center;gap:7px;height:32px;margin:0 0 20px}
+#onboarding.first-run .fr-brand-logo{position:relative;display:grid;place-items:center;flex:none;width:32px;height:32px;margin-left:-3px}
+#onboarding.first-run .fr-brand-logo :is(img,canvas){width:32px;height:32px}
+#onboarding.first-run .fr-brand-word{font-size:25px;line-height:1}
+#onboarding.first-run h1.fr-ask{margin:0 0 16px}
+#onboarding.first-run .fr-uses{display:grid;gap:2px;margin:0 -14px}
+#onboarding.first-run .fr-use{display:flex;align-items:center;box-sizing:border-box;width:100%;height:43px;padding:0 14px;border:0;border-radius:12px;background:none;box-shadow:none;text-align:left;font-family:var(--fr-prism);font-size:23px;font-weight:520;line-height:1;letter-spacing:-.012em;color:color-mix(in srgb,var(--ink) 58%,transparent);cursor:default;transition:color 200ms}
+#onboarding.first-run .fr-ch-rest{color:color-mix(in srgb,var(--ink) 42%,transparent)}
+#onboarding.first-run .fr-use-text{display:flex;flex:1;align-items:baseline;white-space:pre;min-width:0}
+#onboarding.first-run .fr-use .fr-for-rest{color:color-mix(in srgb,var(--ink) 30%,transparent);transition:color 160ms}
+#onboarding.first-run .fr-use:hover{color:var(--ink)}
+#onboarding.first-run .fr-use[aria-checked=true]{color:var(--ink)}
+#onboarding.first-run .fr-use[aria-checked=true] .fr-for-rest{color:color-mix(in srgb,var(--ink) 46%,transparent)}
+#onboarding.first-run .fr-use:active{transform:none}
+#onboarding.first-run .fr-own{box-sizing:border-box;flex:0 1 auto;field-sizing:content;min-width:2em;max-width:100%;height:34px;padding:0 0 2px;border:0;border-bottom:1.5px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:0;background:none;box-shadow:none;outline:none;font:inherit;letter-spacing:inherit;color:var(--ink)}
+#onboarding.first-run .fr-own::placeholder{color:color-mix(in srgb,var(--ink) 34%,transparent)}
+#onboarding.first-run .fr-own:focus{border-bottom-color:var(--accent)}
+/* The Prism being made: a small window of the same glass. Its spaces carry the light, its page plays the scenes. */
+#onboarding.first-run .fr-plan{position:relative;display:grid;grid-template-columns:138px minmax(0,1fr);width:396px;height:404px;margin-bottom:10px;border-radius:18px;overflow:hidden;background:color-mix(in srgb,var(--pz-veil) 44%,transparent);box-shadow:var(--fr-edge),0 0 0 .5px var(--pz-lo),0 30px 60px -30px var(--pz-sh),0 8px 20px -12px var(--pz-sh)}
+#onboarding.first-run .fr-plan:before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(90% 60% at 0% 0%,color-mix(in oklab,var(--plan) 30%,transparent),transparent 72%)}
+#onboarding.first-run .fr-plan-side{position:relative;display:flex;flex-direction:column;gap:16px;padding:13px 4px 12px 12px;min-width:0}
+#onboarding.first-run .fr-plan-lights{display:flex;gap:6px}
+#onboarding.first-run .fr-plan-lights i{width:9px;height:9px;border-radius:50%;background:#ff5f57;box-shadow:inset 0 0 0 .5px rgb(0 0 0/.14)}
+#onboarding.first-run .fr-plan-lights i:nth-child(2){background:#febc2e}
+#onboarding.first-run .fr-plan-lights i:nth-child(3){background:#28c840}
+#onboarding.first-run .fr-plan-sites{display:grid;grid-template-columns:repeat(4,1fr);gap:7px 6px;margin-top:auto;padding:0 2px 2px 0}
+#onboarding.first-run .fr-plan-slot{display:block;aspect-ratio:1;border-radius:7px;background:var(--pz-hv);box-shadow:inset 0 0 0 .5px var(--pz-lo)}
+#onboarding.first-run :is(.fr-plan-site,.fr-site-icon,.fr-fly){display:grid;place-items:center;overflow:hidden;color:#fff;font-weight:700;border-radius:25%;box-shadow:0 0 0 .5px rgb(0 0 0/.16),0 3px 7px -3px rgb(0 0 0/.4)}
+#onboarding.first-run .fr-plan-site{width:100%;height:100%;font-size:12px}
+#onboarding.first-run :is(.fr-plan-site,.fr-site-icon,.fr-fly) img{display:block;width:100%;height:100%;border-radius:inherit}
+#onboarding.first-run .fr-plan-spaces{display:grid;gap:3px;margin-right:4px}
+#onboarding.first-run .fr-plan-space{display:flex;align-items:center;gap:8px;height:33px;padding:0 9px;border-radius:12px;font-size:12.5px;font-weight:500;color:var(--fr-quiet);white-space:nowrap;overflow:hidden;transition:color .25s}
+#onboarding.first-run .fr-plan-space.on{color:var(--ink)}
+#onboarding.first-run .fr-plan-space>span:last-child{overflow:hidden;text-overflow:ellipsis}
+#onboarding.first-run .fr-plan-space-icon{display:grid;place-items:center;flex:none;width:16px;height:16px;color:color-mix(in oklab,var(--c) 82%,var(--ink))}
+#onboarding.first-run .fr-plan-space-icon .icon{width:15px;height:15px}
+#onboarding.first-run .fr-plan-page{position:relative;display:flex;flex-direction:column;justify-content:center;min-width:0;margin:8px 8px 8px 4px;border-radius:12px;background:color-mix(in srgb,var(--raised) 74%,transparent);box-shadow:0 0 0 .5px var(--pz-lo),0 6px 18px -10px var(--pz-sh);overflow:hidden}
+#onboarding.first-run .fr-scene{position:relative;flex:none;width:264px;height:200px;margin:0 auto;zoom:.9}
+#onboarding.first-run .fr-plan-tries{display:grid;gap:2px;margin:12px 7px 0;padding:0;list-style:none}
+#onboarding.first-run .fr-plan-tries li{display:flex;align-items:center;min-height:36px;padding:3px 10px;box-sizing:border-box;border-radius:12px;font-size:12.5px;line-height:1.3;color:var(--fr-quiet);text-wrap:pretty;transition:color .25s}
+#onboarding.first-run .fr-plan-tries li.on{color:var(--ink)}
+#onboarding.first-run :is(.fr-plan-tries,.fr-plan-hint):empty{display:none}
+#onboarding.first-run .fr-plan-hint{margin:8px 16px 0;font-size:11.5px;line-height:1.4;color:var(--fr-quiet);text-wrap:pretty}
+#onboarding.first-run .fr-plan:is([data-mode=hint],[data-mode=busy]) .fr-plan-hint{margin:0 22px;font-size:14px;line-height:1.5}
+#onboarding.first-run .fr-plan:is([data-mode=hint],[data-mode=busy]) .fr-scene{display:none}
+#onboarding.first-run .fr-plan[data-mode=page] .fr-scene{zoom:.94}
+#onboarding.first-run .fr-plan-ghost{display:block;flex:none;height:33px;border-radius:12px;background:var(--pz-hv)}
+/* While Apple Intelligence works, light passes over the small window. */
+#onboarding.first-run .fr-plan[data-mode=busy]:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 34%,color-mix(in srgb,#fff 34%,transparent) 50%,transparent 66%) 0 0/260% 100%;animation:fr-sweep 1500ms linear infinite}
+@keyframes fr-sweep{0%{background-position:130% 0}100%{background-position:-60% 0}}
+:root[data-motion=reduced] #onboarding.first-run :is(.fr-l,.fr-dot,.fr-for,.setup-footer,.fr-top select,.fr-plan:after){animation:none!important}
+:root[data-motion=reduced] #onboarding.first-run .fr-roll-word .fr-ch{font-stretch:100%;font-weight:520;transition:opacity 160ms}
+@media (prefers-reduced-motion:reduce){#onboarding.first-run :is(.fr-l,.fr-dot,.fr-for,.setup-footer,.fr-top select,.fr-plan:after){animation:none!important}}
 
 /* 2 · bring your things */
-#onboarding.first-run .fr-arc{display:grid;grid-template-columns:52px 1fr auto;gap:4px 16px;align-items:center;padding:16px 18px;margin-bottom:14px;border-radius:18px;background:color-mix(in srgb,var(--raised) 82%,transparent);border:1px solid color-mix(in srgb,var(--line) 80%,transparent);box-shadow:0 12px 32px -18px color-mix(in srgb,var(--ink) 40%,transparent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+#onboarding.first-run .fr-arc{display:grid;grid-template-columns:44px 1fr;gap:4px 14px;align-items:center;padding:14px;margin-bottom:12px;border-radius:16px;background:var(--fr-cap);box-shadow:var(--fr-float)}
 #onboarding.first-run .fr-arc[hidden]{display:none}
-#onboarding.first-run .fr-arc-icon{width:52px;height:52px;grid-row:span 2}
+#onboarding.first-run .fr-arc-icon{width:44px;height:44px}
 #onboarding.first-run .fr-arc-icon.generic{display:grid;place-items:center;border-radius:14px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
 #onboarding.first-run .fr-arc-text{display:grid;gap:2px}
 #onboarding.first-run .fr-arc-text strong{font-size:15px}
 #onboarding.first-run .fr-arc-text span{font-size:13px;line-height:1.45;color:var(--muted)}
-#onboarding.first-run .fr-arc .primary{grid-row:span 2;min-height:34px;border-radius:999px;display:inline-flex;align-items:center;gap:6px}
+#onboarding.first-run .fr-arc .primary{grid-column:2;justify-self:start;margin-top:6px;min-height:32px;font-size:13px;border-radius:999px;display:inline-flex;align-items:center;gap:6px}
 #onboarding.first-run .fr-arc .primary .icon{width:14px;height:14px}
-#onboarding.first-run .fr-arc-status{grid-column:2/4;margin:0;font-size:12px;color:var(--muted)}
+#onboarding.first-run .fr-arc-status{grid-column:2;margin:0;font-size:12px;color:var(--muted)}
 #onboarding.first-run .fr-arc-status:empty{display:none}
 #onboarding.first-run .fr-imports.without-arc .import-source[data-browser=arc]{display:none}
-#onboarding.first-run .fr-imports .import-list{border-radius:18px;background:color-mix(in srgb,var(--raised) 78%,transparent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+#onboarding.first-run .fr-imports .import-list{border:0;border-radius:16px;background:var(--fr-cap);box-shadow:var(--fr-float)}
+#onboarding.first-run .fr-imports .import-source+.import-source{border-color:var(--pz-hv)}
 #onboarding.first-run .fr-imports .import-go{border-radius:999px}
 /* Less to read here: the cards note and the Apple Passwords note repeat what the links below the list offer. */
 #onboarding.first-run .fr-imports .import-note:not(:has(.import-link)),#onboarding.first-run .fr-imports .import-note:has(.import-link+.import-link){display:none}
+#onboarding.first-run .fr-imports .import-profile{max-width:96px}
 /* The list of other browsers only helps when none were found here. */
 #onboarding.first-run .import-list~:is(.import-supported,.import-chips){display:none}
-#onboarding.first-run .fr-more{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 10px;margin-top:16px;font-size:12px;color:var(--muted)}
-#onboarding.first-run .fr-link{padding:2px 4px;border:0;background:none;color:var(--accent);font-size:12px;font-weight:500;border-radius:6px}
+#onboarding.first-run .fr-more{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin-top:14px;font-size:12px;color:var(--muted)}
+#onboarding.first-run .fr-more>span{flex-basis:100%}
+#onboarding.first-run .fr-link{margin-left:-4px;padding:2px 4px;border:0;background:none;color:var(--accent);font-size:12px;font-weight:500;border-radius:6px}
 #onboarding.first-run .fr-link:hover{text-decoration:underline}
-#onboarding.first-run .fr-status{margin:8px 0 0;text-align:center;font-size:12px;color:var(--muted)}
+#onboarding.first-run .fr-status{margin:8px 0 0;font-size:12px;color:var(--muted)}
 #onboarding.first-run .fr-status:empty{display:none}
-#onboarding.first-run #setup-password-progress{display:block;width:60%;height:4px;margin:12px auto 0;accent-color:var(--accent)}
+#onboarding.first-run #setup-password-progress{display:block;width:60%;height:4px;margin:12px 0 0;accent-color:var(--accent)}
 #onboarding.first-run #setup-password-progress[hidden]{display:none}
 
 /* 3 · make it yours */
-#onboarding.first-run .fr-label{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--muted);text-align:center}
-#onboarding.first-run .fr-modes{display:flex;justify-content:center;gap:18px;margin-bottom:28px}
-#onboarding.first-run .fr-mode{display:grid;justify-items:center;gap:8px;padding:0;border:0;background:none;font-size:13px;color:var(--ink)}
-#onboarding.first-run .fr-mini{position:relative;display:grid;grid-template-columns:30% 1fr;width:128px;height:84px;padding:6px;gap:5px;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 12%,transparent),0 8px 20px -12px rgb(0 0 0/.35);transition:box-shadow .2s}
+#onboarding.first-run .fr-label{margin:0 0 9px;font-size:12px;font-weight:600;color:var(--fr-quiet)}
+#onboarding.first-run .fr-body>*+.fr-label{margin-top:22px}
+#onboarding.first-run .fr-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 -9px}
+#onboarding.first-run .fr-mode{display:grid;justify-items:center;gap:7px;padding:9px 9px 8px;border:0;background:none;font-size:13px;color:var(--ink)}
+#onboarding.first-run .fr-mini{position:relative;display:grid;grid-template-columns:30% 1fr;box-sizing:border-box;width:100%;height:74px;padding:6px;gap:5px;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 12%,transparent),0 8px 20px -12px rgb(0 0 0/.35);transition:box-shadow .2s}
 #onboarding.first-run .fr-mini i{border-radius:6px}
 #onboarding.first-run .fr-mini b{border-radius:6px}
 #onboarding.first-run .fr-mini.light{background:#e9ecf1}
@@ -88,40 +202,99 @@
 #onboarding.first-run .fr-mini.system{background:linear-gradient(115deg,#e9ecf1 50%,#22252b 50%)}
 #onboarding.first-run .fr-mini.system i{background:linear-gradient(#cfd5de 0 8px,transparent 8px 14px,#d9dee6 14px 24px,transparent 24px 30px,#d9dee6 30px 40px,transparent 40px)}
 #onboarding.first-run .fr-mini.system b{background:linear-gradient(115deg,#fff 38%,#15171b 38%)}
-#onboarding.first-run .fr-mode[aria-checked=true] .fr-mini{box-shadow:0 0 0 3px var(--accent),0 8px 20px -12px rgb(0 0 0/.35)}
 #onboarding.first-run .fr-mode[aria-checked=true]>span:last-child{font-weight:600}
-#onboarding.first-run .fr-colors{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 10px}
-#onboarding.first-run .fr-color{display:grid;justify-items:center;gap:7px;width:76px;padding:0;border:0;background:none;outline:none;font-size:12px;color:var(--muted)}
-#onboarding.first-run .fr-swatch{width:40px;height:40px;border-radius:50%;background:conic-gradient(from 200deg,var(--a) 0 50%,var(--b) 50%);box-shadow:inset 0 0 0 6px var(--s),0 0 0 1px color-mix(in srgb,var(--ink) 12%,transparent);transition:box-shadow .2s,transform .2s}
-#onboarding.first-run .fr-color:hover .fr-swatch{transform:scale(1.06)}
+#onboarding.first-run .fr-colors{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:0 -8px}
+#onboarding.first-run .fr-color{display:grid;justify-items:center;gap:7px;padding:4px 0;border:0;background:none;outline:none;font-size:11.5px;color:var(--fr-quiet)}
+/* Beads of coloured glass. The chosen one lights up. */
+#onboarding.first-run .fr-swatch{position:relative;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 34% 26%,rgb(255 255 255/.9) 0 7%,rgb(255 255 255/.28) 20%,transparent 42%),radial-gradient(circle at 62% 88%,color-mix(in oklab,var(--b) 80%,#fff) 0,transparent 52%),var(--a);box-shadow:inset 0 0 0 .5px rgb(255 255 255/.5),inset 0 -3px 7px rgb(0 0 0/.22),0 0 0 .5px rgb(0 0 0/.2),0 6px 12px -6px var(--a);transition:box-shadow .35s,transform .45s var(--e-morph)}
+#onboarding.first-run .fr-color:hover .fr-swatch{transform:scale(1.07)}
 #onboarding.first-run .fr-color[aria-checked=true]{color:var(--ink);font-weight:600}
-#onboarding.first-run .fr-color[aria-checked=true] .fr-swatch{box-shadow:inset 0 0 0 6px var(--s),0 0 0 2px var(--surface),0 0 0 4px var(--a)}
-#onboarding.first-run .fr-color:focus-visible .fr-swatch{box-shadow:inset 0 0 0 6px var(--s),0 0 0 2px var(--surface),0 0 0 4px color-mix(in srgb,var(--accent) 60%,transparent)}
+#onboarding.first-run .fr-color[aria-checked=true] .fr-swatch{transform:scale(1.1);box-shadow:inset 0 0 0 .5px rgb(255 255 255/.6),inset 0 -3px 7px rgb(0 0 0/.18),0 0 0 2.5px var(--pz-lens),0 0 0 4px color-mix(in oklab,var(--b) 70%,var(--a)),0 0 18px 2px color-mix(in oklab,var(--b) 60%,transparent)}
+#onboarding.first-run .fr-color:focus-visible .fr-swatch{outline:3px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:5px}
+#onboarding.first-run .fr-glass-row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;font-size:12px;color:var(--fr-quiet)}
+#onboarding.first-run .fr-glass{width:100%;margin:0;accent-color:var(--plan)}
 
 /* 4 · favorites */
-#onboarding.first-run .fr-favorites{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-#onboarding.first-run .fr-site{position:relative;display:grid;justify-items:center;gap:8px;padding:16px 6px 12px;border-radius:16px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);background:color-mix(in srgb,var(--raised) 72%,transparent);color:var(--ink);font-size:12.5px;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);transition:background-color .2s,border-color .2s,transform .15s}
-#onboarding.first-run .fr-site:hover{background:color-mix(in srgb,var(--raised) 95%,transparent)}
-#onboarding.first-run .fr-site-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:11px;background:var(--c);color:#fff;font-size:19px;font-weight:700;overflow:hidden}
-#onboarding.first-run .fr-site-icon.has-icon{background:#fff;box-shadow:0 0 0 1px rgb(0 0 0/.06)}
-#onboarding.first-run .fr-site-icon img{width:100%;height:100%;object-fit:contain}
-#onboarding.first-run .fr-site-check{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--ink) 22%,transparent);color:transparent}
-#onboarding.first-run .fr-site-check .icon{width:12px;height:12px}
-#onboarding.first-run .fr-site[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--raised))}
-#onboarding.first-run .fr-site[aria-pressed=true] .fr-site-check{background:var(--accent);border-color:var(--accent);color:#fff}
+#onboarding.first-run .fr-favorites{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 -8px}
+#onboarding.first-run .fr-site{position:relative;display:grid;justify-items:center;align-content:center;gap:8px;height:100px;padding:6px 4px;border:0;border-radius:14px;background:transparent;color:var(--fr-quiet);font-size:11.5px;transition:background-color .25s,box-shadow .25s,color .25s,transform .3s var(--e-morph)}
+#onboarding.first-run .fr-site:hover{background:var(--pz-hv)}
+#onboarding.first-run .fr-site-icon{width:46px;height:46px;border-radius:12px;font-size:20px;transition:transform .45s var(--e-morph)}
+#onboarding.first-run .fr-site:hover .fr-site-icon{transform:translateY(-2px)}
+#onboarding.first-run .fr-site-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#onboarding.first-run .fr-site-check{position:absolute;top:8px;right:12px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;color:#fff;background:var(--plan);box-shadow:0 0 0 2px var(--pz-lens);opacity:0;transform:scale(.3);transition:opacity .16s,transform .4s var(--e-morph)}
+[data-theme=dark] #onboarding.first-run .fr-site-check{background:color-mix(in oklab,var(--plan) 66%,#000)}
+#onboarding.first-run .fr-site-check .icon{width:11px;height:11px}
+#onboarding.first-run .fr-site[aria-pressed=true]{color:var(--ink);background:var(--pz-lens);box-shadow:var(--fr-edge),0 1px 2px var(--pz-sh)}
+#onboarding.first-run .fr-site[aria-pressed=true] .fr-site-check{opacity:1;transform:none}
 
-/* 5 · all set */
-#onboarding.first-run .fr-rows{display:grid;gap:4px;max-width:500px;margin:0 auto}
-#onboarding.first-run .fr-row{display:grid;grid-template-columns:44px 1fr auto;gap:2px 16px;align-items:center;padding:12px 4px}
-#onboarding.first-run .fr-row-icon{grid-row:span 2;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,transparent)}
+/* 5 · a few basics */
+#onboarding.first-run .fr-engines{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin:0 -8px 20px}
+#onboarding.first-run .fr-engine{display:grid;justify-items:center;gap:7px;min-width:0;padding:10px 2px 8px;border:0;border-radius:12px;background:none;font-size:11px;color:var(--fr-quiet);transition:color .2s}
+#onboarding.first-run .fr-engine img{width:34px;height:34px;border-radius:9px;box-shadow:0 0 0 .5px rgb(0 0 0/.16),0 3px 7px -3px rgb(0 0 0/.4)}
+#onboarding.first-run .fr-engine[aria-checked=true]{color:var(--ink)}
+#onboarding.first-run .fr-rows{display:grid;gap:8px}
+#onboarding.first-run .fr-row{display:grid;grid-template-columns:34px 1fr auto;gap:2px 12px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--fr-cap);box-shadow:var(--fr-glass)}
+#onboarding.first-run .fr-on{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;background:#2fb457}
+#onboarding.first-run .fr-on .icon{width:13px;height:13px}
+#onboarding.first-run .fr-row-icon{display:grid;place-items:center;width:34px;height:34px;color:var(--plan)}
 #onboarding.first-run .fr-row-icon .icon{width:22px;height:22px}
 #onboarding.first-run .fr-row>div{display:grid;gap:2px}
-#onboarding.first-run .fr-row strong{font-size:14px}
-#onboarding.first-run .fr-row div>span{font-size:13px;line-height:1.45;color:var(--muted)}
-#onboarding.first-run #setup-make-default{grid-row:span 2;display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 14px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border:0}
+#onboarding.first-run .fr-row strong{font-size:13px;line-height:1.35}
+#onboarding.first-run .fr-row div>span{font-size:12px;line-height:1.4;color:var(--muted)}
+#onboarding.first-run #setup-make-default{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 14px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--ink);background:var(--pz-lens);box-shadow:var(--fr-glass);border:0}
 #onboarding.first-run #setup-make-default .icon{width:13px;height:13px}
 #onboarding.first-run .fr-row-status{grid-column:2/4;margin:2px 0 0;font-size:12px;color:var(--muted)}
 #onboarding.first-run .fr-row-status:empty{display:none}
 
-@media (max-height:700px){#onboarding.first-run .fr-logo{height:96px}#onboarding.first-run .fr-logo img,#onboarding.first-run .fr-logo canvas{width:88px;height:88px}#onboarding.first-run .fr-hello{font-size:68px;height:84px;line-height:84px}#onboarding.first-run .fr-sub{margin-bottom:18px}#onboarding.first-run .fr-site{padding:12px 6px 10px}}
-@media (max-width:620px){#onboarding.first-run .fr-favorites{grid-template-columns:repeat(3,1fr)}}
+/* 6 · all set: three things to try, with their keys */
+#onboarding.first-run .fr-tries{display:grid;gap:4px;margin:0 -14px}
+#onboarding.first-run .fr-try{display:flex;align-items:center;gap:5px;min-height:58px;padding:8px 14px;border:0;border-radius:12px;background:none;text-align:left;font-size:15px;font-weight:500;line-height:1.3;color:var(--fr-quiet);transition:color .25s}
+#onboarding.first-run .fr-try>span{flex:1;padding-right:8px;text-wrap:pretty}
+#onboarding.first-run .fr-try.on{color:var(--ink)}
+#onboarding.first-run .fr-try kbd{display:grid;place-items:center;flex:none;box-sizing:border-box;min-width:27px;height:27px;padding:0 7px;border-radius:8px;font:inherit;font-size:13px;color:var(--ink);background:var(--fr-cap);box-shadow:var(--fr-glass)}
+
+/* The scenes (setup-scenes.js): plain shapes on a 264 x 200 stage. */
+.sc-stage{position:absolute;inset:0;font-style:normal;color:var(--ink);--line-c:color-mix(in srgb,var(--ink) 20%,transparent)}
+.sc-stage i{position:absolute;display:block;box-sizing:border-box;font-style:normal;transform-origin:50% 50%}
+.sc-card{border-radius:12px;background:color-mix(in srgb,var(--raised) 92%,#fff 8%);box-shadow:0 0 0 .5px var(--pz-lo),0 8px 20px -10px var(--pz-sh);overflow:hidden}
+.sc-long{border-radius:9px}.sc-float{box-shadow:0 0 0 .5px var(--pz-lo),0 18px 34px -12px var(--pz-sh),0 4px 10px -4px var(--pz-sh)}
+.sc-line{border-radius:9px;background:var(--line-c);transform-origin:0 50%!important}.sc-soft{opacity:.55}.sc-link{background:var(--plan)}
+.sc-head{border-radius:9px;background:color-mix(in srgb,var(--ink) 62%,transparent);transform-origin:0 50%!important}.sc-tinted{background:var(--plan)}
+.sc-pic{border-radius:9px;background-size:cover;background-position:center;box-shadow:0 0 0 .5px rgb(0 0 0/.12),0 5px 12px -6px var(--pz-sh)}
+.sc-card .sc-pic{border-radius:7px;box-shadow:none}
+.sc-tint{border-radius:7px;background:color-mix(in oklab,var(--plan) 46%,transparent)}
+.sc-glass{border-radius:12px;background:var(--pz-lens);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 .5px 0 var(--pz-hi),inset 0 -.5px 0 var(--pz-lo),0 0 0 .5px var(--pz-lo),0 10px 22px -12px var(--pz-sh)}
+.sc-pill{border-radius:99px}.sc-field{border-radius:13px}
+.sc-chip-color{border-radius:50%;background:var(--plan);box-shadow:inset 0 0 0 2px rgb(255 255 255/.8),0 5px 12px -5px var(--pz-sh)}
+.sc-type-card{display:grid!important;place-items:center;font:650 17px "Prism Sans",sans-serif}
+.sc-loupe{border-radius:50%;box-shadow:0 0 0 3px #fff,0 0 0 3.5px rgb(0 0 0/.2),0 12px 24px -8px rgb(0 0 0/.5);overflow:hidden}.sc-loupe-in{background-image:linear-gradient(rgb(0 0 0/.12) 1px,transparent 1px),linear-gradient(90deg,rgb(0 0 0/.12) 1px,transparent 1px);background-size:9.6px 9.6px;border-radius:50%}
+.sc-dot{border-radius:50%}.sc-ink-dot{background:color-mix(in srgb,var(--ink) 55%,transparent)}
+.sc-mono{font:500 12px ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}.sc-small .sc-mono{font-size:10.5px}
+.sc-word{font:650 13px "Prism Sans",sans-serif;white-space:nowrap}.sc-num{font:600 13px -apple-system,BlinkMacSystemFont,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sc-big{font:520 62px/1 "Prism Sans",sans-serif;letter-spacing:-.03em}
+.sc-mark{border-radius:7px;background:color-mix(in oklab,var(--plan) 20%,transparent);box-shadow:inset 0 0 0 1.5px var(--plan);transform-origin:0 0!important}
+.sc-cursor{width:21px;height:21px;z-index:9;filter:drop-shadow(0 2px 3px rgb(0 0 0/.35))}.sc-cursor svg{display:block;width:21px;height:21px}
+.sc-btn{border-radius:99px;background:var(--plan)}
+.sc-row{border-radius:11px;background:color-mix(in srgb,var(--raised) 88%,transparent);box-shadow:0 0 0 .5px var(--pz-lo),0 4px 10px -7px var(--pz-sh)}
+.sc-lit{box-shadow:0 0 0 1.5px var(--plan),0 0 18px -2px color-mix(in oklab,var(--plan) 60%,transparent)}
+.sc-site{border-radius:26%;background:var(--line-c) center/cover}
+.sc-glyph{display:grid!important;place-items:center;color:var(--plan)}.sc-glyph .icon,.sc-badge .icon,.sc-glass-chip .icon{width:100%;height:100%;stroke-width:2}
+.sc-badge{padding:12px;border-radius:50%;color:var(--plan);background:var(--pz-lens);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 .5px 0 var(--pz-hi),0 0 0 .5px var(--pz-lo),0 12px 24px -10px var(--pz-sh)}
+.sc-glass-chip{padding:9px;border-radius:11px;color:var(--plan);background:var(--pz-lens);box-shadow:inset 0 .5px 0 var(--pz-hi),0 0 0 .5px var(--pz-lo),0 8px 16px -9px var(--pz-sh)}
+.sc-bar{border-radius:9px;background:var(--plan);transform-origin:0 50%!important}
+.sc-speech{font-size:21px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.sc-beam-line{border-radius:9px;background:color-mix(in oklab,var(--plan) 70%,#fff);box-shadow:0 0 14px 2px var(--plan)}
+.sc-hilite{border-radius:4px;background:#ffd95a;opacity:.6;transform-origin:0 50%!important;mix-blend-mode:multiply}[data-theme=dark] .sc-hilite{mix-blend-mode:normal;background:#8a6d14}
+.sc-note{border-radius:5px;background:linear-gradient(#ffe588,#ffdc66);box-shadow:0 14px 26px -12px rgb(0 0 0/.45)}.sc-ink{border-radius:9px;background:#7d6114;transform-origin:0 50%!important}
+.sc-flash{border-radius:9px;background:#fff}
+.sc-ring{border-radius:22px;box-shadow:0 0 0 1.5px var(--plan),0 0 30px -2px color-mix(in oklab,var(--plan) 60%,transparent)}
+.sc-band{border-radius:6px;transform-origin:50% 100%!important}.sc-wave{border-radius:9px;background:var(--plan);transform-origin:50% 50%!important}
+.sc-type{font-size:14px;font-weight:500;white-space:nowrap}
+.sc-gauge{border-radius:10px;overflow:hidden;background:var(--line-c)}.sc-gauge-in{border-radius:10px;background:var(--plan)}
+.sc-ad{border-radius:7px;background:repeating-linear-gradient(135deg,#f0a35e 0 9px,#ec8d4e 9px 18px)}
+.sc-mark-img{display:block;width:100%;height:100%;object-fit:contain}
+.sc-start-word{text-align:center;font:650 40px/1.1 "Prism Sans",sans-serif;letter-spacing:-.02em}.sc-accent{color:var(--plan)}
+
+@media (max-height:640px){#onboarding.first-run .fr-word{font-size:72px}}
+/* Too narrow for two: the small Prism steps aside. */
+@media (max-width:820px){#onboarding.first-run .fr-stage{grid-template-columns:minmax(0,1fr)}#onboarding.first-run .fr-plan{display:none}#onboarding.first-run .fr-left{width:min(440px,100%);justify-self:center}}
