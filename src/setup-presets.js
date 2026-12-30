@@ -86,6 +86,8 @@
  function split(phrase){const text=String(phrase??''),m=/^([^{}]*)\{([^{}]*)\}([^{}]*)$/.exec(text);return m?{before:m[1],word:m[2],after:m[3]}:{before:'',word:text,after:''};}
  // The feature behind a highlight line (or a feature key): {key,label,command,accel}, or null.
  function featureOf(value){const v=String(value??'');for(const [key,f] of Object.entries(FEATURES))if(key===v||f.label===v)return {key,...f};return null;}
- const api={ORDER,PURPOSES,CUSTOM_PHRASE,SITES,ICONS,ACCENTS,FEATURES,split,featureOf};
+ // The addresses that share their origin with another site of the list (Google and Maps; Docs, Sheets and Slides).
+ function sharedSites(){const urls=Object.values(SITES).map(s=>s.url),count=new Map();for(const u of urls){const o=new URL(u).origin;count.set(o,(count.get(o)||0)+1);}return urls.filter(u=>count.get(new URL(u).origin)>1);}
+ const api={ORDER,PURPOSES,CUSTOM_PHRASE,SITES,ICONS,ACCENTS,FEATURES,split,featureOf,sharedSites};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PrismSetup=api;
 })(globalThis);

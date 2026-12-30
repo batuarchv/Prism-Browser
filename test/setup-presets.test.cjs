@@ -15,6 +15,12 @@ test('the lists match the rest of Prism',()=>{
  for(const url of old)assert.ok(urls.has(url),url);
  for(const [key,f] of Object.entries(P.FEATURES)){assert.match(key,/^[a-z-]+$/);assert.ok(f.label.length<=52,f.label);if(f.command)assert.ok(keys.COMMANDS.some(c=>c.id===f.command),key+': '+f.command);if(f.accel)assert.equal(keys.normalizeAccel(f.accel),f.accel,key);}});
 
+test('sites on one address keep their own drawn icons',()=>{
+ const icons=require('../src/setup-icons.js'),keyOf=url=>Object.keys(P.SITES).find(k=>P.SITES[k].url===url),shared=P.sharedSites();
+ assert.deepEqual(shared.map(keyOf).sort(),['docs','google','maps','sheets','slides']);
+ const art=shared.map(url=>icons.src(keyOf(url)));assert.ok(art.every(Boolean));assert.equal(new Set(art).size,art.length,'each one looks different');
+});
+
 test('every ready-made setup is valid',()=>{
  for(const id of P.ORDER){const p=P.PURPOSES[id];assert.equal(p.id,id);
   assert.ok(p.spaces.length>=2&&p.spaces.length<=3,id);const names=new Set(),ids=[];

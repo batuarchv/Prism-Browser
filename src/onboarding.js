@@ -62,6 +62,9 @@ const liveEl=name=>livePlan.querySelector('.fr-'+name);
 const siteKeys=new Map(window.PrismSetup?Object.entries(PrismSetup.SITES).map(([key,s])=>[s.url,key]):[]);
 // Until a site's own icon has come, its drawn one stands in for the letter in the sidebar and on the start page too.
 window.prismDrawnIcon=url=>window.PrismSetupIcons?.src(siteKeys.get(url))||'';
+// Prism keeps one icon per address (www.google.com), so sites that share one, like Google and Maps, always wear their drawn icons.
+const sharedSites=new Set(window.PrismSetup?PrismSetup.sharedSites():[]);
+window.prismOwnIcon=url=>sharedSites.has(url)?window.prismDrawnIcon(url):'';
 function siteArt(url,title,color,className){const src=PrismSetupIcons.src(siteKeys.get(url))||siteImage(url).icon,box=frEl('span',{className});if(src)box.append(frEl('img',{src,alt:'',draggable:false}));else{box.textContent=title[0];box.style.background=color;}return box;}
 // The title's words, so they can arrive one after another.
 function kinetic(text){const h=frEl('h1',{id:'setup-title',tabIndex:-1});text.split(' ').forEach((w,i)=>{if(i)h.append(' ');const s=frEl('span',{className:'fr-w',textContent:w});s.dataset.frIn='';h.append(s);});return h;}
