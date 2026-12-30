@@ -99,6 +99,7 @@
   +'<div class="sp-make" hidden><div class="sp-make-bar"><i class="mk"></i><i class="br"></i></div><div class="sp-make-legend"></div></div></div>'
   +'<div class="sp-hours" role="img"><div class="sp-hour-bars"></div><div class="sp-hour-axis"></div></div>'
   +'<div class="sp-mix"><div class="sp-mix-bar"></div><div class="sp-mix-legend"></div></div>'
+  +'<div class="sp-sites" role="list"></div>'
   +'<div class="sp-notes" role="list"></div>'
   +'<div class="sp-section sp-chapters-box"><div class="sp-label sp-chapters-label"></div><div class="sp-chapters" role="list"></div></div>'
   +'<div class="sp-section sp-usual" hidden><div class="sp-label"></div><div class="sp-chips"></div></div>'
@@ -150,7 +151,7 @@
   {const total=g.kinds.reduce((n,k)=>n+k.ms,0)||1,mix=$p('.sp-mix');mix.hidden=!g.kinds.length;
    $p('.sp-mix-bar').replaceChildren(...g.kinds.map(k=>{const part=el('i');part.style.flexGrow=String(k.ms/total);part.style.background=kindColour(k.kind);part.title=name(k.kind)+' · '+duration(k.ms);return part;}));
    $p('.sp-mix-legend').replaceChildren(...g.kinds.slice(0,4).map(k=>{const item=el('span','sp-mix-item');const dot=el('i');dot.style.background=kindColour(k.kind);item.title=Math.round(k.ms/total*100)+'%';item.append(dot,el('span','sp-mix-name',name(k.kind)),el('small','',duration(k.ms)));return item;}));}
-  fillFocus(g);
+  fillSites(g);fillFocus(g);
   {const notes=$p('.sp-notes'),list=(view.notes||[]).filter(n=>n.type!=='pace'||$p('.sp-pace').hidden);notes.hidden=!list.length;notes.replaceChildren(...list.map(noteOf));}
   // Chapters, newest first, each with the same coloured dot as its kind above.
   $p('.sp-chapters-label').textContent=view.chapters.length>4?t('Latest chapters'):t('Chapters');
@@ -166,6 +167,16 @@
    week.querySelector('.sp-label').textContent=t('Last 7 days');week.querySelector('small').textContent=t('Average {time}').replace('{time}',duration(avg*60000));week.style.setProperty('--avg',(avg/most).toFixed(3));
    week.querySelector('.sp-week-bars').replaceChildren(...days.map(d=>{const col=el('span','sp-day-col'+(d.today?' today':''));const bar=el('i');bar.style.setProperty('--h',(d.active/most).toFixed(3));if(d.making>0){const lit=el('b');lit.style.setProperty('--m',Math.min(1,d.making/Math.max(1,d.active)).toFixed(3));bar.append(lit);}const [y,m,dd]=d.day.split('-').map(Number);col.title=new Intl.DateTimeFormat(language,{weekday:'long'}).format(new Date(y,m-1,dd))+' · '+(d.active?duration(d.active*60000):t('Away'))+(d.making>0?' · '+t('making {time}').replace('{time}',duration(d.making*60000)):'');col.append(bar,el('small','',day.format(new Date(y,m-1,dd))));return col;}));}}
   fit();}
+ // The day's top sites, and any site you gave a daily time (0.71, site-limits.cjs), with the time next to it.
+ async function fillSites(g){if(!g)return;const got=await window.prism.action('site-limits').catch(()=>null);if(!open||!got)return;const box=$p('.sp-sites'),limited=new Map(got.rows.map(r=>[r.host,r]));
+  const top=(g.top||[]).filter(s=>s.ms>=60000&&!got.rows.some(r=>s.host.endsWith('.'+r.host))).slice(0,3),list=[...got.rows.map(r=>({host:r.host,ms:r.used})),...top.filter(s=>!limited.has(s.host))].sort((a,b)=>b.ms-a.ms);
+  box.hidden=!list.length;if(document.activeElement?.closest('.sp-sites'))return;
+  box.replaceChildren(...list.map(s=>{const r=limited.get(s.host),row=el('div','sp-site'+(r?' limited':''));row.setAttribute('role','listitem');row.style.setProperty('--tone',siteColour(s.host,view.segments.find(x=>x.host===s.host)?.kind));if(r)row.style.setProperty('--used',Math.min(1,r.used/60000/r.minutes).toFixed(3));
+   const words=el('span','sp-site-words');words.append(el('strong','',s.host),el('small','',s.ms>=60000?duration(s.ms):'0'));
+   const pick=el('select');pick.setAttribute('aria-label',t('Daily time for {site}').replace('{site}',s.host));const label=m=>duration(m*60000)+' '+t('a day');
+   for(const m of [0,...new Set([...got.choices,...(r?[r.limit]:[])])].sort((a,b)=>a-b)){const o=el('option','',m?label(m):t('No limit'));o.value=m;pick.append(o);}pick.value=String(r?.limit||0);
+   pick.onchange=async()=>{await window.prism.action('site-limit',{host:s.host,minutes:Number(pick.value)});pick.blur();fillSites(view?.glance);};
+   row.append(badge('https://'+s.host+'/',s.host),words,pick);return row;}));fit();}
  // Focus: start one (25, 50 or 90 minutes), or see the time left with +10 min and End; under it, today's making and
  // browsing side by side.
  function fillFocus(g){if((state?.focus?state.focus.from+':'+state.focus.until:'')!==(focusNow?.key||''))focusNow=localFocus(state?.focus);const f=focusNow,box=$p('.sp-focusbox'),button=(label,cls,go,title)=>{const b=el('button','sp-chip sp-focus-chip'+(cls?' '+cls:''),label);b.type='button';if(title)b.title=title;b.onclick=async()=>{await go();refresh();};return b;};

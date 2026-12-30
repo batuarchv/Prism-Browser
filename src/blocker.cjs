@@ -23,8 +23,11 @@ class Blocker {
  constructor({file,changed=()=>{},engine}={}){
   this.file=file;this.changed=changed;this.privateExceptions=new Set();this.counts=new Map();this.enabled=true;this.exceptions=new Set();this.stats={blocked:0,cleaned:0};this.frames=new Map();this.repeats=new Map();
   try{const saved=JSON.parse(fs.readFileSync(file));this.enabled=saved.enabled!==false;this.exceptions=new Set((saved.exceptions||[]).filter(s=>typeof s==='string'&&site('https://'+s)===s).slice(0,1000));if(Number.isFinite(saved.stats?.blocked))this.stats={blocked:saved.stats.blocked,cleaned:Number(saved.stats.cleaned)||0};}catch{}
-  this.engine=engine||FiltersEngine.deserialize(fs.readFileSync(path.join(__dirname,'../assets/blocker/engine.bin')));
+  this.engine=engine||FiltersEngine.deserialize(fs.readFileSync(path.join(__dirname,'../assets/blocker/engine.bin')));this.extra=null;
  }
+ // Your own filter lists (0.71, filter-lists.cjs), asked after the built-in ones. Their exceptions win over both.
+ setExtra(engine){this.extra=engine||null;this.frames.clear();this.changed();}
+ own(request){if(!this.extra)return null;if(this.extra.exceptions.match(request,()=>false))return 'allow';return this.extra.match(request).match?'block':null;}
  active(url,privateMode=false){return this.enabled&&!APPLE.test(site(url))&&!(privateMode?this.privateExceptions:this.exceptions).has(site(url));}
  save(clear=true){if(clear)this.frames.clear();if(this.file){fs.writeFileSync(this.file+'.tmp',JSON.stringify({enabled:this.enabled,exceptions:[...this.exceptions],stats:this.stats}),{mode:0o600});fs.renameSync(this.file+'.tmp',this.file);}this.changed();}
  toggle(enabled){if(typeof enabled!=='boolean')throw Error('Invalid protection setting');this.enabled=enabled;this.save();}
@@ -41,7 +44,7 @@ class Blocker {
   if(!this.active(top,privateMode)||!/^https?:|^wss?:/.test(details.url))return {};
   if(details.resourceType==='subFrame'){const clean=cleanLink(details.url);if(clean)return {redirectURL:clean};}
   const sourceUrl=details.frame?.url||details.referrer||top||'';
-  const request=Request.fromRawDetails({url:details.url,sourceUrl,type:TYPES[details.resourceType]||details.resourceType||'other'}),result=this.engine.match(request);
+  const request=Request.fromRawDetails({url:details.url,sourceUrl,type:TYPES[details.resourceType]||details.resourceType||'other'}),own=this.own(request),result=own==='allow'?{}:own==='block'?{match:true}:this.engine.match(request);
   if(result.redirect){this.count(details.webContentsId);this.track(top,request,privateMode);return {redirectURL:result.redirect.dataUrl};}
   if(result.match){const delay=this.repeat(details);if(!delay){this.count(details.webContentsId);this.track(top,request,privateMode);}return delay?{cancel:true,delay}:{cancel:true};}return {};
  }
@@ -63,17 +66,18 @@ class Blocker {
   const host=site(url);if(!host||!this.active(top||url,privateMode))return null;
   const key=(main?'m:':'f:')+host;if(this.frames.has(key)){const hit=this.frames.get(key);this.frames.delete(key);this.frames.set(key,hit);return hit;}
   try{const request=Request.fromRawDetails({url,type:main?'main_frame':'sub_frame'});
-   const {styles,scripts}=this.engine.getCosmeticsFilters({url,hostname:request.hostname,domain:request.domain,getBaseRules:true,getInjectionRules:true,getExtendedRules:false,getRulesFromHostname:true,getRulesFromDOM:false});
+   const {styles,scripts}=this.engine.getCosmeticsFilters({url,hostname:request.hostname,domain:request.domain,getBaseRules:true,getInjectionRules:true,getExtendedRules:false,getRulesFromHostname:true,getRulesFromDOM:false}),more=this.extra?this.extra.getCosmeticsFilters({url,hostname:request.hostname,domain:request.domain,getBaseRules:true,getInjectionRules:false,getExtendedRules:false,getRulesFromHostname:true,getRulesFromDOM:false}).styles||'':'';
    const youtube=/(^|\.)youtube\.com$/.test(request.hostname);
    const script=[GPC,...scripts,...(youtube&&main?[YOUTUBE_SKIP]:[])].map(s=>'try{(function(){'+s+'\n})();}catch(e){}').join('\n');
-   const rules={styles:styles||'',script};if(this.frames.size>=300)this.frames.delete(this.frames.keys().next().value);this.frames.set(key,rules);return rules;
+   const rules={styles:[styles,more].filter(Boolean).join('\n'),script};if(this.frames.size>=300)this.frames.delete(this.frames.keys().next().value);this.frames.set(key,rules);return rules;
   }catch{return null;}
  }
  // Generic hiding rules for the classes and ids the page actually uses, sent by shield-preload.cjs as the page grows.
  dom({url,top,privateMode=false,classes=[],ids=[],hrefs=[]}){
   if(!site(url)||!this.active(top||url,privateMode))return '';
   try{const request=Request.fromRawDetails({url,type:'main_frame'});const list=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'&&x.length<300).slice(0,3000):[];
-   return this.engine.getCosmeticsFilters({url,hostname:request.hostname,domain:request.domain,classes:list(classes),ids:list(ids),hrefs:list(hrefs),getBaseRules:false,getInjectionRules:false,getExtendedRules:false,getRulesFromHostname:false,getRulesFromDOM:true}).styles||'';
+   const ask={url,hostname:request.hostname,domain:request.domain,classes:list(classes),ids:list(ids),hrefs:list(hrefs),getBaseRules:false,getInjectionRules:false,getExtendedRules:false,getRulesFromHostname:false,getRulesFromDOM:true};
+   return [this.engine,this.extra].map(e=>e?.getCosmeticsFilters(ask).styles).filter(Boolean).join('\n');
   }catch{return '';}
  }
  // The normal session is filtered here; Private's requests go through PrivateNetwork, which asks decide() first.

@@ -1,7 +1,7 @@
 // 0.45: a web app in the Dock (web-apps.cjs) is this same code started from its own bundle; it runs web-app.cjs only.
 {const webApp=require('./web-app.cjs').fromBundle(process.execPath);if(webApp){require('./web-app.cjs').run(webApp);return;}}
 const {cleanTitle,tidyOrder,splitBounds,normalizeProfile,pipScript}=require('./workspace.cjs');
-const {createTabSelection}=require("./tab-selection.cjs");const tabSelection=createTabSelection();
+const {createTabSelection}=require("./tab-selection.cjs");const tabSelection=createTabSelection();let tabPictures=null,extras=null;// ⌃Tab switcher and sidebar previews (tab-pictures.cjs)
 const {budgetCandidates,createStateTransport}=require('./performance.cjs');
 const {visit,closedTabs,cleanURL}=require('./browsing.cjs');
 const {createPermissions}=require('./site-permissions.cjs');
@@ -47,7 +47,7 @@ const {commitWithUndo,restoreCheckpoint}=require('./import-checkpoint.cjs');
 const {defaults:defaultTheme,validateTheme}=require('./theme-tokens.cjs');
 const {defaultBrowserStatus,requestDefaultBrowser,externalURL}=require('./default-browser.cjs');
 const {createUpdater}=require('./updater.cjs');
-const {translate}=require('./locales.js');require('./checkup-locales.js');require('./board-locales.js');
+const {translate}=require('./locales.js');require('./checkup-locales.js');require('./board-locales.js');require('./extras-locales.js');
 const {createInstagramApp,isInstagramURL}=require('./site-apps.cjs');
 let updater,localUpdater,installUpdateRequested=false,updateOverride=null;
 let externalReady=false;const pendingExternal=[];
@@ -81,6 +81,16 @@ function receiveExternal(value){const urlAction=require('./url-actions.cjs').par
 // Links from other apps (and prism://open) open in the space whose routes match the site (0.71, Space Routing), else
 // in Personal as before (or the first space when Personal is gone). A locked space asks for Touch ID first; if that is
 // refused, the link opens in the space on screen (or the first unlocked one) instead of being lost.
+// The same goes for pages opened inside Prism: an address typed or a link clicked for a site that belongs to another space
+// opens there. Private keeps everything it opens. If Touch ID is refused, the page opens where you are.
+const homeOf=(url,from=space)=>{if(from==='private')return null;const to=require('./spaces.cjs').routeSpace(settings.spaces,url);return to&&to!==from?to:null;};
+async function openInHome(url,to){const from=space;try{if(space!==to)await action('space',to);}catch{makeTab(url,true,from);persist();return;}makeTab(url,true,to);persist();
+ feedback('note',{message:menuLabel('Opened in {space}').replace('{space}',menuLabel(settings.spaces.find(s=>s.id===to)?.name||''))});}
+function openPage(url,from=space){const to=homeOf(url,from);if(to){openInHome(url,to).catch(()=>{});return;}makeTab(url,true,from);persist();}
+// "Always Open figma.com in": the rows for a page's menu. Choosing a space moves the site there from now on.
+function homeMenu(url){let host='';try{host=/^https?:/i.test(url||'')?require('./spaces.cjs').routeHost(url):'';}catch{}if(!host||space==='private'||settings.spaces.length<2&&!homeOf(url,''))return [];
+ const now=require('./spaces.cjs').routeSpace(settings.spaces,url),set=id=>()=>action('site-home',{url,space:id});
+ return [{label:menuLabel('Always Open {site} In').replace('{site}',host),raw:true,submenu:[{label:'Any Space',type:'radio',checked:!now,click:set(null)},{type:'separator'},...settings.spaces.map(s=>({label:s.name,type:'radio',checked:now===s.id,click:set(s.id)}))]}];}
 async function openRoutedPage(url){const routed=require('./spaces.cjs').routeSpace(settings.spaces,url),fallback=validSpace(settings.spaces,'personal')?'personal':homeSpace();let target=routed||fallback;
  if(settings.linksInLens&&peek){if(spaceLocked(target)&&!await unlockSpace(target))target=firstOpenSpace();peek.openWindow(url,target);return;}
  if(target!==space){try{await action('space',target);}catch{target=space==='private'?firstOpenSpace():space;}}
@@ -253,6 +263,8 @@ const browserPartition = smoke ? 'persist:smoke' : 'persist:prism';
 // Force click on a link opens it in Lens (0.47). glass.node arms only while Chromium reports a link under the pointer.
 let hoverLink={url:''};
 function nativeGlass(){try{return require('./native/glass.node');}catch{return null;}}
+// Ticks (0.71, glass.mm haptic): at most one every 40 ms. A glass.node built before it simply stays quiet.
+let tickedAt=0;function haptic(){if(settings.haptics===false||Date.now()-tickedAt<40)return false;tickedAt=Date.now();try{nativeGlass()?.haptic?.();}catch{}return true;}
 function armForceClick(){nativeGlass()?.armForceClick?.(!!(hoverLink.url&&settings.forceClickLens!==false&&settings.trackpadGestures!==false));}
 function forceClickLens(){const link=hoverLink;if(!link.url||settings.forceClickLens===false)return;peek?.open(link.url,link.space);}
 // Each space suggests the pages opened in it (0.47); history from before 0.47 shows in every space.
@@ -279,6 +291,8 @@ let panelGlass=false;
 const glassHosts=new Map();
 // One corner for the window, every floating panel and the page inside: the system's own (corners.cjs, corners.css).
 const {corners,followSystem}=require('./corners.cjs');followSystem(app);
+// While the tab switcher is up it hears every key press in Prism, wherever the keyboard is (letting go of ⌃ picks the tab).
+app.on('web-contents-created',(_event,wc)=>{wc.on('before-input-event',(event,input)=>{if(tabPictures?.key(input))event.preventDefault();});wc.on('before-mouse-event',(_mouse,mouse)=>{if(tabPictures?.isOpen())tabPictures.mouse(mouse);});});
 function surfaceGlass(host,radius,again=()=>surfaceGlass(host,radius),amount=settings.liquidGlass){if(!host||host.isDestroyed?.())return 'none';if(!glassHosts.has(host)){glassHosts.set(host,again);host.once?.('closed',()=>glassHosts.delete(host));}
  if(!isMac)return 'none';const solid=accessibility().reduceTransparency||settings.material==='solid';
  try{const result=require('./native/glass.node').configure(host.getNativeWindowHandle(),solid?'solid':'regular',accent(),radius,amount);return solid?'none':result;}catch{return 'none';}}
@@ -340,7 +354,7 @@ function applyPrivacyEverywhere(){const on=!!settings.privacyEverywhere;syncDns(
 function snapshot() {
   const active = tabs.find(t => t.id === activeId);
   const privateMode=space==='private';
-  return {cleanup:cleanup&&cleanup.space===space?cleanup.items.filter(x=>x.id!==activeId):null,naturalScroll,popover:{open:toolWindows?.visible()?toolWindows.section():null,returnTo:popoverReturn},account:privateMode?null:accounts.snapshot(),profile:privateMode?null:profile,split,inspecting:!!inspector?.isOpen(),ai:privateMode?null:ai?.snapshot(),integrations:privateMode?null:integrations?.snapshot()||null,updates:updateOverride||updater?.snapshot(),version:require('../package.json').version,displayVersion:require('./beta-report.cjs').displayVersion(require('../package.json')),blocking:blocker?.snapshot(active?.url,privateMode,active?.view?.webContents.id),space,privateNetwork:privateNetwork?.snapshot(),normalNetwork:normalNetwork?{...normalNetwork.snapshot(),hosts:siteBypass.hosts().length}:null,tabs: tabs.filter(t=>inSpace(t,space)).map(({view,recovery,restoring,scrollCapturePending,returns,linkClick,openedBy, ...t}) => ({...t,title:t.customTitle||t.title, sleeping: !view && !!t.url,reader:!!reader?.isOn(t.id)})), activeId, glass,panelGlass,settings:{...settings,extensions:undefined},system:{...accessibility(),platform:process.platform,powerSaving:!!power.saving,lowPower:!!(power.lowPower||power.thermal==='serious'||power.thermal==='critical'),dark:nativeTheme.shouldUseDarkColors,accent:privateMode?'#9275b5':accent(),hardwareAcceleration:launchHardwareAcceleration,gpu:app.getGPUFeatureStatus(),restartRequired:settings.hardwareAcceleration!==launchHardwareAcceleration||settings.leanMemory!==launchLeanMemory},extensions:privateMode?[]:services?.extensionRows()||[],sidePanel:privateMode?null:sidePanels?.snapshot()||webPanels?.snapshot()||null,webPanels:privateMode?[]:webPanels?.list()||[],pageNote:!privateMode&&!!active?.url&&pageNotes().has(active.url),downloads:(privateMode?privateServices:services)?.downloads()||[],imageRevision:privateMode?'private':'normal-'+(services?.imageRevision()||0),images:privateMode?{}:services?.images()||{},passwords:privateMode&&!settings.privatePasswords?{message:'Password vault is disabled in Private.'}:passwords?.status()||{},browserPartition:privateMode?'private-disabled':browserPartition,activeWebContentsId:privateMode?-1:active?.view?.webContents.id||-1,bookmarks:privateMode?[]:library.bookmarks,folders:privateMode?[]:library.folders,folderIcons:privateMode?{}:library.folderIcons||{},theme:library.theme,importReport:privateMode?null:library.importReport,importing,sessionRecovery:sessionStore.status(),recentlyClosed:privateMode?[]:recentlyClosed.list(space),spaceTabs:tabs.reduce((n,t)=>{const k=t.space||'personal';n[k]=(n[k]||0)+1;return n;},{}),
+  return {cleanup:cleanup&&cleanup.space===space?cleanup.items.filter(x=>x.id!==activeId):null,naturalScroll,popover:{open:toolWindows?.visible()?toolWindows.section():null,returnTo:popoverReturn},account:privateMode?null:accounts.snapshot(),profile:privateMode?null:profile,split,inspecting:!!inspector?.isOpen(),ai:privateMode?null:ai?.snapshot(),integrations:privateMode?null:integrations?.snapshot()||null,updates:updateOverride||updater?.snapshot(),version:require('../package.json').version,displayVersion:require('./beta-report.cjs').displayVersion(require('../package.json')),blocking:blocker?.snapshot(active?.url,privateMode,active?.view?.webContents.id),extras:extras?.snapshot(privateMode)||null,space,privateNetwork:privateNetwork?.snapshot(),normalNetwork:normalNetwork?{...normalNetwork.snapshot(),hosts:siteBypass.hosts().length}:null,tabs: tabs.filter(t=>inSpace(t,space)).map(({view,recovery,restoring,scrollCapturePending,returns,linkClick,openedBy, ...t}) => ({...t,title:t.customTitle||t.title, sleeping: !view && !!t.url,reader:!!reader?.isOn(t.id)})), activeId, glass,panelGlass,settings:{...settings,extensions:undefined},system:{...accessibility(),platform:process.platform,powerSaving:!!power.saving,lowPower:!!(power.lowPower||power.thermal==='serious'||power.thermal==='critical'),dark:nativeTheme.shouldUseDarkColors,accent:privateMode?'#9275b5':accent(),hardwareAcceleration:launchHardwareAcceleration,gpu:app.getGPUFeatureStatus(),restartRequired:settings.hardwareAcceleration!==launchHardwareAcceleration||settings.leanMemory!==launchLeanMemory},extensions:privateMode?[]:services?.extensionRows()||[],sidePanel:privateMode?null:sidePanels?.snapshot()||webPanels?.snapshot()||null,webPanels:privateMode?[]:webPanels?.list()||[],pageNote:!privateMode&&!!active?.url&&pageNotes().has(active.url),downloads:(privateMode?privateServices:services)?.downloads()||[],imageRevision:privateMode?'private':'normal-'+(services?.imageRevision()||0),images:privateMode?{}:services?.images()||{},passwords:privateMode&&!settings.privatePasswords?{message:'Password vault is disabled in Private.'}:passwords?.status()||{},browserPartition:privateMode?'private-disabled':browserPartition,activeWebContentsId:privateMode?-1:active?.view?.webContents.id||-1,bookmarks:privateMode?[]:library.bookmarks,folders:privateMode?[]:library.folders,folderIcons:privateMode?{}:library.folderIcons||{},theme:library.theme,importReport:privateMode?null:library.importReport,importing,sessionRecovery:sessionStore.status(),recentlyClosed:privateMode?[]:recentlyClosed.list(space),spaceTabs:tabs.reduce((n,t)=>{const k=t.space||'personal';n[k]=(n[k]||0)+1;return n;},{}),
     find,designTheme,chromium: process.versions.chrome,chromiumCheck:chromiumCheck.snapshot(), live: tabs.filter(t => t.view).length,archived:privateMode?0:(library.archive||[]).filter(e=>e.space===space).length,reading:privateMode?null:{unread:(library.readingList||[]).filter(e=>!e.readAt).length,total:(library.readingList||[]).length},spectrum:privateMode?null:spectrum.revision(),focus:privateMode?null:focusMode.snapshot(),tempo:privateMode?null:tempoSnapshot(),media:privateMode?null:media?.snapshot()||null,compactReveal,pip:pip?.snapshot()||null,
 
     canBack: !!active?.view?.webContents.navigationHistory.canGoBack(), canForward: !!active?.view?.webContents.navigationHistory.canGoForward()};
@@ -592,6 +606,9 @@ function reopenSpace(spaceId){for(const t of tabs)if(inSpace(t,spaceId)&&t.view&
 // taking the tab away from its site. The click is reported by page-preload.cjs, so redirects and scripts never peek.
 const siteOf=url=>{try{return new URL(url).hostname.split('.').slice(-2).join('.');}catch{return '';}};
 function peekLink(t,url){const click=t.linkClick;if(!peek||!(t.pinned||t.favoriteId)||!click||click.url!==url||Date.now()-click.at>2000||!/^https?:/.test(url))return false;if(siteOf(url)===siteOf(t.view?.webContents.getURL()||t.url))return false;t.linkClick=null;return peek.open(url,t.space);}
+// A link clicked on a page of another site, for a site that belongs to another space. Redirects and scripts stay put, so
+// signing in through another site never jumps away.
+function leavesHome(t,url){const click=t.linkClick;return !!click&&click.url===url&&Date.now()-click.at<2000&&siteOf(url)!==siteOf(t.url)&&!!homeOf(url,t.space);}
 function makeTab(url = '', activate = true,tabSpace=space) {
   const t = {id:nextId++, space:tabSpace,pinned:false,navigationVersion:0,url, title:url ? new URL(url).hostname : 'New tab', view:null,lastUsed:Date.now(),keepAwake:false,audible:false,loading:false,dirty:false,error:''};
   tabs.push(t); if (activate) selectTab(t.id); else emit(); return t;
@@ -603,18 +620,19 @@ function attach(t) {
   view.setBorderRadius(corners.page);t.view = view; win.contentView.addChildView(view); layout();
   const wc = view.webContents;blocker?.attach(wc,isPrivate);if(!isPrivate){if(mainProfileTab(t)&&extensionApi){extensionApi.addTab(wc,win);view.inExtensions=true;}devices?.attachBluetooth(wc);}wc.setZoomFactor(settings.pageZoom);applyPinch(wc);
   if(isPrivate)wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');else if(settings.privacyEverywhere)wc.setWebRTCIPHandlingPolicy('default_public_interface_only');
-  wc.setWindowOpenHandler(({url,disposition}) => {if(disposition==='new-window'&&(/^https?:\/\//i.test(url)||url==='about:blank'||url===''))return {action:'allow',overrideBrowserWindowOptions:{autoHideMenuBar:true,backgroundColor:'#ffffff',fullscreenable:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,allowRunningInsecureContent:false}}};if(disposition!=='background-tab'&&peekLink(t,url))return {action:'deny'};if (/^https?:\/\//i.test(url)){if(disposition==='background-tab')openInBackground(url,t);else makeTab(url,true,t.space);} else openExternalLink(wc,url,isPrivate); return {action:'deny'};});
+  // Kept on the view, so a tab that comes back from a Lens window gets it again.
+  wc.setWindowOpenHandler(view._prismOpen=({url,disposition}) => {if(disposition==='new-window'&&(/^https?:\/\//i.test(url)||url==='about:blank'||url===''))return {action:'allow',overrideBrowserWindowOptions:{autoHideMenuBar:true,backgroundColor:'#ffffff',fullscreenable:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,allowRunningInsecureContent:false}}};if(disposition!=='background-tab'&&peekLink(t,url))return {action:'deny'};if (/^https?:\/\//i.test(url)){if(disposition==='background-tab'){const to=homeOf(url,t.space);if(to&&siteOf(url)!==siteOf(t.url)){makeTab(url,false,to);persist();feedback('note',{message:menuLabel('Opened in {space}').replace('{space}',menuLabel(settings.spaces.find(s=>s.id===to)?.name||''))});}else openInBackground(url,t);}else openPage(url,t.space);} else openExternalLink(wc,url,isPrivate); return {action:'deny'};});
   wc.on('did-create-window',child=>guardPopup(child,t));
-  wc.on('enter-html-full-screen',()=>{if(!allowFullscreen(wc)){wc.executeJavaScript('document.exitFullscreen()').catch(()=>{});return;}autofill?.dismiss();htmlFullscreen=wc;layout();});
+  wc.on('enter-html-full-screen',()=>{if(t.lens)return;if(!allowFullscreen(wc)){wc.executeJavaScript('document.exitFullscreen()').catch(()=>{});return;}autofill?.dismiss();htmlFullscreen=wc;layout();});
   wc.on('leave-html-full-screen',()=>{if(htmlFullscreen===wc){htmlFullscreen=null;layout();}});
   // Prism's own pages (Discover, Moving from Arc, release notes) link to each other and to prism-notes://do/<command>;
   // those links stay inside Prism instead of being handed to macOS as an unknown app link.
-  wc.on('will-navigate', (event,url) => {if(ownPageLink(wc,url))return;if (!allowedTabURL(url)) {event.preventDefault();openExternalLink(wc,url,isPrivate);}else if(peekLink(t,url))event.preventDefault();else if(crossesKept(t,url,kept)){event.preventDefault();moveKept(t,url);}});
+  wc.on('will-navigate', (event,url) => {if(ownPageLink(wc,url))return;if (!allowedTabURL(url)) {event.preventDefault();openExternalLink(wc,url,isPrivate);}else if(peekLink(t,url))event.preventDefault();else if(leavesHome(t,url)){event.preventDefault();openPage(url,t.space);}else if(crossesKept(t,url,kept)){event.preventDefault();moveKept(t,url);}});
   wc.on('will-redirect', (event,url,_inPlace,main) => {if (!allowedTabURL(url)) {event.preventDefault();if(main)openExternalLink(wc,url,isPrivate);}else if(main&&crossesKept(t,url,kept)){event.preventDefault();moveKept(t,url);}});
   wc.on('focus',()=>{if(split?.ids.includes(t.id)&&t.id!==activeId)selectTab(t.id);});
   // Force click (0.47): the link under the pointer arms the native deep-press hook; see forceClickLens().
   wc.on('update-target-url',(_e,url)=>{if(t.id!==activeId&&!split?.ids.includes(t.id))return;hoverLink={url:/^https?:\/\//i.test(url||'')?url:'',space:t.space,tab:t.id};armForceClick();});
-  wc.on('context-menu',(_event,params)=>{if(t.view!==view||t.id!==activeId)return;const items=pageMenu({wc,params,searchEngine:settings.searchEngine,clipboard,pageTools:{screenshot:full=>action('screenshot',{full}),note:isPrivate?null:()=>pageNoteOpen(),hasNote:!isPrivate&&pageNotes().has(t.url||'')},song:songTab(t)?()=>saveSong(t):null,tempo:!isPrivate&&(t.audible||wc.isCurrentlyAudible())?()=>findTempo({tabId:t.id}):null,inspect:()=>inspector.open(wc,params),pip:()=>pictureInPicture(t,params.frame),peek:link=>peek?.open(link,t.space),translate:isPrivate?null:()=>action('page-ai-open-selection'),translatePage:t.translation&&!t.translation.never&&t.translation.status!=='supported'?{label:t.translation.state==='offer'?menuLabel('Translate to {language}').replace('{language}',t.translation.targetName):menuLabel('Show Original'),click:()=>action('translate-toggle')}:null,openTab:(url,activate=true)=>activate?makeTab(url,true,t.space):openInBackground(url,t),bookmark:isPrivate?null:()=>{if(t.id===activeId)action('bookmark-current');},readLater:isPrivate?null:page=>action('reading-add',page||t.id),passwords:isPrivate&&!settings.privatePasswords?null:{accounts:()=>passwords?.accountsFor(t)||[],fill:pick=>{if(!win.isDestroyed())win.webContents.executeJavaScript(`act('fill-password',${JSON.stringify(pick)})`).catch(()=>{});},open:()=>win.webContents.send('open-panel','passwords')},autofill:isPrivate?null:(()=>{const frame=params.frame,url=wc.getURL(),version=t.navigationVersion;return {cards:()=>{try{return wallet.list().map(c=>({id:c.id,label:cardLabel(c),sublabel:c.name+' · '+String(c.month).padStart(2,'0')+'/'+String(c.year).slice(-2),expired:c.expired}));}catch{return [];}},contacts:()=>{try{return wallet.addresses().slice(0,12);}catch{return [];}},fillCard:id=>fillCard(t,frame,id,{url,version}).then(notifyFill).catch(()=>{}),fillContact:id=>fillContact(t,frame,id).then(notifyFill).catch(()=>{}),myCard:process.platform==='darwin'&&!(()=>{try{return wallet.addresses().some(a=>a.source==='Contacts');}catch{return true;}})()?()=>addMyCard().then(notifyFill):null,open:()=>win.webContents.send('open-panel','autofill')};})(),board:isPrivate||!moodboard?null:boardMenu(t,wc,params),extensions:isPrivate?[]:extensionApi?.getContextMenuItems(wc,params)||[],design:designTools?.pageMenu(t,params)||null});Menu.buildFromTemplate(localizedMenu(items)).popup({window:win});});
+  wc.on('context-menu',(_event,params)=>{if(t.view!==view||t.id!==activeId)return;const items=pageMenu({wc,params,searchEngine:settings.searchEngine,clipboard,pageTools:{screenshot:full=>action('screenshot',{full}),note:isPrivate?null:()=>pageNoteOpen(),hasNote:!isPrivate&&pageNotes().has(t.url||'')},song:songTab(t)?()=>saveSong(t):null,tempo:!isPrivate&&(t.audible||wc.isCurrentlyAudible())?()=>findTempo({tabId:t.id}):null,inspect:()=>inspector.open(wc,params),pip:()=>pictureInPicture(t,params.frame),peek:link=>peek?.open(link,t.space),translate:isPrivate?null:()=>action('page-ai-open-selection'),translatePage:t.translation&&!t.translation.never&&t.translation.status!=='supported'?{label:t.translation.state==='offer'?menuLabel('Translate to {language}').replace('{language}',t.translation.targetName):menuLabel('Show Original'),click:()=>action('translate-toggle')}:null,openTab:(url,activate=true)=>activate?makeTab(url,true,t.space):openInBackground(url,t),bookmark:isPrivate?null:()=>{if(t.id===activeId)action('bookmark-current');},readLater:isPrivate?null:page=>action('reading-add',page||t.id),passwords:isPrivate&&!settings.privatePasswords?null:{accounts:()=>passwords?.accountsFor(t)||[],fill:pick=>{if(!win.isDestroyed())win.webContents.executeJavaScript(`act('fill-password',${JSON.stringify(pick)})`).catch(()=>{});},open:()=>win.webContents.send('open-panel','passwords')},autofill:isPrivate?null:(()=>{const frame=params.frame,url=wc.getURL(),version=t.navigationVersion;return {cards:()=>{try{return wallet.list().map(c=>({id:c.id,label:cardLabel(c),sublabel:c.name+' · '+String(c.month).padStart(2,'0')+'/'+String(c.year).slice(-2),expired:c.expired}));}catch{return [];}},contacts:()=>{try{return wallet.addresses().slice(0,12);}catch{return [];}},fillCard:id=>fillCard(t,frame,id,{url,version}).then(notifyFill).catch(()=>{}),fillContact:id=>fillContact(t,frame,id).then(notifyFill).catch(()=>{}),myCard:process.platform==='darwin'&&!(()=>{try{return wallet.addresses().some(a=>a.source==='Contacts');}catch{return true;}})()?()=>addMyCard().then(notifyFill):null,open:()=>win.webContents.send('open-panel','autofill')};})(),board:isPrivate||!moodboard?null:boardMenu(t,wc,params),extensions:isPrivate?[]:extensionApi?.getContextMenuItems(wc,params)||[],videoFrame:extras?.frameMenu(t,params)||null,watch:extras?.watchMenu(t)||null,design:designTools?.pageMenu(t,params)||null});Menu.buildFromTemplate(localizedMenu(items)).popup({window:win});});
   // Only a title that changed, on a tab of the space on screen, is sent to the window (0.40); tickers in other spaces and
   // repeated titles used to re-send the whole state.
   wc.on('page-title-updated', (_e,title) => {const changed=t.title!==title;t.title=title;if(t.id===activeId)spectrum.presence(t.url,quiet(t.space),title);if(!isPrivate&&!settings.privacyEverywhere){const row=library.history.find(x=>x.url===cleanURL(wc.getURL()));if(row){row.title=String(title).slice(0,500);saveLibrary();}}if(changed&&inSpace(t,space))emitLazy();});
@@ -622,7 +640,7 @@ function attach(t) {
   wc.on('did-start-navigation',(_event,_url,inPlace,main)=>{if(main&&!inPlace&&crossesKept(t,_url,kept)){wc.stop();moveKept(t,_url);return;}if(main){if(t.id===activeId){pageAssistant?.cancel();if(toolWindows?.section()==='page-assistant')toolWindows.closeAll();}if(htmlFullscreen===wc)exitPageFullscreen();if(t.id===activeId){passwords?.cancelPicker();autofill?.dismiss();}if(!inPlace)t.navigationVersion++;}});
   wc.on('did-frame-finish-load',(_event,isMain,processId,routingId)=>{if(!isMain&&swipeEnabled())try{require('electron').webFrameMain.fromId(processId,routingId)?.executeJavaScript(swipeForwarder).catch(()=>{});}catch{}});
   wc.once('did-finish-load',()=>bootMark('first-tab-load'));
-  wc.on('did-stop-loading', () => {const changed=t.loading;t.loading=false; if(changed)emit();if(!isPrivate&&!power.saving&&t.id===activeId&&library.bookmarks.some(b=>b.favorite&&b.url===t.url))services?.thumbnail(t);});
+  wc.on('did-stop-loading', () => {const changed=t.loading;t.loading=false; if(changed)emit();if(t.id===activeId)pictureSoon(t);if(!isPrivate&&!power.saving&&t.id===activeId&&library.bookmarks.some(b=>b.favorite&&b.url===t.url))services?.thumbnail(t);});
   // Every tab shows its site's icon (0.63), not only bookmarked sites; Private keeps none.
   wc.on('did-change-theme-color',(_e,color)=>{const c=/^#[0-9a-f]{6}$/i.test(String(color||''))?String(color).toLowerCase():null;if(t.themeColor===c)return;t.themeColor=c;if(t.id===activeId)emitLazy();});
   wc.on('page-favicon-updated',(_event,urls)=>{if(!isPrivate&&/^https?:/.test(t.url)&&urls[0])services?.favicon(t.url,urls[0]);});
@@ -630,14 +648,15 @@ function attach(t) {
   const navigated = (_event,_url,main=true) => {if(!main)return;// A new page leaves Reader (0.45); an in-page change only when it moves to another path (a single-page site's next article).
     {let moved=_event===undefined;if(!moved)try{moved=new URL(wc.getURL()).pathname!==new URL(t.url||wc.getURL()).pathname;}catch{}if(moved){reader?.close(t.id);t.readerable=false;readerProbe(t);}}t.url=wc.getURL();t.dirty=false;captureNavigation(t);if(t.id===activeId)spectrum.presence(t.url,quiet(t.space));if(!isPrivate&&!settings.privacyEverywhere){library.history=visit(library.history,t);saveLibrary();userMemory?.visit(t.url);}if(t.id===activeId)closeFind(false);if(!isPrivate&&googleSignin.isRejected(t.url))offerGoogleSignin(t);emit();persist();};
   wc.on('did-frame-navigate',(_event,url)=>{if(!isPrivate&&appleSignin.isSignInFrame(url))offerAppleSignin(t);});
-  wc.on('did-navigate',()=>{translator?.reset(t);navigated();});wc.on('did-finish-load',()=>{readerProbe(t);translator?.loaded(t);}); wc.on('did-navigate-in-page', navigated);
+  extras?.guard(wc,t);wc.on('did-navigate',()=>{if(!isPrivate)extras?.seen(wc.getURL());translator?.reset(t);navigated();});wc.on('did-finish-load',()=>{readerProbe(t);translator?.loaded(t);}); wc.on('did-navigate-in-page', navigated);
   wc.on('found-in-page',(_event,result)=>{if(t.id===activeId&&find.open&&result.requestId===find.requestId){find.matches=result.matches;find.active=result.activeMatchOrdinal;emit();}});
   wc.on('media-started-playing', () => {t.audible=true; emit();media?.update(t);});
   wc.on('media-paused', () => {t.audible=wc.isCurrentlyAudible(); emit();media?.update(t);});
   wc.on('did-fail-load', (_e,code,description,url,main) => {if(main)pageFailed(t,wc,code,description,url);});
   wc.on('unresponsive',()=>{t.hung=true;});wc.on('responsive',()=>{t.hung=false;});
-  wc.on('render-process-gone', (_e,details) => {t.error='Page stopped: '+details.reason; dispose(t); emit();});
+  wc.on('render-process-gone', (_e,details) => {if(t.lens)return;t.error='Page stopped: '+details.reason; dispose(t); emit();});
   wc.on('before-input-event', (event,input) => {
+    if(t.lens)return;
     if(layoutKey(event,input))return;
     if(!settings.shortcuts?.['copy-link']&&input.type==='keyDown'&&(input.meta||input.control)&&input.shift&&input.key.toLowerCase()==='c'){event.preventDefault();action('copy-page-url');return;}
     if(!isPrivate&&extensionShortcut(input)){event.preventDefault();return;}
@@ -654,10 +673,10 @@ async function loadNormal(t,view){
 // A tab closes the way a browser closes it, running the page's beforeunload and unload handlers. Discord keeps its
 // sign-in only in memory while it is open and writes it back to local storage on beforeunload, so a plain close (sleep,
 // closing the tab) signed it out every time. A page that asks to stay is not asked: sleep already skips unsaved input.
-function closePage(wc){if(!wc||wc.isDestroyed())return Promise.resolve();return new Promise(resolve=>{wc.once('destroyed',resolve);wc.on('will-prevent-unload',event=>event.preventDefault());
+function closePage(wc){if(!wc||wc.isDestroyed())return Promise.resolve();wc._prismClosing=true;return new Promise(resolve=>{wc.once('destroyed',resolve);wc.on('will-prevent-unload',event=>event.preventDefault());
  try{wc.close({waitForBeforeUnload:true});}catch{wc.close();}setTimeout(()=>{if(!wc.isDestroyed())wc.close();resolve();},2000).unref?.();});}
 // Quitting closes every page at once, so the same handlers get a beforeunload of their own first.
-function beforeQuit(){return Promise.all(tabs.filter(t=>t.view&&!t.view.webContents.isDestroyed()).map(t=>t.view.webContents.executeJavaScript("dispatchEvent(new Event('beforeunload'));0",true).catch(()=>{})));}
+function beforeQuit(){return Promise.all([...tabs,...pulledTabs].filter(t=>t.view&&!t.view.webContents.isDestroyed()).map(t=>t.view.webContents.executeJavaScript("dispatchEvent(new Event('beforeunload'));0",true).catch(()=>{})));}
 function dispose(t) {
   if(inspector?.owner()===t.view?.webContents)inspector.close();
   if(htmlFullscreen===t.view?.webContents)exitPageFullscreen();
@@ -683,7 +702,7 @@ function selectTab(id) {
   // Picture in picture (0.32): leaving a tab whose video is playing floats the video; coming back to it returns it.
   if(t.pip)pip?.end('return');else if(old&&old.id!==id&&settings.autoPip&&old.view&&old.audible&&!old.pip&&!split?.ids.includes(old.id))pip?.enter(old,{auto:true});
   if(id!==activeId){closeFind(false);passwords?.closeManager();}
-  t.parked=false;{const now=Date.now();t.returns=[...(t.returns||[]).filter(x=>now-x<3600000),now].slice(-12);}space=t.space||'personal';tabSelection.select(t.id);selectedInSpace[space]=id;activeId=id; t.lastUsed=Date.now(); attach(t);translator?.selected(t); if(t.view?.inExtensions)extensionApi?.selectTab(t.view.webContents);sidePanels?.sync();layout(); emit(); persist();queueFavoriteThumbnail(t);spectrum.presence(t.url,quiet(t.space),t.title);
+  t.parked=false;{const now=Date.now();t.returns=[...(t.returns||[]).filter(x=>now-x<3600000),now].slice(-12);}space=t.space||'personal';tabSelection.select(t.id);selectedInSpace[space]=id;activeId=id; t.lastUsed=Date.now(); attach(t);translator?.selected(t); if(t.view?.inExtensions)extensionApi?.selectTab(t.view.webContents);sidePanels?.sync();layout(); emit(); persist();queueFavoriteThumbnail(t);pictureSoon(t);spectrum.presence(t.url,quiet(t.space),t.title);
 }
 // How long a tab may sit unused before the idle timer puts it to sleep (0.33.2). Pinned tabs, favorites and tabs you
 // keep coming back to (three times in the last hour) get four times the setting and at least 20 minutes, so the tabs
@@ -794,9 +813,10 @@ app.once('will-quit',()=>songDownloader?.cancelAll());
 // Right-click → Save Image to Board (0.70; boards as collections 0.71). The picture is fetched with the tab's own
 // session and the page is read for its credit (credit-scan.cjs) while the menu's tab is still on it; a short note
 // says where it went. "Everything Only" keeps it in the library without a board.
+const boardName=n=>n==='Untitled'?menuLabel('Untitled'):n||'';
+function boardSaved(r){feedback('note',{message:r.board==='library'?menuLabel('Saved to Everything.'):menuLabel(r.existed?'Already on {board}.':'Saved to {board}.').replace('{board}',boardName(r.name))});}
 function boardMenu(t,wc,params){const point={x:params.x,y:params.y},page=wc.getURL(),fail=e=>feedback('note',{message:e?.message||'Couldn’t add this.'});
- const saved=r=>feedback('note',{message:r.board==='library'?menuLabel('Saved to Everything.'):menuLabel(r.existed?'Already on {board}.':'Saved to {board}.').replace('{board}',named(r.name))});
- const named=n=>n==='Untitled'?menuLabel('Untitled'):n||'';
+ const saved=boardSaved,named=boardName;
  return {boards:moodboard.menuBoards().map(b=>({...b,name:named(b.name)})),
   save:id=>{feedback('note',{message:menuLabel('Saving…')});moodboard.catchImage({url:params.srcURL,page,wc,point,board:id}).then(saved,fail);},
   link:(url,title)=>moodboard.add({kind:'link',url,title}).then(saved,fail),
@@ -829,7 +849,7 @@ function commandActions(){
   ['sidebar',settings.sidebarCollapsed?'Show sidebar':'Hide sidebar','sidebar','toggle',()=>set('sidebarCollapsed',!settings.sidebarCollapsed)],
   ['address',settings.addressBar==='sidebar'?'Move address bar above the page':'Move address bar to the sidebar','sidebar','url toolbar location',()=>set('addressBar',settings.addressBar==='sidebar'?'top':'sidebar')],
   ['compact',settings.compactMode?'Turn off Clear view':'Turn on Clear view','expand','focus hide sidebar toolbar',()=>set('compactMode',!settings.compactMode)],
-  ...(page?[['pip','Picture in Picture','pip','video float',()=>action('pip')],['copy','Copy page link','copy','url share',()=>action('copy-page-url')],['bookmark','Bookmark this page','star','save favorite',()=>action('bookmark-current')],...(space!=='private'?[['reading-add','Add to Reading List','reader','read later save sonra oku okuma listesi',()=>action('reading-add')]]:[]),['find','Find in page','search','',()=>command('f')],['reload','Reload page','reload','refresh',()=>command('r')]]:[]),
+  ...(page?[['pip','Picture in Picture','pip','video float',()=>action('pip')],['video-frame-copy','Copy video frame','copy','still frame picture video capture kare görüntü kopyala',()=>action('video-frame',{how:'copy'})],['video-frame-save','Save video frame','camera','still frame picture video capture grab kare görüntü kaydet',()=>action('video-frame',{how:'save'})],...(space!=='private'?[['page-watch',extras?.watches.find(tabs.find(t=>t.id===activeId)?.url||'').length?'Stop watching this page':'Tell me when this page changes','bell','watch monitor price stock alert notify change track takip fiyat stok değişince haber ver izle',()=>action('page-watch')]]:[]),['copy','Copy page link','copy','url share',()=>action('copy-page-url')],['bookmark','Bookmark this page','star','save favorite',()=>action('bookmark-current')],...(space!=='private'?[['reading-add','Add to Reading List','reader','read later save sonra oku okuma listesi',()=>action('reading-add')]]:[]),['find','Find in page','search','',()=>command('f')],['reload','Reload page','reload','refresh',()=>command('r')]]:[]),
   ['split','Split view','sidebar','side by side two pages',panel('workspace')],
   ['tidy',ai?.beamName()?'Organize tabs by topic':'Organize tabs by site','sort','tidy group topic organize düzenle grupla',()=>action('tabs-tidy')],
   ...(page&&tabs.find(t=>t.id===activeId)?.translation&&!tabs.find(t=>t.id===activeId).translation.never?[['translate-page',tabs.find(t=>t.id===activeId).translation.state==='offer'?menuLabel('Translate to {language}').replace('{language}',tabs.find(t=>t.id===activeId).translation.targetName):'Show Original','globe','translate language çevir tercüme',()=>action('translate-toggle')]]:[]),
@@ -911,16 +931,16 @@ function commandRun(id,{query,alt}){
  if(kind==='convert'){const row=conversions(query)[Number(rest)];if(row){clipboard.writeText(row.copy);feedback('copied');}return;}
  if(kind==='focus'){if(space!=='private')focusAction('focus-start',{minutes:Number(rest)||50});return;}
  if(id==='calc'){const sum=require('./command-bar.cjs').calc(query);if(sum!==null){clipboard.writeText(sum);feedback('copied');}return;}
- if(id==='go'){const url=normalizeAddress(query);if(!url)return;if(alt&&tabs.find(t=>t.id===activeId))return action('navigate',query);makeTab(url,true,space);persist();return;}
+ if(id==='go'){const url=normalizeAddress(query);if(!url)return;if(alt&&tabs.find(t=>t.id===activeId))return action('navigate',query);openPage(url);return;}
  if(kind==='site'&&/^https:\/\//.test(rest)){const sites=require('./beam-sites.cjs'),site=sites.SITES.find(x=>x.url===rest||x.url===rest.replace('.com.tr','.com')),hit=site&&tabs.find(t=>inSpace(t,space)&&t.url&&sites.onSite(t.url,{...site,url:rest}));
-  if(hit&&!alt){selectTab(hit.id);return;}if(alt&&tabs.find(t=>t.id===activeId))return action('navigate',rest);makeTab(rest,true,space);persist();return;}
+  if(hit&&!alt){selectTab(hit.id);return;}if(alt&&tabs.find(t=>t.id===activeId))return action('navigate',rest);openPage(rest);return;}
  if(kind==='tab'){const tabId=Number(rest);if(tabs.some(t=>t.id===tabId&&inSpace(t,space)))selectTab(tabId);return;}
  if(space==='private'&&kind!=='action')return;
  if(kind==='memory'){const said=require('./user-memory.cjs').memoryCommand(query);if(said)feedback('note',{message:memoryAnswer(said)});return;}
- if(kind==='suggest'){const url=normalizeAddress(rest);if(url){makeTab(url,true,space);persist();}return;}
+ if(kind==='suggest'){const url=normalizeAddress(rest);if(url)openPage(url);return;}
  if(kind==='bookmark')return action('open-bookmark',rest);
  if(kind==='archive')return archiveAction('archive-restore',rest);
- if(kind==='history'&&/^https?:\/\//.test(rest)){makeTab(rest,true,space);persist();return;}
+ if(kind==='history'&&/^https?:\/\//.test(rest)){openPage(rest);return;}
  if(kind==='action')return commandActions().find(a=>a.id===id)?.go();
 }
 // Over the awake limit, ordinary tabs go to sleep before pinned tabs, favorites and tabs you return to often.
@@ -929,13 +949,14 @@ async function closeTab(id) {
   const t=tabs.find(t=>t.id===id); if (!t) return;
   if (t.view) {
     try {const state=await pageState(t.view.webContents);
+      if(!state?.dirty&&!await extras?.mayLeave(t))return;
       if (state?.dirty) {const result=await dialog.showMessageBox(win,{type:'question',message:'Close this tab and discard your input?',buttons:['Keep tab','Discard input'],defaultId:0,cancelId:0}); if(result.response!==1)return;}
     } catch {}
   }
   if(!tabs.includes(t))return;
   if(t.pip)await within(pip?.end('close'),1500);media?.forget(t.id);reader?.close(t.id);
   recentlyClosed.push(t,tabs.indexOf(t));lastCloseAt=Date.now();if(t.pinned)feedback('pinned-removed');if(id===activeId)closeFind(false);
-  if(split?.ids.includes(id))split=null;tabSelection.remove(id);const index=tabs.indexOf(t); dispose(t); tabs.splice(index,1);
+  if(split?.ids.includes(id))split=null;tabSelection.remove(id);tabPictures?.forget(id);const index=tabs.indexOf(t); dispose(t); tabs.splice(index,1);
   if(activeId===id)afterActiveClosed();
   emit(); persist();
 }
@@ -1071,14 +1092,36 @@ async function undoKey(){
 }
 // Closing a pinned tab (0.33) keeps it in the sidebar: the page is unloaded and goes back to the address it was pinned
 // with. Its close button then removes it; ⌘Z puts a removed one back in place.
+// A tab dropped outside the window opens in a Lens window at the pointer (0.71). The page moves as it is, so nothing
+// reloads; a sleeping tab loads there, and a pinned tab leaves a copy and keeps its place. Open as tab in the Lens brings
+// the same page back, and closing it can be undone with ⌘Z like any tab.
+const pulledTabs=new Set();
+async function tabToLens(t,at=screen.getCursorScreenPoint()){if(!peek||!/^https?:/i.test(t?.url||''))return false;if(t.pip)await within(pip?.end('return'),1500);if(!tabs.includes(t))return false;
+ const {url,view}=t,space=t.space;if(!view||t.pinned||t.favoriteId||t.hung){peek.openDropped({url,space,at});if(t.pinned&&!t.parked)await parkTab(t);else if(!t.pinned&&!t.favoriteId)await closeTab(t.id);return true;}
+ captureNavigation(t);media?.forget(t.id);reader?.close(t.id);if(inspector?.owner()===view.webContents)inspector.close();if(htmlFullscreen===view.webContents)exitPageFullscreen();if(split?.ids.includes(t.id))split=null;
+ const index=tabs.indexOf(t),wasActive=t.id===activeId;if(wasActive){closeFind(false);autofill?.dismiss();passwords?.cancelPicker();}
+ tabSelection.remove(t.id);tabs.splice(index,1);t.lens=true;pulledTabs.add(t);win.contentView.removeChildView(view);view.setVisible(true);
+ if(space!=='private'){sidePanels?.forgetTab(view.webContents.id);if(view.inExtensions){extensionApi?.removeTab(view.webContents);view.inExtensions=false;}}
+ let icon='';try{icon=space==='private'?'':services?.images()[new URL(url).origin]?.icon||'';}catch{}
+ peek.openDropped({url,space,at,live:{view,icon:/^https:/.test(icon)?icon:'',
+  mayClose:async()=>{try{const page=await pageState(view.webContents);if(!page?.dirty)return await extras.mayLeave({view,url:t.url},{show:false,window:null});const answer=await dialog.showMessageBox({type:'question',message:menuLabel('Close this tab and discard your input?'),buttons:[menuLabel('Keep tab'),menuLabel('Discard input')],defaultId:0,cancelId:0});return answer.response===1;}catch{return true;}},
+  closed:()=>{pulledTabs.delete(t);if(!view.webContents.isDestroyed()){captureNavigation(t);if(!quitting){recentlyClosed.push(t,index);lastCloseAt=Date.now();}closePage(view.webContents);}t.view=null;},
+  back:()=>{pulledTabs.delete(t);t.lens=false;if(!win||win.isDestroyed()||view.webContents.isDestroyed())return;view.webContents.setWindowOpenHandler(view._prismOpen);view._prismVisible=null;view._prismBounds=null;view._prismRadius=null;win.contentView.addChildView(view);
+   t.lastUsed=Date.now();tabs.splice(Math.min(index,tabs.length),0,t);if(space!=='private'&&mainProfileTab(t)&&extensionApi){extensionApi.addTab(view.webContents,win);view.inExtensions=true;}
+   const show=()=>{selectTab(t.id);emit();persist();};if(space===currentSpace())show();else action('space',space).then(show,()=>{emit();persist();});win.show();win.focus();}}});
+ if(wasActive)afterActiveClosed();emit();persist();return true;}
+const currentSpace=()=>space;
 async function parkTab(t){
- if(t.view){try{const state=await pageState(t.view.webContents);if(state?.dirty){const result=await dialog.showMessageBox(win,{type:'question',message:translate(settings.language,'Close this tab and discard your input?'),buttons:[translate(settings.language,'Keep tab'),translate(settings.language,'Discard input')],defaultId:0,cancelId:0});if(result.response!==1)return;}}catch{}}
+ if(t.view){try{const state=await pageState(t.view.webContents);if(!state?.dirty&&!await extras?.mayLeave(t))return;if(state?.dirty){const result=await dialog.showMessageBox(win,{type:'question',message:translate(settings.language,'Close this tab and discard your input?'),buttons:[translate(settings.language,'Keep tab'),translate(settings.language,'Discard input')],defaultId:0,cancelId:0});if(result.response!==1)return;}}catch{}}
  if(!tabs.includes(t))return;if(t.pip)await within(pip?.end('close'),1500);media?.forget(t.id);if(split?.ids.includes(t.id))split=null;
  const wasActive=t.id===activeId;if(wasActive)closeFind(false);dispose(t);
  if(t.home){t.url=t.home;t.title=t.homeTitle||t.title;}t.recovery=null;t.parked=true;t.error='';
  if(wasActive)afterActiveClosed();
  emit();persist();feedback('pinned-closed');
 }
+// The page a pinned tab or favorite belongs to, when the tab is somewhere else now (0.71).
+function pinnedHome(t){const home=t.favoriteId?library.bookmarks.find(b=>b.id===t.favoriteId)?.url:t.pinned?t.home:'';if(!home||!/^https?:/i.test(home)||!/^https?:/i.test(t.url||''))return '';const plain=u=>{try{const x=new URL(u);x.hash='';return x.href.replace(/\/$/,'');}catch{return u;}};return plain(home)===plain(t.url)?'':home;}
+const homeRows=t=>t&&pinnedHome(t)?[{label:'Back to Pinned Page',click:()=>action('pin-back',{id:t.id})},{label:'Pin This Page Instead',click:()=>action('pin-here',{id:t.id})},{type:'separator'}]:[];
 const sidebarEdit=require('./sidebar-edit.cjs');
 const menuLabel=label=>translate(settings.language,label);
 // raw (0.56): names, usernames and cards are shown as they are, never looked up as translations.
@@ -1092,12 +1135,17 @@ function zoomActive(direction){const t=tabs.find(t=>t.id===activeId),wc=t?.view?
 // first. Cookies, sign-ins and site storage stay.
 async function hardReload(wc){if(!wc||wc.isDestroyed())return;try{const url=wc.getURL();if(/^https?:/.test(url))await wc.session.clearCodeCaches({urls:[url]}).catch(()=>{});}catch{}if(!wc.isDestroyed()){wc.reloadIgnoringCache();feedback('hard-reload');}}
 // Shortcuts that work even when the page listens for the same keys (0.70: whatever keys the person chose for them).
-const PAGE_KEYS={focus:()=>action('focus-toggle'),tempo:()=>action('tempo'),address:()=>command('l'),beam:()=>toggleBeam(),'new-tab':()=>command('k'),'private-tab':()=>privateTab(),'next-tab':()=>stepTab(1),'previous-tab':()=>stepTab(-1),'close-tab':()=>command('w'),reload:()=>command('r'),'hard-reload':()=>command('R'),bookmark:()=>command('d'),find:()=>command('f'),history:()=>togglePanel('history',s=>s==='history'),'reopen-tab':()=>command('reopen'),'copy-link':()=>action('copy-page-url'),'screenshot-full':()=>action('screenshot',{full:true}),'page-note':()=>togglePageNote(),settings:()=>togglePanel('appearance',settingsPane),downloads:()=>togglePanel('downloads',s=>s==='downloads'||s==='quick-downloads'),board:()=>toggleBoard(),inspect:()=>toggleInspector()};
+const PAGE_KEYS={focus:()=>action('focus-toggle'),tempo:()=>action('tempo'),address:()=>command('l'),beam:()=>toggleBeam(),'new-tab':()=>command('k'),'private-tab':()=>privateTab(),'next-tab':()=>switchTab(1),'previous-tab':()=>switchTab(-1),'close-tab':()=>command('w'),reload:()=>command('r'),'hard-reload':()=>command('R'),bookmark:()=>command('d'),find:()=>command('f'),history:()=>togglePanel('history',s=>s==='history'),'reopen-tab':()=>command('reopen'),'copy-link':()=>action('copy-page-url'),'screenshot-full':()=>action('screenshot',{full:true}),'page-note':()=>togglePageNote(),settings:()=>togglePanel('appearance',settingsPane),downloads:()=>togglePanel('downloads',s=>s==='downloads'||s==='quick-downloads'),board:()=>toggleBoard(),inspect:()=>toggleInspector()};
 // Tab keys as in Safari and Chrome (0.1 Beta): ⌘1–⌘8 pick that tab in the sidebar, ⌘9 the last one; ⌃Tab, ⌃⇧Tab and
 // ⇧⌘] ⇧⌘[ step through them, wrapping round. The order is the sidebar's: pinned tabs first, tabs kept as favorites left out.
 function sidebarTabs(){return tabs.filter(t=>inSpace(t,space)&&!library.bookmarks.some(b=>b.id===t.favoriteId)).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned));}
 function pickTab(n){const list=sidebarTabs();const t=n>=9?list[list.length-1]:list[n-1];if(t)selectTab(t.id);}
 function stepTab(dir){const list=sidebarTabs();if(list.length<2)return;const i=list.findIndex(t=>t.id===activeId);selectTab(list[(i+dir+list.length)%list.length].id);}
+// ⌃Tab (0.71): goes through your tabs newest first, and shows their pictures while ⌃ stays down (tab-pictures.cjs).
+// Chosen from the menu, with a key that has no ⌃ in it, or with recent tabs turned off, it steps down the sidebar.
+function switchTab(dir,event){const key=shortcutKeys.accelerator(settings.shortcuts,dir>0?'next-tab':'previous-tab');
+ if(settings.tabSwitcher===false||event?.triggeredByAccelerator===false||!/(^|\+)Control\+/.test(key)||!tabPictures)return stepTab(dir);tabPictures.press(dir);}
+const pictureSoon=t=>{clearTimeout(pictureSoon.timer);pictureSoon.timer=setTimeout(()=>{if(t.id===activeId&&!t.loading&&!power.saving)tabPictures?.take(t).catch(()=>{});},900);pictureSoon.timer.unref?.();};
 // ⇧⌘N, as in every browser: a new tab in Private.
 function privateTab(){action('space','private').then(()=>{makeTab();command('l');}).catch(()=>{});}
 // The fixed tab keys, for key presses in pages (the menu has them too, hidden).
@@ -1145,6 +1193,7 @@ async function togglePiP(t,frame){
 async function readClipboardText(){try{const r=clipboard.readText();return String((r&&typeof r.then==='function'?await r:r)||'');}catch{return '';}}
 async function action(name,value) {
   if(typeof name==='string'&&name.startsWith('integration-'))return integrations?.action(name,value);
+ if(extras?.handles(name))return extras.action(name,value,tabs.find(x=>x.id===activeId));
  if(name==='privacy-report')return privacyReport?privacyReport.snapshot(Number(value?.span)===30?30:7):null;
  if(name==='privacy-report-reset'){privacyReport?.clear();return {message:'Privacy Report reset.'};}
  if(name.startsWith('archive-'))return archiveAction(name,value);
@@ -1208,11 +1257,15 @@ async function action(name,value) {
    {label:'Use page title',enabled:!!target.customTitle,click:()=>action('tab-rename',{id:target.id,title:''})},
    ...(!target.pinned&&!target.favoriteId?[target.group?{label:'Remove from Group',click:()=>action('tab-ungroup',target.id)}:{label:'Add to New Group',click:()=>action('tab-group-new',target.id)}]:[]),
    {type:'separator'},
+   ...homeRows(target),
    {label:target.pinned?'Unpin tab':'Pin tab',click:()=>action('pin-tab',target.id)},
    {label:'Duplicate tab',enabled:!!target.url,click:()=>action('tab-duplicate',target.id)},
    ...(space!=='private'?[{label:'Add to Reading List',enabled:/^https?:/i.test(target.url||''),click:()=>action('reading-add',target.id)}]:[]),
    {label:'Add to folder',enabled:!!target.url&&space!=='private',submenu:[{label:'Pinned',click:()=>action('tab-to-folder',{id:target.id,folder:''})},...(library.folders.length?[{type:'separator'}]:[]),...library.folders.map(folder=>({label:folder,click:()=>action('tab-to-folder',{id:target.id,folder})}))]},
+   ...homeMenu(target.url),
+   {label:'Move to Lens Window',enabled:/^https?:/i.test(target.url||''),click:()=>action('tab-to-lens',{id:target.id})},
    {label:'Split with current tab',enabled:target.id!==activeId&&!!target.url,click:()=>action('split-start',{id:target.id,mode:'vertical'})},
+   ...(watchRow=>watchRow?[{label:'Tell Me When This Page Changes',type:'checkbox',checked:watchRow.on,click:watchRow.toggle}]:[])(extras?.watchMenu(target)),
    {label:'Never sleep this tab',type:'checkbox',checked:!!target.keepAwake,enabled:!!target.url,...(target.id===activeId&&shortcutKeys.accelerator(settings.shortcuts,'keep-awake')?{accelerator:shortcutKeys.accelerator(settings.shortcuts,'keep-awake'),registerAccelerator:false}:{}),click:()=>action('protect',target.id)},
    // Private (0.63.1): the same Stay signed in switch as the site popover (private-keep.cjs).
    ...(target.space==='private'&&/^https?:/i.test(target.url||'')?[{label:'Stay signed in',type:'checkbox',checked:privateKeep.keeps(target.url),click:()=>privateKeep.set(target.url,!privateKeep.keeps(target.url))}]:[]),
@@ -1332,7 +1385,7 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   if(name==='find-close'){closeFind(value!==false);return;}
   if(name==='find'&&t?.view){const query=String(value?.query||'').slice(0,500);if(!query){t.view.webContents.stopFindInPage('clearSelection');find.query='';find.matches=0;find.active=0;emit();return;}find.open=true;const next=query===find.query&&!!value?.next;find.query=query;find.requestId=t.view.webContents.findInPage(query,{forward:value?.forward!==false,findNext:!next});layout();emit();return;}
   if(name==='history-list')return space==='private'?[]:library.history.filter(x=>(x.title+' '+x.url).toLowerCase().includes(String(value||'').toLowerCase())).slice(0,200);
-  if(name==='history-open'){if(space!=='private'&&cleanURL(value))makeTab(cleanURL(value));return;}
+  if(name==='history-open'){if(space!=='private'&&cleanURL(value))openPage(cleanURL(value));return;}
   if(name==='history-remove'){if(space!=='private'){library.history=library.history.filter(x=>x.url!==value);integrations?.forget('history',[{url:value}]);saveLibrary();}return;}
   if(name==='history-clear'){if(space==='private')return;const answer=await dialog.showMessageBox(win,{message:'Clear browsing history?',detail:'This also removes history suggestions. Bookmarks and sign-ins are kept.'+(integrations?.snapshot().phone.phones.length?' If history syncs with your iPhone, it is cleared there too.':''),buttons:['Cancel','Clear history'],defaultId:0,cancelId:0});if(answer.response===1){library.history=[];delete library.beamPicks;integrations?.forget('history','all');saveLibrary();}return;}
   if(name==='permissions-list')return space==='private'?[]:[...permissions.rows(),...devices.rows().map(d=>({...d,permission:'device'}))];
@@ -1404,6 +1457,11 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   // Spaces (src/spaces.cjs): up to 40 of the user's own, each with a name, an icon and a colour; the spaces popover
   // (spaces-ui.js) switches, creates, customizes and deletes them. Deleting one closes its tabs.
   if(name==='space-add'){const r=addSpace(settings.spaces,value||{});unlockedSpaces.add(r.space.id);settings.spaces=profilesLib.cleanSpaces(r.spaces,settings.profiles);saveSettings();setupMenu();await action('space',r.space.id);emit();return {id:r.space.id};}
+  if(name==='site-home'&&space!=='private'){const S=require('./spaces.cjs'),host=S.routeHost(value?.url);if(!host||value.space&&!validSpace(settings.spaces,value.space)||value.space==='private')return;const was=S.routeSpace(settings.spaces,value.url);if(was===(value.space||null))return;
+   // The rule goes with its own host; a wider one of another space (figma.com for docs.figma.com) stays for the rest.
+   const before=settings.spaces,to=before.find(s=>s.id===value.space);settings.spaces=before.map(s=>{if(!s.routes)return s;const left=s.routes.filter(r=>r!==host&&(value.space||!host.endsWith('.'+r)));const next={...s};if(left.length)next.routes=left;else delete next.routes;return next;});
+   if(to){const now=settings.spaces.find(s=>s.id===to.id);if((now.routes||[]).length>=S.MAX_ROUTES){settings.spaces=before;return {error:'This space already has 30 sites.'};}settings.spaces=updateSpace(settings.spaces,to.id,{routes:[...(now.routes||[]),host]});}
+   saveSettings();emit();offerUndo(to?menuLabel('{site} opens in {space} from now on').replace('{site}',host).replace('{space}',menuLabel(to.name)):menuLabel('{site} opens in any space').replace('{site}',host),()=>{settings.spaces=settings.spaces.map(s=>{const old=before.find(x=>x.id===s.id);if(!old)return s;const next={...s};if(old.routes)next.routes=old.routes;else delete next.routes;return next;});saveSettings();emit();});return;}
   if(name==='space-update'){if(value&&value.locked===false&&settings.spaces.find(s=>s.id===value.id)?.locked){unlockedSpaces.delete(value.id);if(!await unlockSpace(value.id))return {error:'locked'};}if(value?.locked===true)unlockedSpaces.add(value.id);const was=settings.spaces.find(s=>s.id===value?.id),before=was?.name,profileBefore=was?.profile||'';settings.spaces=profilesLib.cleanSpaces(updateSpace(settings.spaces,value?.id,value||{}),settings.profiles);saveSettings();if(value&&'making' in value)spectrum.recheck();const now=settings.spaces.find(s=>s.id===value?.id);if(now?.name!==before)setupMenu();if(now&&(now.profile||'')!==profileBefore)reopenSpace(now.id);emit();return;}
   if(name==='space-move'){settings.spaces=moveSpace(settings.spaces,value?.id,value?.beforeId);saveSettings();setupMenu();emit();return;}
   if(name==='space-remove'){const id=typeof value==='string'?value:value?.id,target=settings.spaces.find(s=>s.id===id);if(!target)return;if(settings.spaces.length<=1)return {error:translate(settings.language,'Keep at least one space.')};
@@ -1507,6 +1565,7 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   if(name==='bookmark-remove'){const b=library.bookmarks.find(b=>b.id===value);if(!b||space==='private')return;const before=sidebarEdit.snapshotLibrary(library);library.bookmarks=library.bookmarks.filter(x=>x.id!==b.id);saveLibrary();emit();offerUndo('Bookmark removed',()=>{sidebarEdit.restoreLibrary(library,before);saveLibrary();emit();});return;}
   if (name==='bookmark-menu') {const b=library.bookmarks.find(b=>b.id===value);if(!b)return;const open=b.favorite&&favoriteTab(tabs,b,space);Menu.buildFromTemplate(localizedMenu([
     // A favorite stays in Favorites when its tab is closed; ⌘Z opens the tab again.
+    ...homeRows(open),
     ...(open?[{label:'Close tab',click:()=>closeTab(open.id)},{type:'separator'}]:[]),
     ...(isInstagramURL(b.url)?[{label:'Open in Instagram Mobile',click:()=>action('instagram-app-open')}]:[]),
     {label:b.favorite?'Remove from Favorites':'Add to Favorites',click:()=>{b.favorite=!b.favorite;saveLibrary();emit();}},
@@ -1564,9 +1623,25 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   if(name==='tab-warm'&&Number.isInteger(value)){const target=tabs.find(x=>x.id===value&&inSpace(x,space));if(!target||target.view||!target.url||target.parked||target.space==='private'||Date.now()-warmedAt<400)return;if(settings.leanMemory&&await memoryManager?.underPressure())return;warmedAt=Date.now();target.lastUsed=Date.now();
    // The extension layer makes a new tab active when it does not know the front one; keep the front tab in front.
    warming=target;try{attach(target);}finally{warming=null;}const front=tabs.find(x=>x.id===activeId);if(front?.view?.inExtensions)extensionApi?.selectTab(front.view.webContents);emit();return;}
+  // The pointer rests on a tab in the sidebar: its picture beside it. Reaching the sidebar at all refreshes the page's own.
+  if(name==='tab-preview'){if(!value){tabPictures?.hidePreview();return;}if(value.id===undefined){const front=tabs.find(x=>x.id===activeId);if(front&&!power.saving)tabPictures?.take(front).catch(()=>{});return;}
+   const target=tabs.find(x=>x.id===value.id&&inSpace(x,space));if(!target||target.id===activeId||toolWindows?.visible())return;tabPictures?.preview(target,value.anchor);return;}
+  if(name==='haptic'){haptic();return;}
+  if(name==='tab-carry'){const target=value&&tabs.find(x=>x.id===value.id&&inSpace(x,space));if(target&&/^https?:/i.test(target.url||''))tabPictures?.carry(target,()=>screen.getCursorScreenPoint());else tabPictures?.drop();return;}
+  if(name==='tab-to-lens'&&value){const target=tabs.find(x=>x.id===value.id&&inSpace(x,space));if(!target)return;if(!/^https?:/i.test(target.url||''))return {error:'Open a page first.'};await tabToLens(target);return;}
+  // A link or picture dragged from a page (or another app) onto the tabs: it opens there, behind the page you are on.
+  if(name==='tab-drop'&&typeof value?.url==='string'){const url=cleanURL(value.url);if(!url)return;const front=tabs.find(x=>x.id===activeId),before=tabs.find(x=>x.id===value.beforeId&&inSpace(x,space)&&!x.pinned);
+   if(!front?.url){makeTab(url,true,space);}else{const made=openInBackground(url,front);made.openedBy=undefined;tabs.splice(tabs.indexOf(made),1);let at=before?tabs.indexOf(before):tabs.length;tabs.splice(at,0,made);if(before?.group&&tabs[at-1]?.group===before.group)Object.assign(made,{group:before.group,groupName:before.groupName,groupColor:before.groupColor});}
+   require('./tab-groups.cjs').normalize(tabs);persist();emit();return {ok:true};}
+  // A pinned tab (or a favorite's) that wandered off: back to the page it was pinned with, or that page becomes this one.
+  if((name==='pin-back'||name==='pin-here')&&value){const target=tabs.find(x=>x.id===value.id&&inSpace(x,space)),home=target&&pinnedHome(target);if(!home)return;
+   if(name==='pin-back'){selectTab(target.id);if(target.view)target.view.webContents.loadURL(home).catch(()=>{});else{target.url=home;target.recovery=null;attach(target);}emit();persist();return;}
+   const b=target.favoriteId&&library.bookmarks.find(x=>x.id===target.favoriteId),was=b?{url:b.url}:{home:target.home,homeTitle:target.homeTitle};if(b){b.url=target.url;saveLibrary();}else{target.home=target.url;target.homeTitle=target.title;}persist();emit();
+   offerUndo('This page is pinned now',()=>{if(b){b.url=was.url;saveLibrary();}else Object.assign(target,was);persist();emit();});return;}
   if(name==='tab-park'&&Number.isInteger(value)){const target=tabs.find(x=>x.id===value&&inSpace(x,space));if(!target)return;if(target.pinned&&!target.parked)await parkTab(target);else await closeTab(target.id);return;}
   if (name==='navigate' && typeof value==='string' && value.length<8192) {
     const url=normalizeAddress(value); if (!url) return {error:'Use an HTTP or HTTPS address, or enter a search.'};
+    {const to=homeOf(url,t?.space||space);if(to&&siteOf(url)!==siteOf(t?.url||'')){const blank=t&&!t.url?t:null;await openInHome(url,to);if(blank&&tabs.includes(blank)&&blank.id!==activeId)await closeTab(blank.id);return;}}
     if(opensNewFavoriteTab(t,library.bookmarks.find(b=>b.id===t?.favoriteId),url)){makeTab(url,true,t.space);persist();return;}
     if(!t){makeTab(url,true,space);persist();return;}
     if (t) {t.url=url;t.error=''; if(t.view&&crossesKept(t,url,t.kept)){dispose(t);attach(t);}else if (t.view)t.view.webContents.loadURL(url).catch(()=>{});else attach(t);emit();persist();}
@@ -1753,7 +1828,7 @@ async function keptChanged(site,on,domains){
 async function endPrivate(){
  if(privateNetwork?.busy)throw Error('Wait for the Private network change to finish.');
  if(instagramApp?.isPrivate())instagramApp.close();
- for(const tab of tabs.filter(t=>t.space==='private'))dispose(tab);
+ peek?.closeSpace('private');for(const tab of tabs.filter(t=>t.space==='private'))dispose(tab);
  tabs=tabs.filter(t=>t.space!=='private');privateServices?.close();await privateNetwork?.close();
  await privateSession?.clearStorageData();await privateSession?.clearCache();await privateSession?.clearAuthCache();
  blocker.clearPrivate();setupPrivate();if(space==='private')await action('space',homeSpace());emit();
@@ -1847,14 +1922,14 @@ function setupMenu() {
     {label:'History',submenu:[{label:'Back',...K('back'),click:()=>action('back')},{label:'Forward',...K('forward'),click:()=>action('forward')},{type:'separator'},{label:'Reopen closed tab',click:()=>command('reopen')},{label:'Show All History',...K('history'),click:()=>togglePanel('history',s=>s==='history')}]},
     {label:'Downloads',submenu:[{label:'Show downloads',...K('downloads'),click:()=>togglePanel('downloads',s=>s==='downloads'||s==='quick-downloads')}]},
     // Window as in Safari: macOS's own items and window list, plus the tab keys (⌘1–⌘9 and ⇧⌘] ⇧⌘[ work but stay out of sight).
-    {label:'Window',role:'windowMenu',submenu:[{role:'minimize'},{role:'zoom'},{type:'separator'},{label:'Next Tab',...K('next-tab'),click:()=>stepTab(1)},{label:'Previous Tab',...K('previous-tab'),click:()=>stepTab(-1)},
+    {label:'Window',role:'windowMenu',submenu:[{role:'minimize'},{role:'zoom'},{type:'separator'},{label:'Next Tab',...K('next-tab'),click:(_item,_win,event)=>switchTab(1,event)},{label:'Previous Tab',...K('previous-tab'),click:(_item,_win,event)=>switchTab(-1,event)},
      {label:'Next Tab',accelerator:'CmdOrCtrl+Shift+]',visible:false,acceleratorWorksWhenHidden:true,click:()=>stepTab(1)},{label:'Previous Tab',accelerator:'CmdOrCtrl+Shift+[',visible:false,acceleratorWorksWhenHidden:true,click:()=>stepTab(-1)},
      ...Array.from({length:9},(_,i)=>({label:'Tab '+(i+1),accelerator:'CmdOrCtrl+'+(i+1),visible:false,acceleratorWorksWhenHidden:true,click:()=>pickTab(i+1)})),
      ...(isMac?[{type:'separator'},{role:'front'}]:[])]},
     {label:'Help',role:'help',submenu:[{label:'Release Notes',click:()=>action('release-notes')},{label:'Moving from Arc…',click:()=>action('moving-from-arc')},{label:'What’s New',click:()=>showWhatsNew()},{type:'separator'},{label:'Discover Prism',click:()=>action('discover')},{label:'Show Me Around',click:()=>action('tour')},{type:'separator'},{label:'Report a Problem…',click:()=>betaReport.reportProblem(win)}]}
   ])));
 }
-app.on('login',(event,wc,details,authInfo,callback)=>{event.preventDefault();signInPrompt(authInfo,wc).then(answer=>answer?callback(answer.username,answer.password):callback(),()=>callback());});
+app.on('login',(event,wc,details,authInfo,callback)=>{event.preventDefault();if(wc?._prismWatch){callback();return;}signInPrompt(authInfo,wc).then(answer=>answer?callback(answer.username,answer.password):callback(),()=>callback());});
 app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widevine.cjs');widevine.start();for(const file of [vaultFile,walletFile,addressFile,passkeyFile])secureFile(file).load().catch(error=>console.error('Prism could not unlock '+path.basename(file)+': '+error.message));
   app.setAboutPanelOptions({applicationName:'Prism',applicationVersion:require('./beta-report.cjs').displayVersion(require('../package.json')),version:'Build '+require('../package.json').version,iconPath:path.join(__dirname,'..','assets','prism-current-mark.png')});
   if(!smoke){localUpdater=require('./local-updater.cjs').createLocalUpdater({app,config:require('./local-update-config.json'),onChange:()=>{if(win)emit();}});if(settings.automaticUpdates&&await localUpdater.startup()){app.exit(0);return;}}
@@ -1966,7 +2041,12 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   ElectronChromeExtensions.handleCRXProtocol(session.defaultSession);
   services=createServices({app,ses,window:()=>win,settings,saveSettings,emit,smoke,onDownloadComplete:id=>ai?.enqueue(id)});ses.on('will-download',(_e,_item,wc)=>{try{if(wc)downloadStarted(wc);}catch{}});
   services.setSongRetry?.(d=>songs().start({url:d.url,title:d.name,session:ses}));
-  blocker=new Blocker({file:path.join(app.getPath('userData'),'blocking.json'),changed:emit});privacyReport=require('./privacy-report.cjs').createPrivacyReport({file:path.join(app.getPath('userData'),'privacy-report.json'),allowed:()=>!settings.privacyEverywhere});blocker.report=privacyReport;app.on('will-quit',()=>privacyReport.flush());blocker.bind(ses,false,details=>siteBypass.observe(details));normalNetwork=new PrivateNetwork({session:ses,gate:false,direct:true,label:'normal',pidFile:path.join(app.getPath('userData'),'tpws-normal.pid'),helper:tpwsHelper,route:siteBypass.route,changed:emit,secureDns:on=>{dnsWants.normal=on;syncDns();}});if(settings.bypassNormal!=='off')applyBypass();registerNotes=target=>require('./release-notes.cjs').register(target,{root:path.join(__dirname,'..'),version:require('../package.json').version,t:k=>translate(settings.language,k),run:cmd=>{const report=r=>{if(r?.error||r?.message)feedback('note',{message:r.error||r.message});};if(cmd==='import-arc')importArc().then(report,e=>report({error:e.message}));else if(cmd==='google-signin')offerGoogleSignin(tabs.find(x=>x.id===activeId),true);else if(cmd==='default-browser')Promise.resolve(action('make-default-browser')).then(report,()=>{});else if(cmd==='tour')action('tour');else runFeature(cmd);},discover:()=>({keys:shortcutKeys.current(settings.shortcuts),display:a=>shortcutKeys.display(a,isMac)})});registerNotes(ses);
+  blocker=new Blocker({file:path.join(app.getPath('userData'),'blocking.json'),changed:emit});privacyReport=require('./privacy-report.cjs').createPrivacyReport({file:path.join(app.getPath('userData'),'privacy-report.json'),allowed:()=>!settings.privacyEverywhere});blocker.report=privacyReport;app.on('will-quit',()=>privacyReport.flush());
+  extras=require('./extras.cjs').createExtras({userData:app.getPath('userData'),dialog,settings,saveSettings,emit,feedback,offerUndo,spectrum,within,selectTab,T:text=>translate(settings.language,text),window:()=>win,blocker:()=>blocker,moodboard:()=>moodboard,boardSaved,
+   downloads:()=>settings.downloadDirectory||app.getPath('downloads'),tab:id=>tabs.find(x=>x.id===id&&inSpace(x,space)),saving:()=>power.saving,locked:id=>!validSpace(settings.spaces,id)||spaceLocked(id),sessionFor:id=>validSpace(settings.spaces,id)?spaceSession(id):null,
+   front:()=>{const t=tabs.find(x=>x.id===activeId);return t&&win?.isFocused()?{host:hostOf(t.url),space:t.space}:null;},
+   openIn:async(url,to)=>{if(!win||win.isDestroyed())return;win.show();win.focus();if(space!==to)await action('space',to);const open=tabs.find(x=>x.url===url&&inSpace(x,to));if(open)selectTab(open.id);else makeTab(url,true,to);persist();emit();}});if(!smoke)extras.start();
+  blocker.bind(ses,false,details=>siteBypass.observe(details));normalNetwork=new PrivateNetwork({session:ses,gate:false,direct:true,label:'normal',pidFile:path.join(app.getPath('userData'),'tpws-normal.pid'),helper:tpwsHelper,route:siteBypass.route,changed:emit,secureDns:on=>{dnsWants.normal=on;syncDns();}});if(settings.bypassNormal!=='off')applyBypass();registerNotes=target=>require('./release-notes.cjs').register(target,{root:path.join(__dirname,'..'),version:require('../package.json').version,t:k=>translate(settings.language,k),run:cmd=>{const report=r=>{if(r?.error||r?.message)feedback('note',{message:r.error||r.message});};if(cmd==='import-arc')importArc().then(report,e=>report({error:e.message}));else if(cmd==='google-signin')offerGoogleSignin(tabs.find(x=>x.id===activeId),true);else if(cmd==='default-browser')Promise.resolve(action('make-default-browser')).then(report,()=>{});else if(cmd==='tour')action('tour');else runFeature(cmd);},discover:()=>({keys:shortcutKeys.current(settings.shortcuts),display:a=>shortcutKeys.display(a,isMac)})});registerNotes(ses);
   setupPrivate();if(settings.privacyEverywhere)applyPrivacyEverywhere();
   // Memory (0.71): what Prism learns from use, encrypted on this Mac; Settings → AI & assistants → Memory.
   userMemory=require('./user-memory.cjs').createUserMemory({file:path.join(app.getPath('userData'),'memory.enc'),safeStorage,settings,emit});userMemory.load().then(()=>emit()).catch(()=>{});app.on('before-quit',()=>{userMemory.flush();});
@@ -2102,9 +2182,14 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   if(!smoke)setTimeout(()=>webApps.refresh().catch(()=>{}),8000).unref?.();
   beamContext=require('./beam-context.cjs').createBeamContext({tabs:()=>tabs.filter(t=>inSpace(t,space)),activeTab:()=>tabs.find(t=>t.id===activeId),isPrivate:t=>t.space==='private',allowed:()=>settings.beamReadsTabs!==false&&space!=='private'});if(!smoke||process.env.PRISM_TEST_BEAM_CONTEXT==='1')beamContext.start();
   commandBar=require('./command-bar.cjs').createCommandBar({BrowserWindow,parent:()=>win,surfaces,glass:host=>beamGlass(host,require('./command-bar.cjs').RADIUS),entries:commandEntries,finish:commandImages,picks:()=>space==='private'||settings.privacyEverywhere||settings.memoryLearn===false?null:library.beamPicks||null,pick:(query,key)=>{if(space==='private'||settings.privacyEverywhere||settings.memoryLearn===false)return;library.beamPicks=require('./command-bar.cjs').remember(library.beamPicks,query,key);saveLibrary();},run:commandRun,suggest:searchSuggestions,decorate:editMenu,ask:beamAsk,image:bytes=>action('image-search',{bytes}),look:()=>({...(ai?.prewarm?.(settings.beamReadsTabs===false?['beam']:['beam','ask']),beamContext?.warm?.(),{}),...beamLook(),dark:nativeTheme.shouldUseDarkColors,language:settings.language,reduceMotion:!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion})});
+  tabPictures=require('./tab-pictures.cjs').createTabPictures({BrowserWindow,surfaces,parent:()=>win,pageArea:()=>pageArea,capture:t=>require('./thumbnail-capture.cjs').captureThumbnail(t),glass:host=>surfaceGlass(host,corners.window),
+   tabs:()=>tabs.filter(t=>inSpace(t,space)&&!t.parked),rank:t=>tabSelection.rank(t.id),activeTab:()=>tabs.find(t=>t.id===activeId),select:id=>selectTab(id),previewsOn:()=>settings.tabPreviews!==false,
+   icon:url=>{if(space==='private')return '';try{const images=services?.images()||{};return images[url]?.icon||images[new URL(url).origin]?.icon||'';}catch{return '';}},
+   look:()=>({dark:nativeTheme.shouldUseDarkColors,language:settings.language,reduceMotion:!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion})});
+  win.on('blur',()=>{tabPictures.cancel();tabPictures.hidePreview();});
   setTimeout(beamPrewarm,4000).unref?.();setTimeout(settingsPrewarm,8000).unref?.();
   media=require('./media.cjs').createMedia({tabs:()=>tabs,visibleIds:()=>split?split.ids:[activeId],emit});
-  pip=require('./pip.cjs').createPip({BrowserWindow,WebContentsView,screen,parent:()=>win,surfaces,language:()=>settings.language,savedPlace:()=>settings.pipPlace,savePlace:place=>{settings.pipPlace=place;saveSettings();},onChange:()=>{layout();emit();},reduceMotion:()=>!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion,
+  pip=require('./pip.cjs').createPip({haptic:()=>haptic(),BrowserWindow,WebContentsView,screen,parent:()=>win,surfaces,language:()=>settings.language,savedPlace:()=>settings.pipPlace,savePlace:place=>{settings.pipPlace=place;saveSettings();},onChange:()=>{layout();emit();},reduceMotion:()=>!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion,
    detach:t=>{win.contentView.removeChildView(t.view);t.view.setVisible(true);t.view._prismVisible=null;t.view._prismBounds=null;t.view._prismRadius=null;},
    attachBack:(t,show)=>{if(!win||win.isDestroyed()||!t.view)return;win.contentView.addChildView(t.view);t.view._prismVisible=null;t.view._prismBounds=null;t.view._prismRadius=null;if(show&&tabs.includes(t))selectTab(t.id);else layout();}});
   peek=require('./peek.cjs').createPeek({BrowserWindow,WebContentsView,parent:()=>win,pageArea:()=>pageArea,webPreferences:tabSpace=>pageWebPreferences(tabSpace==='private',false,tabSpace),surfaces,openTab:(url,tabSpace)=>{makeTab(url,true,tabSpace);if(win&&!win.isDestroyed()){win.show();win.focus();}},screen,normalize:normalizeAddress,cleanLink:url=>require('./blocker.cjs').cleanLink(url),copy:text=>{clipboard.writeText(text);feedback('link-copied');},
@@ -2174,7 +2259,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
     for(const t of tabs)captureNavigation(t);await within(Promise.all(tabs.map(t=>captureScroll(t))),1500);persist();sessionStore.flush();flushLibrary();integrations?.flush();await within(Promise.allSettled([...secureFiles.values()].map(store=>store.flush())),2500);await within(beforeQuit(),1500);await within(flushSessions(),2000);if(installUpdateRequested&&localUpdater?.snapshot().configured){if(await localUpdater.install()){services.close();privateServices.close();await privateNetwork.close().catch(()=>{});await normalNetwork?.close().catch(()=>{});app.exit(0);return;}installUpdateRequested=false;emit();return;}closingApproved=true;setTimeout(()=>app.exit(0),8000).unref?.();services.close();privateServices.close();await within(Promise.all([privateNetwork.close(),normalNetwork?.close()]),2500);if(installUpdateRequested){updater.install();return;}if(restartRequested)app.relaunch();win.close();
     }finally{closingWindow=false;}
   });
-  win.on('closed',()=>{quitting=true;spectrum.flush();pip?.end('close').catch(()=>{});autofill?.destroy();updater?.close();toolWindows.destroy(); clearInterval(timer);sessionStore.close();flushLibrary();for(const t of tabs)if(t.view&&!t.view.webContents.isDestroyed())t.view.webContents.close();win=null;app.quit();setTimeout(()=>app.exit(0),5000).unref?.();});
+  win.on('closed',()=>{quitting=true;spectrum.flush();pip?.end('close').catch(()=>{});autofill?.destroy();updater?.close();toolWindows.destroy();tabPictures?.destroy(); clearInterval(timer);sessionStore.close();flushLibrary();for(const t of tabs)if(t.view&&!t.view.webContents.isDestroyed())t.view.webContents.close();win=null;app.quit();setTimeout(()=>app.exit(0),5000).unref?.();});
   // The sleep sweep (every 30 s) does nothing while no background tab is awake (0.40): no page is asked anything and
   // macOS's memory pressure is not read; only tabs past their archive time are filed away.
   let sweeping=false;timer=setInterval(async()=>{if(sweeping)return;if(!tabs.some(t=>t.view&&t.id!==activeId&&!t.pip)){archiveIdle();return;}sweeping=true;try{for(const t of [...tabs]){if(quitting)break;await sleepTab(t);}if(!quitting){await enforceAwakeBudget();await memoryManager?.sweep();archiveIdle();}}finally{sweeping=false;}},30000);
@@ -2194,7 +2279,7 @@ app.whenReady().then(async()=>{bootMark('ready');const widevine=require('./widev
   win.show();bootMark('shown');localUpdater?.healthy(); emit();if(!smoke)setTimeout(warmFavoriteIcons,3000).unref?.();if(!smoke&&settings.chromiumCheck!==false)setTimeout(()=>chromiumCheck.check().then(noteChromium).catch(()=>{}),6000).unref?.();startIntegrations();externalReady=true;for(const url of pendingExternal.splice(0))receiveExternal(url);
   if(process.argv.includes('--import-arc')&&!smoke) importArc().then(result=>console.log('Arc import:',JSON.stringify(result)));
   // PRISM_TEST_FLOW=<name> runs one flow from test/ on its own (development; smoke profile only).
-  if(smoke) require(process.env.PRISM_TEST_FLOW?'../test/'+path.basename(process.env.PRISM_TEST_FLOW):process.env.PRISM_TEST_PRIVATE_PUBLIC==='1'?'../test/private-public-flow.cjs':restartTest?'../test/restart-flow.cjs':process.env.PRISM_TEST_COMPATIBILITY==='1'?'../test/compatibility-flow.cjs':process.env.PRISM_PERFORMANCE==='1'?'../test/performance-flow.cjs':process.env.PRISM_TEST_CREDENTIALS==='1'?'../test/credentials-flow.cjs':process.env.PRISM_TEST_RECOVERY==='1'?'../test/recovery-flow.cjs':process.env.PRISM_TEST_BASICS==='1'?'../test/basics-flow.cjs':process.env.PRISM_BENCHMARK==='1'?'../test/benchmark.cjs':process.env.PRISM_TEST_STORE==='1'?'../test/store.cjs':'../test/smoke.cjs').run({app,win,moodboard:()=>moodboard,designTools:()=>designTools,savePrompt:()=>savePrompt,fillCard:(...a)=>fillCard(...a),fillContact:(...a)=>fillContact(...a),bootMarks,makeTab,selectTab,sleepTab,archiveIdle,spectrum,warmFavoriteIcons,pip:()=>pip,media:()=>media,commandBar:()=>commandBar,peek:()=>peek,library:()=>library,enforceAwakeBudget,action,snapshot,tabs,settings,services,passwords,autofill,wallet,ai,toolWindows,inspector,sessionStore,captureScroll,restoreSession,dispose,privateController:()=>privateNetwork,normalNetwork:()=>normalNetwork,sidePanels:()=>sidePanels,showWhatsNew,whatsNewWindow:()=>whatsNewWindow,checkWhatsNew,passkeys:()=>passkeys,secureFile,devices:()=>devices,setDeviceChooser:f=>{deviceChooser=f;},extensionMenuTemplate:id=>extensionMenuTemplate(id),extensionApi:()=>extensionApi,reader:()=>reader,webApps:()=>webApps,setNaturalScroll:value=>{naturalScroll=value;emit();},setUpdateOverride:value=>{updateOverride=value;emit();},zen:{receiveExternal,lensAnywhere,relockSpaces,spaceLocked,glanceData,currentTabs:()=>tabs,space:()=>space}}).catch(error=>{console.error(error);app.exit(1);});
+  if(smoke) require(process.env.PRISM_TEST_FLOW?'../test/'+path.basename(process.env.PRISM_TEST_FLOW):process.env.PRISM_TEST_PRIVATE_PUBLIC==='1'?'../test/private-public-flow.cjs':restartTest?'../test/restart-flow.cjs':process.env.PRISM_TEST_COMPATIBILITY==='1'?'../test/compatibility-flow.cjs':process.env.PRISM_PERFORMANCE==='1'?'../test/performance-flow.cjs':process.env.PRISM_TEST_CREDENTIALS==='1'?'../test/credentials-flow.cjs':process.env.PRISM_TEST_RECOVERY==='1'?'../test/recovery-flow.cjs':process.env.PRISM_TEST_BASICS==='1'?'../test/basics-flow.cjs':process.env.PRISM_BENCHMARK==='1'?'../test/benchmark.cjs':process.env.PRISM_TEST_STORE==='1'?'../test/store.cjs':'../test/smoke.cjs').run({app,win,moodboard:()=>moodboard,designTools:()=>designTools,savePrompt:()=>savePrompt,fillCard:(...a)=>fillCard(...a),fillContact:(...a)=>fillContact(...a),bootMarks,makeTab,selectTab,sleepTab,archiveIdle,spectrum,warmFavoriteIcons,pip:()=>pip,media:()=>media,commandBar:()=>commandBar,peek:()=>peek,library:()=>library,enforceAwakeBudget,action,snapshot,tabs,settings,services,passwords,autofill,wallet,ai,toolWindows,inspector,sessionStore,captureScroll,restoreSession,dispose,privateController:()=>privateNetwork,normalNetwork:()=>normalNetwork,sidePanels:()=>sidePanels,showWhatsNew,whatsNewWindow:()=>whatsNewWindow,checkWhatsNew,passkeys:()=>passkeys,secureFile,devices:()=>devices,setDeviceChooser:f=>{deviceChooser=f;},extensionMenuTemplate:id=>extensionMenuTemplate(id),extensionApi:()=>extensionApi,reader:()=>reader,webApps:()=>webApps,setNaturalScroll:value=>{naturalScroll=value;emit();},setUpdateOverride:value=>{updateOverride=value;emit();},tabPictures:()=>tabPictures,extras:()=>extras,zen:{receiveExternal,lensAnywhere,relockSpaces,spaceLocked,glanceData,currentTabs:()=>tabs,space:()=>space}}).catch(error=>{console.error(error);app.exit(1);});
 });
 // Windows and Linux hand a link to the running Prism as a command-line argument instead of open-url.
 const argvLinks=argv=>isMac?[]:argv.slice(1).filter(a=>/^(https?|prism):/i.test(a));

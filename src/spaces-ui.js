@@ -212,7 +212,7 @@
   // Space Routing (0.71): sites whose links from other apps open here. One field, saved when it is left or on Return;
   // the space keeps each site as a bare host (spaces.cjs), and a site added here leaves any other space.
   const routeInput=el('input','space-routes-input');routeInput.id='space-routes';routeInput.spellcheck=false;routeInput.autocomplete='off';routeInput.placeholder='figma.com, notion.so';routeInput.value=draft.routes.join(', ');routeInput.setAttribute('aria-label',t('Sites that open here'));routeInput.setAttribute('translate','no');
-  const routeNote=el('p','space-routes-note',t('Links to these sites from other apps open in this space.'));
+  const routeNote=el('p','space-routes-note',t('These sites always open in this space.'));
   const cleanRoutes=v=>[...new Set(String(v||'').split(/[\s,]+/).map(x=>x.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//,'').replace(/[/?#].*$/,'').replace(/^www\./,'')).filter(Boolean))].slice(0,30);
   function flushRoutes(){const next=cleanRoutes(routeInput.value);if(next.join(',')===draft.routes.join(','))return;save({routes:next});routeInput.value=next.join(', ');}
   routeInput.onchange=flushRoutes;routeInput.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();flushRoutes();}};

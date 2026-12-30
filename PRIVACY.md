@@ -9,6 +9,7 @@ Prism has no account, no analytics and no telemetry. Nobody, including the peopl
 - **History, bookmarks, tabs, spaces and settings** are kept in Prism's folder in `~/Library/Application Support/Prism`.
 - **Passwords, passkeys, payment cards and AI keys** are encrypted with your macOS Keychain. Card security codes are never stored. Prism's passkeys are kept only on this Mac and are not synced.
 - **Spectrum** keeps today's timeline. For finished days it keeps only minutes per hour and per kind of site, never sites, pages or titles.
+- **Daily time** for a site, the pages Prism watches for you and what they last said are kept in the same folder. Pictures of your tabs live only in memory, and Private has none.
 - **Reading List** keeps the pages you save to read later, with their title and a one-line summary. Private never adds to it.
 - **Privacy Report** keeps site names and tracker names for 30 days. You can reset it at any time.
 - **Your iPhone**, if you connect one, gets bookmarks, open tabs, history, Reading List, notes, boards and Spectrum straight from this Mac over your own Wi-Fi, encrypted, with no server in between. Saved passwords go only after you turn them on there and approve it here with Touch ID. Payment cards, sign-ins, Private, and the tabs and history of locked spaces are never sent.
@@ -28,9 +29,11 @@ Prism has no account, no analytics and no telemetry. Nobody, including the peopl
 | Save as MP3 / video tools | GitHub (yt-dlp, ffmpeg); npm registry (Deno, for YouTube, unless Deno or Node is already installed) | Only the first time you use it, then every few days to keep yt-dlp current | Don't use the feature |
 | Password Checkup leak check | Have I Been Pwned (`api.pwnedpasswords.com`). Only the first 5 characters of each password's SHA-1 hash, never the password, the full hash or the website | Only when you press Check for leaks in Settings → Passwords | Don't press it. Weak and reused passwords are found on your Mac without it |
 | Change password | The site itself (`/.well-known/change-password`) | Only when you press Change password in Password Checkup | — |
+| Your own filter lists | The addresses you add, with no cookies | When you add one, then once a day | Settings → Privacy → Shield → remove or switch off the list |
+| Pages you asked Prism to watch | The page itself, signed in as you are | About once an hour, every 3 hours on battery saving. Never from Private | Settings → Tabs → Watched pages |
 | Extensions | Chrome Web Store | Only when you install or update an extension | — |
 
-Prism Shield's filter lists ship inside the app and are never downloaded at runtime.
+Prism Shield's own filter lists ship inside the app and are never downloaded at runtime. Lists you add yourself are fetched from their address.
 
 ## AI
 

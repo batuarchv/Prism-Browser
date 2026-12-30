@@ -97,6 +97,12 @@ static napi_value ForceClick(napi_env env,napi_callback_info info){
     if(forceCallback)napi_call_threadsafe_function(forceCallback,nullptr,napi_tsfn_nonblocking);return nil;}];
   return nullptr;}
 static napi_value ArmForceClick(napi_env env,napi_callback_info info){size_t argc=1;napi_value argv[1];napi_get_cb_info(env,info,&argc,argv,nullptr,nullptr);bool on=false;if(argc>0)napi_get_value_bool(env,argv[0],&on);forceArmed=on;return nullptr;}
+// Ticks (0.71): one light tap on a Force Touch trackpad when something snaps into place: a dragged tab over a new slot, a
+// space swipe past the point of no return, picture in picture in its corner. macOS keeps still when the person turned
+// haptic feedback off or uses a mouse.
+static napi_value Haptic(napi_env env,napi_callback_info info){
+  void (^tick)(void)=^{[[NSHapticFeedbackManager defaultPerformer] performFeedbackPattern:NSHapticFeedbackPatternAlignment performanceTime:NSHapticFeedbackPerformanceTimeNow];};
+  if([NSThread isMainThread])tick();else dispatch_async(dispatch_get_main_queue(),tick);return nullptr;}
 // Trackpad phases (0.69): wheel events in the page carry no finger phase, so the sidebar's space swipe had to guess when
 // the fingers lifted. AppKit knows; only the four turning points of a scroll are reported (1 fingers down, 2 lifted,
 // 3 cancelled, 4 momentum starts, 5 momentum ends), never the scroll itself, and the event is passed on untouched.
@@ -116,5 +122,5 @@ static napi_value ScrollPhase(napi_env env,napi_callback_info info){
     else if(momentum&NSEventPhaseBegan)code=4;else if(momentum&(NSEventPhaseEnded|NSEventPhaseCancelled))code=5;
     if(code)napi_call_threadsafe_function(phaseCallback,reinterpret_cast<void*>(code),napi_tsfn_nonblocking);return event;}];
   return nullptr;}
-static napi_value Init(napi_env env,napi_value exports){napi_value fn;napi_create_function(env,"configure",NAPI_AUTO_LENGTH,Configure,nullptr,&fn);napi_set_named_property(env,exports,"configure",fn);napi_value popover;napi_create_function(env,"popover",NAPI_AUTO_LENGTH,Popover,nullptr,&popover);napi_set_named_property(env,exports,"popover",popover);napi_value force;napi_create_function(env,"forceClick",NAPI_AUTO_LENGTH,ForceClick,nullptr,&force);napi_set_named_property(env,exports,"forceClick",force);napi_value arm;napi_create_function(env,"armForceClick",NAPI_AUTO_LENGTH,ArmForceClick,nullptr,&arm);napi_set_named_property(env,exports,"armForceClick",arm);napi_value phase;napi_create_function(env,"scrollPhase",NAPI_AUTO_LENGTH,ScrollPhase,nullptr,&phase);napi_set_named_property(env,exports,"scrollPhase",phase);napi_value clip;napi_create_function(env,"clip",NAPI_AUTO_LENGTH,Clip,nullptr,&clip);napi_set_named_property(env,exports,"clip",clip);return exports;}
+static napi_value Init(napi_env env,napi_value exports){napi_value fn;napi_create_function(env,"configure",NAPI_AUTO_LENGTH,Configure,nullptr,&fn);napi_set_named_property(env,exports,"configure",fn);napi_value popover;napi_create_function(env,"popover",NAPI_AUTO_LENGTH,Popover,nullptr,&popover);napi_set_named_property(env,exports,"popover",popover);napi_value force;napi_create_function(env,"forceClick",NAPI_AUTO_LENGTH,ForceClick,nullptr,&force);napi_set_named_property(env,exports,"forceClick",force);napi_value arm;napi_create_function(env,"armForceClick",NAPI_AUTO_LENGTH,ArmForceClick,nullptr,&arm);napi_set_named_property(env,exports,"armForceClick",arm);napi_value phase;napi_create_function(env,"scrollPhase",NAPI_AUTO_LENGTH,ScrollPhase,nullptr,&phase);napi_set_named_property(env,exports,"scrollPhase",phase);napi_value clip;napi_create_function(env,"clip",NAPI_AUTO_LENGTH,Clip,nullptr,&clip);napi_set_named_property(env,exports,"clip",clip);napi_value haptic;napi_create_function(env,"haptic",NAPI_AUTO_LENGTH,Haptic,nullptr,&haptic);napi_set_named_property(env,exports,"haptic",haptic);return exports;}
 NAPI_MODULE(NODE_GYP_MODULE_NAME,Init)
