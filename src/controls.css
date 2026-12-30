@@ -59,7 +59,7 @@
 
 /* Keys you only read (the Settings menu in the sidebar, the spaces popover, Beam): grey type, no box, wide enough to
    tell ⌥ from ⇧, as macOS draws them in menus. */
-:is(#tools-menu kbd,#tools-menu .dock-tools button::after,.space-row kbd,.key-hint){font:500 12px/1 -apple-system,BlinkMacSystemFont,sans-serif!important;letter-spacing:.08em!important;font-variant-numeric:tabular-nums;color:var(--muted)!important;background:none!important;box-shadow:none!important;padding:0!important}
+#tools-menu .dock-tools button::after,#tools-menu kbd,.space-row kbd,.key-hint{font:500 12px/1 -apple-system,BlinkMacSystemFont,sans-serif!important;letter-spacing:.08em!important;font-variant-numeric:tabular-nums;color:var(--muted)!important;background:none!important;box-shadow:none!important;padding:0!important}
 
 /* Imports: the other ways to import are one row, its two buttons at the end. */
 :root #preferences[data-mode=settings] #prefs-content .import-more-group .import-more{margin:0;font-size:13px;font-weight:400}
@@ -138,8 +138,9 @@
 
 /* A form inside a card keeps its Save button in line with the fields above it. */
 :root #preferences[data-mode=settings] #prefs-content .settings-group>.manager-actions{margin:0;padding:8px 16px 14px!important}
-:root #preferences[data-mode=settings] #prefs-content .range-control{display:flex;align-items:center;gap:12px;margin-left:auto}
-:root #preferences[data-mode=settings] #prefs-content .range-control .glass-slider{flex:none;width:200px}
+:root #preferences[data-mode=settings] #prefs-content .range-control{display:flex;flex:none;align-items:center;gap:12px;width:auto;min-width:0;margin-left:auto}
+:root #preferences[data-mode=settings] #prefs-content .range-control .glass-slider{flex:none;display:block;width:200px;margin:0}
+:root #preferences[data-mode=settings] #prefs-content .range-control .glass-slider input{width:100%}
 :root #preferences[data-mode=settings] #prefs-content .range-control output{min-width:38px;text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 
 /* Imports: notes in the size of every other note, buttons flush with the edge of the page. */

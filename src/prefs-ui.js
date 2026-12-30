@@ -132,7 +132,7 @@
   const sameCategory=c===category,before=shown;if(!sameCategory){category=c;title.textContent=c.name;tabs.hidden=c.tabs.length<2;tabLens.at=null;tabs.replaceChildren(tabLens,...c.tabs.map(([target,name])=>{const b=make('button',{type:'button',textContent:name});b.dataset.target=target;b.setAttribute('role','tab');press(b,()=>go(target));return b;}));
    for(const b of list.querySelectorAll('button')){const on=b.dataset.cat===c.id;b.setAttribute('aria-current',on?'page':'false');if(on)glide(lens,b);}}
   for(const b of tabs.querySelectorAll('button')){const on=b.dataset.target===id;b.setAttribute('aria-selected',String(on));if(on)glide(tabLens,b);}
-  if(shown!==id){shown=id;content.scrollTop=0;edge();for(const s of segments)s();if(before){const at=i=>c.tabs.findIndex(([target])=>target===i);arrive(pane,swiped?.55:.0,sameCategory?(at(id)>at(before)?1:-1)*(swiped?46:18):0);}swiped=false;}}
+  if(shown!==id){shown=id;content.scrollTop=0;edge();for(const s of segments)s();if(before){const at=i=>c.tabs.findIndex(([target])=>target===i);arrive(pane,swiped?.55:.35,sameCategory?(at(id)>at(before)?1:-1)*(swiped?46:18):0);}swiped=false;}}
  // Two fingers sideways on the trackpad go to the tab beside this one, as spaces do in the sidebar. The page follows the
  // fingers; past the first or last tab it only gives a little and comes back.
  let pull=0,rest,locked=false,swiped=false;
