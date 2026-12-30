@@ -200,9 +200,9 @@ function stepBasics(){return {id:'basics',scenes:['search','shield'],title:'A fe
  const make=frEl('button',{type:'button',id:'setup-make-default',textContent:frT('Make Default')}),status=frEl('p',{id:'setup-default-status',className:'fr-row-status'});status.setAttribute('role','status');
  const on=frEl('span',{className:'fr-on'},icon('check'));
  box.append(frEl('h2',{className:'fr-label',textContent:frT('Search with')}),list,frEl('div',{className:'fr-rows'},
-  row('globe','Open links from other apps in Prism','Make Prism your default browser. macOS asks you to confirm.',make,status),row('shield','Ads and trackers blocked from the start','',on)));
+  row('globe','Open links from other apps in Prism','',make,status),row('shield','Ads and trackers blocked from the start','',on)));
  for(const el of [...box.children].flatMap(e=>e.className==='fr-rows'?[...e.children]:[e]))el.dataset.frIn='';pick(liveEngine,false);
- const refresh=async()=>{const result=await act('default-browser-status');if(!status.isConnected)return;status.textContent=result.isDefault?frT('Prism is your default browser.'):result.available?'':frT('Move Prism to Applications to make it your default.');make.disabled=!result.available||result.isDefault;if(result.isDefault)make.replaceChildren(icon('check'),frT('Default'));};
+ const refresh=async()=>{const result=await act('default-browser-status');if(!status.isConnected)return;status.textContent=result.isDefault?frT('Prism is your default browser.'):result.available?'':frT('Move Prism to Applications to make it your default.');make.hidden=!result.available&&!result.isDefault;make.disabled=!result.available||result.isDefault;if(result.isDefault)make.replaceChildren(icon('check'),frT('Default'));};
  make.onclick=async()=>{make.disabled=true;const result=await act('make-default-browser');if(status.isConnected){status.textContent=result.message||result.error||frT('Check System Settings to finish.');make.disabled=!!result.isDefault;}};refresh();}};}
 
 // ---- You're all set: the three features this setup points out, each with its keys, playing on the right in turn.
