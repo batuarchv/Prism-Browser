@@ -50,6 +50,8 @@ function sample(){const root=document.querySelector('article,main,[role=main]')|
 
 function createPageTranslator({ai,settings,saveSettings,emit,activeTab,openSettings=()=>{},timers={setInterval,clearInterval}}){
  const polls=new Map();
+ // “Never on this site” chosen in Private lasts until Prism quits; the site is not written anywhere.
+ const privateNever=new Set(),isNever=(t,host)=>(settings.translateNever||[]).includes(host)||t.space==='private'&&privateNever.has(host);
  const target=()=>base(settings.translateTo&&settings.translateTo!=='auto'?settings.translateTo:settings.language||'en');
  const hostOf=t=>{try{const u=new URL(t.view?.webContents.getURL()||t.url);return /^https?:$/.test(u.protocol)?u.hostname.replace(/^www\./,''):'';}catch{return '';}};
  const alive=(t,wc,version)=>!!t.view&&t.view.webContents===wc&&!wc.isDestroyed()&&t.navigationVersion===version;
@@ -66,7 +68,7 @@ function createPageTranslator({ai,settings,saveSettings,emit,activeTab,openSetti
   if(!alive(t,wc,version)||!info||String(info.text||'').length<20)return;
   let found;try{found=await ai.detectLanguage({text:info.text,lang:info.lang,target:target()});}catch{return;}
   if(!alive(t,wc,version)||!found?.source||['same','unknown','unsupported'].includes(found.status))return;
-  t.translation={state:'offer',source:base(found.source),target:target(),status:found.status,sourceName:nameOf(found.source),targetName:nameOf(target()),never:(settings.translateNever||[]).includes(host)};emit();
+  t.translation={state:'offer',source:base(found.source),target:target(),status:found.status,sourceName:nameOf(found.source),targetName:nameOf(target()),never:isNever(t,host)};emit();
   if(found.status==='installed'&&!t.translation.never)ai.prepareTranslate?.({source:t.translation.source,target:t.translation.target,text:info.text});
   if(!t.translation.never&&found.status==='installed'&&(settings.translateAlways||[]).includes(base(found.source)))start(t,{auto:true}).catch(()=>{});}
  // Translates a batch at a time until nothing is left: first what's on screen.
@@ -94,7 +96,8 @@ function createPageTranslator({ai,settings,saveSettings,emit,activeTab,openSetti
  // One click: translate, or show the original again.
  function toggle(t){if(!t?.translation||t.translation.state==='offer')return start(t);return restore(t);}
  function setAlways(language,on){const list=new Set(settings.translateAlways||[]);on?list.add(base(language)):list.delete(base(language));settings.translateAlways=[...list].slice(0,40);saveSettings();}
- function setNever(t,on){const host=hostOf(t);if(!host)return;const list=new Set(settings.translateNever||[]);on?list.add(host):list.delete(host);settings.translateNever=[...list].slice(0,500);saveSettings();if(t.translation){t.translation.never=on;emit();}if(on&&t.translation?.state!=='offer')restore(t);}
+ function setNever(t,on){const host=hostOf(t);if(!host)return;if(t.space==='private')on?privateNever.add(host):privateNever.delete(host);
+  else{const list=new Set(settings.translateNever||[]);on?list.add(host):list.delete(host);settings.translateNever=[...list].slice(-500);saveSettings();}if(t.translation){t.translation.never=on;emit();}if(on&&t.translation?.state!=='offer')restore(t);}
  // The menu behind the button (right-click or the page menu): what Safari offers, in Prism's words.
  function menu(t,T){const tr=t?.translation;if(!tr)return [];const always=(settings.translateAlways||[]).includes(tr.source),label=s=>T(s).replace('{language}',tr.targetName||nameOf(tr.target)).replace('{source}',tr.sourceName||nameOf(tr.source));
   const items=[];

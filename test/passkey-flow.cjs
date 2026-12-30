@@ -14,7 +14,7 @@ exports.run=async({makeTab,selectTab,passkeys,app})=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;
  try{
   step('open page');const t=makeTab(`http://localhost:${port}/`);selectTab(t.id);await eventually(()=>!t.loading&&t.view?.webContents.getURL(),'page load');await delay(400);const wc=t.view.webContents;
-  assert.ok(!/Electron/.test(wc.getUserAgent()),'user agent has no Electron token');
+  assert.match(wc.getUserAgent(),/Prism\//,'sites are told this is Prism');
   step('loaded');assert.equal(await js(wc,'PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()'),true,'Prism reports its passkey authenticator (0.61)');
   assert.equal((await js(wc,'PublicKeyCredential.getClientCapabilities?PublicKeyCredential.getClientCapabilities():{passkeyPlatformAuthenticator:true}')).passkeyPlatformAuthenticator,true);
   const create=`navigator.credentials.create({publicKey:{challenge:new Uint8Array(32),rp:{name:'Local',id:'localhost'},user:{id:new Uint8Array([7,7,7]),name:'tester@example.com',displayName:'Tester'},pubKeyCredParams:[{type:'public-key',alg:-7}],authenticatorSelection:{residentKey:'required',userVerification:'required'}}}).then(c=>c.id).catch(e=>'ERR '+e.name)`;

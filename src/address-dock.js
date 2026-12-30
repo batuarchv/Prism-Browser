@@ -58,7 +58,7 @@
  function host(url,bare=simple()){try{const u=new URL(url);return /^https?:$/.test(u.protocol)?u.hostname.replace(/^www\./,'')+(!bare&&u.pathname.length>1?u.pathname:''):url;}catch{return url||'';}}
  const activeURL=()=>state?.tabs.find(t=>t.id===state.activeId)?.url||'';
  function show(){const input=$('address');if(!(placed||simple())||document.activeElement===input)return;input.value=host(activeURL());input.title=activeURL();}
- $('address').addEventListener('focus',()=>{const url=activeURL();if((placed||simple())&&url&&$('address').value===host(url)){$('address').value=url;requestAnimationFrame(()=>$('address').select());}});
+ $('address').addEventListener('focus',()=>{const url=activeURL();if((placed||simple())&&url&&$('address').value===host(url)){$('address').value=url;requestAnimationFrame(()=>$('address').select());}},true);
  $('address').addEventListener('blur',()=>setTimeout(show,0));
  // Right-click in the address field (0.37): Paste and Go first, then the usual editing commands.
  $('address').addEventListener('contextmenu',e=>{e.preventDefault();$('address').focus();act('address-menu');});

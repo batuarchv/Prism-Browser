@@ -1,7 +1,8 @@
 const fs=require('node:fs');
 const path=require('node:path');
 
-const MAX_TABS=150,MAX_ENTRIES=25,MAX_FILE_BYTES=4*1024*1024,MAX_TAB_BYTES=24*1024;
+// Every open tab is kept (up to MAX_TABS); past the FULL_TABS used last, a tab keeps its address but not its back/forward list.
+const MAX_TABS=5000,FULL_TABS=150,MAX_ENTRIES=25,MAX_FILE_BYTES=32*1024*1024,MAX_TAB_BYTES=24*1024;
 function url(value){
  if(typeof value!=='string'||value.length>8192)return null;
  try{const parsed=new URL(value);if(!['http:','https:'].includes(parsed.protocol))return null;parsed.username='';parsed.password='';return parsed.href;}catch{return null;}
@@ -39,16 +40,21 @@ function tabRecord(tab){
  if(safe){record.navigation=navigationRecord(source.navigation,safe,record.title);const scroll=scrollRecord(source.scroll,safe);if(scroll)record.scroll=scroll;}
  return record;
 }
+// No open tabs is a state of its own: kept, so tabs that were all closed don't come back with the next launch.
+const EMPTY=()=>({version:2,tabs:[],activeIndex:0,space:'personal'});
 function normalizeSnapshot(raw){
- if(!raw||typeof raw!=='object'||!Array.isArray(raw.tabs)||!raw.tabs.length||raw.tabs.length>10000)return null;
+ if(!raw||typeof raw!=='object'||!Array.isArray(raw.tabs)||raw.tabs.length>10000)return null;
+ if(!raw.tabs.length)return EMPTY();
  const requested=Number.isInteger(raw.activeIndex)?raw.activeIndex:0;
  const valid=[];
  for(let i=0;i<raw.tabs.length;i++){const record=tabRecord(raw.tabs[i]);if(record)valid.push({record,index:i});}
- if(!valid.length)return null;
+ if(!valid.length)return raw.tabs.every(t=>t?.space==='private')?EMPTY():null;
  let active=valid.find(row=>row.index===requested)||valid[0];
  let selected=valid.slice(0,MAX_TABS);
  if(!selected.includes(active))selected[MAX_TABS-1]=active;
  const activeIndex=selected.indexOf(active);
+ if(selected.length>FULL_TABS){const full=new Set([...selected].sort((a,b)=>Number(b===active)-Number(a===active)||(b.record.lastUsed||0)-(a.record.lastUsed||0)).slice(0,FULL_TABS));
+  for(const row of selected)if(!full.has(row)&&row.record.navigation)row.record.navigation=navigationRecord(null,row.record.url,row.record.title);}
  return {version:2,tabs:selected.map(row=>row.record),activeIndex,space:active.record.space};
 }
 function captureSnapshot(tabs,activeId,selectedInSpace={}){
@@ -83,4 +89,4 @@ function createSessionStore({file,enabled=true,onError=()=>{},delay=450}={}){
   schedule(value){if(!enabled)return;pending=normalizeSnapshot(value);if(pending&&!timer){timer=setTimeout(flush,delay);timer.unref?.();}},
   flush,close(){flush();if(timer)clearTimeout(timer);timer=null;}};
 }
-module.exports={MAX_TABS,MAX_ENTRIES,MAX_FILE_BYTES,url,scrollRecord,navigationRecord,tabRecord,normalizeSnapshot,captureSnapshot,createSessionStore};
+module.exports={MAX_TABS,FULL_TABS,MAX_ENTRIES,MAX_FILE_BYTES,url,scrollRecord,navigationRecord,tabRecord,normalizeSnapshot,captureSnapshot,createSessionStore};

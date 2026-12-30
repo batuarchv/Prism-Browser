@@ -111,7 +111,7 @@ function renderExtensions(){const query=($('extension-search')?.value||'').trim(
    if(e.icon){const img=document.createElement('img');img.src=e.icon;img.alt='';button.append(img);}else button.append(icon('extension'));
    button.onclick=()=>act('extension-action',{id:e.id});button.oncontextmenu=event=>{event.preventDefault();act('extension-menu',{id:e.id});};list.append(button);}
   return;}
- if($('extension-search'))$('extension-search').hidden=state.extensions.length<6;
+ if($('extension-search'))$('extension-search').hidden=state.extensions.length<6&&!query;
  if(!state.extensions.length){list.append(emptyState('extension','No extensions yet','Add one from the Chrome Web Store.'));return;}
  // One row per extension: its own icon, name, version and state, a short description, the switch, then icon actions.
  for(const e of state.extensions.filter(e=>!query||(e.name+' '+(e.description||'')).toLowerCase().includes(query))){const row=document.createElement('article');row.className='extension-row'+(e.enabled?'':' disabled');

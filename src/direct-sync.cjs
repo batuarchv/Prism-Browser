@@ -20,7 +20,7 @@ function hash(value){const s=typeof value==='string'?value:JSON.stringify(value)
 function address(value){const m=/^\s*(https?):\/\/([^/?#\s]+)([^?#\s]*)(\?[^#\s]*)?(#\S*)?\s*$/i.exec(String(value||''));if(!m||m[2].includes('@'))return '';
  const scheme=m[1].toLowerCase(),host=m[2].toLowerCase().replace(scheme==='https'?/:443$/:/:80$/,'');if(!/^[a-z0-9.\-_:[\]]+$/.test(host))return '';
  let rest=(m[3]||'/')+(m[4]||'')+(m[5]||'');try{rest=rest.replace(/[^\x21-\x7e]+/g,encodeURIComponent);}catch{return '';}const url=scheme+'://'+host+rest;return url.length<=4096?url:'';}
-const TRACKING=/^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src)=?/i;
+const TRACKING=/^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src)(?:=|$)/i;
 // The page a note belongs to: without its #part and tracking parameters (page-tools.cjs noteKey, Library.key).
 function page(value){const url=address(value).replace(/#.*$/,'');if(!url)return '';const i=url.indexOf('?'),base=(i<0?url:url.slice(0,i)).replace(/\/$/,''),query=i<0?[]:url.slice(i+1).split('&').filter(p=>p&&!TRACKING.test(p)).sort();return base+(query.length?'?'+query.join('&'):'');}
 
@@ -155,13 +155,15 @@ function createDirectSync({stores,ledger,newEpoch,now=Date.now,log=()=>{}}){
  async function answer(more,{from='',allowed=()=>true}={}){
   const asked=more&&typeof more.kinds==='object'&&more.kinds||{},book=open(),fresh=more?.epoch===book.epoch(),kinds={},before=book.seq();
   for(const kind of ORDER){const ask=asked[kind],store=stores[kind];if(!ask||!store||!allowed(kind))continue;
-   try{let values=await store.read();if(!values)continue;
+   let undo=null;try{let values=await store.read();if(!values)continue;
     book.look(kind,values,{all:!!store.all});
+    // A record counts as taken over only once the store has it, so one that couldn't be saved is sent again.
+    if(ask.rows?.length)undo=new Map([...book.kinds[kind]].map(([k,e])=>[k,{...e}]));
     const news=book.join(kind,ask.rows);
-    if(news.put.length||news.gone.length||news.cleared){await store.write(news,from);values=await store.read()||[];book.settle(kind,news.put,values);}
+    if(news.put.length||news.gone.length||news.cleared){await store.write(news,from);values=await store.read()||[];book.settle(kind,news.put,values);}undo=null;
     const since=fresh?Number(ask.since)||0:0,{out,full,last}=book.rows(kind,e=>e.s>since,values,{skip:key=>news.same.has(key)});
     kinds[kind]={to:full?last:book.seq(),rows:out,...(full?{next:true}:{})};
-   }catch(error){log(kind+': '+(error?.message||error));}}
+   }catch(error){if(undo)book.kinds[kind]=undo;log(kind+': '+(error?.message||error));}}
   if(book.seq()!==before||!fresh)ledger.write(book.save());
   return {epoch:book.epoch(),kinds};}
  // History is only ever deleted by the person, so main.cjs says when; the oldest rows falling off the list isn't one.

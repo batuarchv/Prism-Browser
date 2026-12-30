@@ -32,7 +32,7 @@
  // After a permission changes, a Reload row appears: pages such as Google Meet only read camera access once.
  let changed=null;
  async function run(name,value){if(name==='site-permission'||name==='site-permissions-reset')changed=value?.permission||'all';const info=await act(name,value);if(info&&info.site!==undefined)render(info);else refresh();}
- function render(info){
+ function render(info){clearTimeout(timer);cssArea=null;
   const h1=document.querySelector('.prefs-heading h1');if(h1)h1.textContent=info.host||'';
   if(!info.site){pane.replaceChildren(el('p','site-empty',t('Site settings are unavailable here.')));fit();return;}
   // Private (0.63): only "Stay signed in", so a site such as Discord stops asking for the password every time.
@@ -63,7 +63,7 @@
  // applied to the site's open pages at once and remembered for the site.
  const FONT_CHOICES=[['','Site’s own'],['system','System'],['serif','Serif'],['rounded','Rounded'],['mono','Monospaced'],['readable','Easy to read']];
  const TINTS=['#ff6482','#ff9f0a','#ffd60a','#30d158','#64d2ff','#5e5ce6','#bf5af2'];
- let cssOpen=false;
+ let cssOpen=false,timer,cssArea;
  function select(label,choices,value,onchange){const box=el('select','site-popup');box.setAttribute('aria-label',label);for(const [v,text] of choices){const o=el('option',null,t(text));o.value=v;o.selected=v===value;box.append(o);}box.onchange=()=>onchange(box.value);return box;}
  function lookRows(info){const look=info.look||{},set=(key,value)=>run('site-look',{key,value});
   const dark=row('dark',t('Dark mode'),'',select(t('Dark mode'),[['','Off'],['auto','Match the Mac'],['on','Always']],look.dark||'',v=>set('dark',v)));
@@ -75,7 +75,7 @@
   const css=actionRow('css',t('Custom CSS'),look.css?t('On'):'',()=>{cssOpen=!cssOpen;render(info);});css.append(icon('chevron'));css.setAttribute('aria-expanded',String(cssOpen));
   const rows=[dark,font,tint,css];
   if(cssOpen){const area=el('textarea','site-css');area.spellcheck=false;area.value=look.css||'';area.placeholder='body { letter-spacing: .01em }';area.setAttribute('aria-label',t('Custom CSS'));area.maxLength=20000;
-   let timer;const save=()=>{clearTimeout(timer);if(area.value!==(look.css||''))act('site-look',{key:'css',value:area.value});};area.oninput=()=>{clearTimeout(timer);timer=setTimeout(save,500);};area.onblur=save;
+   cssArea=area;const save=()=>{if(area!==cssArea)return;clearTimeout(timer);if(area.value!==(look.css||''))act('site-look',{site:info.site,key:'css',value:area.value});};area.oninput=()=>{if(area!==cssArea)return;clearTimeout(timer);timer=setTimeout(save,500);};area.onblur=save;
    area.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();save();}};const wrap=el('div','site-css-row');wrap.append(area);rows.push(wrap);requestAnimationFrame(()=>area.focus());}
   if(Object.keys(look).length){const reset=actionRow('reload',t('Reset look'),'',()=>{cssOpen=false;run('site-look-reset');});reset.classList.add('site-reset');rows.push(reset);}
   return rows;}

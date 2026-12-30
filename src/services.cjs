@@ -4,7 +4,7 @@ const {dialog,BrowserWindow,nativeImage,shell}=require('electron');
 function writeJSON(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file+'.tmp',JSON.stringify(value),{mode:0o600});fs.renameSync(file+'.tmp',file);}
 function readJSON(file,fallback){try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}}
 function uniqueFile(directory,filename){const base=path.basename(filename).replace(/[\x00-\x1f]/g,'')||'Download';const ext=path.extname(base);const stem=base.slice(0,base.length-ext.length);let file=path.join(directory,base),i=1;while(fs.existsSync(file))file=path.join(directory,`${stem} (${i++})${ext}`);return file;}
-function createServices({app,ses,window,settings,saveSettings,emit,smoke,privateMode=false,onDownloadComplete=()=>{}}){
+function createServices({app,ses,window,settings,saveSettings,emit,smoke,privateMode=false,onDownloadComplete=()=>{},onExtensionRemoved=()=>{}}){
  // Icons macOS can't read (many .ico files, SVG) are drawn by the browser window's own Chromium (0.63): Apple,
  // Wikipedia, YouTube and Hacker News used to fall back to a letter.
  async function decodeIcon(buffer){try{const w=window();if(!w||w.isDestroyed()||buffer.length>256000)return null;const head=buffer.subarray(0,200).toString('latin1');const type=/<svg|<\?xml/i.test(head)?'image/svg+xml':buffer.readUInt16LE(0)===0&&buffer.readUInt16LE(2)===1?'image/x-icon':'image/png';
@@ -20,7 +20,7 @@ function createServices({app,ses,window,settings,saveSettings,emit,smoke,private
  function flushImages(){if(!imagesTimer)return;clearTimeout(imagesTimer);imagesTimer=null;try{writeJSON(imagesFile,images);}catch{}}
  function changedImages(){images=trimImages(images,settings.leanMemory?2*1024*1024:4*1024*1024);imageRevision++;writeImagesSoon();}
 const popupWindows=new Set();let lastEmit=0;
- const persistDownloads=()=>{if(!smoke)writeJSON(downloadsFile,downloads.slice(0,150));};
+ const persistDownloads=()=>{if(!smoke)try{writeJSON(downloadsFile,downloads.slice(0,150));}catch(error){console.error('downloads list',error?.message||error);}};
  // Each extension's own icon (largest declared size up to 128 px, under 256 KB) as an inline image, cached per version.
  const extensionIcons=new Map();
  function extensionIcon(loaded){const m=loaded?.manifest;if(!m)return null;const key=loaded.id+'@'+m.version;if(extensionIcons.has(key))return extensionIcons.get(key);let icon=null;
@@ -73,7 +73,7 @@ const popupWindows=new Set();let lastEmit=0;
  async function extensionAction(command,id,anchor){
   if(command==='add'){const result=await dialog.showOpenDialog(window(),{title:'Choose an unpacked Chrome extension',properties:['openDirectory']});if(!result.canceled)await installExtension(result.filePaths[0]);return;}
   const record=settings.extensions.find(e=>e.id===id);if(!record)return;
-  if(command==='remove'){if(ses.extensions.getExtension(id))ses.extensions.removeExtension(id);if(settings.extensionSiteAccess)delete settings.extensionSiteAccess[id];if(record.source==='Chrome Web Store'&&/^[a-p]{32}$/.test(id)){const dir=path.join(app.getPath('userData'),'store-extensions',id);if(fs.existsSync(dir)){const archive=path.join(app.getPath('userData'),'removed-extensions');fs.mkdirSync(archive,{recursive:true});fs.renameSync(dir,path.join(archive,id+'-'+Date.now()));}}settings.extensions=settings.extensions.filter(e=>e!==record);saveSettings();emit();return;}
+  if(command==='remove'){if(ses.extensions.getExtension(id))ses.extensions.removeExtension(id);if(settings.extensionSiteAccess)delete settings.extensionSiteAccess[id];onExtensionRemoved(id);if(record.source==='Chrome Web Store'&&/^[a-p]{32}$/.test(id)){const dir=path.join(app.getPath('userData'),'store-extensions',id);if(fs.existsSync(dir)){const archive=path.join(app.getPath('userData'),'removed-extensions');fs.mkdirSync(archive,{recursive:true});fs.renameSync(dir,path.join(archive,id+'-'+Date.now()));}}settings.extensions=settings.extensions.filter(e=>e!==record);saveSettings();emit();return;}
   if(command==='toggle'){if(record.enabled){ses.extensions.removeExtension(id);record.enabled=false;}else await loadExtension(record);saveSettings();emit();return;}
   if(command==='reload'){if(ses.extensions.getExtension(id))ses.extensions.removeExtension(id);await loadExtension(record);saveSettings();emit();return;}
   if(command==='popup'||command==='options'){
@@ -90,7 +90,8 @@ const popupWindows=new Set();let lastEmit=0;
  // Also handles downloads from Private sites that stay signed in (private-keep.cjs), which have their own session.
  const onDownload=(_event,item,source)=>{
   const record={id:randomUUID(),name:item.getFilename(),pageTitle:privateMode?'':String(source?.getTitle()||'').slice(0,250),mime:item.getMimeType(),url:item.getURL(),site:privateMode?'':(()=>{try{const u=new URL(source?.getURL()||'');return /^https?:$/.test(u.protocol)?u.hostname:'';}catch{return '';}})(),path:'',received:0,total:item.getTotalBytes(),state:'progressing',active:true,startedAt:Date.now()};downloads.unshift(record);downloads=downloads.slice(0,150);live.set(record.id,item);
-  const directory=settings.downloadDirectory||app.getPath('downloads');fs.mkdirSync(directory,{recursive:true});
+  // A chosen folder that can't be reached (a disk that was unplugged) falls back to Downloads.
+  let directory=settings.downloadDirectory||app.getPath('downloads');try{fs.mkdirSync(directory,{recursive:true});fs.accessSync(directory,fs.constants.W_OK);}catch{directory=app.getPath('downloads');try{fs.mkdirSync(directory,{recursive:true});}catch{}}
   const proposed=uniqueFile(directory,item.getFilename());
   // Files go straight to Downloads (0.44, like Safari), Private too; "Ask where to save each file" is off unless chosen.
   // The old askDownloadLocation key (on by default before 0.44) is dropped, so it no longer asks for existing profiles.
@@ -104,14 +105,14 @@ const popupWindows=new Set();let lastEmit=0;
  // Downloads Prism makes itself (0.64, song-download.cjs: Save song as MP3) go in the same list. They can be canceled,
  // not paused; status says which step they are on, and Retry starts the save again through setSongRetry's handler.
  let songRetry=null;
- function external({name,url,pageTitle='',mime='',cancel}){const record={id:randomUUID(),name,pageTitle:privateMode?'':pageTitle,mime,url,path:'',received:0,total:0,state:'progressing',active:true,startedAt:Date.now(),song:true,noPause:true};
+ function external({name,url,pageTitle='',mime='',cancel,again=null}){const record={id:randomUUID(),name,pageTitle:privateMode?'':pageTitle,mime,url,path:'',received:0,total:0,state:'progressing',active:true,startedAt:Date.now(),song:true,noPause:true,...(again?{again}:{})};
   downloads.unshift(record);downloads=downloads.slice(0,150);live.set(record.id,{pause(){},resume(){},canResume:()=>false,cancel:()=>cancel?.()});emit();persistDownloads();
   return {update(patch){Object.assign(record,patch);const now=Date.now();if(now-lastEmit>150){lastEmit=now;emit();}},
    done(state,patch={}){Object.assign(record,patch,{state,active:false,finishedAt:Date.now()});delete record.status;live.delete(record.id);persistDownloads();emit();}};}
  async function downloadAction(command,id){
   if(command==='clear'){downloads=downloads.filter(d=>live.has(d.id));persistDownloads();emit();return;}
   const d=downloads.find(d=>d.id===id);if(!d)return;const item=live.get(id);
-  if(command==='retry'&&!item&&d.song){downloads=downloads.filter(x=>x!==d);emit();persistDownloads();return songRetry?.(d);}
+  if(command==='retry'&&!item&&d.song){if(!songRetry)return;downloads=downloads.filter(x=>x!==d);emit();persistDownloads();return songRetry?.(d);}
   if(command==='pause'&&item){item.pause();d.state='paused';}
   if(command==='resume'&&item&&item.canResume()){item.resume();d.state='progressing';}
   if(command==='cancel'&&item)item.cancel();

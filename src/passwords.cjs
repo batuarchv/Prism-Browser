@@ -1,4 +1,4 @@
-const fs=require('node:fs');const path=require('node:path');const {dialog,shell}=require('electron');const {credential,importRows,mergeCredentials}=require('./password-data.cjs');
+const fs=require('node:fs');const path=require('node:path');const {dialog}=require('electron');const {credential,importRows,mergeCredentials}=require('./password-data.cjs');
 const {captureScript,fillScript}=require('./login-scripts.cjs');
 function createPasswords({app,window,settings,readVault,writeVault,importVault=writeVault,activeTab,emit,dialogs=dialog,customPicker=false,confirm=null,ask=null,never=()=>{},openApple=null,trash=null,fetch=null,forget=()=>{}}){
  let count=null,busy=false,importBusy=false,progress={stage:'idle',message:'Choose an exported password CSV to begin.'};
@@ -15,7 +15,11 @@ function createPasswords({app,window,settings,readVault,writeVault,importVault=w
  async function saveCurrent(tab){if(tab?.space==='private')return {error:'Password vault is disabled in Private.'};if(!tab?.view)return {error:'Open a sign-in form first.'};const wc=tab.view.webContents;const url=wc.getURL(),version=tab.navigationVersion;if(!url.startsWith('https://'))return {error:'Only HTTPS logins can be saved.'};const value=await wc.executeJavaScriptInIsolatedWorld(999,[{code:captureScript}]);if(wc.isDestroyed()||wc.getURL()!==url||tab.navigationVersion!==version||tab!==activeTab())return {error:'The page changed. Try again.'};const entry=credential(value);if(!entry||entry.origin!==new URL(url).origin)return {error:'Enter a username and password in a single sign-in form first.'};return confirmSave(entry);}
  // 0.72 "Use Strong Password": saved the moment it goes into the page, under the account name the form holds then (maybe
  // none yet). The sign-up that follows names the account: that row then takes the name (adopt) instead of a second one.
- async function saveGenerated(value){if(importBusy)return {error:'Wait for the password import to finish.'};const entry=credential(value);if(!entry)return;await write(mergeCredentials(read(),[entry]));return {message:'Strong password saved in Prism.'};}
+ async function saveGenerated(value){if(importBusy)return {error:'Wait for the password import to finish.'};const entry=credential(value);if(!entry)return;
+  // This account already has a password here: the site may not have taken the new one yet, so the old one is only replaced
+  // when the person says so.
+  if(read().some(e=>e.origin===entry.origin&&e.username===entry.username&&e.password!==entry.password)){if(busy)return;busy=true;try{return await confirmSave(entry);}finally{busy=false;}}
+  await write(mergeCredentials(read(),[entry]));return {message:'Strong password saved in Prism.'};}
  async function adopt(entry){if(!entry.username)return false;const rows=read(),blank=rows.find(e=>e.origin===entry.origin&&!e.username&&e.password===entry.password);if(!blank)return false;
   forget([{origin:entry.origin,username:''}]);await write(mergeCredentials(rows.filter(e=>e!==blank),[entry]));return true;}
  async function offer(tab,value,sourceURL){if(!settings.offerSavePasswords||busy||importBusy||tab!==activeTab()||!tab.view)return;const wc=tab.view.webContents;const entry=credential(value);if(entry&&entry.origin===new URL(sourceURL).origin&&await adopt(entry).catch(()=>false))return {message:'Login saved in Prism.'};if(!entry||entry.origin!==new URL(sourceURL).origin||prompted.has(wc.id+':'+tab.navigationVersion)||(settings.neverSavePasswords||[]).includes(entry.origin))return;prompted.add(wc.id+':'+tab.navigationVersion);if(prompted.size>200)prompted.delete(prompted.values().next().value);busy=true;try{return await confirmSave(entry);}finally{busy=false;}}
@@ -26,9 +30,11 @@ function createPasswords({app,window,settings,readVault,writeVault,importVault=w
  async function fill(tab,pick){if(tab?.space==='private'&&!settings.privatePasswords)return {error:'Password vault is disabled in Private.'};if(!tab?.view)return {error:'Open a sign-in page first.'};const wc=tab.view.webContents;const originalURL=wc.getURL(),version=tab.navigationVersion;if(!originalURL.startsWith('https://'))return {error:'Passwords can only be filled on HTTPS pages.'};
   const originOf=f=>{try{const u=new URL(f.url);return u.protocol==='https:'?u.origin:null;}catch{return null;}};
   const main=wc.mainFrame||{url:originalURL},frames=[main,...(wc.mainFrame?.framesInSubtree||[]).filter(f=>f!==main)].filter(originOf),rows=read();
-  const origin=[...new Set(frames.map(originOf))].find(o=>rows.some(e=>e.origin===o));const matches=origin?rows.filter(e=>e.origin===origin):[];
+  // An account picked by name is that one or none, also when it belongs to a sign-in frame of another site.
+  const picked=pick&&frames.some(f=>originOf(f)===pick.origin)&&rows.find(e=>e.origin===pick.origin&&e.username===pick.username);if(pick&&!picked)return {error:'That login is no longer saved for this page.'};
+  const origin=picked?picked.origin:[...new Set(frames.map(originOf))].find(o=>rows.some(e=>e.origin===o));const matches=origin?rows.filter(e=>e.origin===origin):[];
   if(!matches.length){window().webContents.send('open-panel','passwords');return {message:'No saved login matches this website. Import from Apple Passwords, or enter a login and save it.'};}
- let entry=matches[0];const picked=pick&&matches.find(e=>e.origin===pick.origin&&e.username===pick.username);if(picked)entry=picked;else if(matches.length>1&&customPicker){entry=await manager.choose(origin,matches);}else if(matches.length>1){const answer=await dialogs.showMessageBox(window(),{type:'question',message:'Choose a saved login',detail:origin,buttons:['Cancel',...matches.slice(0,12).map(e=>e.username||'Saved account')],defaultId:0,cancelId:0});entry=matches.slice(0,12)[answer.response-1];}if(!entry)return;
+ let entry=matches[0];if(picked)entry=picked;else if(matches.length>1&&customPicker){entry=await manager.choose(origin,matches);}else if(matches.length>1){const answer=await dialogs.showMessageBox(window(),{type:'question',message:'Choose a saved login',detail:origin,buttons:['Cancel',...matches.slice(0,12).map(e=>e.username||'Saved account')],defaultId:0,cancelId:0});entry=matches.slice(0,12)[answer.response-1];}if(!entry)return;
   // 0.60: no Touch ID before filling a saved password (the unlock step); Private still asks, as Settings says.
   if(confirm&&tab.space==='private'&&!await confirm(`sign in to ${new URL(entry.origin).hostname}`))return;
   if(wc.isDestroyed()||wc.getURL()!==originalURL||tab.navigationVersion!==version||tab!==activeTab())return {error:'The page changed. Try again.'};
@@ -52,7 +58,9 @@ function createPasswords({app,window,settings,readVault,writeVault,importVault=w
  // Shared import: `preset.file` skips the picker (used by the guided Apple Passwords flow); otherwise ask for a file.
  // 0.1 Beta: export, so logins can always leave Prism. A CSV in Chrome's columns (name,url,username,password,note), which
  // Chrome, Safari, Apple Passwords, Firefox, 1Password and Bitwarden import. main.cjs asks for Touch ID first.
- function csvCell(v){const s=String(v??'');return /[",\n\r]/.test(s)||/^[=+\-@\t]/.test(s)?'"'+(/^[=+\-@\t]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"':s;}
+ // The values are written exactly as they are: this file is for another password manager, and a character added to keep a
+ // spreadsheet from reading “=…” as a formula would change the password.
+ function csvCell(v){const s=String(v??'');return /[",\n\r]/.test(s)||/^[=+\-@\t]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
  function toCSV(entries){return 'name,url,username,password,note\n'+entries.map(e=>{let host='';try{host=new URL(e.origin).hostname;}catch{}return [host,e.origin,e.username,e.password,e.note||''].map(csvCell).join(',');}).join('\n')+'\n';}
  async function exportCSV(){if(importBusy)return {error:'Wait for the password import to finish.'};const entries=read();if(!entries.length)return {error:'There are no saved passwords to export.'};
   const warn=await dialogs.showMessageBox(window(),{type:'warning',message:`Export ${entries.length} passwords?`,detail:'The file is not encrypted: anyone who opens it can read your passwords. Import it where you need it, then move it to the Trash.',buttons:['Cancel','Export…'],defaultId:1,cancelId:0});if(warn.response!==1)return {cancelled:true};
@@ -84,7 +92,7 @@ function createPasswords({app,window,settings,readVault,writeVault,importVault=w
  }
 
  // 0.50: the right-click menu lists the page's saved accounts by name (never the password) for "Fill Password".
- function accountsFor(tab){if(tab?.space==='private'&&!settings.privatePasswords)return [];const wc=tab?.view?.webContents;if(!wc||wc.isDestroyed())return [];const origins=new Set();for(const f of [wc.mainFrame,...(wc.mainFrame?.framesInSubtree||[])]){try{const u=new URL(f.url);if(u.protocol==='https:')origins.add(u.origin);}catch{}}return read().filter(e=>origins.has(e.origin)).slice(0,8).map(e=>({origin:e.origin,username:e.username||''}));}
+ function accountsFor(tab){if(tab?.space==='private'&&!settings.privatePasswords)return [];const wc=tab?.view?.webContents;if(!wc||wc.isDestroyed())return [];const origins=new Set();for(const f of [wc.mainFrame,...(wc.mainFrame?.framesInSubtree||[])]){try{const u=new URL(f.url);if(u.protocol==='https:')origins.add(u.origin);}catch{}}let rows;try{rows=read();}catch{return [];}return rows.filter(e=>origins.has(e.origin)).slice(0,8).map(e=>({origin:e.origin,username:e.username||''}));}
  // Password Checkup (0.70, password-health.cjs): leak results live in memory for this session only.
  const health=require('./password-health.cjs').createPasswordHealth({read,fetch:fetch||globalThis.fetch});
  return {...manager,healthSummary:()=>health.summary(),healthCheck:()=>health.check(),status,saveCurrent,offer,saveGenerated,fill,exportCSV,toCSV,importCSV,importApplePasswords,findExport,accountsFor};

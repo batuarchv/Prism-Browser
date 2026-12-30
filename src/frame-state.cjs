@@ -9,4 +9,11 @@ async function framesHoldState(mainFrame,timeoutMs=800){
  const checks=frames.map(f=>Promise.race([Promise.resolve().then(()=>f.executeJavaScript(FRAME_STATE)).then(Boolean,()=>false),new Promise(r=>setTimeout(r,timeoutMs,true))]));
  return (await Promise.all(checks)).some(Boolean);
 }
-module.exports={framesHoldState,FRAME_STATE};
+// Only text someone would mind losing, by the page tracker's own rule (main.cjs): a text area or a long field that was
+// changed and can be seen. Used before a tab is closed; a frame that doesn't answer in time asks nothing.
+const FRAME_INPUT=`[...document.querySelectorAll('textarea,input:not([type]),input[type=text]')].some(e=>{const v=(e.value||'').trim();return !!v&&v!==(e.defaultValue||'').trim()&&!e.readOnly&&(e.matches('textarea')||v.length>=40)&&e.getClientRects().length>0;})`;
+async function framesHoldInput(mainFrame,timeoutMs=300){
+ const checks=(mainFrame?.framesInSubtree||[]).filter(f=>f!==mainFrame).map(f=>Promise.race([Promise.resolve().then(()=>f.executeJavaScript(FRAME_INPUT)).then(Boolean,()=>false),new Promise(r=>setTimeout(r,timeoutMs,false))]));
+ return (await Promise.all(checks)).some(Boolean);
+}
+module.exports={framesHoldState,framesHoldInput,FRAME_STATE,FRAME_INPUT};

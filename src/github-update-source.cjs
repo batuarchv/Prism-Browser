@@ -1,6 +1,6 @@
 // GitHub Releases as an update source. Only transport lives here: every manifest is still verified with the pinned Ed25519 key
 // and every archive with its signed size and SHA-256 by local-updater.cjs before anything is installed.
-const fs=require('node:fs'),crypto=require('node:crypto');
+const fs=require('node:fs'),crypto=require('node:crypto'),{fileWriter}=require('./file-writer.cjs');
 const hosts=new Set(['github.com','objects.githubusercontent.com','release-assets.githubusercontent.com','github-releases.githubusercontent.com']);
 function repositoryOf(value){return typeof value==='string'&&/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(value)&&!value.includes('..')?value:null;}
 // Follows at most five redirects, each over HTTPS to a GitHub release host.
@@ -23,8 +23,8 @@ function createGitHubSource({repository,fetch:fetchImpl=globalThis.fetch,timeout
  async function download(m,destination){
   const res=await request(fetchImpl,base+'/download/v'+encodeURIComponent(m.version)+'/'+encodeURIComponent(m.file),AbortSignal.timeout(downloadTimeout));
   const declared=Number(res.headers.get('content-length'));if(declared&&declared!==m.size)throw Error('Update size does not match its signature.');
-  const hash=crypto.createHash('sha256'),partial=destination+'.part';let size=0;const out=fs.createWriteStream(partial,{mode:0o600});
-  try{for await(const chunk of res.body){size+=chunk.length;if(size>m.size)throw Error('Update is larger than signed.');hash.update(chunk);if(!out.write(chunk))await new Promise(r=>out.once('drain',r));}await new Promise((resolve,reject)=>out.end(e=>e?reject(e):resolve()));
+  const hash=crypto.createHash('sha256'),partial=destination+'.part';let size=0;const out=fileWriter(partial,{mode:0o600});
+  try{for await(const chunk of res.body){size+=chunk.length;if(size>m.size)throw Error('Update is larger than signed.');hash.update(chunk);await out.write(chunk);}await out.end();
    if(size!==m.size||hash.digest('hex')!==m.sha256)throw Error('Update did not match its signature.');await fs.promises.rename(partial,destination);}
   catch(error){out.destroy();await fs.promises.rm(partial,{force:true}).catch(()=>{});throw error;}
  }

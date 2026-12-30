@@ -8,9 +8,9 @@
  toggle.append(icon('archive'),label,count,chevron);
  const list=document.createElement('div');list.className='archive-list';list.hidden=true;list.setAttribute('role','list');
  box.append(toggle,list);$('tabs').after(box);
- let open=false,shown=-1;
+ let open=false,shown=-1,space,request=0;
  const ago=at=>{const m=Math.round((Date.now()-at)/60000);if(m<1)return t('Just now');if(m<60)return t('{n} min ago').replace('{n}',m);const h=Math.round(m/60);if(h<48)return t('{n} h ago').replace('{n}',h);return t('{n} days ago').replace('{n}',Math.round(h/24));};
- async function draw(){const rows=await act('archive-list');if(!open||!Array.isArray(rows))return;
+ async function draw(){const gen=++request,rows=await act('archive-list');if(gen!==request||!open||!Array.isArray(rows))return;
   list.replaceChildren(...rows.map(e=>{const row=document.createElement('div');row.className='tab archived';row.setAttribute('role','listitem');
    const main=document.createElement('button');main.className='tab-main';main.title=e.url;main.onclick=()=>act('archive-restore',e.id);
    const badge=document.createElement('span');badge.className='tab-icon';badge.append(symbol(e.url,e.title));const title=document.createElement('span');title.className='tab-title';title.textContent=e.title;const when=document.createElement('small');when.className='archive-when';when.textContent=ago(e.at);
@@ -18,5 +18,5 @@
    row.append(main,remove);return row;}));
   if(rows.length){const clear=document.createElement('button');clear.type='button';clear.className='archive-clear';clear.textContent=t('Clear archive');clear.onclick=()=>act('archive-clear');list.append(clear);}}
  toggle.onclick=()=>{open=!open;toggle.setAttribute('aria-expanded',String(open));list.hidden=!open;box.classList.toggle('open',open);if(open)draw();else list.replaceChildren();};
- window.prism.onState(s=>{const n=s.archived||0;box.hidden=!n||s.space==='private';label.textContent=t('Archived');count.textContent=String(n);if(n!==shown){shown=n;if(open)draw();}if(!n&&open){open=false;list.hidden=true;toggle.setAttribute('aria-expanded','false');}});
+ window.prism.onState(s=>{const n=s.archived||0;box.hidden=!n||s.space==='private';label.textContent=t('Archived');count.textContent=String(n);if(space!==s.space||n!==shown){space=s.space;shown=n;request++;list.replaceChildren();if(open&&!box.hidden)draw();}if(!n&&open){open=false;list.hidden=true;toggle.setAttribute('aria-expanded','false');}});
 })();

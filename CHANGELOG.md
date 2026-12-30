@@ -57,6 +57,16 @@ All notable changes to Prism, newest first. Downloads are on the [Releases page]
 - Once Prism is signed with an Apple Developer ID, it only installs updates that are signed with one too.
 - Saving from YouTube uses Deno (or the Deno or Node you already have) to read YouTube's player. The first YouTube save downloads one fixed, checksum-verified Deno, about 40 MB.
 
+### Fixed
+- Large sessions come back whole: Prism no longer drops tabs past a limit when it reopens, and closing everything stays closed.
+- Undo for Tidy and for deleted bookmarks and folders brings back only what that step changed.
+- Private windows, popups and Lens pages close with Private, and a locked space stays locked when Prism reopens.
+- AutoFill and passwords tell sites like name.github.io apart, and a generated password never replaces a saved one without asking.
+- Password export writes every password exactly as it is.
+- A full disk, a missing download folder or a cancelled download no longer stops Prism; retrying a download keeps its settings.
+- iCloud sync keeps deletions deleted, and never writes sign-in details that are part of an address.
+- Boards save the last change when you close the window, switch boards or quit.
+
 ### Install notes
 Apple Silicon (arm64) only.
 

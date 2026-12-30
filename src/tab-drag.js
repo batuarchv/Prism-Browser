@@ -52,23 +52,24 @@
  function layout(target){const order=drag.items.filter(el=>el!==drag.row);order.splice(target,0,drag.row);
   order.forEach((el,i)=>{if(el===drag.row)return;el.style.transform=`translateY(${drag.rects[i].top-drag.rects[drag.items.indexOf(el)].top}px)`;});drag.target=target;drag.order=order;}
  function resetOthers(){for(const el of drag.items)if(el!==drag.row)el.style.transform='';drag.target=drag.start;drag.order=drag.items;}
- function start(){drag.items=rows();drag.start=drag.items.indexOf(drag.row);drag.rects=drag.items.map(el=>el.getBoundingClientRect());drag.target=drag.start;drag.order=drag.items;drag.started=true;
-  window.tabsDragging=true;document.documentElement.classList.add('tab-dragging');favorites?.classList.add('tab-drop-ready');list.setPointerCapture(drag.pointer);list.classList.add('reordering');drag.row.classList.add('lifted');window.addEventListener('keydown',onKey,true);}
+ function start(){drag.items=rows();drag.start=drag.items.findIndex(el=>el.dataset.tabId===drag.row.dataset.tabId);if(drag.start<0){drag=null;return;}
+  drag.row=drag.items[drag.start];list.setPointerCapture(drag.pointer);drag.rects=drag.items.map(el=>el.getBoundingClientRect());drag.target=drag.start;drag.order=drag.items;drag.started=true;
+  window.tabsDragging=true;document.documentElement.classList.add('tab-dragging');favorites?.classList.add('tab-drop-ready');list.classList.add('reordering');drag.row.classList.add('lifted');window.addEventListener('keydown',onKey,true);}
  function clear(d){window.removeEventListener('keydown',onKey,true);favorites?.classList.remove('tab-drop-ready','tab-drop-over');list.classList.remove('reordering');for(const el of d.items){el.style.transform='';el.classList.remove('lifted','settling','to-split');el.style.removeProperty('--lift');}
   window.tabsDragging=false;document.documentElement.classList.remove('tab-dragging');tabKey='';renderTabs();}
- async function finish(commit){const d=drag;drag=null;if(!d)return;
-  if(d.splitting){const opened=commit&&await drop();if(!opened)cancel();clear(d);return;}
-  if(d.favorite){if(commit)await act('tab-to-favorite',{id:Number(d.row.dataset.tabId),index:d.favoriteIndex});clear(d);return;}
-  if(d.groupTarget){const target=d.groupId;d.groupTarget.classList.remove('group-target');clearTimeout(groupTimer);if(commit)await act('tab-group',{id:Number(d.row.dataset.tabId),target});clear(d);return;}
+ async function finish(commit){const d=drag;drag=null;if(!d)return;try{
+  if(d.splitting){const opened=commit&&await drop();if(!opened)cancel();return;}
+  if(d.favorite){if(commit)await act('tab-to-favorite',{id:Number(d.row.dataset.tabId),index:d.favoriteIndex});return;}
+  if(d.groupTarget){const target=d.groupId;d.groupTarget.classList.remove('group-target');clearTimeout(groupTimer);if(commit)await act('tab-group',{id:Number(d.row.dataset.tabId),target});return;}
   const slot=commit?d.rects[d.target]:d.rects[d.start],from=d.rects[d.start];if(!commit)for(const el of d.items)if(el!==d.row)el.style.transform='';
   d.row.classList.remove('lifted');d.row.classList.add('settling');d.row.style.setProperty('--lift',`translate(0px,${slot.top-from.top}px)`);
-  const done=()=>{if(commit&&d.target!==d.start){const next=d.order[d.target+1];for(const el of d.order)list.append(el);act('tab-reorder',{id:Number(d.row.dataset.tabId),beforeId:next?Number(next.dataset.tabId):null});}clear(d);};
-  if(reduced())done();else setTimeout(done,180);}
+  if(!reduced())await new Promise(resolve=>setTimeout(resolve,180));
+  if(commit&&d.target!==d.start){const next=d.order[d.target+1];for(const el of d.order)list.append(el);act('tab-reorder',{id:Number(d.row.dataset.tabId),beforeId:next?Number(next.dataset.tabId):null});}}finally{clear(d);}}
  function onKey(event){if(event.key==='Escape'&&drag){event.preventDefault();event.stopPropagation();if(drag.splitting){cancel();drag.splitting=false;}finish(false);}}
  list.addEventListener('pointerdown',event=>{const row=event.target.closest('.tab');if(!row||!list.contains(row)||event.button!==0||!row.dataset.tabId||event.target.closest('.tab-close,input'))return;
   drag={row,pointer:event.pointerId,x:event.clientX,y:event.clientY,started:false,splitting:false};});
  window.addEventListener('pointermove',event=>{if(!drag||event.pointerId!==drag.pointer)return;const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
-  if(!drag.started){if(Math.hypot(dx,dy)<5)return;start();}
+  if(!drag.started){if(Math.hypot(dx,dy)<5)return;start();if(!drag)return;}
   if(outside(event.clientX)){if(!drag.splitting){drag.splitting=true;resetOthers();drag.row.classList.add('to-split');begin(Number(drag.row.dataset.tabId));}
    over(event.clientX,event.clientY);drag.row.style.setProperty('--lift',`translate(${dx}px,${dy}px) scale(.96)`);return;}
   if(drag.splitting){drag.splitting=false;drag.row.classList.remove('to-split');cancel();}
@@ -81,7 +82,7 @@
  // The click that ends a drag must not select or close the tab.
  list.addEventListener('click',event=>{if(suppressClick){suppressClick=false;event.preventDefault();event.stopImmediatePropagation();}},true);
  // Keyboard: ↑ ↓ Home End move between tabs, ⇧F10 or the menu key opens the tab menu, ⌥↑ / ⌥↓ move the focused tab.
- list.addEventListener('keydown',event=>{const main=event.target.closest?.('.tab-main');if(!main||event.altKey)return;const all=[...list.querySelectorAll('.tab .tab-main')],i=all.indexOf(main);
+ list.addEventListener('keydown',event=>{const main=event.target.closest?.('.tab-main');if(!main||event.altKey)return;const all=rows().map(row=>row.querySelector('.tab-main')),i=all.indexOf(main);
   if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){event.preventDefault();act('tab-menu',Number(main.closest('.tab').dataset.tabId));return;}
   const next={ArrowUp:all[i-1],ArrowDown:all[i+1],Home:all[0],End:all.at(-1)}[event.key];if(next){event.preventDefault();next.focus();}});
  list.addEventListener('keydown',event=>{if(!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key))return;const row=event.target.closest('.tab');if(!row)return;

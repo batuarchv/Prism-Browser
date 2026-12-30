@@ -28,13 +28,14 @@ function createLocalUpdater({app,config,onChange=()=>{},fetch,platform=process.p
  async function downloaded(){if(!fs.existsSync(pending))return null;try{const m=verifyManifest(await readManifest(pending),config.publicKey,app.getVersion()),archive=m&&path.join(downloads,m.file);if(m&&fs.existsSync(archive)&&(await fs.promises.stat(archive)).size===m.size)return {...m,archive};}catch{}await disk.promises.rm(downloads,{recursive:true,force:true}).catch(()=>{});return null;}
  function change(s){status=s;onChange();}
  // Collects every valid newer manifest and keeps the newest. A source that fails or is tampered with contributes nothing.
- async function check({network=true}={}){if(!enabled||busy)return snapshot();busy=true;change('checking');let failed=false;const found=[];
+ async function check({network=true}={}){if(!enabled||busy)return snapshot();busy=true;change('checking');let failed=false,replacing=false;const found=[];
   try{
    if(localFeed){try{const file=path.join(localFeed,'latest.json');if(fs.existsSync(file)){const m=verifyManifest(await readManifest(file),config.publicKey,app.getVersion());if(m)found.push({...m,archive:path.join(localFeed,m.file)});}}catch{failed=true;}}
    if(github){const ready=await downloaded();if(ready)found.push(ready);
     if(network){try{const envelope=await github.manifest(),m=verifyManifest(envelope,config.publicKey,app.getVersion());
-     if(m&&!found.some(x=>x.version===m.version&&x.archive.startsWith(downloads))&&!found.some(x=>!newer(m.version,x.version))){change('downloading');await disk.promises.rm(downloads,{recursive:true,force:true});await fs.promises.mkdir(downloads,{recursive:true,mode:0o700});const archive=path.join(downloads,m.file);await github.download(m,archive);await fs.promises.writeFile(pending,JSON.stringify(envelope),{mode:0o600});found.push({...m,archive});}}
-     catch{failed=true;await fs.promises.rm(path.join(downloads,'pending.json'),{force:true}).catch(()=>{});}}}
+     if(m&&!found.some(x=>x.version===m.version&&x.archive.startsWith(downloads))&&!found.some(x=>!newer(m.version,x.version))){replacing=true;change('downloading');await disk.promises.rm(downloads,{recursive:true,force:true});await fs.promises.mkdir(downloads,{recursive:true,mode:0o700});const archive=path.join(downloads,m.file);await github.download(m,archive);await fs.promises.writeFile(pending,JSON.stringify(envelope),{mode:0o600});found.push({...m,archive});}}
+     // An update that is already downloaded stays ready when GitHub can't be reached.
+     catch{failed=true;if(replacing)await fs.promises.rm(path.join(downloads,'pending.json'),{force:true}).catch(()=>{});}}}
    latest=found.reduce((best,m)=>!best||newer(m.version,best.version)?m:best,null);
    if(latest&&fs.existsSync(failure)&&(await fs.promises.readFile(failure,'utf8')).trim()===latest.version)throw Error('The last installation failed.');
    version=latest?.version||null;change(latest?'ready':failed?'error':'current');
@@ -71,8 +72,9 @@ function createLocalUpdater({app,config,onChange=()=>{},fetch,platform=process.p
   // fs.watchFile takes its first stat asynchronously, so a feed written in that moment is the baseline and never looks changed. One check after the first poll catches it.
   clearTimeout(debounce);debounce=setTimeout(feedCheck,2500);debounce.unref?.();}
  function resumed(){if(Date.now()-lastFeedCheck>60000)feedCheck();}
- function schedule(automatic){clearTimeout(timer);timer=null;if(!enabled||!github||!automatic)return;const run=()=>{check().catch(()=>{}).finally(()=>{timer=setTimeout(run,6*3600000);timer.unref?.();});};timer=setTimeout(run,20000);timer.unref?.();}
+ let turn=0;
+ function schedule(automatic){const mine=++turn;clearTimeout(timer);timer=null;if(!enabled||!github||!automatic)return;const run=()=>{check().catch(()=>{}).finally(()=>{if(mine!==turn)return;timer=setTimeout(run,6*3600000);timer.unref?.();});};timer=setTimeout(run,20000);timer.unref?.();}
  async function healthy(){try{const t=JSON.parse(await fs.promises.readFile(transaction,'utf8')),bundle=path.resolve(app.getPath('exe'),'../../..');if(t.version!==app.getVersion()||t.bundle!==bundle||path.dirname(t.root)!==path.dirname(bundle)||!path.basename(t.root).startsWith('.prism-update-'))return;await disk.promises.rm(t.root,{recursive:true,force:true});await fs.promises.unlink(transaction);await fs.promises.rm(failure,{force:true});await disk.promises.rm(downloads,{recursive:true,force:true});}catch{}}
- return {snapshot,check,install,startup,healthy,schedule,watchFeed,resumed,close(){clearTimeout(timer);timer=null;clearTimeout(debounce);watcher?.close();watcher=null;}};
+ return {snapshot,check,install,startup,healthy,schedule,watchFeed,resumed,close(){turn++;clearTimeout(timer);timer=null;clearTimeout(debounce);watcher?.close();watcher=null;}};
 }
 module.exports={verifyArgs,createLocalUpdater,verifyManifest,newer,digest,feedDirectory};

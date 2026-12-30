@@ -2,7 +2,7 @@
 // uBlock Origin's filters (ads, privacy, badware, unbreak, cookie notices), with uBlock's scriptlets, which is what
 // removes YouTube's in-video ads. `node scripts/build-blocker.cjs --fetch` downloads fresh copies first.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const {FiltersEngine,Resources}=require('@ghostery/adblocker');
+const {FiltersEngine}=require('@ghostery/adblocker');
 const dir=path.join(__dirname,'../assets/blocker'),lists=path.join(dir,'lists');
 const MIRROR='https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets';
 const NAMES=['easylist/easylist','easylist/easyprivacy','easylist/easylist-cookie','peter-lowe/serverlist','ublock-origin/filters','ublock-origin/filters-2020','ublock-origin/filters-2021','ublock-origin/filters-2022','ublock-origin/filters-2023','ublock-origin/filters-2024','ublock-origin/badware','ublock-origin/privacy','ublock-origin/quick-fixes','ublock-origin/resource-abuse','ublock-origin/unbreak','ublock-origin/annoyances-cookies','prism/unbreak'];

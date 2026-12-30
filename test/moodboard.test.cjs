@@ -120,3 +120,56 @@ test('inspiration: groups Prism sees, pictures that fit a board, its spectrum',a
  const sp=await inspo.spectrum('b1');assert.ok(sp.palette.length>=2);assert.ok(sp.facts.colors.includes('orange')||sp.facts.colors.includes('beige'));
  assert.equal(inspo.bestBoard('warm5')?.id,'b1');
 });
+
+const vm=require('node:vm'),{EventEmitter}=require('node:events');
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+function elements(){
+ const nodes={},element=()=>({hidden:true,children:[],dataset:{},style:{setProperty(){}},classList:{add(){},remove(){},toggle(){},contains(){return false;}},
+  addEventListener(k,f){this[k]=f;},append(){},replaceChildren(){},remove(){},focus(){},blur(){},setAttribute(){},querySelectorAll(){return [];}});
+ const $=id=>nodes[id]??=element(),document=Object.assign(element(),{body:element(),documentElement:element(),getElementById:$,createElement:element});
+ return {$,document,icon(){},addEventListener(){},applySurfaceTheme(){},setTimeout:()=>1,clearTimeout(){}};
+}
+test('board renderer flushes edits on switch, native close and quit, and routes late drops to their board',async t=>{
+ const {dir,references}=fakeBoard();t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ class Window extends EventEmitter{
+  webContents=new EventEmitter();isDestroyed(){return !!this.closed;}show(){}focus(){}async loadFile(){}
+  close(){let stop=false;this.emit('close',{preventDefault(){stop=true;}});if(!stop){this.closed=true;this.emit('closed');}}
+ }
+ const app=new EventEmitter(),events=[];app.quit=()=>events.push('quit');
+ let receive,ctx,finish;
+ const board=M.createMoodboard({dir,app,BrowserWindow:Window,references,spaces:()=>[{id:'personal'},{id:'work'}],
+  surfaces:{register(){},page:n=>n,send(w,s){events.push(s.type);receive(structuredClone(s));}}});
+ const surface={on:f=>receive=f,send:(k,v)=>{events.push(k);board.command(k,v);},ask:(k,v)=>k==='drop'?new Promise(r=>finish=r):board.ask(k,v)};
+ const env=elements(),load=()=>vm.runInNewContext(fs.readFileSync(require.resolve('../src/moodboard.js'),'utf8'),{...env,surface,BoardGrid:c=>{ctx=c;return {show(){},hide(){},refresh(){},isOpen:()=>false};}});
+ const paste=text=>env.document.paste({preventDefault(){},clipboardData:{getData:k=>k==='text/plain'?text:''}});
+ const w=board.open('personal');load();paste('first');paste('https://example.com/a.png');board.open('work');
+ assert.equal(board.load('personal').items[0].text,'first');assert.equal(ctx.items().length,0);
+ const pic=await board.ask('drop',{name:'a.png'},new Uint8Array(png()));finish(pic);await tick();
+ assert.deepEqual(board.members('personal'),[pic.ref.id]);assert.equal(ctx.items().length,0);
+ paste('second');w.close();assert.equal(w.closed,true);assert.equal(board.load('work').items[0].text,'second');
+ const view={x:-22,y:-35,zoom:1.5,w:1100,h:700};board.store('work',{...board.load('work'),view});board.command('view','canvas');
+ board.open('work');load();assert.deepEqual(ctx.board().view,view);assert.equal(ctx.board().shape,'canvas');assert.equal(env.$('mb-zoom').textContent,'150%');
+ paste('last');app.emit('before-quit',{preventDefault(){events.push('prevent');}});await tick();
+ assert.deepEqual(events.slice(-5),['prevent','flush','save','flushed','quit']);assert.equal(app.listenerCount('before-quit'),0);
+ assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'work.json'))).items.at(-1).text,'last');
+});
+test('clipboard rejects malformed batches and exports consume the pending save',async t=>{
+ const {dir,board}=fakeBoard();t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const note=M.normalizeItem({kind:'note',text:'fresh'});
+ for(const bad of [null,{kind:'color'},{kind:'palette',colors:['#abcdef',2]},{kind:'font'},{kind:'link'},{kind:'image'},{kind:'note',w:0}])
+  assert.equal(await board.ask('paste',[note,{x:1,y:1,w:10,h:10,...bad}]),null);
+ assert.deepEqual(await board.ask('paste',[note]),[note]);
+ board.command('board','work');assert.equal((await board.ask('export-page',{id:'work',items:[note]})).cancelled,true);
+ assert.equal(board.load('work').items[0].text,'fresh');
+ let html;const b=M.createMoodboard({dir,clipboard:{writeText(){}},share:{available:()=>true,async publish(v){html=v.html;return {url:'https://example.com',slug:v.slug};}}});
+ b.command('board','work');await b.ask('share-publish',{id:'work',items:[note]});assert.match(html,/fresh/);
+});
+test('Everything ignores old results after typing and clearing',async()=>{
+ const env=elements(),pending=[],refs=new Map();let run;
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/board-grid.js'),'utf8'),Object.assign(env,{ResizeObserver:class{observe(){}},setTimeout:f=>run=f}));
+ const grid=env.BoardGrid({...env,refs,imgs:new Map(),board:()=>null,el:env.document.createElement,t:k=>k,fmt:k=>k,thumbs:async()=>{},
+  surface:{ask:(k,v)=>k==='refs'?new Promise(resolve=>pending.push({query:v.query,resolve})):[]}});
+ const show=grid.show('all'),target=env.$('mb-gsearch');target.value='red';target.input({target});await run();
+ target.keydown({target,key:'Escape',preventDefault(){},stopPropagation(){}});assert.deepEqual(pending.map(p=>p.query),['','red','']);
+ for(const n of [2,1,0])pending[n].resolve({items:[{id:String(n)}],total:1});await show;await tick();assert.deepEqual([...refs.keys()],['2']);
+});

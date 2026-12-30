@@ -33,7 +33,7 @@
    if(img.complete&&img.naturalWidth)set();else img.addEventListener('load',set,{once:true});}}
  // The list is drawn from the last answer at once, so the grid never jumps; a fresh one is asked for each time an empty
  // tab comes to the front.
- async function refresh(){if(busy)return;busy=true;const space=live?.space;try{const sites=await window.prism.action('top-sites',8).catch(()=>[]);known.set(space,Array.isArray(sites)?sites:[]);if(live?.space===space)draw();}finally{busy=false;}}
+ async function refresh(){if(busy)return;busy=true;const space=live?.space;try{const sites=await window.prism.action('top-sites',8).catch(()=>[]);const priv=live?.space==='private'||!!live?.settings?.privacyEverywhere;if(priv||live?.space!==space)return;known.set(space,Array.isArray(sites)?sites:[]);draw();}finally{busy=false;}}
 
  // ---- Light
  const light=make('div','start-light');light.setAttribute('aria-hidden','true');light.append(make('i'));welcome.prepend(light);
@@ -83,6 +83,8 @@
  window.prism.onState(next=>{const before=live;live=next;const tab=next.tabs?.find(x=>x.id===next.activeId),empty=!tab||!tab.url;
   if(coming){if(tab?.arriving){if(coming.tab===null){coming.tab=tab.id;if(coming.grown)act('arrive-landed',tab.id);}else if(coming.tab!==tab.id)away();}else if(coming.tab!==null||tab?.url&&!tab.sleeping&&performance.now()-coming.at>250)away();}
   showStopped(!!tab?.crashed&&!!tab.sleeping);
-  const front=empty?String(next.activeId)+'|'+next.space:null;if(front&&front!==lastActive){draw();refresh();}lastActive=front;
+  // Private never shows visited sites (and drops any it had); a late answer for another space or mode is ignored.
+  const priv=next.space==='private'||!!next.settings?.privacyEverywhere;if(priv&&known.get(next.space)?.length){known.set(next.space,[]);draw();}
+  const front=empty?String(next.activeId)+'|'+next.space+'|'+priv:null;if(front&&front!==lastActive){draw();if(!priv)refresh();}lastActive=front;
   if(empty&&before&&(before.imageRevision!==next.imageRevision||before.bookmarks!==next.bookmarks))queueMicrotask(draw);});
 })();

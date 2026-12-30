@@ -1,15 +1,16 @@
 // Save password panel (src/password-save.cjs). Values only live here while the prompt is open.
 const $=id=>document.getElementById(id),card=$('card'),user=$('username'),pass=$('password'),eye=$('eye');
 if(new URLSearchParams(location.search).get('glass')==='1')document.documentElement.classList.add('glass');
-let current=null;
+let current=null,outTimer,hideTimer;
 const hue=site=>{let h=0;for(const c of site)h=(h*31+c.charCodeAt(0))%360;return h;};
 function fit(){requestAnimationFrame(()=>window.prismSave.fit(card.getBoundingClientRect().height+2));}
 function answer(action){if(!current)return;const id=current.id;
  if(action==='save'){const need=current.kind==='login'?pass:user;if(!need.value.trim()){card.classList.remove('shake');void card.offsetWidth;card.classList.add('shake');need.focus();return;}
-  const payment=current.kind!=='login';window.prismSave.answer({id,action,username:user.value,password:payment?'':pass.value});current=null;card.classList.add('saved');if(payment)card.classList.add('payment');setTimeout(()=>{card.classList.add('out');setTimeout(()=>{reset();window.prismSave.hide();},220);},1150);return;}
- window.prismSave.answer({id,action});current=null;reset();}
-function reset(){user.value='';pass.value='';pass.type='password';eye.setAttribute('aria-pressed','false');card.hidden=true;card.className='card';}
-window.prismSave.onShow(d=>{current=d;const L=d.labels||{};
+  const payment=current.kind!=='login';window.prismSave.answer({id,action,username:user.value,password:payment?'':pass.value});current=null;card.classList.add('saved');if(payment)card.classList.add('payment');outTimer=setTimeout(()=>{card.classList.add('out');hideTimer=setTimeout(()=>{reset();window.prismSave.hide();},220);},1150);return;}
+ window.prismSave.answer({id,action});reset();}
+function reset(){clearTimeout(outTimer);clearTimeout(hideTimer);current=null;$('card-summary').textContent='';user.value='';pass.value='';pass.type='password';eye.setAttribute('aria-pressed','false');card.hidden=true;card.className='card';}
+window.prismSave.onDismiss(reset);
+window.prismSave.onShow(d=>{reset();current=d;const L=d.labels||{};
  document.documentElement.classList.toggle('reduce',!!d.reduceMotion);
  $('title').textContent=d.update?(L.update||'Update password?'):(L.save||'Save password?');$('site').textContent=d.site;
  $('letter').textContent=(d.site.replace(/^www\./,'')[0]||'•').toUpperCase();$('tile').style.setProperty('--hue',hue(d.site));
