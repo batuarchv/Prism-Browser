@@ -1185,7 +1185,7 @@ function stepTab(dir){const list=sidebarTabs();if(list.length<2)return;const i=l
 // Chosen from the menu, with a key that has no ⌃ in it, or with recent tabs turned off, it steps down the sidebar.
 function switchTab(dir,event){const key=shortcutKeys.accelerator(settings.shortcuts,dir>0?'next-tab':'previous-tab');
  if(settings.tabSwitcher===false||event?.triggeredByAccelerator===false||!/(^|\+)Control\+/.test(key)||!tabPictures)return stepTab(dir);tabPictures.press(dir);}
-const pictureSoon=t=>{clearTimeout(pictureSoon.timer);pictureSoon.timer=setTimeout(()=>{if(t.id===activeId&&!t.loading&&!power.saving)tabPictures?.take(t).catch(()=>{});},900);pictureSoon.timer.unref?.();};
+const pictureSoon=(t,left=2)=>{clearTimeout(pictureSoon.timer);pictureSoon.timer=setTimeout(async()=>{if(t.id!==activeId||t.loading||power.saving||!tabPictures)return;const done=await tabPictures.take(t).catch(()=>false);if(!done&&left&&t.view&&t.space!=='private'&&t.id===activeId)pictureSoon(t,left-1);},900);pictureSoon.timer.unref?.();};
 // ⇧⌘N, as in every browser: a new tab in Private.
 function privateTab(){action('space','private').then(()=>{makeTab();command('l');}).catch(()=>{});}
 // The fixed tab keys, for key presses in pages (the menu has them too, hidden).
