@@ -10,6 +10,6 @@
  edge.addEventListener('pointerenter',()=>{if(on)reveal(true);});
  $('sidebar').addEventListener('pointerenter',()=>clearTimeout(leaveTimer));$('sidebar').addEventListener('pointerleave',()=>{if(on&&revealed)leaveSoon();});
  $('address').addEventListener('blur',()=>{if(on&&revealed&&!$('sidebar').matches(':hover'))leaveSoon();});
- window.prism.onFocus(()=>{if(on)reveal(true);});
+ window.prism.onFocus(()=>{if(on&&!window.prismStartField?.())reveal(true);});
  window.prism.onState(s=>{on=!!s.settings.compactMode;revealed=on&&!!s.compactReveal;root.dataset.compact=on?(revealed?'revealed':'hidden'):'off';edge.hidden=!on||revealed;if(revealed&&!$('sidebar').matches(':hover'))leaveSoon();});
 })();

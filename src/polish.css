@@ -51,6 +51,70 @@
 @keyframes grid-in{from{opacity:0;transform:translateY(9px)}}
 @media(max-height:640px){.start-grid{margin-top:22px;gap:12px 8px}#welcome .welcome-logo{height:64px}}
 
+/* ---- The start page as one line of light (start-page.js) ---- */
+.fan,.fan-answers[hidden]{display:none}
+#welcome#welcome[data-fan]{display:block;padding:0;overflow:hidden}
+#welcome#welcome[data-fan] :is(.welcome-logo,.start-wordmark,.shortcuts,#search-form>span,#search-form>button){display:none}
+#welcome#welcome[data-fan] .welcome-content{position:static;width:auto;max-width:none;padding:0;margin:0}
+#welcome#welcome[data-fan] .fan{display:block;position:absolute;inset:0;--ray-l:.8;--ray-c:.19;--ray-a:.86;--core-mix:78%;--core:#fff}
+:root:not([data-theme=dark]) #welcome#welcome[data-fan] .fan{--ray-l:.76;--ray-c:.18;--ray-a:.8;--core:#fff;--core-mix:96%}
+.fan-glass{position:absolute;left:calc(var(--fan-out) - var(--fan-size)*.66);top:calc(var(--fan-y) - var(--fan-size)*.55);width:var(--fan-size);height:var(--fan-size);pointer-events:none;user-select:none}
+.fan-beam{position:absolute;left:0;top:calc(var(--fan-y) - 1px);width:calc(var(--fan-out) - var(--fan-size)*.355);height:2px;transform-origin:left;border-radius:0 2px 2px 0;
+ background:linear-gradient(90deg,rgb(255 255 255/.18),#fff 82%);box-shadow:0 0 10px rgb(255 255 255/.45),0 0 34px 2px rgb(214 228 255/.26)}
+:root:not([data-theme=dark]) .fan-beam{background:linear-gradient(90deg,rgb(120 146 190/.2),rgb(104 134 186/.85));box-shadow:0 0 0 1px rgb(255 255 255/.7),0 0 14px 2px #fff,0 6px 22px rgb(92 122 180/.3)}
+/* The same light, softer, inside the glass. */
+.fan-inside{position:absolute;z-index:1;left:calc(var(--fan-out) - var(--fan-size)*.355);top:calc(var(--fan-y) - 3px);width:calc(var(--fan-size)*.355);height:6px;border-radius:3px;background:linear-gradient(90deg,rgb(255 255 255/.75),rgb(255 255 255/.4));filter:blur(2px)}
+/* One ray: a soft wedge with a bright middle, dissolving just before the place it leads to. */
+.fan-rays{position:absolute;z-index:2;left:calc(var(--fan-out) - 14px);top:var(--fan-y);width:0;height:0}
+.fan-rays>i{position:absolute;left:0;top:-90px;width:calc(var(--reach) + 2px);height:180px;transform-origin:0 50%;rotate:var(--a);opacity:var(--ray-a);transition:opacity 170ms ease-out,rotate 260ms cubic-bezier(.2,.8,.2,1);
+ --c:oklch(var(--ray-l) var(--ray-c) var(--hue,250));
+ background:conic-gradient(from calc(90deg - var(--half,8deg)*1.25) at 0 50%,transparent,color-mix(in oklab,var(--c) 62%,transparent) calc(var(--half,8deg)*.8),color-mix(in oklab,var(--c) var(--core-mix),var(--core)) calc(var(--half,8deg)*1.25),color-mix(in oklab,var(--c) 62%,transparent) calc(var(--half,8deg)*1.7),transparent calc(var(--half,8deg)*2.5),transparent 0);
+ -webkit-mask:linear-gradient(90deg,transparent 1%,#000 8%,rgb(0 0 0/.7) 50%,rgb(0 0 0/.34) 88%,transparent);mask:linear-gradient(90deg,transparent 1%,#000 8%,rgb(0 0 0/.7) 50%,rgb(0 0 0/.34) 88%,transparent)}
+:root[data-theme=dark] .fan-rays>i{mix-blend-mode:plus-lighter}
+.fan[data-hot] .fan-rays>i{opacity:calc(var(--ray-a)*.34)}.fan[data-hot] .fan-rays>i.lit{opacity:1}.fan .fan-rays>i.far{opacity:0}
+.fan-rays[data-whole]>i{--a:0deg;opacity:.5;background:conic-gradient(from 62deg at 0 50%,transparent,oklch(.76 .15 24) 6deg,oklch(.8 .15 60) 15deg,oklch(.85 .15 95) 23deg,oklch(.8 .15 150) 31deg,oklch(.78 .13 215) 39deg,oklch(.7 .15 262) 47deg,oklch(.66 .16 300) 53deg,transparent 58deg)}
+/* What you type stands on the light. */
+#welcome#welcome[data-fan] .search{position:absolute;z-index:3;left:40px;top:calc(var(--fan-y) - 50px);width:calc(var(--fan-out) - var(--fan-size)*.4 - 52px);max-width:none;height:46px;margin:0;padding:0;border-radius:0;background:none;box-shadow:none}
+#welcome#welcome[data-fan] .search input{width:100%;height:100%;padding:0;font-size:21px;font-weight:560;letter-spacing:-.018em;color:var(--ink);caret-color:var(--accent)}
+#welcome#welcome[data-fan] .search input::placeholder{color:color-mix(in srgb,var(--ink) 44%,transparent);font-weight:480;opacity:1}
+/* The places at the end of the rays. */
+#welcome#welcome[data-fan] .start-grid{position:absolute;inset:0;display:block;margin:0;pointer-events:none}
+#welcome#welcome[data-fan] .fan-answers:not([hidden]){display:contents}
+#welcome#welcome[data-fan] .start-grid :is(.home-favorite,.start-site,.fan-answer){position:absolute;left:0;top:0;width:auto;max-width:calc(100% - var(--x) - 4px);height:46px;margin:-23px 0 0 -6px;padding:0 14px 0 6px;display:flex;flex-direction:row;align-items:center;gap:12px;border:0;border-radius:15px;background:none;color:var(--ink);text-align:left;pointer-events:auto;transform:translate(var(--x),var(--y));transition:transform 260ms cubic-bezier(.2,.8,.2,1),opacity 170ms ease-out}
+#welcome#welcome[data-fan] .start-grid :is(.home-favorite,.start-site,.fan-answer):is(:hover,:active,:focus-visible){background:none;transform:translate(var(--x),var(--y))}
+#welcome#welcome[data-fan] .start-grid .off,#welcome#welcome[data-fan] .start-grid[data-asking] :is(.home-favorite,.start-site){display:none}
+#welcome#welcome[data-fan] .start-grid .far{opacity:0;pointer-events:none}
+#welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon){flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:10px;background:none;box-shadow:none;transition:transform var(--t-snap) var(--e-snap)}
+#welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon)::after{display:none}
+#welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon) :is(img,.site-icon){width:32px;height:32px;border-radius:9px}
+#welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon) svg{width:21px;height:21px}
+#welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon) .monogram{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;font-size:16px;font-weight:640;color:var(--ink);background:color-mix(in oklab,oklch(.76 .13 var(--hue)) 26%,color-mix(in srgb,var(--ink) 7%,transparent))}
+#welcome#welcome[data-fan] .start-grid :is(.bookmark-title,.start-site-title){display:block;max-width:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:14.5px;font-weight:540;letter-spacing:-.008em;color:color-mix(in srgb,var(--ink) 80%,transparent);transition:color 170ms ease-out,opacity 170ms ease-out}
+.fan-answer small{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:clip;white-space:nowrap;margin-left:-4px;font-size:12.5px;font-weight:450;color:color-mix(in srgb,var(--ink) 48%,transparent)}
+#welcome#welcome[data-fan] .start-grid[data-hot] :is(.home-favorite,.start-site,.fan-answer):not(.lit){opacity:.5}#welcome#welcome[data-fan] .start-grid[data-hot] .far{opacity:0}
+#welcome#welcome[data-fan] .start-grid .lit :is(.bookmark-title,.start-site-title){color:var(--ink)}
+#welcome#welcome[data-fan] .start-grid .lit :is(.bookmark-icon,.start-site-icon){transform:scale(1.14)}
+#welcome#welcome[data-fan] .start-grid :is(.home-favorite,.start-site):focus-visible :is(.bookmark-icon,.start-site-icon){outline:none}
+#welcome#welcome[data-fan] .start-grid :is(.home-favorite,.start-site):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* What was left half way, under the light. */
+.start-resume{display:none}
+#welcome#welcome[data-fan] .start-resume:not([hidden]){display:block;position:absolute;left:28px;top:calc(var(--fan-y) + 26px);width:calc(var(--fan-out) - var(--fan-size)*.56 - 40px);pointer-events:auto;transition:opacity 170ms ease-out}
+#welcome[data-fan] .start-grid[data-asking] .start-resume{opacity:0;pointer-events:none}
+.start-resume-title{display:block;margin:0 0 6px 12px;text-align:left;font-size:12px;font-weight:500;color:color-mix(in srgb,var(--ink) 48%,transparent)}
+.start-left{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 10px 0 12px;border:0;border-radius:12px;background:none;color:color-mix(in srgb,var(--ink) 82%,transparent);font-size:13.5px;text-align:left;transition:background-color 140ms ease-out,color 140ms ease-out}
+.start-left:is(:hover,:focus-visible){background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+.start-left-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.start-left small{flex:none;font-size:11.5px;color:color-mix(in srgb,var(--ink) 46%,transparent)}
+#welcome#welcome[data-fan] .start-left .start-site-icon{width:20px;height:20px;border-radius:6px}#welcome#welcome[data-fan] .start-left .start-site-icon :is(img,.site-icon,.monogram){width:20px;height:20px;border-radius:5.5px;font-size:11px}
+/* A new tab: the light comes in, meets the glass, and opens. Once, and done before the first word is typed. */
+:root[data-start] .fan-beam{animation:beam-in 200ms cubic-bezier(.3,0,.7,1) both}
+:root[data-start] .fan-inside{animation:light-on 160ms 170ms ease-out both}
+:root[data-start] .fan-rays>i{animation:ray-out 420ms calc(190ms + var(--i,0)*16ms) cubic-bezier(.16,.84,.3,1) backwards}
+:root[data-start] #welcome#welcome[data-fan] .start-grid{animation:none}
+:root[data-start] #welcome#welcome[data-fan] .start-grid:not([data-asking]) :is(.bookmark-icon,.bookmark-title,.start-site-icon,.start-site-title){animation:light-on 260ms calc(330ms + var(--i,0)*16ms) ease-out backwards}
+@keyframes beam-in{from{transform:scaleX(0)}}@keyframes light-on{from{opacity:0}}@keyframes ray-out{from{opacity:0;transform:scaleX(.04)}}
+:root[data-motion=reduced] #welcome#welcome[data-fan] *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){#welcome#welcome[data-fan] *{animation:none!important;transition:none!important}}
+
 /* ---- The sheet a page arrives on, and the one it leaves when it stops ---- */
 .arrival{position:absolute;inset:var(--toolbar) 6px 6px 0;z-index:27;display:grid;place-content:center;justify-items:center;border-radius:var(--page-radius);color:var(--ink);
  background:radial-gradient(56% 46% at 50% 44%,color-mix(in oklab,var(--tile,var(--accent)) 16%,transparent),transparent),var(--surface);will-change:clip-path}
@@ -113,3 +177,22 @@ body>.message:is(#toast,.undo-toast){position:fixed;left:50%;right:auto;bottom:2
 .load-light{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;opacity:0}
 .load-light>i{position:absolute;left:0;right:0;bottom:0;height:2px;transform:scaleX(0);transform-origin:0 50%;
  background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 12%,transparent),var(--accent) 82%,color-mix(in oklab,var(--accent) 40%,#fff));box-shadow:0 0 8px color-mix(in srgb,var(--accent) 70%,transparent)}
+
+/* ---- Side panels and split view ---- */
+/* spring() of window-motion.cjs, sampled: what the window draws keeps step with the page views main.cjs moves. */
+:root{--e-slide:linear(0,0.042,0.14,0.262,0.39,0.511,0.618,0.71,0.785,0.846,0.892,0.928,0.954,0.972,0.985,0.994,0.999,1.003,1.004,1.005,1.005,1.005,1.004,1.003,1)}
+#workspace-bar{gap:8px;font-size:12px}
+.split-titles.pair{display:grid;grid-template-columns:var(--first,1fr) minmax(0,1fr);gap:8px;overflow:visible}
+.split-side{display:flex;align-items:center;gap:2px;min-width:0;height:34px;padding-left:4px;overflow:hidden}
+#workspace-bar .split-titles .split-name{display:flex;align-items:center;gap:8px;min-width:0;max-width:260px;height:26px;padding:0 10px 0 8px;border:0;border-radius:13px;background:none;color:var(--muted);font-size:12px;font-weight:500;transition:color 140ms ease-out,background-color 140ms ease-out}
+#workspace-bar .split-name>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#workspace-bar .split-name :is(img,.site-icon,.icon,svg){flex:none;width:15px;height:15px;border-radius:4px;opacity:.6;transition:opacity 140ms ease-out}
+#workspace-bar .split-side.active .split-name{color:var(--ink)}#workspace-bar .split-side.active .split-name :is(img,.site-icon,.icon,svg){opacity:1}
+#workspace-bar .split-name:hover{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+#workspace-bar :is(.split-away,.split-controls button){display:grid;place-items:center;flex:none;width:26px;height:26px;padding:0;border:0;border-radius:13px;background:none;color:var(--muted)}
+#workspace-bar :is(.split-away,.split-controls button):hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+#workspace-bar .split-away{opacity:0;transition:opacity 120ms ease-out}.split-side:is(:hover,:focus-within) .split-away{opacity:1}
+#workspace-bar :is(.split-away,.split-controls) .icon{width:13px;height:13px}
+#split-divider:before{inset:0;margin:auto;width:4px;height:44px;border-radius:2px;background:color-mix(in srgb,var(--ink) 22%,transparent)}
+#split-divider[aria-orientation=horizontal]:before{width:44px;height:4px}
+#split-divider:active:before{transform:scale(1.25)}

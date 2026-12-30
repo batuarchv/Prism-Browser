@@ -1,0 +1,16 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {createSlides}=require('../src/view-slide.cjs'),{splitPanes,AWAY}=require('../src/workspace.cjs'),{pulled,LET_GO}=require('../src/web-panels.cjs');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const fake=()=>{const v={bounds:null,seen:[],gone:false,webContents:{isDestroyed:()=>v.gone},setBounds:b=>{v.bounds=b;v.seen.push(b);},getBounds:()=>v.bounds};return v;};
+const home={x:800,y:40,width:380,height:700};
+test('a view comes in from its side, keeps its size, and ends exactly in place',async()=>{const s=createSlides(),v=fake();s.enter(v,{x:386});v.setBounds(s.at(v,home));assert.equal(v.bounds.x,1186);await wait(460);
+ assert.deepEqual(v.bounds,home);assert.equal(s.moving(v),false);assert.ok(v.seen.length>5);assert.ok(v.seen.every(b=>b.width===380&&b.height===700));});
+test('turned around half way, it goes on from where it is',async()=>{const s=createSlides(),v=fake();v.setBounds(home);let done=0;s.leave(v,{x:386},()=>done++);assert.ok(s.leaving(v));await wait(110);const there=v.bounds.x;assert.ok(there>800&&there<1186);
+ s.enter(v,{x:386});const first=s.at(v,home).x;assert.ok(Math.abs(first-there)<=1);assert.equal(s.leaving(v),false);await wait(460);assert.equal(done,0,'the page that came back is not hidden');});
+test('leaving ends once, and Reduce Motion needs no time at all',async()=>{const s=createSlides(),v=fake();v.setBounds(home);let done=0;s.leave(v,{x:386},()=>done++);await wait(260);assert.equal(done,1);assert.equal(v.bounds.x,1186);
+ const still=createSlides({reduced:()=>true}),w=fake();still.enter(w,{x:386});assert.deepEqual(still.at(w,home),home);w.setBounds(home);still.leave(w,{x:386},()=>done++);assert.equal(done,2);});
+test('a panel waits for the strip above it, but not for ever, and a closed page stops it',async()=>{const s=createSlides(),v=fake();s.enter(v,{x:386},{together:true});v.setBounds(s.at(v,home));await wait(60);assert.equal(v.bounds.x,1186);s.go();await wait(120);assert.ok(v.bounds.x<1186);
+ const w=fake();w.setBounds(home);let done=0;s.leave(w,{x:386},()=>done++,{together:true});await wait(440);assert.equal(done,1);const gone=fake();s.enter(gone,{x:386});gone.setBounds(s.at(gone,home));gone.gone=true;const n=gone.seen.length;await wait(60);assert.equal(gone.seen.length,n);});
+test('a split follows the divider past a quarter without squeezing a page',()=>{const area={x:260,y:40,width:974,height:782};const [a,b]=splitPanes(area,'vertical',.1);assert.equal(a.width,241);assert.equal(b.x+b.width,area.x+area.width);assert.ok(b.x<a.x+a.width,'the second page lies over the first');
+ const [c,d]=splitPanes(area,'vertical',.9);assert.equal(c.x+c.width+8,d.x);assert.equal(d.width,splitPanes(area,'vertical',.75)[1].width);const docked=splitPanes(area,'vertical',.9,true);assert.equal(docked[1].x+docked[1].width,area.x+area.width,'beside a side panel it stays inside');assert.ok(AWAY<.25);});
+test('a side panel follows the finger out past its smallest width',()=>{assert.equal(pulled(300,300),0);assert.equal(pulled(420,420),0);assert.equal(pulled(300,250),50);assert.equal(pulled(300,-400),300);assert.ok(LET_GO>0&&LET_GO<300);});
