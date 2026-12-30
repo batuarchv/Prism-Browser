@@ -117,3 +117,6 @@ html:not([data-platform=mac]),html:not([data-platform=mac]) body{background:#f6f
 #command-answer .command-source span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #command-answer .command-source svg{flex:none;width:12px;height:12px}
 #command-answer .command-answer-label{display:block;margin-bottom:4px;font-size:11px;font-weight:600;letter-spacing:.02em;color:color-mix(in srgb,currentColor 55%,transparent)}
+/* Find and messages (0.1.1) lie on the page itself, which can be white in dark mode or black in light mode: a veil in the window's own tone keeps their words readable on any page. */
+:root[data-over-page] body{background:color-mix(in srgb,#fff 66%,transparent)}:root[data-over-page]{--muted:#55585f}
+:root[data-over-page][data-theme=dark] body{background:color-mix(in srgb,#17191d 74%,transparent)}:root[data-over-page][data-theme=dark]{--muted:#c4c7ce}

@@ -12,7 +12,7 @@
  function place(){const r=form.getBoundingClientRect(),width=Math.max(r.width+80,Math.min(720,innerWidth-40)),left=Math.max(20,Math.min(innerWidth-width-20,r.left+r.width/2-width/2));
   area.style.left=left+'px';area.style.top=Math.max(4,r.top-4)+'px';area.style.width=width+'px';fit();}
  function show(){if(!on||open)return;open=true;sent=false;window.addressExpanded=true;original=input.value;area.value=input.value;area.hidden=false;root.dataset.addressExpanded='';place();
-  area.focus();area.select();if(typeof overlay==='function')overlay();}
+  area.focus();area.select();if(typeof overlay==='function')(typeof stillReady==='undefined'?Promise.resolve():stillReady).then(overlay);}
  function hide(){if(!open)return;open=false;window.addressExpanded=false;area.hidden=true;delete root.dataset.addressExpanded;if(typeof overlay==='function')overlay();}
  // The one-line field can take focus back (a click selects its text, ⌘L selects it); while open, focus stays here.
  input.addEventListener('focus',()=>{if(!on)return;if(open)area.focus();else show();});

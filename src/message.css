@@ -1,0 +1,6 @@
+/* The message card over the page (message-window.cjs). The window is the glass; this is only its text and button. */
+#message{display:inline-flex;align-items:center;gap:12px;height:44px;max-width:460px;padding:0 16px;font-size:13px;font-weight:500;white-space:nowrap}
+#message:has(button:not([hidden])){padding-right:8px}
+#message-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#message-button{flex:none;height:28px;padding:0 13px;border-radius:14px;background:color-mix(in srgb,var(--ink) 10%,transparent);font-weight:600}
+#message-button:active{background:color-mix(in srgb,var(--ink) 18%,transparent)}#message-button[hidden]{display:none}

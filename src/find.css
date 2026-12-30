@@ -1,0 +1,9 @@
+/* Find in page (find-window.cjs). The window is the glass; this is a field, the count and three quiet buttons. */
+#find{display:flex;align-items:center;gap:2px;height:44px;margin:0;padding:0 8px 0 16px}
+#find-text{flex:1;min-width:0;height:100%;border:0;outline:0;padding:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;user-select:text;-webkit-user-select:text;cursor:text}
+#find-text::placeholder{color:var(--muted)}
+#find-count{flex:none;padding:0 6px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#find .glass-icon{flex:none;border-radius:14px}#find .glass-icon:disabled{background:none;transform:none}
+#find-back .icon,#find-on .icon{width:15px;height:15px}#find-back .icon{transform:rotate(180deg)}#find-close .icon{width:13px;height:13px}
+/* Nothing found: the word itself says so. */
+body.none #find-text{color:color-mix(in srgb,var(--ink) 55%,transparent)}
