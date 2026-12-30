@@ -1,6 +1,4 @@
-Prism Sans is a modified version of Inter, and is also licensed under the SIL Open Font License, Version 1.1.
-
-Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Copyright (c) 2026 The Prism Browser Authors (https://github.com/batuarchv/Prism-Browser)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

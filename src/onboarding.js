@@ -42,9 +42,9 @@ const letters=(p,className)=>{const box=frEl('span',{className}),lead=[...p.roll
 let cycleIndex=0,cycleTimer=0;
 function forLine(){const phrases=purposePhrases(),roll=frEl('span',{className:'fr-roll'}),line=frEl('p',{className:'fr-for'},frEl('span',{className:'fr-for-rest',textContent:phrases[0].roll.before}),roll,frEl('span',{className:'fr-for-rest',textContent:phrases[0].roll.after}));
  line.dataset.frShared='phrase';line.setAttribute('aria-live','off');cycleIndex=Math.min(cycleIndex,phrases.length-1);
- const put=(i,first)=>{const next=letters(phrases[i],'fr-roll-word');for(const old of roll.children){old.classList.remove('on');old.classList.add('out');setTimeout(()=>old.remove(),600);}roll.append(next);roll.style.width=next.getBoundingClientRect().width+'px';
+ const put=(i,first)=>{const next=letters(phrases[i],'fr-roll-word');for(const old of roll.children){old.classList.remove('on');old.classList.add('out');setTimeout(()=>old.remove(),600);}roll.append(next);next.classList.add('on','still');roll.style.width=next.getBoundingClientRect().width+'px';next.classList.remove('on');void next.offsetWidth;next.classList.remove('still');
   if(first||reducedMotion())next.classList.add('on');else requestAnimationFrame(()=>requestAnimationFrame(()=>next.classList.add('on')));};
- put(cycleIndex,true);document.fonts?.ready?.then(()=>{const w=roll.querySelector('.fr-roll-word.on');if(w&&line.isConnected)roll.style.width=w.getBoundingClientRect().width+'px';});
+ put(cycleIndex,true);document.fonts?.ready?.then(()=>{const w=roll.querySelector('.fr-roll-word.on');if(w&&line.isConnected){w.classList.add('still');roll.style.width=w.getBoundingClientRect().width+'px';w.classList.remove('still');}});
  clearInterval(cycleTimer);cycleTimer=setInterval(()=>{if(!line.isConnected)return clearInterval(cycleTimer);if(setupIntro==='wait'||document.visibilityState!=='visible')return;cycleIndex=(cycleIndex+1)%phrases.length;put(cycleIndex,false);},2200);
  return line;}
 
@@ -225,7 +225,7 @@ function drawSetup(){const step=setupSteps[setupPage],content=$('setup-content')
  if(mark&&setupIntro!=='wait')setupGlass=window.PrismLive?.attach(mark,{frame:'large',light:true,drag:true,intro:setupIntro==='play'})||null;if(setupIntro!=='wait')$('setup-title').focus({focusVisible:false});}
 
 // ---- The arrival
-// play: the wordmark's letters come together out of their colours, the line follows, then the button. Once.
+// play: the wordmark's letters fade in, open wide and close again, the line follows, then the button. Once.
 function playIntro(){if(setupIntro==='play'||setupIntro==='done')return;const waited=setupIntro==='wait';setupIntro='play';setup.dataset.intro='play';clearTimeout(introTimer);
  if(waited&&setupSteps[setupPage]?.id==='hello'){const mark=setup.querySelector('.fr-logo img');if(mark&&!setupGlass)setupGlass=window.PrismLive?.attach(mark,{frame:'large',light:true,drag:true})||null;$('setup-title')?.focus({focusVisible:false});}
  introTimer=setTimeout(()=>{setupIntro='done';setup.dataset.intro='done';},2600);}
