@@ -1,7 +1,7 @@
 const toolMode=new URLSearchParams(location.search).get('tool');if(toolMode)document.documentElement.dataset.tool=toolMode;
 const $=id=>document.getElementById(id);let state,toastTimer,panel=null,folderMode=false,editingFolder=null,resizing=false,suggestionsOpen=false,onboardingOpen=false,tabKey='',libraryKey='',extensionsKey='',downloadsKey='';const openedFolders=new Set();
 const recoveryNote=document.createElement('p');recoveryNote.className='section-description';document.querySelector('[data-pane=performance]').append(recoveryNote);window.prism.onState(s=>{recoveryNote.textContent=s.sessionRecovery?.error?'Session could not be saved. The previous snapshot is retained.':s.sessionRecovery?.recovered?'Restored the last valid session backup. Private tabs and form contents are excluded.':'Normal tabs keep recent back/forward history and scroll position across restarts. Private tabs and form contents are excluded.';});
-function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,6500);}
+function toast(message){if(window.prismMessages?.say(message))return;$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,6500);}
 async function act(name,value){try{const result=await window.prism.action(name,value);if(result?.error||result?.message)toast(result.error||result.message);return result;}catch(error){const message=String(error.message||'Action could not be completed.').replace(/^Error invoking remote method 'action': Error: /,'');toast(message);return {error:message};}}
 function overlay(){act('overlay',!!panel||window.passwordDialogOpen||$('bookmark-dialog').open||!!window.bookmarkIconPickerOpen||suggestionsOpen||onboardingOpen||!!window.tourOpen||!!window.addressExpanded);}
 let panelGeneration=0,panelOrigin=null,panelTabId=null;
@@ -215,23 +215,3 @@ if(!toolMode)window.PrismHitbox?.attach(document.querySelector('#sidebar .sideba
 // favorites and anything that already has a menu keep theirs (they stop the event first).
 if(!toolMode)document.addEventListener('contextmenu',event=>{if(event.defaultPrevented)return;const target=event.target instanceof Element?event.target:null;if(!target||target.closest('input,textarea,select,[contenteditable],a[href],dialog'))return;if(String(getSelection()||'').trim())return;
  const where=target.closest('#welcome')?'newtab':target.closest('#sidebar')?'sidebar':null;if(!where)return;event.preventDefault();act('surface-menu',{where});});
-// Start page (0.63), like Safari's: your favorites and the sites you visit most, as big icons anyone can tap. The list
-// is asked for each time an empty tab comes to the front.
-(() => {
- if(typeof toolMode!=='undefined'&&toolMode)return;
- const welcome=document.getElementById('welcome'),favorites=document.getElementById('home-favorites');if(!welcome||!favorites)return;
- const t=key=>window.prismLocale?.t?.(key)||key;
- const heading=document.createElement('div');heading.className='start-heading';heading.hidden=true;
- const grid=document.createElement('div');grid.id='start-sites';grid.className='start-sites';grid.setAttribute('aria-label',t('Frequently Visited'));
- favorites.after(heading,grid);
- // news.ycombinator.com → ycombinator.com, en.wikipedia.org → wikipedia.org: short enough to read under an icon.
- const shortHost=host=>{const h=String(host).replace(/^(www|m|mobile|[a-z]{2})\./,'');const parts=h.split('.');return h.length>15&&parts.length>2?parts.slice(-2).join('.'):h;};
- let lastActive=null,busy=false;
- async function refresh(){if(busy)return;busy=true;try{const sites=await window.prism.action('top-sites',8).catch(()=>[]);
-  heading.textContent=t('Frequently Visited');heading.hidden=!sites?.length;
-  grid.replaceChildren(...(sites||[]).map(site=>{const b=document.createElement('button');b.type='button';b.className='start-site';b.title=site.url;
-   const art=document.createElement('span');art.className='start-site-icon';art.append(symbol(site.url,site.host));
-   const label=document.createElement('span');label.className='start-site-title';label.textContent=shortHost(site.host);b.append(art,label);
-   b.onclick=()=>act('navigate',site.url);return b;}));}finally{busy=false;}}
- window.prism.onState(next=>{const tab=next.tabs?.find(x=>x.id===next.activeId);const empty=!!tab&&!tab.url;if(empty&&next.activeId!==lastActive)refresh();lastActive=empty?next.activeId:null;});
-})();

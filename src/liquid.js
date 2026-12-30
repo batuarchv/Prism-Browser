@@ -111,6 +111,7 @@
    // A black or grey icon has no colour to lend; its light would only make the sidebar look dirty.
    const top=Math.max(r,gg,b)/w,low=Math.min(r,gg,b)/w;if(w>2&&top>=90&&(top-low)/top>=.3)out='#'+[r,gg,b].map(v=>Math.round(v/w).toString(16).padStart(2,'0')).join('');}catch{}
   iconColors.set(src,out);return out;}
+ window.prismIconColor=iconColor;
  function pageLight(s){const t=s.tabs?.find(x=>x.id===s.activeId);let c=t&&!t.sleeping&&/^#[0-9a-f]{6}$/i.test(t.themeColor||'')?t.themeColor:'';
   if(!c&&t&&!t.sleeping){const img=scroll?.querySelector('.tab.selected .tab-icon img');if(img){c=iconColor(img);if(!c&&!img.complete)img.addEventListener('load',()=>state&&pageLight(state),{once:true});}}
   if(c===lightKey)return;lightKey=c;if(c){root.style.setProperty('--page-light',c);root.dataset.pageLight='';}else{delete root.dataset.pageLight;}}

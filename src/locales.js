@@ -5748,13 +5748,6 @@ const catalog={
   "fr": "Un peu d’aide, selon vos conditions",
   "uk": "Трохи допомоги, на ваших умовах"
  },
- "A place to go, a thought to follow": {
-  "tr": "Gidecek bir yer, izlenecek bir düşünce",
-  "es": "Un lugar al que ir, una idea que seguir",
-  "pt": "Um lugar para ir, uma ideia para seguir",
-  "fr": "Un endroit où aller, une idée à suivre",
-  "uk": "Куди піти, за якою думкою йти"
- },
  "A small space that feels like you.": {
   "tr": "Sana benzeyen küçük bir alan.",
   "es": "Un pequeño espacio que se siente tuyo.",
