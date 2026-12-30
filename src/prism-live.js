@@ -30,7 +30,9 @@
  // The glass is one soft piece: its body is the smooth maximum of the five planes, so every edge and corner is rounded and
  // the way out is rounder still. A real polished pyramid in soft light looks like that: wide calm gradients on the faces,
  // light only along the edges, no web of inner lines (see design/brand/logo-soft/soft-glass.md for the references).
- const FRAG=`precision highp float;
+ // The shader is kept in parts, so the first launch's stage (welcome-stage.js) can build its clear glass from the same body,
+ // studio and light. Joined in this order they are the logo's shader, unchanged.
+ const HEAD=`precision highp float;
  uniform vec2 uSize;uniform vec4 uView;uniform mat3 uCam;uniform vec3 uEye;uniform float uYaw,uDark,uLight,uInk;uniform vec4 uRay;uniform vec4 uFan;
  const float H=${HEIGHT.toFixed(5)},K=${k.toFixed(6)},O=${(HEIGHT*.5/k).toFixed(6)};
  vec3 turn(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(v.x*c-v.y*s,v.x*s+v.y*c,v.z);}
@@ -42,13 +44,15 @@
  vec2 planes(vec3 o,vec3 d,float grow){vec4 n=vec4(H*d.x,-H*d.x,H*d.y,-H*d.y)/K+.5/K*d.z,c=O+grow-(vec4(H*o.x,-H*o.x,H*o.y,-H*o.y)/K+.5/K*o.z),t=c/n;float a=-1e4,b=1e4;
   if(n.x<0.)a=max(a,t.x);else b=min(b,t.x);if(n.y<0.)a=max(a,t.y);else b=min(b,t.y);if(n.z<0.)a=max(a,t.z);else b=min(b,t.z);if(n.w<0.)a=max(a,t.w);else b=min(b,t.w);
   float f=-(o.z+grow)/d.z;if(d.z>0.)a=max(a,f);else b=min(b,f);return vec2(a,b);}
- // The studio: one very large soft light on the left, a quiet one on the right, a bright floor. Nothing in it has an edge.
- vec3 room(vec3 d){d=turn(d,uYaw);float up=d.z*.5+.5;
+`;
+ const room=name=>` // The studio: one very large soft light on the left, a quiet one on the right, a bright floor. Nothing in it has an edge.
+ vec3 ${name}(vec3 d){d=turn(d,uYaw);float up=d.z*.5+.5;
   float a=smoothstep(.05,1.,dot(d,normalize(vec3(-.80,-.30,.45)))),b=smoothstep(.25,1.,dot(d,normalize(vec3(.85,-.25,.20)))),t=smoothstep(.3,1.,dot(d,normalize(vec3(.05,.65,.75))));
   vec3 day=mix(vec3(.93,.945,.965),vec3(.47,.535,.62),smoothstep(.30,.98,up))+vec3(.44,.42,.38)*a+vec3(.16,.16,.18)*b+t*.06;
   vec3 night=mix(vec3(.24,.275,.355),vec3(.035,.045,.075),smoothstep(.22,.92,up))+vec3(.82,.90,1.)*a*a+vec3(.34,.38,.56)*b*b+t*vec3(.08,.10,.14);
   return mix(day,night,uDark);}
- vec3 bend(vec3 d,vec3 n,float ior){float c=dot(d,n),q=max(1.-ior*ior*(1.-c*c),0.);return normalize(ior*(d-n*c)+n*sqrt(q));}
+`;
+ const CORE=` vec3 bend(vec3 d,vec3 n,float ior){float c=dot(d,n),q=max(1.-ior*ior*(1.-c*c),0.);return normalize(ior*(d-n*c)+n*sqrt(q));}
  vec4 leave(vec3 p,vec3 d,float r,out vec3 at){float t=planes(p,d,0.).y,x;for(int i=0;i<4;i++){vec4 f=body(p+d*t,.0125,x);t-=f.w/max(dot(f.xyz,d),.08);}t=max(t,0.);at=p+d*t;return vec4(normalize(body(at,min(r,.11*(1.-at.z/H)+.014),x).xyz),t);}
  vec3 inside(vec3 p,vec3 d){vec3 at;vec4 e=leave(p,d,.10,at);vec3 n=e.xyz;float c=dot(d,n),sin2=2.16*(1.-c*c);
   vec3 out1=vec3(room(bend(d,n,1.44)).r,room(bend(d,n,1.47)).g,room(bend(d,n,1.515)).b);
@@ -70,10 +74,12 @@
   // In bright rooms the outline needs a breath of tone, or white glass would melt into a white page.
   c*=1.-(1.-uDark)*.30*smoothstep(.55,.0,face)*vec3(1.,.72,.45);
   return vec4(clamp(c,0.,1.)*hit,hit);}
- // Colour across the spectrum, 0 (red) to 1 (violet): each colour melts into the next, so there are no bands.
+`;
+ const HUE=` // Colour across the spectrum, 0 (red) to 1 (violet): each colour melts into the next, so there are no bands.
  vec3 hue(float t){t*=6.;vec3 c=mix(vec3(1.,.27,.33),vec3(1.,.52,.22),smoothstep(0.,1.2,t));c=mix(c,vec3(1.,.80,.30),smoothstep(1.,2.2,t));c=mix(c,vec3(.45,.86,.52),smoothstep(2.,3.3,t));
   c=mix(c,vec3(.22,.74,.95),smoothstep(3.,4.1,t));c=mix(c,vec3(.33,.47,1.),smoothstep(4.,5.,t));return mix(c,vec3(.62,.36,.98),smoothstep(4.9,6.,t));}
- // The light, in parts of the image, gone before the image's edge. A soft white beam (no hard side anywhere) reaches the glass, widens and starts to part
+`;
+ const BEAM=` // The light, in parts of the image, gone before the image's edge. A soft white beam (no hard side anywhere) reaches the glass, widens and starts to part
  // into colours inside it, and leaves as one smooth fan that thins out into the air.
  vec4 beam(vec2 p,float glassy){vec2 E=uRay.xy,X=uRay.zw,ax=normalize(X-E),nx=vec2(-ax.y,ax.x);float L=length(X-E),u=dot(p-E,ax),v=dot(p-E,nx),w=uFan.z,w1=w*1.9;
   float before=smoothstep(-.50,-.02,u),into=smoothstep(-.03,.05,u);
@@ -86,7 +92,8 @@
   float a=side*fall*mix(before*mix(.78,.80,into),1.,go);a*=mix(1.,mix(.55,.72,uDark),glassy);
   a*=smoothstep(0.,.20,uFan.w-p.x)*smoothstep(0.,.16,p.x-uFan.w+1.);
   return vec4(col,1.)*clamp(a*mix(1.,1.3,uDark*go),0.,1.)*uLight;}
- void main(){vec4 s=vec4(0.);vec2 g=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y);
+`;
+ const MAIN=` void main(){vec4 s=vec4(0.);vec2 g=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y);
   for(int i=0;i<4;i++){vec2 j=i==0?vec2(-.125,-.375):i==1?vec2(.375,-.125):i==2?vec2(-.375,.125):vec2(.125,.375);s+=shade((g+j-uView.yz)/uView.x);}s*=.25;
   if(uLight>.003){vec2 p=(g-uView.yz)/uInk;vec4 b=beam(p,s.a);vec3 own=s.rgb/max(s.a,.004);
    // Light adds to the glass; outside it is laid over the page.
@@ -95,6 +102,7 @@
    float near=exp(-pow(length(p-uRay.zw)/.13,2.))*uLight;lit+=near*mix(vec3(.05,.03,.02),vec3(.20,.15,.17),uDark);
    s=vec4(min(lit,1.)*s.a,s.a)+b*(1.-s.a);}
   float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;s.rgb=clamp(s.rgb+n*s.a/255.,0.,s.a);gl_FragColor=s;}`;
+ const FRAG=HEAD+room('room')+CORE+HUE+BEAM+MAIN;
 
  // ---- The shared context
  // Never drawn by the processor: without a graphics chip the still picture stays (soft is for tests).
@@ -114,15 +122,19 @@
  const logos=new Set();
  const PAD=.34;
 
+ // Camera in the glass's own space: tilt (nod toward the pointer) about the screen's x axis, then the turn. eye is where it
+ // stands, cols the image's right, down and forward (the shader's uCam).
+ function camera(yaw,tilt){
+  const ct=Math.cos(tilt),st=Math.sin(tilt),mid=[0,0,HEIGHT*.4],nod=v=>{const m=ROT[0],a=norm([-ROT[2][0],-ROT[2][1],0]);void m;const r=add(v,mid,-1),x=norm([a[1],-a[0],0]),c=[x[1]*r[2],-x[0]*r[2],x[0]*r[1]-x[1]*r[0]],dd=dot(x,r)*(1-ct);return add([r[0]*ct+c[0]*st+x[0]*dd,r[1]*ct+c[1]*st+x[1]*dd,r[2]*ct+c[2]*st],mid);};
+  const eye0=[0,1,2].map(i=>-(ROT[0][i]*MOVE[0]+ROT[1][i]*MOVE[1]+ROT[2][i]*MOVE[2])),toGlass=v=>spin(v,-yaw),eye=toGlass(nod(eye0));
+  const cols=[0,1,2].map(r=>{const w=[ROT[r][0],ROT[r][1],ROT[r][2]],n=add(nod(add(eye0,w)),nod(eye0),-1);return toGlass(n);});
+  return {eye,cols};}
  // Draws one pose into a 2D canvas that is laid over the image box (with room around it for the turning corners).
  function paint(view,yaw,tilt,light){const gl=context();if(!gl)return false;const {canvas,box,frame,dpr}=view,W=canvas.width,H=canvas.height;
   if(glass.canvas.width<W||glass.canvas.height<H){glass.canvas.width=Math.max(glass.canvas.width,W);glass.canvas.height=Math.max(glass.canvas.height,H);}
   const f=FRAMES[frame],size=box*dpr,scale=(f.x1-f.x0)*size/(REST.x1-REST.x0),pad=(W-size)/2,cx=pad+f.x0*size-REST.x0*scale,cy=pad+f.yc*size-(REST.y0+REST.y1)/2*scale;
   const dark=doc().dataset.theme==='dark',u=glass.u,GH=glass.canvas.height;
-  // Camera in the glass's own space: tilt (nod toward the pointer) about the screen's x axis, then the turn.
-  const ct=Math.cos(tilt),st=Math.sin(tilt),mid=[0,0,HEIGHT*.4],nod=v=>{const m=ROT[0],a=norm([-ROT[2][0],-ROT[2][1],0]);void m;const r=add(v,mid,-1),x=norm([a[1],-a[0],0]),c=[x[1]*r[2],-x[0]*r[2],x[0]*r[1]-x[1]*r[0]],dd=dot(x,r)*(1-ct);return add([r[0]*ct+c[0]*st+x[0]*dd,r[1]*ct+c[1]*st+x[1]*dd,r[2]*ct+c[2]*st],mid);};
-  const eye0=[0,1,2].map(i=>-(ROT[0][i]*MOVE[0]+ROT[1][i]*MOVE[1]+ROT[2][i]*MOVE[2])),toGlass=v=>spin(v,-yaw),eye=toGlass(nod(eye0));
-  const cols=[0,1,2].map(r=>{const w=[ROT[r][0],ROT[r][1],ROT[r][2]],n=add(nod(add(eye0,w)),nod(eye0),-1);return toGlass(n);});
+  const {eye,cols}=camera(yaw,tilt);
   gl.viewport(0,0,glass.canvas.width,GH);gl.enable(gl.SCISSOR_TEST);gl.scissor(0,GH-H,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
   gl.uniform2f(u.uSize,W,GH);gl.uniform4f(u.uView,scale,cx,cy,view.sample||1);gl.uniformMatrix3fv(u.uCam,false,new Float32Array(cols.flat()));gl.uniform3fv(u.uEye,eye);gl.uniform1f(u.uYaw,yaw);gl.uniform1f(u.uDark,(view.dark??(dark&&frame==='large'))?1:0);
   // The light is part of the same picture: where the ray meets the outline, in parts of the image around the glass.
@@ -180,6 +192,6 @@
   logos.add(ctl);if(intro){yaw=-Math.PI*.75;vel=1;requestAnimationFrame(()=>{if(!go()){yaw=vel=0;}});}
   return ctl;}
 
- const api={attach,logos,shared:glass,release,paint,view:(size,frame,dpr=1)=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=Math.round(size*(1+PAD*2)*dpr);return {canvas,ctx:canvas.getContext('2d'),box:size,frame,dpr};}};
+ const api={attach,logos,shared:glass,release,paint,glsl:{VERT,HEAD,room,CORE,HUE,BEAM,MAIN},geo:{HEIGHT,REST,FRAMES,RAY,FAN,PAD,outline,crossing,sway,camera},view:(size,frame,dpr=1)=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=Math.round(size*(1+PAD*2)*dpr);return {canvas,ctx:canvas.getContext('2d'),box:size,frame,dpr};}};
  if(typeof module!=='undefined'&&module.exports)module.exports={project,spin,outline,crossing,sway,REST,RAY,FAN};else root.PrismLive=api;
 })(typeof window!=='undefined'?window:globalThis);

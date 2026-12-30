@@ -118,7 +118,13 @@ function createAI({app,safeStorage,settings,emit,downloads,saveDownloads,isPriva
  async function translate(input){const texts=Array.isArray(input?.texts)?input.texts.map(x=>String(x)).slice(0,600):[];if(!texts.length)return {texts:[],source:input?.source||''};
   const result=await runLocal({texts,source:String(input.source||''),target:String(input.target||'')},false,['--translate'],{timeout:90000});
   if(!Array.isArray(result?.texts)||result.texts.length!==texts.length)throw Error('Translation didn\'t finish. Try again.');return {texts:result.texts.map(x=>String(x)),source:String(result.source||input.source||'')};}
+ // First launch (setup-plan.cjs): a setup for what the person says they use Prism for. Apple Intelligence copies icons,
+ // sites, features and an accent from Prism's own lists and writes two or three space names; setup-plan.cjs checks all
+ // of it. Only on this Mac: what someone says about themselves never goes to a cloud AI.
+ async function setupPlan(text){available();if(settings.aiProvider!=='local')throw Error('Apple Intelligence builds the setup.');needLocal();
+  const input=require('./setup-plan.cjs').modelInput(String(text??'').slice(0,200));if(!input.request)throw Error('Say what you use Prism for.');
+  return runLocal({...input,language:languageName()},false,['--setup'],{timeout:20000});}
  function beamName(){return settings.aiProvider==='claude'&&fs.existsSync(keyFileFor('claude'))?'Claude':settings.aiProvider==='local'&&availability?.available!==false?'Apple Intelligence':null;}
- return {fileFolder,tabsDone,describeDay,beam,beamGrounded,readerTidy,beamName,prewarm,prepareTranslate,summarize,tabTopics,groupName,visionLabels,boardNames,detectLanguage,translate,stop:()=>helperProcess?.stop(),languageName,provider:()=>settings.aiProvider,async pageKey(){available();return key();},enqueue,snapshot,status,saveKey,suggest,apply,clearKey(){fs.rmSync(keyFileFor(settings.aiProvider),{force:true});pending.clear();emit();}};
+ return {setupPlan,fileFolder,tabsDone,describeDay,beam,beamGrounded,readerTidy,beamName,prewarm,prepareTranslate,summarize,tabTopics,groupName,visionLabels,boardNames,detectLanguage,translate,stop:()=>helperProcess?.stop(),languageName,provider:()=>settings.aiProvider,async pageKey(){available();return key();},enqueue,snapshot,status,saveKey,suggest,apply,clearKey(){fs.rmSync(keyFileFor(settings.aiProvider),{force:true});pending.clear();emit();}};
 }
 module.exports={createAI};

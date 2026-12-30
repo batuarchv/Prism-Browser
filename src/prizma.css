@@ -8,7 +8,7 @@
 
 /* Material: a light, bright veil over the system glass (the preview's 50 %), not a grey wash. The Glass slider still
    runs from very clear (0) to almost solid (1). */
-:root[data-prizma]:not([data-tool]):not([data-material=solid]):not([data-contrast=high]){--chrome:color-mix(in srgb,var(--pz-veil) clamp(14%,calc(16% + var(--glass-opacity)*42% + var(--glass-tint)*30%),94%),transparent)}
+:root[data-prizma]:not([data-tool]):not([data-material=solid]):not([data-contrast=high]){--chrome:color-mix(in srgb,var(--pz-veil) clamp(12%,calc(10% + var(--glass-opacity)*var(--glass-opacity)*54% + var(--glass-tint)*30%),94%),transparent)}
 :root[data-prizma] #sidebar{color:var(--pz-k)}
 
 /* Page light: the site's colour from the top left, a little from the bottom, and along the sidebar's page edge. */
