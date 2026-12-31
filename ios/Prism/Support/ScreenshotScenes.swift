@@ -123,6 +123,11 @@ enum ScreenshotScenes {
             """
             if let url = URL(string: "data:text/html;charset=utf-8;base64," + Data(html.utf8).base64EncodedString()) { store.newTab(url: url) }
         }
+        // Two pages side by side, Apple's and Wikipedia's, for a wide screen.
+        if scene == "split", let si = store.spaces.firstIndex(where: { $0.id == personal }), store.spaces[si].tabs.count > 1 {
+            let tabs = store.spaces[si].tabs
+            store.spaces[si].split = SplitPair(leading: tabs[0].id, trailing: tabs[1].id, leadingFront: true)
+        }
         if scene == "private", let priv = store.spaces.first(where: \.isPrivate) {
             store.activeSpaceID = priv.id
         }

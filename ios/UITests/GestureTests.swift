@@ -401,4 +401,31 @@ final class GestureTests: XCTestCase {
         app.swipeLeft()
         waitForLabel("address", "apple.com")
     }
+
+    /// Split View, on a screen wide enough for two pages (an open iPhone Duo, an iPad): a touch on the page beside brings
+    /// it to the front with the bar under it, the divider rests where it is let go, and pushed to the edge it leaves one page.
+    func testSplitViewOnAWideScreen() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        open("split")
+        guard element("split-divider").waitForExistence(timeout: 20) else { throw XCTSkip("Only one page fits on this screen") }
+        XCTAssertTrue(element("split-caption").exists)
+        waitForLabel("address", "apple.com")
+        picture("split-side-by-side")
+        element("split-caption").tap()
+        waitForLabel("address", "wikipedia.org")
+        let divider = element("split-divider")
+        drag(divider, by: CGVector(dx: -divider.frame.minX * 0.3, dy: 0))
+        XCTAssertTrue(element("split-divider").waitForExistence(timeout: slow))
+        picture("split-moved")
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(element("split-divider").waitForExistence(timeout: slow))
+        picture("split-stacked")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let edge = element("split-divider")
+        _ = edge.waitForExistence(timeout: slow)
+        drag(edge, by: CGVector(dx: -edge.frame.midX + 6, dy: 0))
+        XCTAssertTrue(element("split-divider").waitForNonExistence(timeout: slow))
+        // The page that was in front, Wikipedia's, has the screen.
+        waitForLabel("address", "wikipedia.org")
+    }
 }

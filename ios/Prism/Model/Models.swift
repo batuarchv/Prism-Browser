@@ -42,7 +42,34 @@ struct Space: Codable, Identifiable, Hashable {
     var macColor: String?
     var macHex: String?
     var tabs: [TabState] = []
-    var activeTab: UUID?
+    /// The tab in front. In Split View it is one of the two, and choosing any other tab puts it in that one's place.
+    var activeTab: UUID? { didSet { if let split, let activeTab { self.split = split.following(activeTab) } else if activeTab == nil { split = nil } } }
+    /// Two of this space's tabs side by side, on a wide screen: an open iPhone Duo or an iPad.
+    var split: SplitPair?
+}
+
+/// Two tabs side by side. Which one is in front is the space's `activeTab`; the bar belongs to that one.
+struct SplitPair: Codable, Hashable {
+    var leading: UUID
+    var trailing: UUID
+    /// How much of the width (or the height, stacked) the leading page has.
+    var share: Double = 0.5
+    /// The leading page was in front last, so a tab chosen from elsewhere takes its place.
+    var leadingFront = false
+
+    func contains(_ id: UUID) -> Bool { id == leading || id == trailing }
+    func other(than id: UUID) -> UUID { id == leading ? trailing : leading }
+
+    func following(_ front: UUID) -> SplitPair {
+        var next = self
+        if front == leading { next.leadingFront = true } else if front == trailing { next.leadingFront = false }
+        else if leadingFront { next.leading = front } else { next.trailing = front }
+        return next
+    }
+
+    /// The divider rests at a third, half or two thirds; much further and one page has the screen to itself.
+    static let rests: [Double] = [1.0 / 3, 0.5, 2.0 / 3]
+    static let least = 0.24
 }
 
 /// Sign-ins and site data that some spaces have for themselves, named as on the Mac. Shown only where a space is edited.

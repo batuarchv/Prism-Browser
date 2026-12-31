@@ -5,6 +5,7 @@ import WebKit
 /// overview on top.
 struct BrowserView: View {
     @Environment(BrowserStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var widthClass
     private let ui = BrowserUI.shared
     private let keyboard = PageKeyboard.shared
 
@@ -15,7 +16,7 @@ struct BrowserView: View {
         ZStack {
             // Beam's keyboard moves nothing under Beam: the bar keeps its place, so the field leaves from it and comes back to it.
             // A page's keyboard comes up over the bar. Only the search among the tabs makes room for its own.
-            GeometryReader { geo in layers(geo.size.width, safe: geo.safeAreaInsets) }
+            GeometryReader { geo in layers(geo.size, safe: geo.safeAreaInsets, fold: DuoFold.of(geo)) }
                 .ignoresSafeArea(ui.still || !ui.overview ? .keyboard : [], edges: .bottom)
             if ui.beam { BeamView(newTab: ui.beamNewTab).transition(.identity) }
         }
@@ -31,12 +32,28 @@ struct BrowserView: View {
             }
     }
 
-    private func layers(_ width: CGFloat, safe: EdgeInsets) -> some View {
-        let sidebar = SidebarWidth.of(width)
+    private func layers(_ size: CGSize, safe: EdgeInsets, fold: CGRect?) -> some View {
+        let width = size.width, sidebar = SidebarWidth.of(width)
+        let full = CGSize(width: width + safe.leading + safe.trailing, height: size.height + safe.top + safe.bottom)
+        // Two pages side by side need a regular width: an open iPhone Duo, an iPad, never a closed Duo or an iPhone.
+        let room = widthClass == .regular && full.width >= 600
+        let split = room ? store.splitTabs.map { ($0, SplitLayout(size: full, share: CGFloat(store.activeSpace?.split?.share ?? 0.5),
+                                                                                  fold: fold?.offsetBy(dx: safe.leading, dy: safe.top))) } : nil
+        let front = split.map { s in s.0.leading.id == store.activeTab?.id ? s.1.leading : s.1.trailing }
+        let _ = {
+            if ui.roomForTwo != room { DispatchQueue.main.async { ui.roomForTwo = room } }
+            ui.pane = front.map { $0.offsetBy(dx: ui.screen.minX, dy: ui.screen.minY) }
+        }()
         return ZStack(alignment: .bottom) {
             store.theme.canvas.ignoresSafeArea()
             MotionProbes()
-            Stage(width: width)
+            if let split {
+                SplitStage(leading: split.0.leading, trailing: split.0.trailing, layout: split.1)
+                    .offset(x: min(1, max(0, ui.sidebar)) * sidebar * 0.16)
+                    .ignoresSafeArea()
+            } else {
+                Stage(width: width)
+            }
             // The page runs under the clock and under the bar, as in Safari; Prism's blur softens it at both edges.
             // Every tab lies over the page, the page's picture flies over them, and the bar leaves on top of it all.
             if ui.overviewMounted {
@@ -44,7 +61,16 @@ struct BrowserView: View {
             }
             PageFlight()
             PrismEdgeBlur(top: safe.top, bottom: safe.bottom)
-            bar(width).modifier(LeavesForOverview())
+            if let front {
+                // The bar lies under the page in front, as wide as that page.
+                bar(front.width)
+                    .frame(width: front.width)
+                    .offset(x: front.midX - full.width / 2 - (safe.leading - safe.trailing) / 2,
+                            y: front.maxY >= full.height - 1 ? 0 : front.maxY - (full.height - safe.bottom) - 2)
+                    .modifier(LeavesForOverview())
+            } else {
+                bar(width).modifier(LeavesForOverview())
+            }
             covers(sidebar)
         }
         .onChange(of: safe, initial: true) { ui.safe = safe }
@@ -280,6 +306,7 @@ private struct KeyboardShortcuts: View {
             key("]", [.command, .shift]) { store.selectNeighbourTab(1) }
             key("\\", [.command, .shift]) { ui.overview ? ui.closeOverview() : ui.openOverview() }
             key("s", [.command, .control]) { ui.sidebarMounted ? ui.closeSidebar() : ui.openSidebar() }
+            key("\\", [.command, .option]) { if store.splitTabs != nil { store.closeSplit() } else if ui.roomForTwo { store.openSplit() } }
             key("+") { zoom(1) }
             key("-") { zoom(-1) }
             key("0") { zoom(0) }
@@ -301,4 +328,17 @@ private struct KeyboardShortcuts: View {
 struct IdentifiedURL: Identifiable {
     let url: URL
     var id: String { url.absoluteString }
+}
+
+/// Where an iPhone Duo folds while it is half open (iOS 27.1's division reserved region), in the view's own space. nil
+/// when it lies flat, when it is closed, on every other iPhone and iPad, and in builds made with an Xcode before 27.1.
+enum DuoFold {
+    static func of(_ geo: GeometryProxy) -> CGRect? {
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *) {
+            return geo.reservedRegions(kind: .division).first.map(\.frame).flatMap { $0.width > 0 || $0.height > 0 ? $0 : nil }
+        }
+        #endif
+        return nil
+    }
 }

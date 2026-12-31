@@ -252,6 +252,11 @@ final class BrowserStore {
             s.webView?.removeFromSuperview()
         }
         Persistence.deleteInteraction(tabID)
+        if let pair = spaces[loc.space].split, pair.contains(tabID) {
+            // The page beside it gets the whole screen.
+            spaces[loc.space].split = nil
+            if spaces[loc.space].activeTab == tabID { spaces[loc.space].activeTab = pair.other(than: tabID) }
+        }
         if spaces[loc.space].activeTab == tabID {
             // Back to the tab used before this one, never a fresh tab.
             let previous = spaces[loc.space].tabs.max { $0.lastActive < $1.lastActive }
@@ -288,6 +293,10 @@ final class BrowserStore {
     func moveTab(_ tabID: UUID, to spaceID: UUID) {
         guard let loc = location(of: tabID), let target = spaces.firstIndex(where: { $0.id == spaceID }), target != loc.space else { return }
         let tab = spaces[loc.space].tabs.remove(at: loc.tab)
+        if let pair = spaces[loc.space].split, pair.contains(tabID) {
+            spaces[loc.space].split = nil
+            if spaces[loc.space].activeTab == tabID { spaces[loc.space].activeTab = pair.other(than: tabID) }
+        }
         if spaces[loc.space].activeTab == tabID {
             spaces[loc.space].activeTab = spaces[loc.space].tabs.max { $0.lastActive < $1.lastActive }?.id
         }
@@ -387,14 +396,76 @@ final class BrowserStore {
     }
 
     private func sleepIdleTabs() {
-        let awake = sessions.values.filter { $0.isAwake && $0 !== activeSession }.sorted { $0.lastShown > $1.lastShown }
+        let beside = besideSession
+        let awake = sessions.values.filter { $0.isAwake && $0 !== activeSession && $0 !== beside }.sorted { $0.lastShown > $1.lastShown }
         let limit = min(12, max(2, settings.awakeTabs))
         for s in awake.dropFirst(limit - 1) { s.sleep() }
     }
 
     func handleMemoryWarning() {
         Warmup.shared.release()
-        for s in sessions.values where s !== activeSession { s.sleep() }
+        let beside = besideSession
+        for s in sessions.values where s !== activeSession && s !== beside { s.sleep() }
+    }
+
+    // MARK: Split View
+
+    /// The two tabs side by side in this space, leading first, while both are still open.
+    var splitTabs: (leading: TabState, trailing: TabState)? {
+        guard let space = activeSpace, let pair = space.split, let front = space.activeTab, pair.contains(front),
+              let a = space.tabs.first(where: { $0.id == pair.leading }), let b = space.tabs.first(where: { $0.id == pair.trailing }) else { return nil }
+        return (a, b)
+    }
+
+    /// The page beside the one in front, in Split View. It stays awake like the one in front.
+    var besideSession: TabSession? {
+        guard let space = activeSpace, let pair = space.split, let front = space.activeTab, pair.contains(front),
+              let tab = space.tabs.first(where: { $0.id == pair.other(than: front) }) else { return nil }
+        return session(for: tab, in: space)
+    }
+
+    /// The tab in front gets a page beside it: `tabID`, or the tab used before it, or a new one when there is none.
+    /// The new page goes on the side the person reaches for (`leading` puts it first) and comes to the front.
+    func openSplit(with tabID: UUID? = nil, leading: Bool = false) {
+        guard let si = activeSpaceIndex, let front = spaces[si].activeTab else { return }
+        var other = tabID.flatMap { id in id == front ? nil : spaces[si].tabs.first { $0.id == id }?.id }
+        if tabID == nil {
+            other = spaces[si].tabs.filter { $0.id != front }.max { $0.lastActive < $1.lastActive }?.id
+        }
+        let isNew = other == nil
+        let beside = other ?? UUID()
+        if isNew {
+            let tab = TabState(id: beside, url: nil, title: "")
+            let at = (spaces[si].tabs.firstIndex { $0.id == front } ?? spaces[si].tabs.count - 1) + 1
+            spaces[si].tabs.insert(tab, at: min(at, spaces[si].tabs.count))
+        }
+        let share = spaces[si].split?.share ?? 0.5
+        spaces[si].split = SplitPair(leading: leading ? beside : front, trailing: leading ? front : beside, share: share, leadingFront: leading)
+        select(tabID: beside)
+        if isNew { BrowserUI.shared.openBeam() }
+    }
+
+    func closeSplit(keep: UUID? = nil) {
+        guard let si = activeSpaceIndex, let pair = spaces[si].split else { return }
+        let kept = keep ?? spaces[si].activeTab ?? pair.leading
+        spaces[si].split = nil
+        if spaces[si].activeTab != kept { select(tabID: kept) }
+        scheduleSave()
+    }
+
+    func swapSplit() {
+        guard let si = activeSpaceIndex, var pair = spaces[si].split else { return }
+        (pair.leading, pair.trailing) = (pair.trailing, pair.leading)
+        pair.share = 1 - pair.share
+        pair.leadingFront.toggle()
+        spaces[si].split = pair
+        scheduleSave()
+    }
+
+    func setSplitShare(_ share: Double) {
+        guard let si = activeSpaceIndex, spaces[si].split != nil else { return }
+        spaces[si].split?.share = min(1 - SplitPair.least, max(SplitPair.least, share))
+        scheduleSave()
     }
 
     // MARK: Spaces

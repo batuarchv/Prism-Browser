@@ -83,14 +83,14 @@ struct StartPage: View {
                         way = logo.contains(v.startLocation) || !across ? .scroll : v.startLocation.x < 26 && v.translation.width > 0 ? .sidebar : .spaces
                     }
                     switch way {
-                    case .sidebar: ui.dragSidebar(by: v.translation.width / SidebarWidth.of(UIScreen.main.bounds.width))
+                    case .sidebar: ui.dragSidebar(by: v.translation.width / SidebarWidth.of(ui.screen.width))
                     case .spaces: ui.dragSide(.spaces, by: v.translation.width, catches: false)
                     default: break
                     }
                 }
                 .onEnded { v in
                     way = nil
-                    ui.releaseSidebar(velocity: v.velocity.width / SidebarWidth.of(UIScreen.main.bounds.width))
+                    ui.releaseSidebar(velocity: v.velocity.width / SidebarWidth.of(ui.screen.width))
                     ui.releaseSide(velocity: v.velocity.width)
                 }
         )
