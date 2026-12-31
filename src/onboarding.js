@@ -127,7 +127,7 @@ function stepPurpose(){return {id:'purpose',morph:true,draw(box){const S=window.
  const ask=kinetic(frT('What will you use Prism for?'));ask.classList.add('fr-ask');
  const list=frEl('div',{className:'fr-uses'});list.setAttribute('role','radiogroup');list.setAttribute('aria-labelledby','setup-title');
  const rows=()=>[...list.querySelectorAll('.fr-use')];
- const choose=async(id,touched=true)=>{purposeId=id;if(touched)purposeTouched=true;for(const b of rows()){const on=b.dataset.use===id;b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1;}
+ const choose=async(id,touched=true)=>{purposeId=id;if(touched)purposeTouched=true;for(const b of rows()){const on=b.dataset.use===id;b.setAttribute('aria-checked',String(on));b.tabIndex=on&&b.dataset.use!=='custom'?0:-1;}const own=list.querySelector('#setup-own');if(own)own.tabIndex=id==='custom'?0:-1;
   const lit=S.PURPOSES[id]?.accent||customPlan?.accent;lightLens(list,rows().find(b=>b.dataset.use===id),planColor('',lit)||'var(--accent)');
   if(id==='custom'){const text=ownWords();drawPlan(customPlan&&customFor===text?customPlan:null,planBusy?'busy':'hint');}else{const plan=await readyPlan(id);if(purposeId===id&&list.isConnected)drawPlan(plan);}syncFooter();};
  for(const p of phrases){const text=frEl('span',{className:'fr-use-text'},frEl('span',{className:'fr-for-rest',textContent:p.before}),frEl('span',{textContent:p.word}),frEl('span',{className:'fr-for-rest',textContent:p.after}));

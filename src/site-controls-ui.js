@@ -62,7 +62,7 @@
  // Look (0.71, site-look.cjs): dark mode, a typeface, a tint and the person's own CSS for this site. Each change is
  // applied to the site's open pages at once and remembered for the site.
  const FONT_CHOICES=[['','Site’s own'],['system','System'],['serif','Serif'],['rounded','Rounded'],['mono','Monospaced'],['readable','Easy to read']];
- const TINTS=['#ff6482','#ff9f0a','#ffd60a','#30d158','#64d2ff','#5e5ce6','#bf5af2'];
+ const TINTS=['#ff6482','#ff9f0a','#ffd60a','#30d158','#64d2ff','#5e5ce6','#bf5af2'];const TINT_NAMES={'#ff6482':'Pink','#ff9f0a':'Orange','#ffd60a':'Yellow','#30d158':'Green','#64d2ff':'Light blue','#5e5ce6':'Indigo','#bf5af2':'Violet'};
  let cssOpen=false,timer,cssArea;
  function select(label,choices,value,onchange){const box=el('select','site-popup');box.setAttribute('aria-label',label);for(const [v,text] of choices){const o=el('option',null,t(text));o.value=v;o.selected=v===value;box.append(o);}box.onchange=()=>onchange(box.value);return box;}
  function lookRows(info){const look=info.look||{},set=(key,value)=>run('site-look',{key,value});
@@ -70,7 +70,7 @@
   const fonts=FONT_CHOICES.some(([v])=>v===(look.font||''))?FONT_CHOICES:[...FONT_CHOICES,[look.font,look.font.replace(/^family:/,'')]];
   const font=row('font',t('Typeface'),'',select(t('Typeface'),fonts,look.font||'',v=>set('font',v)));
   const swatches=el('div','site-swatches');swatches.setAttribute('role','radiogroup');swatches.setAttribute('aria-label',t('Tint'));
-  for(const c of ['',...TINTS]){const b=button('',()=>set('tint',c),'site-swatch'+(c?'':' none'));b.setAttribute('role','radio');b.setAttribute('aria-checked',String((look.tint||'')===c));b.setAttribute('aria-label',c||t('No tint'));b.title=c||t('No tint');if(c)b.style.setProperty('--swatch',c);swatches.append(b);}
+  for(const c of ['',...TINTS]){const b=button('',()=>set('tint',c),'site-swatch'+(c?'':' none'));b.setAttribute('role','radio');b.setAttribute('aria-checked',String((look.tint||'')===c));const named=t(TINT_NAMES[c]||'No tint');b.setAttribute('aria-label',named);b.title=named;if(c)b.style.setProperty('--swatch',c);swatches.append(b);}
   const tint=row('tint',t('Tint'),'');tint.classList.add('site-tint-row');tint.append(swatches);
   const css=actionRow('css',t('Custom CSS'),look.css?t('On'):'',()=>{cssOpen=!cssOpen;render(info);});css.append(icon('chevron'));css.setAttribute('aria-expanded',String(cssOpen));
   const rows=[dark,font,tint,css];

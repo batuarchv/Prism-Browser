@@ -124,6 +124,7 @@ const catalog={
  "Privacy Report": {"tr": "Gizlilik Raporu", "es": "Informe de privacidad", "pt": "Relatório de privacidade", "fr": "Rapport de confidentialité", "uk": "Звіт про конфіденційність"},
  "Privacy Report reset.": {"tr": "Gizlilik Raporu sıfırlandı.", "es": "Informe de privacidad restablecido.", "pt": "Relatório de privacidade redefinido.", "fr": "Rapport de confidentialité réinitialisé.", "uk": "Звіт про конфіденційність скинуто."},
  "Sleeping": {"tr": "Uyuyor", "es": "En reposo", "pt": "Em repouso", "fr": "En veille", "uk": "Сплить"},
+ "Loading": {"tr": "Yükleniyor", "es": "Cargando", "pt": "A carregar", "fr": "Chargement", "uk": "Завантаження"},
  "Frequently Visited": {"tr": "Sık Ziyaret Edilenler", "es": "Visitados con frecuencia", "pt": "Visitados com frequência", "fr": "Sites fréquemment visités", "uk": "Часто відвідувані"},
  "Also works with": {"tr": "Şunlarla da çalışır", "es": "También funciona con", "pt": "Também funciona com", "fr": "Fonctionne aussi avec", "uk": "Також працює з"},
  "Prism can import from": {"tr": "Prism şunlardan aktarabilir", "es": "Prism puede importar de", "pt": "O Prism pode importar de", "fr": "Prism peut importer depuis", "uk": "Prism може імпортувати з"},

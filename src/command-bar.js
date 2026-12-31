@@ -26,7 +26,7 @@
  function reveal(row){if(!row)return;const r=row.getBoundingClientRect(),l=list.getBoundingClientRect();if(r.top<l.top)list.scrollTop-=l.top-r.top;else if(r.bottom>l.bottom)list.scrollTop+=r.bottom-l.bottom;}
  function select(i){index=Math.max(0,Math.min(items.length-1,i));[...list.children].forEach((row,n)=>row.setAttribute('aria-selected',String(n===index)));reveal(list.children[index]);input.setAttribute('aria-activedescendant','command-'+index);}
  function glyph(item){if(item.kind==='ai')return prismSpark();if(item.image){const img=document.createElement('img');img.src=item.image;img.alt='';img.onerror=()=>img.replaceWith(glyphFallback(item));return img;}return glyphFallback(item);}
- function glyphFallback(item){if(item.icon)return icon(item.icon);const span=document.createElement('span');span.className='monogram';try{span.textContent=new URL(item.detail).hostname.replace(/^www\./,'')[0].toUpperCase();}catch{span.textContent=(item.title||'·')[0].toUpperCase();}return span;}
+ function glyphFallback(item){if(item.icon)return icon(item.icon);const span=document.createElement('span');span.className='monogram';span.setAttribute('aria-hidden','true');try{span.textContent=new URL(item.detail).hostname.replace(/^www\./,'')[0].toUpperCase();}catch{span.textContent=(item.title||'·')[0].toUpperCase();}return span;}
  // Only a real mouse move picks a row: when rows appear or shift under a resting pointer, the choice stays put (0.70.2).
  let lastPoint='';function moved(e){const p=e.screenX+','+e.screenY;if(p===lastPoint)return false;const first=!lastPoint;lastPoint=p;return !first;}
  // At most ROWS rows, so the list never scrolls and no row is cut off at the bottom (batu's screenshot showed eleven).
