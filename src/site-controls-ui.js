@@ -52,6 +52,8 @@
   // "Clear" alone is the glass slider's clear, as in transparent.
   const clear=t('Clear (action)').replace(' (action)','');
   const rows=[row('zoom',t('Zoom'),'',zoom),row('cookies',t('Cookies and site data'),info.cookies?cookies:'',button(clear,()=>run('site-data-clear'))),row('cache',t('Cache'),'',button(clear,()=>run('site-cache-clear')))];
+  // 0.70: while cookies from other sites are blocked, this site can be let off (a sign-in or a shop that needs them).
+  if(info.othersCookies){const sw=el('input');sw.type='checkbox';sw.setAttribute('role','switch');sw.checked=!!info.othersCookies.allowed;sw.setAttribute('aria-label',t('Allow cookies from other sites'));sw.onchange=()=>{changed='cookies';run('site-others-cookies',{allow:sw.checked});};rows.splice(2,0,row('cookies',t('Allow cookies from other sites'),'',sw));if(changed==='cookies'){const r=row('reload',t('Reload the page to use the new setting.'),'',button(t('Reload'),()=>{changed=null;act('reload');act('close-tool');}));r.classList.add('site-reload');rows.splice(3,0,r);}}
   if(info.hidden)rows.push(row('erase',t('Hidden elements'),String(info.hidden),button(t('Restore'),()=>run('site-erase-restore'))));
   const erase=actionRow('erase',t('Erase elements'),t('Click parts of the page to hide them'),()=>{act('site-erase');act('close-tool');});erase.append(icon('chevron'));rows.push(erase);
   parts.push(group(t('This site'),rows));

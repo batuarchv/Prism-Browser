@@ -49,6 +49,7 @@ const COMMANDS=[
  ['back','Back','History','CmdOrCtrl+['],
  ['forward','Forward','History','CmdOrCtrl+]'],
  ['history','Show All History','History','CmdOrCtrl+Y'],
+ ['clear-data','Clear Browsing Data…','History','CmdOrCtrl+Shift+Backspace'],
  ['next-tab','Next Tab','Window','Control+Tab'],
  ['previous-tab','Previous Tab','Window','Control+Shift+Tab'],
  ['downloads','Show Downloads','Downloads','CmdOrCtrl+Alt+L'],

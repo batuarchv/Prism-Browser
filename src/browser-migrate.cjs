@@ -1,4 +1,4 @@
-// One-click import from Chrome, Arc, Safari and other Chromium browsers on this Mac (0.42): bookmarks, saved
+// One-click import from Chrome, Arc, Safari, Firefox (firefox-import.cjs, 0.70) and other Chromium browsers on this Mac (0.42): bookmarks, saved
 // passwords and history. Read-only: each database is copied into a private temporary folder before SQLite opens it, so a
 // running browser's locks never block the import and nothing is ever written back. Passwords are decrypted in memory
 // with the browser's own Keychain key (macOS asks first) and only handed to the caller, which re-encrypts them into
@@ -7,7 +7,7 @@
 const fs=require('node:fs');const path=require('node:path');const os=require('node:os');const crypto=require('node:crypto');
 const {execFile}=require('node:child_process');const {promisify}=require('node:util');
 const {bookmark,webURL,arcBookmarks}=require('./library.cjs');const {bookmarkFile}=require('./browser-import.cjs');
-const {decryptV10}=require('./arc-import.cjs');const {credential}=require('./password-data.cjs');
+const {decryptV10}=require('./arc-import.cjs');const {credential}=require('./password-data.cjs');const gecko=require('./firefox-import.cjs');
 const HISTORY_LIMIT=2000;
 // id, name, data folder (under ~/Library/Application Support), Keychain item, app bundle (for its icon).
 const CHROMIUM=[
@@ -77,6 +77,8 @@ function detect({home=os.homedir(),applications=['/Applications',path.join(home,
   let access=true;try{fs.readdirSync(safari);}catch(error){access=error.code==='ENOENT'?true:false;}
   found.push({id:'safari',name:'Safari',app:safariApp(),needsAccess:!access,profiles:[{id:'Default',name:'Safari',bookmarks:!access||exists(path.join(safari,'Bookmarks.plist')),history:!access||exists(path.join(safari,'History.db')),passwords:false,cards:false,addresses:false}]});
  }
+ // Firefox and its relatives (0.70).
+ {const g=gecko.detect({home,app});found.push(...g.found);missing.push(...g.missing);}
  // Browsers Prism can import from that have no data here: listed so people see what's supported (0.47.1).
  Object.defineProperty(found,'missing',{value:missing});
  return found;
@@ -141,6 +143,7 @@ async function collect({browser,profile='Default',kinds={bookmarks:true,password
   }catch(error){if(error.code==='EPERM'||error.code==='EACCES')throw Object.assign(Error('Prism needs Full Disk Access to read Safari. Allow it in System Settings, then try again.'),{needsAccess:true});throw error;}
   return out;
  }
+ if(gecko.isGecko(browser))return gecko.collect({browser,profile,kinds,home,withCopy,cleanHistory});
  const entry=CHROMIUM.find(b=>b[0]===browser);if(!entry)throw Error('Unknown browser.');
  const root=rootOf(entry,home);const found=chromiumProfiles(root).find(p=>p.id===profile);if(!found)throw Error(entry[1]+' profile was not found.');
  const dir=path.join(root,profile);
@@ -216,4 +219,4 @@ function mergeHistory(current,incoming,limit=HISTORY_LIMIT){
  const merged=[...map.values()].sort((a,b)=>b.visitedAt-a.visitedAt).slice(0,limit);const known=new Set(current.map(r=>r.url));
  return {history:merged,added:merged.filter(r=>!known.has(r.url)).length};
 }
-module.exports={decryptCards,webDataCards,webDataAddresses,CHROMIUM,rootOf,detect,collect,keychainKey,decryptLogins,addCredentials,mergeHistory,parseBinaryPlist,safariBookmarks,chromeTime,safariTime};
+module.exports={isGecko:gecko.isGecko,geckoDecrypt:gecko.decrypt,decryptCards,webDataCards,webDataAddresses,CHROMIUM,rootOf,detect,collect,keychainKey,decryptLogins,addCredentials,mergeHistory,parseBinaryPlist,safariBookmarks,chromeTime,safariTime};
