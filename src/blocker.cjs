@@ -39,7 +39,8 @@ class Blocker {
  count(id){this.stats.blocked++;if(id>=0){if(this.counts.size>=512&&!this.counts.has(id))this.counts.delete(this.counts.keys().next().value);this.counts.set(id,Math.min(999999,(this.counts.get(id)||0)+1));}this.notify();}
  // What to do with one request: {} lets it through, {cancel} blocks it, {redirectURL} swaps in a stand-in or a clean link.
  decide(details,privateMode=false){
-  if(details.resourceType==='mainFrame'){this.counts.delete(details.webContentsId);if(!this.active(details.url,privateMode))return {};const clean=cleanLink(details.url);if(clean){this.stats.cleaned++;this.notify();return {redirectURL:clean};}if(!privateMode)try{this.report?.visit(details.url);}catch{}return {};}
+  // HTTPS first (web-privacy.cjs) comes before Shield, so it works also where Shield is off.
+  if(details.resourceType==='mainFrame'){this.counts.delete(details.webContentsId);const secure=this.upgrade?.(details);if(secure)return secure;if(!this.active(details.url,privateMode))return {};const clean=cleanLink(details.url);if(clean){this.stats.cleaned++;this.notify();return {redirectURL:clean};}if(!privateMode)try{this.report?.visit(details.url);}catch{}return {};}
   const wc=details.webContents;const top=wc&&!wc.isDestroyed()?wc.getURL():details.referrer;
   if(!this.active(top,privateMode)||!/^https?:|^wss?:/.test(details.url))return {};
   if(details.resourceType==='subFrame'){const clean=cleanLink(details.url);if(clean)return {redirectURL:clean};}

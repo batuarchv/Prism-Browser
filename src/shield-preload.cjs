@@ -6,6 +6,8 @@ const {ipcRenderer,webFrame}=require('electron');
 (()=>{if(!/^https?:$/.test(location.protocol))return;
  let rules=null;try{rules=ipcRenderer.sendSync('prism-shield-frame',{url:location.href,main:process.isMainFrame});}catch{}
  if(!rules)return;
+ // A frame from another site gets no cookies (web-privacy.cjs): document.cookie reads empty and writes go nowhere.
+ if(rules.noCookies)try{webFrame.executeJavaScript(rules.noCookies).catch(()=>{});}catch{}
  if(rules.script)try{webFrame.executeJavaScript(rules.script).catch(()=>{});}catch{}
  if(rules.styles)try{webFrame.insertCSS(rules.styles,{cssOrigin:'user'});}catch{}
  // 0.33.1: only the page itself is scanned (frames keep their site rules and base styles), and only when the renderer is

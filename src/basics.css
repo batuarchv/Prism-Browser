@@ -1,0 +1,6 @@
+/* Settings basics (0.70, basics-ui.js). Clear browsing data opens in place; its rows line up with its title, its Clear
+   button with the switches, and the history list keeps its distance below. */
+:root #preferences[data-mode=settings] #prefs-content details.clear-data:not(#_){margin:12px 0 14px}
+:root #preferences[data-mode=settings] #prefs-content details.clear-data:not(#_)>.clear-data-rows{margin-inline:0}
+:root #preferences[data-mode=settings] #prefs-content details.clear-data .clear-data-rows>.setting-row:not(#_){padding-inline:16px}
+:root #preferences[data-mode=settings] #prefs-content details.clear-data:not(#_)>.manager-actions{margin:2px 16px 14px}
