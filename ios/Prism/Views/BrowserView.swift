@@ -37,8 +37,7 @@ struct BrowserView: View {
         let full = CGSize(width: width + safe.leading + safe.trailing, height: size.height + safe.top + safe.bottom)
         // Two pages side by side need a regular width: an open iPhone Duo, an iPad, never a closed Duo or an iPhone.
         let room = widthClass == .regular && full.width >= 600
-        let split = room ? store.splitTabs.map { ($0, SplitLayout(size: full, share: CGFloat(store.activeSpace?.split?.share ?? 0.5),
-                                                                                  fold: fold?.offsetBy(dx: safe.leading, dy: safe.top))) } : nil
+        let split = room ? store.splitTabs.map { ($0, SplitLayout(size: full, share: CGFloat(store.activeSpace?.split?.share ?? 0.5), fold: fold)) } : nil
         let front = split.map { s in s.0.leading.id == store.activeTab?.id ? s.1.leading : s.1.trailing }
         let _ = {
             if ui.roomForTwo != room { DispatchQueue.main.async { ui.roomForTwo = room } }
@@ -48,12 +47,12 @@ struct BrowserView: View {
             store.theme.canvas.ignoresSafeArea()
             MotionProbes()
             if let split {
-                // Laid over a clear view: at the size of the whole screen it would make this stack taller than the safe
-                // area, and the bar at its bottom would hang off the screen.
-                Color.clear
-                    .overlay(alignment: .topLeading) { SplitStage(leading: split.0.leading, trailing: split.0.trailing, layout: split.1) }
-                    .offset(x: min(1, max(0, ui.sidebar)) * sidebar * 0.16)
-                    .ignoresSafeArea()
+                // The pages fill the screen without making the stack that holds the bar any larger.
+                Color.clear.overlay {
+                    SplitStage(leading: split.0.leading, trailing: split.0.trailing, layout: split.1, safe: safe)
+                        .offset(x: min(1, max(0, ui.sidebar)) * sidebar * 0.16)
+                }
+                .ignoresSafeArea()
             } else {
                 Stage(width: width)
             }
@@ -63,13 +62,13 @@ struct BrowserView: View {
                 TabOverview().accessibilityHidden(!ui.overview).allowsHitTesting(ui.overview).transition(.identity)
             }
             PageFlight()
-            PrismEdgeBlur(top: safe.top, bottom: safe.bottom)
+            if split == nil { PrismEdgeBlur(top: safe.top, bottom: safe.bottom) }
             if let front {
-                // The bar lies under the page in front, as wide as that page.
-                bar(front.width)
-                    .frame(width: front.width)
-                    .offset(x: front.midX - full.width / 2 - (safe.leading - safe.trailing) / 2,
-                            y: front.maxY >= full.height - 1 ? 0 : front.maxY - (full.height - safe.bottom) - 2)
+                // Only the part of this page clear of the clock, camera and home bar belongs to the bar.
+                let visible = front.offsetBy(dx: -safe.leading, dy: -safe.top).intersection(CGRect(origin: .zero, size: size))
+                bar(visible.width)
+                    .frame(width: visible.width)
+                    .offset(x: visible.midX - width / 2, y: visible.maxY - size.height)
                     .modifier(LeavesForOverview())
             } else {
                 bar(width).modifier(LeavesForOverview())
@@ -187,7 +186,7 @@ private struct Stage: View {
 /// Prism's blur at the screen's edges, over a page: frosted glass that fades out towards the page, tinted a little with
 /// the site's own colour, behind the clock and behind the bar. The page is never cut off; it only goes soft where
 /// something lies over it. Its size never changes: a blur that resizes while a page scrolls costs frames. Nothing is drawn on the start page, in the overview or while the page moves aside.
-private struct PrismEdgeBlur: View {
+struct PrismEdgeBlur: View {
     @Environment(BrowserStore.self) private var store
     let top: CGFloat
     let bottom: CGFloat
@@ -333,13 +332,14 @@ struct IdentifiedURL: Identifiable {
     var id: String { url.absoluteString }
 }
 
-/// Where an iPhone Duo folds while it is half open (iOS 27.1's division reserved region), in the view's own space. nil
+/// Where an iPhone Duo folds while it is half open (iOS 27.1's division reserved region), in the pages' space. nil
 /// when it lies flat, when it is closed, on every other iPhone and iPad, and in builds made with an Xcode before 27.1.
 enum DuoFold {
     static func of(_ geo: GeometryProxy) -> CGRect? {
         #if compiler(>=6.4)
-        if #available(iOS 27.1, *) {
-            return geo.reservedRegions(kind: .division).first.map(\.frame).flatMap { $0.width > 0 || $0.height > 0 ? $0 : nil }
+        if #available(iOS 27.1, *), let fold = geo.reservedRegions(kind: .division).first {
+            // The reader starts inside the safe area. The pages start at the window's edge.
+            return fold.frame.offsetBy(dx: geo.safeAreaInsets.leading, dy: geo.safeAreaInsets.top)
         }
         #endif
         return nil

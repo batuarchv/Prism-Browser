@@ -52,6 +52,7 @@ struct SplitStage: View {
     let leading: TabState
     let trailing: TabState
     let layout: SplitLayout
+    let safe: EdgeInsets
     private let ui = BrowserUI.shared
 
     var body: some View {
@@ -80,7 +81,7 @@ struct SplitStage: View {
     }
 
     private func pane(_ tab: TabState, in rect: CGRect, front: Bool) -> some View {
-        SplitPane(tab: tab, front: front, size: rect.size, safe: layout.safe(of: rect, in: ui.safe))
+        SplitPane(tab: tab, front: front, size: rect.size, safe: layout.safe(of: rect, in: safe))
             .frame(width: rect.width, height: rect.height)
             .offset(x: rect.minX, y: rect.minY)
             .accessibilityElement(children: .contain)
@@ -115,7 +116,13 @@ private struct SplitPane: View {
             .frame(width: size.width, height: size.height)
             // A plain rectangle, only so the next tab sliding in stays on its own side.
             .clipped()
-            if !front { SplitCaption(tab: tab, bottom: safe.bottom) }
+            if front {
+                PrismEdgeBlur(top: safe.top, bottom: safe.bottom)
+            } else {
+                SplitCaption(tab: tab, bottom: safe.bottom)
+                    .padding(.leading, safe.leading)
+                    .padding(.trailing, safe.trailing)
+            }
         }
     }
 
@@ -199,9 +206,10 @@ private struct SplitDivider: View {
         let side = layout.sideBySide
         ZStack {
             Capsule()
-                .fill(store.theme.secondary.opacity(layout.folded && dragging == nil ? 0 : dragging == nil ? 0.5 : 0.8))
+                .fill(store.theme.secondary.opacity(dragging == nil ? 0.5 : 0.8))
                 .frame(width: side ? 4 : 44, height: side ? 44 : 4)
                 .overlay { PrismEdgeLine(shape: Capsule(), strength: 0.6) }
+                .opacity(layout.folded && dragging == nil ? 0 : 1)
                 .scaleEffect(dragging == nil ? 1 : 1.25)
                 .animation(PrismMotion.spring(0.25), value: dragging == nil)
         }
@@ -220,7 +228,8 @@ private struct SplitDivider: View {
                     if !layout.folded, share > SplitPair.least, share < 1 - SplitPair.least { store.setSplitShare(share) }
                 }
                 .onEnded { v in
-                    let at = side ? v.predictedEndLocation.x : v.predictedEndLocation.y
+                    // A quick resize must not throw a page away when the finger stops well short of the edge.
+                    let at = side ? v.location.x : v.location.y
                     let share = Double(layout.share(at: at))
                     lastRest = nil
                     withAnimation(PrismMotion.spring(0.36, bounce: 0.12)) {
