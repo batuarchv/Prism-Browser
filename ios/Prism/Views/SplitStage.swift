@@ -178,7 +178,7 @@ private struct SplitCaption: View {
             Divider()
             Button(role: .destructive) { withAnimation { store.close(tabID: tab.id) } } label: { Label(T("Close Tab"), systemImage: "xmark") }
         }
-        .padding(.bottom, 4 + bottom)
+        .padding(.bottom, 4 + max(8, bottom))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("split-caption")
         .accessibilityAddTraits(.isButton)

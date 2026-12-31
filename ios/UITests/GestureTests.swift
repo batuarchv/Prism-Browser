@@ -411,6 +411,10 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(element("split-caption").exists)
         waitForLabel("address", "apple.com")
         picture("split-side-by-side")
+        // The whole bar is on the screen, under its own page.
+        let bar = element("address").frame, screen = app.windows.firstMatch.frame
+        XCTAssertLessThanOrEqual(bar.maxY, screen.maxY)
+        XCTAssertLessThan(bar.maxX, element("split-divider").frame.midX)
         element("split-caption").tap()
         waitForLabel("address", "wikipedia.org")
         let divider = element("split-divider")

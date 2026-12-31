@@ -48,7 +48,10 @@ struct BrowserView: View {
             store.theme.canvas.ignoresSafeArea()
             MotionProbes()
             if let split {
-                SplitStage(leading: split.0.leading, trailing: split.0.trailing, layout: split.1)
+                // Laid over a clear view: at the size of the whole screen it would make this stack taller than the safe
+                // area, and the bar at its bottom would hang off the screen.
+                Color.clear
+                    .overlay(alignment: .topLeading) { SplitStage(leading: split.0.leading, trailing: split.0.trailing, layout: split.1) }
                     .offset(x: min(1, max(0, ui.sidebar)) * sidebar * 0.16)
                     .ignoresSafeArea()
             } else {
