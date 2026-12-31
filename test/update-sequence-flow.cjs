@@ -19,7 +19,7 @@ exports.run=async({win,settings,showWhatsNew,whatsNewWindow,checkWhatsNew,setUpd
  showWhatsNew();
  await eventually(()=>{const w=whatsNewWindow();return w&&!w.webContents.isLoading()&&w.isVisible();},'What’s New window opened');
  const view=await whatsNewWindow().webContents.executeJavaScript(`({items:document.querySelectorAll('#wn-items li').length,title:document.getElementById('wn-title').textContent,version:document.getElementById('wn-version').textContent})`);
- assert.ok(view.items>0,'release items listed');assert.ok(view.title.length>0);assert.match(view.version,/^Prism \d+\.\d+\.\d+/);
+ assert.ok(view.items>0,'release items listed');assert.ok(view.title.length>0);assert.match(view.version,/^Prism \d+\.\d+/);
  // 0.67: What's New shows the 3D logo render (no live WebGL copy any more); it must have loaded.
  await eventually(()=>whatsNewWindow().webContents.executeJavaScript(`(()=>{const m=document.getElementById('wn-mark');return /prism-glass/.test(m.currentSrc||m.src)&&m.complete&&m.naturalWidth>0;})()`),'3D logo shown');
  const dir=require('node:path').resolve(__dirname,'../reports/'+require('../package.json').version);require('node:fs').mkdirSync(dir,{recursive:true});

@@ -23,7 +23,7 @@ exports.run=async({setNaturalScroll,library,app,win,makeTab,selectTab,sleepTab,a
   win.webContents.setBackgroundThrottling(false);await delay(250);fs.writeFileSync(path.join(reportDir,'blocker-settings-0.14.png'),(await win.webContents.capturePage()).toPNG());win.webContents.setBackgroundThrottling(true);
   await action('close-tools');
   assert.ok((await action('history-list')).some(x=>x.url===base+'/'),'navigation records history');
-  const pageTop=a.view.getBounds().y;await action('find',{query:'Chromium'});await delay(400);assert.equal(snapshot().find.matches,1);assert.equal(a.view.getBounds().y,pageTop+42,'find bar pushes the page down');
+  const pageTop=a.view.getBounds().y;await action('find',{query:'Chromium'});await delay(400);assert.equal(snapshot().find.matches,1);assert.equal(a.view.getBounds().y,pageTop,'finding never moves the page');
   await action('find-close');assert.equal(a.view.getBounds().y,pageTop);
   const recover=makeTab(base+'/recover');await loaded(recover);await action('close',recover.id);await action('reopen');const reopened=tabs.find(t=>t.id===snapshot().activeId);await loaded(reopened);assert.equal(reopened.url,base+'/recover');await action('close',reopened.id);
   await openSettings('history');await delay(200);assert.ok(await settingsWC().executeJavaScript("document.querySelectorAll('#history-rows article').length>0"));await action('close-tools');selectTab(a.id);

@@ -1,5 +1,5 @@
 // Fail closed: publishing is a separate, signed-release step, never ordinary packaging.
-const fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
+const path=require('node:path'),{execFileSync}=require('node:child_process');
 const config=require('../src/update-config.json'),{validFeed,verifySignature}=require('../src/updater.cjs');
 const bundle=process.argv[2];
 if(!bundle||!config.enabled||!validFeed(config.feedURL)||!config.teamID)throw Error('Configure an HTTPS beta feed and Apple Team ID, then pass the signed .app path.');

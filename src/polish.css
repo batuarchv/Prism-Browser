@@ -1,0 +1,202 @@
+/* Prism 0.1.1: the last places that did not have Prism's own look. Loaded after the older sheets, so it can be read by
+   itself. Motion is transform, opacity and clip-path only, always one-shot, on the springs of motion.css. */
+
+/* ---- Start page: a sheet of glass with the space's light in it ---- */
+:root{--sheet:var(--surface);--sheet-rim:var(--line);--tile-paint:color-mix(in srgb,var(--raised) 86%,var(--ink) 2%);--tile-hi:rgb(255 255 255/.9);--tile-lo:rgb(0 0 0/.07);--glow:.2}
+:root[data-theme=dark]{--tile-paint:color-mix(in srgb,var(--raised) 62%,var(--surface));--tile-hi:rgb(255 255 255/.16);--tile-lo:rgb(0 0 0/.4);--glow:.26}
+:root[data-prizma]:not([data-material=solid]):not([data-contrast=high]){--sheet:color-mix(in srgb,var(--surface) clamp(58%,calc(60% + var(--glass-opacity)*40%),100%),transparent);--sheet-rim:rgb(255 255 255/.5);--tile-paint:rgb(255 255 255/.62)}
+:root[data-prizma][data-theme=dark]:not([data-material=solid]):not([data-contrast=high]){--sheet:color-mix(in srgb,color-mix(in srgb,var(--surface) 82%,#000) clamp(62%,calc(64% + var(--glass-opacity)*36%),100%),transparent);--sheet-rim:rgb(255 255 255/.1);--tile-paint:rgb(255 255 255/.075)}
+#welcome{background:var(--sheet);border-color:var(--sheet-rim);isolation:isolate}
+.welcome-content{position:relative;padding-bottom:3vh}
+.start-light{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
+.start-light::before,.start-light>i{content:'';position:absolute;left:50%;border-radius:50%;transition:translate 700ms cubic-bezier(.2,.7,.2,1)}
+/* Two neighbours of the space's colour, the way glass spreads one light: never the whole rainbow. */
+.start-light::before{top:-34%;width:120%;height:96%;margin-left:-74%;translate:calc(var(--lean-x,0)*42px) calc(var(--lean-y,0)*26px);
+ background:radial-gradient(closest-side,color-mix(in oklab,oklch(from var(--accent) max(l,.72) c h) calc(var(--glow)*100%),transparent),transparent)}
+.start-light>i{top:-22%;width:86%;height:84%;margin-left:-4%;translate:calc(var(--lean-x,0)*-60px) calc(var(--lean-y,0)*-30px);
+ background:radial-gradient(closest-side,color-mix(in oklab,oklch(from var(--accent) max(l,.74) calc(c*.9) calc(h + 52)) calc(var(--glow)*62%),transparent),transparent)}
+:root[data-start] .start-light{animation:light-in 720ms cubic-bezier(.2,.7,.2,1) both}
+@keyframes light-in{from{opacity:0;transform:translateY(-3%) scale(.94)}}
+
+/* The search field is the same clear capsule as Beam's. */
+#welcome .search{position:relative;height:50px;max-width:540px;margin-bottom:0;padding:0 9px 0 18px;border:0;border-radius:25px;background:var(--tile-paint);
+ box-shadow:inset 0 .5px 0 var(--tile-hi),inset 0 0 0 .5px color-mix(in srgb,var(--ink) 9%,transparent),0 1px 2px rgb(0 0 0/.05),0 14px 34px -18px rgb(0 0 0/.28);transition:box-shadow 180ms ease-out}
+#welcome .search input{font-size:15px;letter-spacing:-.005em}
+#welcome .search:focus-within{box-shadow:inset 0 .5px 0 var(--tile-hi),inset 0 0 0 1px color-mix(in srgb,var(--accent) 62%,transparent),0 0 0 4px color-mix(in srgb,var(--accent) 16%,transparent),0 18px 40px -18px color-mix(in srgb,var(--accent) 46%,transparent)}
+#welcome .search button{width:34px;height:34px;border-radius:17px;opacity:0;transform:scale(.8);transition:opacity 120ms,transform var(--t-snap) var(--e-snap)}
+#welcome .search:has(input:not(:placeholder-shown)) button{opacity:1;transform:none;background:var(--accent);color:var(--surface)}
+
+/* One grid: favorites, then the sites you visit most. */
+.start-grid{display:grid;grid-template-columns:repeat(var(--columns,6),92px);justify-content:center;gap:18px 10px;margin:34px auto 0}
+.start-grid:has(>.cards){display:block}
+.start-grid:has(>.cards) .start-sites{display:grid;grid-template-columns:repeat(var(--columns,6),92px);margin-top:22px}
+#welcome .start-grid>.home-favorites:not(.cards),.start-grid:not(:has(>.cards))>.start-sites{display:contents}
+#welcome .start-grid :is(.home-favorites:not(.cards) .home-favorite,.start-site){position:relative;gap:9px;padding:0;border-radius:18px;background:none;box-shadow:none;transition:transform var(--t-snap) var(--e-snap)}
+#welcome .start-grid :is(.home-favorites:not(.cards) .bookmark-icon,.start-site-icon){position:relative;width:62px;height:62px;border-radius:17px;overflow:visible;background:var(--tile-paint);
+ box-shadow:inset 0 .75px 0 var(--tile-hi),inset 0 -.5px 0 var(--tile-lo),inset 0 0 0 .5px color-mix(in srgb,var(--ink) 8%,transparent),0 1px 2px rgb(0 0 0/.07),0 12px 22px -12px color-mix(in srgb,var(--tile,var(--ink)) 42%,transparent);
+ transition:box-shadow 200ms ease-out}
+/* The light under the pointer, on the tile it is over. */
+#welcome .start-grid :is(.home-favorites:not(.cards) .bookmark-icon,.start-site-icon)::after{content:'';position:absolute;inset:0;border-radius:inherit;opacity:0;transition:opacity 180ms;pointer-events:none;
+ background:radial-gradient(70px circle at calc(var(--mx,46px) - 15px) var(--my,20px),color-mix(in srgb,var(--tile,#fff) 34%,rgb(255 255 255/.5)),transparent 72%);mix-blend-mode:soft-light}
+#welcome .start-grid :is(.home-favorites:not(.cards) .bookmark-icon,.start-site-icon) :is(img,.site-icon){width:36px;height:36px;border-radius:9px}
+#welcome .start-grid :is(.home-favorites:not(.cards) .bookmark-icon,.start-site-icon) .monogram{font-size:25px;font-weight:620;letter-spacing:-.02em;color:color-mix(in srgb,var(--ink) 72%,transparent)}
+#welcome .start-grid :is(.home-favorites:not(.cards) .bookmark-title,.start-site-title){max-width:90px;font-size:calc(11.5rem / 13);color:color-mix(in srgb,var(--ink) 82%,transparent)}
+#welcome .start-grid :is(.home-favorites:not(.cards) .home-favorite,.start-site):is(:hover,:focus-visible){background:none;transform:translateY(-3px) scale(1.045)}
+#welcome .start-grid :is(.home-favorite,.start-site):is(:hover,:focus-visible) :is(.bookmark-icon,.start-site-icon){box-shadow:inset 0 .75px 0 var(--tile-hi),inset 0 -.5px 0 var(--tile-lo),inset 0 0 0 .5px color-mix(in srgb,var(--ink) 10%,transparent),0 2px 4px rgb(0 0 0/.08),0 20px 30px -14px color-mix(in srgb,var(--tile,var(--ink)) 62%,transparent)}
+#welcome .start-grid :is(.home-favorite,.start-site):is(:hover,:focus-visible) :is(.bookmark-icon,.start-site-icon)::after{opacity:1}
+#welcome .start-grid :is(.home-favorite,.start-site):focus-visible{outline:none}
+#welcome .start-grid :is(.home-favorite,.start-site):focus-visible :is(.bookmark-icon,.start-site-icon){outline:2px solid var(--accent);outline-offset:3px}
+#welcome .start-grid :is(.home-favorites:not(.cards) .home-favorite,.start-site):active{transform:scale(.94);transition-duration:0s}
+:root[data-start] .start-grid{animation:grid-in 340ms 40ms cubic-bezier(.2,.7,.2,1) both}
+@keyframes grid-in{from{opacity:0;transform:translateY(9px)}}
+@media(max-height:640px){.start-grid{margin-top:22px;gap:12px 8px}#welcome .welcome-logo{height:64px}}
+
+/* ---- The start page as one line of light (start-page.js) ---- */
+.fan,.fan-answers[hidden]{display:none}
+#welcome#welcome[data-fan]{display:block;padding:0;overflow:hidden}
+#welcome#welcome[data-fan] :is(.welcome-logo,.start-wordmark,.shortcuts,#search-form>span,#search-form>button){display:none}
+#welcome#welcome[data-fan] .welcome-content{position:static;width:auto;max-width:none;padding:0;margin:0}
+#welcome#welcome[data-fan] .fan{display:block;position:absolute;inset:0;--ray-l:.8;--ray-c:.19;--ray-a:.86;--core-mix:78%;--core:#fff}
+:root:not([data-theme=dark]) #welcome#welcome[data-fan] .fan{--ray-l:.76;--ray-c:.18;--ray-a:.8;--core:#fff;--core-mix:96%}
+.fan-glass{position:absolute;left:calc(var(--fan-out) - var(--fan-size)*.66);top:calc(var(--fan-y) - var(--fan-size)*.55);width:var(--fan-size);height:var(--fan-size);pointer-events:none;user-select:none}
+.fan-beam{position:absolute;left:0;top:calc(var(--fan-y) - 1px);width:calc(var(--fan-out) - var(--fan-size)*.355);height:2px;transform-origin:left;border-radius:0 2px 2px 0;
+ background:linear-gradient(90deg,rgb(255 255 255/.18),#fff 82%);box-shadow:0 0 10px rgb(255 255 255/.45),0 0 34px 2px rgb(214 228 255/.26)}
+:root:not([data-theme=dark]) .fan-beam{background:linear-gradient(90deg,rgb(120 146 190/.2),rgb(104 134 186/.85));box-shadow:0 0 0 1px rgb(255 255 255/.7),0 0 14px 2px #fff,0 6px 22px rgb(92 122 180/.3)}
+/* The same light, softer, inside the glass. */
+.fan-inside{position:absolute;z-index:1;left:calc(var(--fan-out) - var(--fan-size)*.355);top:calc(var(--fan-y) - 3px);width:calc(var(--fan-size)*.355);height:6px;border-radius:3px;background:linear-gradient(90deg,rgb(255 255 255/.75),rgb(255 255 255/.4));filter:blur(2px)}
+/* One ray: a soft wedge with a bright middle, dissolving just before the place it leads to. */
+.fan-rays{position:absolute;z-index:2;left:calc(var(--fan-out) - 14px);top:var(--fan-y);width:0;height:0}
+.fan-rays>i{position:absolute;left:0;top:-90px;width:calc(var(--reach) + 2px);height:180px;transform-origin:0 50%;rotate:var(--a);opacity:var(--ray-a);transition:opacity 170ms ease-out,rotate 260ms cubic-bezier(.2,.8,.2,1);
+ --c:oklch(var(--ray-l) var(--ray-c) var(--hue,250));
+ background:conic-gradient(from calc(90deg - var(--half,8deg)*1.25) at 0 50%,transparent,color-mix(in oklab,var(--c) 62%,transparent) calc(var(--half,8deg)*.8),color-mix(in oklab,var(--c) var(--core-mix),var(--core)) calc(var(--half,8deg)*1.25),color-mix(in oklab,var(--c) 62%,transparent) calc(var(--half,8deg)*1.7),transparent calc(var(--half,8deg)*2.5),transparent 0);
+ -webkit-mask:linear-gradient(90deg,transparent 1%,#000 8%,rgb(0 0 0/.7) 50%,rgb(0 0 0/.34) 88%,transparent);mask:linear-gradient(90deg,transparent 1%,#000 8%,rgb(0 0 0/.7) 50%,rgb(0 0 0/.34) 88%,transparent)}
+:root[data-theme=dark] .fan-rays>i{mix-blend-mode:plus-lighter}
+.fan[data-hot] .fan-rays>i{opacity:calc(var(--ray-a)*.34)}.fan[data-hot] .fan-rays>i.lit{opacity:1}.fan .fan-rays>i.far{opacity:0}
+.fan-rays[data-whole]>i{--a:0deg;opacity:.5;background:conic-gradient(from 62deg at 0 50%,transparent,oklch(.76 .15 24) 6deg,oklch(.8 .15 60) 15deg,oklch(.85 .15 95) 23deg,oklch(.8 .15 150) 31deg,oklch(.78 .13 215) 39deg,oklch(.7 .15 262) 47deg,oklch(.66 .16 300) 53deg,transparent 58deg)}
+/* What you type stands on the light. */
+#welcome#welcome[data-fan] .search{position:absolute;z-index:3;left:40px;top:calc(var(--fan-y) - 50px);width:calc(var(--fan-out) - var(--fan-size)*.4 - 52px);max-width:none;height:46px;margin:0;padding:0;border-radius:0;background:none;box-shadow:none}
+#welcome#welcome[data-fan] .search input{width:100%;height:100%;padding:0;font-size:21px;font-weight:560;letter-spacing:-.018em;color:var(--ink);caret-color:var(--accent)}
+#welcome#welcome[data-fan] .search input::placeholder{color:color-mix(in srgb,var(--ink) 44%,transparent);font-weight:480;opacity:1}
+/* The places at the end of the rays. */
+#welcome#welcome[data-fan] .start-grid{position:absolute;inset:0;display:block;margin:0;pointer-events:none}
+#welcome#welcome[data-fan] .fan-answers:not([hidden]){display:contents}
+#welcome#welcome[data-fan] .start-grid :is(.home-favorite,.start-site,.fan-answer){position:absolute;left:0;top:0;width:auto;max-width:calc(100% - var(--x) - 4px);height:46px;margin:-23px 0 0 -6px;padding:0 14px 0 6px;display:flex;flex-direction:row;align-items:center;gap:12px;border:0;border-radius:15px;background:none;color:var(--ink);text-align:left;pointer-events:auto;transform:translate(var(--x),var(--y));transition:transform 260ms cubic-bezier(.2,.8,.2,1),opacity 170ms ease-out}
+#welcome#welcome[data-fan] .start-grid :is(.home-favorite,.start-site,.fan-answer):is(:hover,:active,:focus-visible){background:none;transform:translate(var(--x),var(--y))}
+#welcome#welcome[data-fan] .start-grid .off,#welcome#welcome[data-fan] .start-grid[data-asking] :is(.home-favorite,.start-site){display:none}
+#welcome#welcome[data-fan] .start-grid .far{opacity:0;pointer-events:none}
+#welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon){flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:10px;background:none;box-shadow:none;transition:transform var(--t-snap) var(--e-snap)}
+#welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon)::after{display:none}
+#welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon) :is(img,.site-icon){width:32px;height:32px;border-radius:9px}
+#welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon) svg{width:21px;height:21px}
+#welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon) .monogram{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;font-size:16px;font-weight:640;color:var(--ink);background:color-mix(in oklab,oklch(.76 .13 var(--hue)) 26%,color-mix(in srgb,var(--ink) 7%,transparent))}
+#welcome#welcome[data-fan] .start-grid :is(.bookmark-title,.start-site-title){display:block;max-width:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:14.5px;font-weight:540;letter-spacing:-.008em;color:color-mix(in srgb,var(--ink) 80%,transparent);transition:color 170ms ease-out,opacity 170ms ease-out}
+.fan-answer small{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:-4px;font-size:12.5px;font-weight:450;color:color-mix(in srgb,var(--ink) 48%,transparent)}
+#welcome#welcome[data-fan] .start-grid[data-hot] :is(.home-favorite,.start-site,.fan-answer):not(.lit){opacity:.5}#welcome#welcome[data-fan] .start-grid[data-hot] .far{opacity:0}
+#welcome#welcome[data-fan] .start-grid .lit :is(.bookmark-title,.start-site-title){color:var(--ink)}
+#welcome#welcome[data-fan] .start-grid .lit :is(.bookmark-icon,.start-site-icon){transform:scale(1.14)}
+#welcome#welcome[data-fan] .start-grid :is(.home-favorite,.start-site):focus-visible :is(.bookmark-icon,.start-site-icon){outline:none}
+#welcome#welcome[data-fan] .start-grid :is(.home-favorite,.start-site):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* What was left half way, under the light. */
+.start-resume{display:none}
+#welcome#welcome[data-fan] .start-resume:not([hidden]){display:block;position:absolute;left:28px;top:calc(var(--fan-y) + 26px);width:calc(var(--fan-out) - var(--fan-size)*.56 - 40px);pointer-events:auto;transition:opacity 170ms ease-out}
+#welcome[data-fan] .start-grid[data-asking] .start-resume{opacity:0;pointer-events:none}
+.start-resume-title{display:block;margin:0 0 6px 12px;text-align:left;font-size:12px;font-weight:500;color:color-mix(in srgb,var(--ink) 48%,transparent)}
+.start-left{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 10px 0 12px;border:0;border-radius:12px;background:none;color:color-mix(in srgb,var(--ink) 82%,transparent);font-size:13.5px;text-align:left;transition:background-color 140ms ease-out,color 140ms ease-out}
+.start-left:is(:hover,:focus-visible){background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+.start-left-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.start-left small{flex:none;font-size:11.5px;color:color-mix(in srgb,var(--ink) 46%,transparent)}
+#welcome#welcome[data-fan] .start-left .start-site-icon{width:20px;height:20px;border-radius:6px}#welcome#welcome[data-fan] .start-left .start-site-icon :is(img,.site-icon,.monogram){width:20px;height:20px;border-radius:5.5px;font-size:11px}
+#welcome#welcome[data-fan] .fan-answer.fresh{transition:opacity 170ms ease-out;animation:light-on 150ms ease-out}
+.fan-answer:is([data-kind=tab],[data-kind=calc],[data-kind=convert]) small{flex-shrink:0}
+#welcome#welcome[data-fan] .start-grid[data-asking][data-hot] .fan-answer:not(.lit):not(.far){opacity:.72}
+/* A new tab: the light comes in, meets the glass, and opens. Once, and done before the first word is typed. */
+:root[data-start] .fan-beam{animation:beam-in 200ms cubic-bezier(.3,0,.7,1) both}
+:root[data-start] .fan-inside{animation:light-on 160ms 170ms ease-out both}
+:root[data-start] .fan-rays>i{animation:ray-out 420ms calc(190ms + var(--i,0)*16ms) cubic-bezier(.16,.84,.3,1) backwards}
+:root[data-start] #welcome#welcome[data-fan] .start-grid{animation:none}
+:root[data-start] #welcome#welcome[data-fan] .start-grid:not([data-asking]) :is(.bookmark-icon,.bookmark-title,.start-site-icon,.start-site-title){animation:light-on 260ms calc(330ms + var(--i,0)*16ms) ease-out backwards}
+:root[data-start] .fan[data-asking] .fan-rays>i{animation:ray-out 240ms cubic-bezier(.16,.84,.3,1) backwards}
+@keyframes beam-in{from{transform:scaleX(0)}}@keyframes light-on{from{opacity:0}}@keyframes ray-out{from{opacity:0;transform:scaleX(.04)}}
+:root[data-motion=reduced] #welcome#welcome[data-fan] *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){#welcome#welcome[data-fan] *{animation:none!important;transition:none!important}}
+
+/* ---- The sheet a page arrives on, and the one it leaves when it stops ---- */
+.arrival{position:absolute;inset:var(--toolbar) 6px 6px 0;z-index:27;display:grid;place-content:center;justify-items:center;border-radius:var(--page-radius);color:var(--ink);
+ background:radial-gradient(56% 46% at 50% 44%,color-mix(in oklab,var(--tile,var(--accent)) 16%,transparent),transparent),var(--surface);will-change:clip-path}
+.arrival[hidden]{display:none}
+:root[data-address=sidebar] .arrival{top:6px}:root[data-collapsed=true] .arrival{left:6px}
+:root[data-arriving] #welcome{display:flex!important;pointer-events:none}
+.arrival-icon{display:grid;place-items:center;width:62px;height:62px}.arrival-icon[hidden]{display:none}
+.arrival-icon :is(img,.site-icon){width:36px;height:36px;border-radius:9px}.arrival-icon .monogram{font-size:25px;font-weight:620;color:color-mix(in srgb,var(--ink) 72%,transparent)}.arrival-icon svg{width:28px;height:28px}
+.arrival-ray{position:absolute;left:50%;top:calc(50% + 52px);width:120px;height:2px;margin-left:-60px;border-radius:2px;overflow:hidden;opacity:0;background:color-mix(in srgb,var(--ink) 9%,transparent);animation:ray-on 200ms 420ms ease-out both}
+.arrival-ray::after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,transparent,var(--tile,var(--accent)));transform-origin:left;animation:ray-run 7s 420ms cubic-bezier(.1,.75,.25,1) both}
+@keyframes ray-on{to{opacity:1}}@keyframes ray-run{from{transform:scaleX(0)}to{transform:scaleX(.92)}}
+#page-stopped{z-index:26;background:radial-gradient(60% 50% at 50% 38%,color-mix(in oklab,var(--accent) 9%,transparent),transparent),var(--sheet)}
+#page-stopped h1{margin:2px 0 20px;font-size:21px;font-weight:620;letter-spacing:-.015em}
+.unlit{position:relative;display:block;width:132px;height:100px;margin-bottom:10px}
+.unlit img{position:absolute;left:0;top:0;width:132px;height:132px;margin-top:-14px}
+/* The light goes through the glass from left to right, once. */
+.unlit-light{-webkit-mask:linear-gradient(100deg,#000 40%,transparent 60%) 100% 0/300% 100% no-repeat;mask:linear-gradient(100deg,#000 40%,transparent 60%) 100% 0/300% 100% no-repeat}
+[data-lit] .unlit-light{-webkit-mask-position:0 0;mask-position:0 0;transition:-webkit-mask-position 420ms cubic-bezier(.3,.2,.2,1),mask-position 420ms cubic-bezier(.3,.2,.2,1)}
+.arrival-again{height:34px;padding:0 18px;border:0;border-radius:17px;background:var(--ink);color:var(--surface);font-size:13px;font-weight:600;transition:transform var(--t-snap) var(--e-snap)}
+.arrival-again:active{transform:scale(.95);transition-duration:0s}
+
+:root[data-motion=reduced] :is(.start-light,.start-grid,.arrival-ray,.arrival-ray::after){animation:none!important}
+:root[data-motion=reduced] :is(.start-light::before,.start-light>i,.unlit-light){transition:none!important}
+@media(prefers-reduced-motion:reduce){.start-light,.start-grid,.arrival-ray,.arrival-ray::after{animation:none!important}.start-light::before,.start-light>i,.unlit-light{transition:none!important}}
+
+/* ---- Address suggestions: glass over the page, plain rows ---- */
+.page-still{position:absolute;z-index:28;object-fit:fill;border-radius:var(--page-radius);pointer-events:none}
+main>.page-still{position:fixed}.page-still[hidden]{display:none}
+#suggestion-layer{background:none}
+.suggestion-card{padding:6px;border:0;border-radius:var(--window-radius);background:color-mix(in srgb,var(--raised) 78%,transparent);-webkit-backdrop-filter:blur(34px) saturate(1.8);backdrop-filter:blur(34px) saturate(1.8);
+ box-shadow:var(--shadow-3),inset 0 .5px 0 var(--tile-hi),inset 0 0 0 .5px color-mix(in srgb,var(--ink) 8%,transparent);transform-origin:0 22px;animation:suggest-in var(--t-snap) var(--e-snap)}
+:root[data-theme=dark] .suggestion-card{background:color-mix(in srgb,var(--surface) 72%,transparent)}
+[data-from=top]>.suggestion-card{transform-origin:50% 0}
+@keyframes suggest-in{from{opacity:0;transform:scale(.97)}30%{opacity:1}}
+.suggestion-option{gap:10px;min-height:0;height:38px;padding:0 11px;border-radius:var(--inner-radius)}
+.suggestion-option[aria-selected=true]{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.suggestion-badge{width:20px;height:20px;border-radius:5px;background:none;color:color-mix(in srgb,var(--ink) 66%,transparent)}
+.suggestion-badge :is(img,.site-icon){width:18px;height:18px;border-radius:4.5px}.suggestion-badge svg{width:16px;height:16px}
+.suggestion-badge .monogram{display:grid;place-items:center;width:18px;height:18px;border-radius:4.5px;background:color-mix(in srgb,var(--ink) 9%,transparent);font-size:10.5px;font-weight:650}
+.suggestion-text{flex-direction:row;align-items:baseline;gap:9px}.suggestion-text strong{flex:0 1 auto;font-size:13.5px;font-weight:550}.suggestion-text small{flex:1 1 30%;min-width:60px;font-size:12px;color:color-mix(in srgb,var(--ink) 62%,transparent)}.suggestion-text small:empty{display:none}
+:root[data-contrast=high] .suggestion-card{background:var(--raised);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 0 0 1px var(--line)}
+:root[data-motion=reduced] .suggestion-card{animation:none}
+@media(prefers-reduced-motion:reduce){.suggestion-card{animation:none}}
+
+/* ---- Messages: one glass card at the foot of the sidebar (messages-ui.js) ---- */
+.message{animation:none!important}
+.message:is(#toast,.undo-toast){position:absolute;left:0;right:0;bottom:46px;z-index:43;max-width:none;box-sizing:border-box;margin:0;padding:11px 13px;transform:none;border:0;border-radius:var(--window-radius);pointer-events:auto;touch-action:none;
+ background:color-mix(in srgb,var(--raised) 82%,transparent);color:var(--ink);font-size:12.5px;font-weight:500;line-height:1.35;-webkit-backdrop-filter:blur(30px) saturate(1.7);backdrop-filter:blur(30px) saturate(1.7);
+ box-shadow:var(--shadow-3),inset 0 .5px 0 var(--tile-hi),inset 0 0 0 .5px color-mix(in srgb,var(--ink) 7%,transparent)}
+.message[hidden]{display:none!important}
+.message.undo-toast{display:flex;gap:10px;padding:7px 7px 7px 13px}
+.message.undo-toast>span{flex:1;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.message.undo-toast .undo-button{height:28px;border-radius:14px;padding:0 13px;background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink);font-size:12.5px;transition:transform var(--t-snap) var(--e-snap)}
+.message.undo-toast .undo-button:active{transform:scale(.95);transition-duration:0s}
+body>.message:is(#toast,.undo-toast){position:fixed;left:50%;right:auto;bottom:26px;z-index:200;width:max-content;max-width:min(460px,calc(100vw - 40px));transform:translateX(-50%)}
+:root[data-contrast=high] .message:is(#toast,.undo-toast){background:var(--raised);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 0 0 1px var(--line)}
+
+/* ---- Tabs and loading ---- */
+.tab-leaving{position:absolute!important;margin:0!important;z-index:1;pointer-events:none}
+.load-light{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;opacity:0}
+.load-light>i{position:absolute;left:0;right:0;bottom:0;height:2px;transform:scaleX(0);transform-origin:0 50%;
+ background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 12%,transparent),var(--accent) 82%,color-mix(in oklab,var(--accent) 40%,#fff));box-shadow:0 0 8px color-mix(in srgb,var(--accent) 70%,transparent)}
+
+/* ---- Side panels and split view ---- */
+/* spring() of window-motion.cjs, sampled: what the window draws keeps step with the page views main.cjs moves. */
+:root{--e-slide:linear(0,0.042,0.14,0.262,0.39,0.511,0.618,0.71,0.785,0.846,0.892,0.928,0.954,0.972,0.985,0.994,0.999,1.003,1.004,1.005,1.005,1.005,1.004,1.003,1)}
+#workspace-bar{gap:8px;font-size:12px}
+.split-titles.pair{display:grid;grid-template-columns:var(--first,1fr) minmax(0,1fr);gap:8px;overflow:visible}
+.split-side{display:flex;align-items:center;gap:2px;min-width:0;height:34px;padding-left:4px;overflow:hidden}
+#workspace-bar .split-titles .split-name{display:flex;align-items:center;gap:8px;min-width:0;max-width:260px;height:26px;padding:0 10px 0 8px;border:0;border-radius:13px;background:none;color:var(--muted);font-size:12px;font-weight:500;transition:color 140ms ease-out,background-color 140ms ease-out}
+#workspace-bar .split-name>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#workspace-bar .split-name :is(img,.site-icon,.icon,svg){flex:none;width:15px;height:15px;border-radius:4px;opacity:.6;transition:opacity 140ms ease-out}
+#workspace-bar .split-side.active .split-name{color:var(--ink)}#workspace-bar .split-side.active .split-name :is(img,.site-icon,.icon,svg){opacity:1}
+#workspace-bar .split-name:hover{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+#workspace-bar :is(.split-away,.split-controls button){display:grid;place-items:center;flex:none;width:26px;height:26px;padding:0;border:0;border-radius:13px;background:none;color:var(--muted)}
+#workspace-bar :is(.split-away,.split-controls button):hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+#workspace-bar .split-away{opacity:0;transition:opacity 120ms ease-out}.split-side:is(:hover,:focus-within) .split-away{opacity:1}
+#workspace-bar :is(.split-away,.split-controls) .icon{width:13px;height:13px}
+#split-divider:before{inset:0;margin:auto;width:4px;height:44px;border-radius:2px;background:color-mix(in srgb,var(--ink) 22%,transparent)}
+#split-divider[aria-orientation=horizontal]:before{width:44px;height:4px}
+#split-divider:active:before{transform:scale(1.25)}

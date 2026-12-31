@@ -4,7 +4,7 @@ const G=require('./tab-groups.cjs');
 // Every known id once, no unknown ids, no empty or duplicate names; tabs the AI left out go to Other.
 function cleanTopics(groups,ids){const known=new Set(ids.map(String)),used=new Set(),out=[];
  for(const g of Array.isArray(groups)?groups:[]){const name=String(g?.name||'').replace(/["“”]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
-  const members=(Array.isArray(g?.ids)?g.ids:[]).map(String).filter(id=>known.has(id)&&!used.has(id));if(!name||!members.length)continue;members.forEach(id=>used.add(id));
+  const members=[...new Set((Array.isArray(g?.ids)?g.ids:[]).map(String))].filter(id=>known.has(id)&&!used.has(id));if(!name||!members.length)continue;members.forEach(id=>used.add(id));
   const same=out.find(x=>x.name.toLowerCase()===name.toLowerCase());if(same)same.ids.push(...members);else out.push({name,ids:members});}
  const rest=ids.map(String).filter(id=>!used.has(id));if(rest.length){const other=out.find(x=>/^(other|others|diğer|misc)$/i.test(x.name));if(other)other.ids.push(...rest);else out.push({name:'Other',ids:rest});}
  return out;}

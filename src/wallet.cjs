@@ -36,7 +36,8 @@ function address(value){
  if(!out.name&&!out.email&&!out.street&&!out.phone)throw Error('Enter a name, email, phone or street address.');
  return out;
 }
-const addressKey=a=>[a.name,a.email,a.street,a.postalCode].map(v=>String(v||'').toLowerCase().replace(/[\s,.]+/g,'')).join('|');
+// A contact with only a phone number is known by that number.
+const addressKey=a=>[a.name,a.email,a.street,a.postalCode].map(v=>String(v||'').toLowerCase().replace(/[\s,.]+/g,'')).join('|').replace(/^\|\|\|$/,()=>'tel:'+String(a.phone||'').replace(/\D/g,''));
 const addressLabel=a=>a.name||a.email||a.phone||String(a.street||'').split('\n')[0]||'Contact';
 const addressDetail=a=>[String(a.street||'').split('\n')[0],a.city,a.email].filter(v=>v&&v!==addressLabel(a)).join(', ').slice(0,80);
 
@@ -66,7 +67,7 @@ function createWallet({read,write,readAddresses=()=>[],writeAddresses=async()=>{
    return {next,added,updated,skipped};},
   addresses:()=>readAddresses().map(a=>({...a,label:addressLabel(a),detail:addressDetail(a)})).sort((a,b)=>(b.usedAt||0)-(a.usedAt||0)),
   getAddress:id=>readAddresses().find(a=>a.id===id),
-  saveAddress(value){const v=address(value);const rows=readAddresses();const i=rows.findIndex(a=>value?.id&&a.id===value.id||addressKey(a)===addressKey(v));
+  saveAddress(value){const v=address(value);const rows=readAddresses();const own=value?.id?rows.findIndex(a=>a.id===value.id):-1,i=own>=0?own:rows.findIndex(a=>addressKey(a)===addressKey(v));
    if(i>=0){const next=[...rows],old=rows[i],keep=old.name===v.name?{...(old.given&&!v.given?{given:old.given}:{}),...(old.family&&!v.family?{family:old.family}:{})}:{};next[i]={id:old.id,...keep,...v,addedAt:old.addedAt,...(rows[i].usedAt?{usedAt:rows[i].usedAt}:{}),...(rows[i].source?{source:rows[i].source}:{})};return writeAddresses(next);}
    return writeAddresses([...rows,{id:randomUUID(),...v,addedAt:Date.now(),...(value?.source?{source:oneLine(value.source,60)}:{})}]);},
   // For the save offer: 'same' (saved, nothing new in it), 'newer' (this name at this street, with a field that is new or

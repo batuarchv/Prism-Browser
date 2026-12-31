@@ -38,3 +38,9 @@ html:not([data-platform=mac]),html:not([data-platform=mac]) body{background:#f6f
 @media (prefers-color-scheme:dark){html:not([data-platform=mac]),html:not([data-platform=mac]) body{background:#1f1f1f}}
 /* 0.68 live logo (prism-live.js) */
 .prism-live{transition:opacity 180ms ease-out}img[data-live=moving]{opacity:0;transition:opacity 60ms linear 120ms}.prism-spin{cursor:grab}.prism-spin:active{cursor:grabbing}
+
+/* 0.1.1: the list ends in a soft fade instead of a scroll bar, and the button is a capsule like Prism's other buttons. */
+#wn-items{scrollbar-width:none;padding-block:4px 22px;gap:14px;-webkit-mask:linear-gradient(#0000,#000 10px,#000 calc(100% - 26px),#0000);mask:linear-gradient(#0000,#000 10px,#000 calc(100% - 26px),#0000)}
+#wn-items::-webkit-scrollbar{display:none}
+.wn-icon{background:none;width:28px;height:20px}.wn-icon .icon{width:18px;height:18px}
+#wn-continue{border-radius:15px;transition:transform .16s ease-out}#wn-continue:active{transform:scale(.97)}

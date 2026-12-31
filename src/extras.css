@@ -1,0 +1,38 @@
+/* 0.71's extras: the sidebar's link drop and Lens drag, their Settings lists and Spectrum's daily time. */
+.tab-drop-line{position:fixed;left:0;top:-1px;height:2px;border-radius:1px;background:var(--accent);z-index:60;pointer-events:none;transition:transform .16s cubic-bezier(.3,1.2,.4,1)}
+.tab-drop-line::before{content:'';position:absolute;left:-7px;top:-2px;width:6px;height:6px;box-sizing:border-box;border:1.5px solid var(--accent);border-radius:50%}
+.tab-drop-line[hidden]{display:none}
+/* The tab is on the pointer outside the window; its place stays, faded, until it lands. */
+.tab.to-lens{opacity:.32;transition:opacity .16s ease-out}
+
+#preferences #prefs-content .extra-row{gap:12px}
+#preferences #prefs-content .extra-row>span,#preferences #prefs-content .extra-open>span{min-width:0;flex:1}
+#preferences #prefs-content .extra-row strong,#preferences #prefs-content .extra-row small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#preferences #prefs-content .extra-row strong{font-size:13px;font-weight:450}
+#preferences #prefs-content .extra-row small{margin-top:1px;color:var(--muted);font-size:11.5px}
+#preferences #prefs-content .extra-row.fresh small{color:var(--accent)}
+#preferences #prefs-content .extra-row .extra-open{display:flex!important;align-items:center;justify-content:flex-start;gap:10px;flex:1;min-width:0;height:auto!important;min-height:0!important;margin:0;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;text-align:left;font-weight:400!important;color:var(--ink)!important}
+#preferences #prefs-content .extra-open :is(.site-icon,.monogram){width:18px;height:18px;flex:none;font-size:10px}
+#preferences #prefs-content .extra-remove{display:grid;place-items:center;flex:none;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:none;color:var(--muted);opacity:0;transition:opacity .12s ease-out,background-color .12s ease-out}
+#preferences #prefs-content .extra-row:is(:hover,:focus-within) .extra-remove{opacity:1}
+#preferences #prefs-content .extra-remove:hover{background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink)}
+#preferences #prefs-content .extra-remove .icon{width:12px;height:12px}
+#preferences #prefs-content .extra-add{display:flex;gap:8px}
+#preferences #prefs-content .extra-add input{flex:1;min-width:0;box-sizing:border-box;height:30px;padding:0 11px;border:0;border-radius:var(--inner-radius);background:var(--field-fill,color-mix(in srgb,var(--ink) 5%,transparent));color:var(--ink);font-size:13px;outline:0;transition:box-shadow .12s ease-out}
+#preferences #prefs-content .extra-add input:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent)}
+#preferences #prefs-content .extra-add button{height:30px;border-radius:15px}
+#preferences #prefs-content .extra-add.busy input{opacity:.6}
+#preferences #prefs-content .extra-status{margin:8px 14px 0;color:var(--muted);font-size:12px}
+
+/* Spectrum: the day's sites, each with the time you give it. The bar fills towards that time and stays quiet after it. */
+.sp-sites{display:flex;flex-direction:column}
+.sp-site{position:relative;display:flex;align-items:center;gap:8px;min-height:32px;padding:0 2px}
+.sp-site .tab-icon{flex:none;transform:scale(.85);margin:-2px}
+.sp-site-words{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px}
+.sp-site-words strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;font-weight:500}
+.sp-site-words small{flex:none;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sp-site.limited::after{content:'';position:absolute;left:26px;right:2px;bottom:1px;height:2px;border-radius:1px;background:linear-gradient(90deg,var(--tone) calc(var(--used)*100%),color-mix(in srgb,var(--ink) 9%,transparent) 0)}
+#preferences #prefs-content .sp-panel .sp-site select{appearance:none;flex:none;height:24px;min-height:0;max-width:120px;padding:0 9px;border:0;border-radius:12px;background:transparent;box-shadow:none;color:var(--muted);font-size:11.5px;text-align:right;text-align-last:right;transition:background-color .12s ease-out,color .12s ease-out}
+#preferences #prefs-content .sp-panel .sp-site:hover select,#preferences #prefs-content .sp-panel .sp-site select:focus-visible{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.tab-drop-line{transition:none}}
+:root[data-motion=reduced] .tab-drop-line{transition:none}

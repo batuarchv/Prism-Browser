@@ -5,8 +5,9 @@
 // discord.gg and discordapp.com), so its sign-in holds while it moves between them.
 const {COMPANIONS,clean,within}=require('./site-bypass.cjs');
 const PARTITION='persist:private-kept';
-// The site a host belongs to: a known companion's owner, else its last two labels (three for co.uk, com.tr and the like).
-function base(value){const host=clean(value);if(!host)return '';if(/^\d+(\.\d+){3}$/.test(host))return host;for(const [site,list] of Object.entries(COMPANIONS))if(within(host,[site,...list]))return site;const parts=host.split('.');return parts.slice(parts.length>2&&/^(co|com|net|org|gov|edu|ac|gen)$/.test(parts.at(-2))&&parts.at(-1).length===2?-3:-2).join('.');}
+// The site a host belongs to: a known companion's owner, else its registrable domain (autofill.cjs siteKey), so one
+// person's page on github.io never shares its storage with another's.
+function base(value){const host=clean(value);if(!host)return '';if(/^\d+(\.\d+){3}$/.test(host))return host;for(const [site,list] of Object.entries(COMPANIONS))if(within(host,[site,...list]))return site;return require('./autofill.cjs').siteKey(host);}
 function hostOf(url){try{const u=new URL(url);return /^https?:$/.test(u.protocol)?u.hostname.toLowerCase():'';}catch{return '';}}
 function privateKeep({settings,saveSettings=()=>{},changed=()=>{}}){
  const sites=()=>[...new Set((settings.privateKeepSites||[]).map(clean).filter(Boolean))];
@@ -14,7 +15,9 @@ function privateKeep({settings,saveSettings=()=>{},changed=()=>{}}){
  const domains=()=>sites().flatMap(domainsOf);
  const keeps=url=>{const host=hostOf(url);return !!host&&within(host,domains());};
  // Turns a site on or off; changed(site,on,domains) lets main.cjs clear a site it forgets and move open tabs.
- function set(url,on){const site=base(hostOf(url)||url);if(!site)return '';const list=sites().filter(s=>s!==site);if(on)list.push(site);settings.privateKeepSites=list.slice(-100);saveSettings();changed(site,!!on,domainsOf(site));return site;}
+ function set(url,on){const host=hostOf(url)||clean(url),site=base(host);if(!site)return '';
+  // A wider name saved by an older Prism (github.io) goes too when the page is turned off.
+  if(!on)for(const wide of sites())if(wide!==site&&within(host,[wide]))forget(wide);const list=sites().filter(s=>s!==site);if(on)list.push(site);settings.privateKeepSites=list.slice(-100);saveSettings();changed(site,!!on,domainsOf(site));return site;}
  // Settings → Private network removes a listed site by its exact name.
  function forget(site){if(!sites().includes(site))return '';settings.privateKeepSites=sites().filter(s=>s!==site);saveSettings();changed(site,false,domainsOf(site));return site;}
  return {sites,keeps,set,forget,domainsOf};

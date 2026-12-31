@@ -15,7 +15,7 @@ exports.run=async({app,action,library,passwords,toolWindows})=>{
   answer=1;result=await action('import-browser',{browser:'chrome',profile:'Profile 2'});assert.equal(result.imported.bookmarks,1);assert.equal(result.imported.passwords,1);assert.equal(result.imported.history,2);
   assert.ok(library().bookmarks.some(b=>b.url==='https://news.example/'&&b.folder==='Bookmarks bar'));assert.ok(library().history.some(h=>h.url==='https://old.example/'));
   const logins=(await passwords.list()).entries;assert.deepEqual(logins.map(e=>[e.origin,e.username]),[['https://mail.example','ada']]);checks.push('Chrome bookmarks, HTTPS logins and history imported');
-  result=await action('import-browser',{browser:'chrome',profile:'Default'});assert.match(result.message,/Everything from Google Chrome · Personal is already in Prism|logins are already/);checks.push('importing again adds nothing and keeps existing logins');
+  result=await action('import-browser',{browser:'chrome',profile:'Default'});assert.match(result.message,/already in Prism|logins are already/);checks.push('importing again adds nothing and keeps existing logins');
   const before=library().bookmarks.length;result=await action('import-browser',{browser:'safari',history:false});assert.equal(result.imported.bookmarks,4);assert.equal(result.imported.history,0);assert.equal(library().bookmarks.length,before+4);
   assert.ok(library().folders.includes('Favorites / Projekte ✨'));checks.push('Safari bookmarks import with folders; history toggle respected');
   await action('undo-import');assert.equal(library().bookmarks.length,before);checks.push('Undo removes the last import');

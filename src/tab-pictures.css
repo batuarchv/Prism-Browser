@@ -1,0 +1,30 @@
+/* Tab switcher and tab preview (tab-pictures.cjs). The window is glass; these are only the cards on it. Sizes match
+   CARD in tab-pictures.cjs. */
+#row{position:relative;display:flex;gap:8px;height:100%;padding:14px;overflow:hidden}
+#row[hidden],#preview[hidden]{display:none}
+.card{position:relative;flex:0 0 200px;height:158px;padding:6px;display:flex;flex-direction:column;gap:7px;border-radius:var(--inner-radius);z-index:1}
+/* One lens of light slides between the cards instead of each card lighting up. */
+#lens{position:absolute;left:14px;top:14px;width:200px;height:158px;border-radius:var(--inner-radius);background:color-mix(in srgb,var(--ink) 11%,transparent);box-shadow:inset 0 0 0 .5px var(--line);transform:translateX(calc(var(--at,0)*208px));transition:transform .26s cubic-bezier(.3,1.35,.5,1)}
+#row.still #lens{transition:none}
+.picture{position:relative;flex:1;min-height:0;border-radius:6px;overflow:hidden;background:color-mix(in srgb,var(--ink) 7%,transparent);display:grid;place-items:center;box-shadow:0 0 0 .5px var(--line)}
+.picture img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+.picture .big{width:34px;height:34px;opacity:.8}
+.card.sleeping .picture img{filter:saturate(.75);opacity:.86}
+.name{display:flex;align-items:center;gap:7px;height:18px;padding:0 3px;color:var(--muted);font-size:12px;min-width:0;transition:color .16s}
+.name span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.card[aria-selected=true] .name{color:var(--ink)}
+.mark{width:15px;height:15px;flex-shrink:0;border-radius:4px;display:grid;place-items:center;font-size:10px;font-weight:600;color:var(--muted)}
+.mark img{width:100%;height:100%;border-radius:inherit;object-fit:contain}
+.big.mark{font-size:22px}
+#preview{height:100%;padding:6px;display:flex;flex-direction:column;gap:8px}
+#preview .picture{border-radius:var(--inner-radius)}
+#preview .words{padding:0 6px 4px;min-width:0}
+#preview strong,#preview small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#preview strong{font-size:12.5px;font-weight:600}
+#preview small{margin-top:1px;font-size:11.5px;color:var(--muted)}
+#preview.bare .words{padding:4px 8px}
+@media (prefers-reduced-motion:no-preference){
+ #row.arrive{animation:tp-in .2s cubic-bezier(.2,.9,.3,1)}
+ #preview.arrive{animation:tp-side .18s cubic-bezier(.2,.9,.3,1)}
+ @keyframes tp-in{from{opacity:0;transform:scale(.975)}}
+ @keyframes tp-side{from{opacity:0;transform:translateX(-6px)}}}

@@ -10,7 +10,7 @@
  // Restarting a CSS animation needs the class removed and a reflow before it is added again.
  // Animation events bubble, so only the element's own animation (or its ::after) may end the cue.
  function replay(el,cls){if(!el)return;el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);const done=event=>{if(event.target!==el&&event.target.parentElement!==el)return;el.removeEventListener('animationend',done);el.classList.remove(cls);};el.addEventListener('animationend',done);}
- function show({kind,detail}){if(kind==='undo')return offerUndo(detail);if(kind==='offer')return offerUndo(detail,true);
+ function show({kind,detail}){if(kind==='message-pressed'){undoButton.click();return;}if(kind==='undo')return offerUndo(detail);if(kind==='offer')return offerUndo(detail,true);
   // Longer notes (0.45: Add to Dock, menu errors) use the toast, which stays long enough to read.
   if(kind==='note'){const text=t(String(detail?.message||'')).replace('{name}',String(detail?.name||''));if(text&&typeof toast==='function')toast(text);return;}const entry=messages[kind];if(!entry)return;
   chip.replaceChildren(icon(entry[1]),Object.assign(document.createElement('span'),{textContent:t(entry[0]).replace('{n}',String(Number(detail)||100)).replace('{folder}',detail?String(detail):t('Pinned'))}));
@@ -21,9 +21,9 @@
  // Undo toast for sidebar edits; the browser keeps only the latest undoable change.
  const undo=document.createElement('div');undo.className='undo-toast';undo.setAttribute('role','status');undo.hidden=true;
  const undoText=document.createElement('span'),undoButton=document.createElement('button');undoButton.type='button';undoButton.className='undo-button';
- let offer=null;undoButton.onclick=()=>{undo.hidden=true;clearTimeout(undoTimer);const o=offer;offer=null;act(o?o.action:'undo');};undo.append(undoText,undoButton);document.body.append(undo);let undoTimer;
+ let offer=null;undoButton.onclick=()=>{if(M)M.clear(undo);else undo.hidden=true;const o=offer;offer=null;act(o?o.action:'undo');};undo.append(undoText,undoButton);document.body.append(undo);const M=window.prismMessages,lapse=()=>{const o=offer;offer=null;if(o?.cancel)act(o.cancel);};M?.swipe(undo,dx=>{M.clear(undo,dx);lapse();});
  // An offer (0.71, tab clean-up) uses the same toast with its own button; letting it time out cancels it.
- function offerUndo(detail,isOffer=false){if(offer?.cancel)act(offer.cancel);offer=isOffer&&detail?.action?{action:String(detail.action),cancel:detail.cancel?String(detail.cancel):''}:null;undoText.textContent=t(String(detail?.message||'')).replace('{n}',String(Number(detail?.count)||''));undoButton.textContent=isOffer?t(String(detail?.button||'OK')):t('Undo');undo.hidden=false;replay(undo,'show');clearTimeout(undoTimer);undoTimer=setTimeout(()=>{undo.hidden=true;const o=offer;offer=null;if(o?.cancel)act(o.cancel);},isOffer?12000:7000);}
+ function offerUndo(detail,isOffer=false){if(offer?.cancel)act(offer.cancel);offer=isOffer&&detail?.action?{action:String(detail.action),cancel:detail.cancel?String(detail.cancel):''}:null;undoText.textContent=t(String(detail?.message||'')).replace('{n}',String(Number(detail?.count)||''));undoButton.textContent=isOffer?t(String(detail?.button||'OK')):t('Undo');M?.show(undo,{ms:isOffer?12000:7000,text:undoText.textContent,button:undoButton.textContent,done:lapse});}
  window.prism.onFeedback(show);
  // The toolbar reload button reloads in the renderer, so it gets the same cue directly.
  document.getElementById('reload')?.addEventListener('click',()=>replay(document.getElementById('reload'),'feedback-spin'));

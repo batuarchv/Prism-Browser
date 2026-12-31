@@ -1,4 +1,4 @@
-const fs=require('node:fs'),path=require('node:path'),{execFile}=require('node:child_process'),{randomUUID}=require('node:crypto');
+const fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto');
 const {safeName}=require('./download-names.cjs');
 function createAI({app,safeStorage,settings,emit,downloads,saveDownloads,isPrivate,fetcher=fetch,localRunner,memory=()=>null,afterName=()=>{}}){
  // Memory (0.71, user-memory.cjs): a few short lines about how this person works go with a request when they help it.

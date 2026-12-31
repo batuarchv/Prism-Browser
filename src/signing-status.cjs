@@ -2,7 +2,7 @@
 // Is this Prism signed with a Developer ID? Features that Apple ties to a Team ID (Handoff, 1Password's browser check,
 // CloudKit, iCloud Keychain) stay hidden until it is. Asked once, in the background, from `codesign`.
 // PRISM_TEST_SIGNED=TEAMID pretends to be signed (tests); PRISM_TEST_SIGNED=0 pretends not to be.
-const {execFile}=require('node:child_process'),path=require('node:path');
+const {execFile}=require('node:child_process');
 function parse(text){const team=/^TeamIdentifier=(\S+)/m.exec(text)?.[1];const authority=/^Authority=(Developer ID Application:.+)$/m.exec(text)?.[1]||'';
  const adhoc=/^Signature=adhoc/m.test(text)||/flags=0x[0-9a-f]*\(adhoc/.test(text);
  return {signed:!!team&&team!=='not'&&!adhoc&&!!authority,team:team&&team!=='not'?team:'',authority};}

@@ -23,7 +23,8 @@ exports.run=async({app,win,action,makeTab,selectTab,snapshot,tabs,settings,toolW
   const press=async(keyCode,mods=[cmd])=>{const t=await until(()=>tabs.find(x=>x.id===snapshot().activeId&&x.view&&!x.loading),'active page awake');const wc=t.view.webContents;wc.focus();wc.sendInputEvent({type:'keyDown',keyCode,modifiers:mods});wc.sendInputEvent({type:'keyUp',keyCode,modifiers:mods});};
   selectTab(made[1].id);await press('1');await until(()=>snapshot().activeId===order()[0],'⌘1 → first tab');
   await press('9');await until(()=>snapshot().activeId===order().at(-1),'⌘9 → last tab');checks.push('⌘1 and ⌘9 pick tabs');
-  const last=snapshot().activeId;await press('Tab',['control']);await until(()=>snapshot().activeId===order()[0],'⌃Tab wraps to the first');
+  // With recent tabs off, ⌃Tab goes down the sidebar as before; the picture switcher has its own check (extras-flow.cjs).
+  await action('set-setting',{key:'tabSwitcher',value:false});const last=snapshot().activeId;await press('Tab',['control']);await until(()=>snapshot().activeId===order()[0],'⌃Tab wraps to the first');
   await press('Tab',['control','shift']);await until(()=>snapshot().activeId===last,'⌃⇧Tab goes back');
   await press(']',[cmd,'shift']);await until(()=>snapshot().activeId===order()[0],'⇧⌘] next');checks.push('⌃Tab, ⌃⇧Tab and ⇧⌘] step through tabs');
   // ⇧⌘N: a new tab in Private.

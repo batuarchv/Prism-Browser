@@ -160,8 +160,10 @@ function createSpectrum({load=()=>null,save=()=>{},now=Date.now,making=()=>false
  // 0.49: the day at a glance, your usual day by now, a few notes and the week.
  function glance(segments,scope,t){const stats=statsOf(segments,t),past=pastDays(scope),typical=typicalOf(past,scope,t);
   return {glance:{making:stats.making,browsing:stats.active-stats.making,hours:stats.hours,kinds:stats.kinds.slice(0,5),top:stats.top,focus:stats.focus,switches:stats.switches,typical:typical&&{soFar:Math.round(typical.soFar*60000),day:Math.round(typical.active*60000),days:typical.days,weekend:typical.weekend,hours:typical.hours}},notes:notesOf(stats,typical),week:weekOf(past,scope,t,stats)};}
+ // How long a site (and its subdomains) was in front today, in every space and on linked devices (site-limits.cjs).
+ function timeOn(host){const t=now();roll(t);return segmentsNow(t,'').reduce((n,s)=>n+(s.host===host||s.host.endsWith('.'+host)?Math.max(0,s.to-s.from):0),0);}
  function at(time,space){const list=data.moments.filter(m=>m.at<=time);const m=list.at(-1)||data.moments[0];return m?{at:m.at,tabs:m.tabs.filter(x=>!space||x.space===space)}:null;}
  function flush(){clearTimeout(saveTimer);close(now());save(data);}
- return {presence,focus,recheck,moment,view,at,flush,chapters,chapterKey,setInsights,usual,own,setOther,others:()=>JSON.parse(JSON.stringify(data.others||{})),revision:()=>revision};
+ return {presence,focus,recheck,moment,view,at,timeOn,flush,chapters,chapterKey,setInsights,usual,own,setOther,others:()=>JSON.parse(JSON.stringify(data.others||{})),revision:()=>revision};
 }
 module.exports={createSpectrum,hostOf,dayKey,normalize,kindOf,chaptersOf,statsOf,dayRecord,typicalOf,notesOf,normalizeHistory,weave};

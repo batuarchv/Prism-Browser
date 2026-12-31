@@ -7,10 +7,11 @@ function archiveCandidates(tabs,{activeId,split=[],after,now=Date.now()}){
  const ms=AFTER[after]||0;if(!ms)return [];
  return tabs.filter(t=>t.url&&!t.view&&!t.pinned&&!t.favoriteId&&!t.keepAwake&&!t.audible&&t.space!=='private'&&t.id!==activeId&&!split.includes(t.id)&&Number.isFinite(t.lastUsed)&&now-t.lastUsed>=ms);
 }
-// Newest first; an address already in the archive moves to the top instead of appearing twice.
+// Newest first; an address already in that space's archive moves to the top instead of appearing twice.
 function addToArchive(list,tabs,now=Date.now()){
- const added=tabs.map((t,i)=>({id:now.toString(36)+'-'+i+'-'+Math.random().toString(36).slice(2,7),url:t.url,title:String(t.customTitle||t.title||t.url).slice(0,300),space:t.space||'personal',at:now}));
- const urls=new Set(added.map(e=>e.url));return [...added,...normalizeArchive(list).filter(e=>!urls.has(e.url))].slice(0,LIMIT);
+ const seen=new Set(),at=e=>(e.space||'personal')+' '+e.url;
+ const added=tabs.filter(t=>!seen.has(at(t))&&seen.add(at(t))).map((t,i)=>({id:now.toString(36)+'-'+i+'-'+Math.random().toString(36).slice(2,7),url:t.url,title:String(t.customTitle||t.title||t.url).slice(0,300),space:t.space||'personal',at:now}));
+ return [...added,...normalizeArchive(list).filter(e=>!seen.has(at(e)))].slice(0,LIMIT);
 }
 function normalizeArchive(list){
  if(!Array.isArray(list))return [];

@@ -7,10 +7,10 @@
 const TRACK=`(()=>{const key=Symbol.for('prism.media');if(window[key])return;const seen=new Set();Object.defineProperty(window,key,{value:seen});const play=HTMLMediaElement.prototype.play;
  HTMLMediaElement.prototype.play=function(){if(!this.isConnected){seen.delete(this);seen.add(this);if(seen.size>4)seen.delete(seen.values().next().value);}return play.apply(this,arguments);};})()`;
 const INFO=`(()=>{const media=[...document.querySelectorAll('video,audio'),...(window[Symbol.for('prism.media')]||[])].filter(m=>m.readyState>0||!m.paused);
- const m=media.sort((a,b)=>(Number(!a.paused)-Number(!b.paused))||((b.clientWidth*b.clientHeight)-(a.clientWidth*a.clientHeight)))[0];if(!m)return null;
+ const m=media.sort((a,b)=>(Number(!b.paused)-Number(!a.paused))||((b.clientWidth*b.clientHeight)-(a.clientWidth*a.clientHeight)))[0];if(!m)return null;
  const meta=navigator.mediaSession&&navigator.mediaSession.metadata;let art='';try{const list=meta&&meta.artwork||[];const best=[...list].sort((a,b)=>(parseInt(b.sizes)||0)-(parseInt(a.sizes)||0))[0];if(best&&/^https:/.test(new URL(best.src,location.href).href))art=new URL(best.src,location.href).href;}catch{}
  return {title:String(meta&&meta.title||'').slice(0,200),artist:String(meta&&meta.artist||'').slice(0,200),artwork:art.slice(0,2048),playing:!m.paused&&!m.ended,video:m instanceof HTMLVideoElement&&m.videoWidth>0,duration:Number.isFinite(m.duration)?m.duration:0,time:m.currentTime||0};})()`;
-const CONTROL=command=>`(()=>{const media=[...document.querySelectorAll('video,audio'),...(window[Symbol.for('prism.media')]||[])].filter(m=>m.readyState>0||!m.paused).sort((a,b)=>(Number(!a.paused)-Number(!b.paused))||((b.clientWidth*b.clientHeight)-(a.clientWidth*a.clientHeight)));const m=media[0];if(!m)return false;
+const CONTROL=command=>`(()=>{const media=[...document.querySelectorAll('video,audio'),...(window[Symbol.for('prism.media')]||[])].filter(m=>m.readyState>0||!m.paused).sort((a,b)=>(Number(!b.paused)-Number(!a.paused))||((b.clientWidth*b.clientHeight)-(a.clientWidth*a.clientHeight)));const m=media[0];if(!m)return false;
  ${JSON.stringify(command)}==='toggle'?(m.paused||m.ended?m.play().catch(()=>{}):m.pause()):${JSON.stringify(command)}==='pause'?m.pause():m.currentTime=Math.max(0,Math.min(Number.isFinite(m.duration)?m.duration:Infinity,m.currentTime+(${JSON.stringify(command)}==='back'?-10:10)));return true;})()`;
 function createMedia({tabs,activeId,visibleIds,emit}){
  let current=null;

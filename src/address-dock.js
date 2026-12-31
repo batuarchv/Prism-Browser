@@ -31,9 +31,13 @@
   setTimeout(()=>note.classList.add('leaving'),still?3200:4200);setTimeout(()=>note.remove(),still?3500:4600);}
  // The tools are the toolbar's own icon buttons; in the menu each shows its name and, at the end, its shortcut (style.css).
  const NAMES={'blocker-shield':'Prism Shield','bookmark-current':'Add bookmark','fill-password':'Fill password',protect:'Keep awake',extensions:'Extensions','workspace-tools':'Split view'};
+ // Each row shows the key the person has for it now (Settings → Keyboard), the same way the menu bar does.
+ const KEYS={'bookmark-current':'bookmark',protect:'keep-awake'},mac=()=>!/^(win|linux)$/.test(root.dataset.platform||'');
+ const keyOf=id=>id&&window.prismShortcutKeys?window.prismShortcutKeys.label(typeof state==='undefined'?null:state?.settings?.shortcuts,id,mac()):'';
  function nameTools(){const s=typeof state==='undefined'?null:state;let where='';try{const u=new URL(activeURL());if(/^https?:$/.test(u.protocol))where=u.hostname.replace(/^www\./,'');}catch{}site.textContent=where;site.hidden=!where;
   for(const b of tools.children){const name=NAMES[b.id];if(!name)continue;const on=b.id==='bookmark-current'&&b.classList.contains('is-bookmarked');b.dataset.name=t(on?'Bookmarked':name);
-   const n=b.id==='blocker-shield'&&s?.blocking?.active?s.blocking.blocked:0;b.dataset.end=b.id==='blocker-shield'?(n?t('{n} blocked').replace('{n}',n):''):b.title.match(/\(([^()]{2,5})\)$/)?.[1]||'';}}
+   const n=b.id==='blocker-shield'&&s?.blocking?.active?s.blocking.blocked:0;b.dataset.end=b.id==='blocker-shield'?(n?t('{n} blocked').replace('{n}',n):''):keyOf(KEYS[b.id])||b.title.match(/\(([^()]{2,5})\)$/)?.[1]||'';}
+  settingsRow.querySelector('kbd').textContent=keyOf('settings');}
  let closing=null;
  function openMenu(){closing?.cancel();closing=null;nameTools();menu.hidden=false;gear.setAttribute('aria-expanded','true');gear.classList.add('selected');settingsRow.querySelector('span').textContent=t('Settings');menu.querySelector('button:not([disabled])')?.focus({focusVisible:false});}
  function closeMenu(focus=true){if(menu.hidden)return;if(closing)return;gear.setAttribute('aria-expanded','false');gear.classList.remove('selected');if(focus)gear.focus({focusVisible:false});
@@ -54,7 +58,7 @@
  function host(url,bare=simple()){try{const u=new URL(url);return /^https?:$/.test(u.protocol)?u.hostname.replace(/^www\./,'')+(!bare&&u.pathname.length>1?u.pathname:''):url;}catch{return url||'';}}
  const activeURL=()=>state?.tabs.find(t=>t.id===state.activeId)?.url||'';
  function show(){const input=$('address');if(!(placed||simple())||document.activeElement===input)return;input.value=host(activeURL());input.title=activeURL();}
- $('address').addEventListener('focus',()=>{const url=activeURL();if((placed||simple())&&url&&$('address').value===host(url)){$('address').value=url;requestAnimationFrame(()=>$('address').select());}});
+ $('address').addEventListener('focus',()=>{const url=activeURL();if((placed||simple())&&url&&$('address').value===host(url)){$('address').value=url;requestAnimationFrame(()=>$('address').select());}},true);
  $('address').addEventListener('blur',()=>setTimeout(show,0));
  // Right-click in the address field (0.37): Paste and Go first, then the usual editing commands.
  $('address').addEventListener('contextmenu',e=>{e.preventDefault();$('address').focus();act('address-menu');});

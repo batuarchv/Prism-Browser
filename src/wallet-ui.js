@@ -46,7 +46,7 @@
   const detail=el('small',{textContent:(number||'•••• '+entry.last4)+' · '+t('Expires')+' '+pad(entry.month)+'/'+String(entry.year).slice(-2)+(entry.nickname?' · '+entry.name:'')});if(number)detail.classList.add('revealed');
   const text=el('span',{},el('strong',{textContent:entry.nickname||entry.name}),detail,entry.expired?el('em',{className:'wallet-flag',textContent:t('Expired')}):null);
   return el('article',{className:'wallet-row'},badge,text,
-   makeButton(number?'Hide':'Show',async()=>{if(revealed.has(entry.id)){revealed.delete(entry.id);draw();return;}const result=await act('wallet-reveal',entry.id);if(result?.number){revealed.set(entry.id,result.number);clearTimeout(hideTimer);hideTimer=setTimeout(()=>{revealed.clear();draw();},20000);draw();}else say(result);}),
+   makeButton(number?'Hide':'Show',async()=>{if(revealed.has(entry.id)){revealed.delete(entry.id);draw();return;}const result=await act('wallet-reveal',entry.id);if(result?.number){revealed.clear();revealed.set(entry.id,result.number);clearTimeout(hideTimer);hideTimer=setTimeout(()=>{revealed.clear();draw();},20000);draw();}else say(result);}),
    makeButton('Edit',()=>{editing=entry.id;draw();}),
    makeButton('Remove',async()=>{if(say(await act('wallet-remove',entry.id)))refresh();}));
  }

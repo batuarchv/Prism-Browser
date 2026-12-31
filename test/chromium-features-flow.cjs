@@ -70,7 +70,7 @@ exports.run=async({app,win,makeTab,selectTab,action,snapshot,services,devices,se
    'options.html':'<title>Clicker options</title>'}),false);
   await eventually(()=>{const m=extensionMenuTemplate(ext.id)||[];return m.some(i=>i.label==='Show usage');},'extension action menu items appear');
   const menu=extensionMenuTemplate(ext.id).map(i=>i.label).filter(Boolean);
-  for(const label of ['Clicker','Show usage','Options','Turn off','Manage extensions'])assert.ok(menu.includes(label),label+' in '+JSON.stringify(menu));
+  for(const label of ['Clicker','Show usage','Options','Turn Off','Manage Extensions'])assert.ok(menu.includes(label),label+' in '+JSON.stringify(menu));
   const count=snapshot().tabs.length;await action('extension-action',{id:ext.id});
   await eventually(()=>snapshot().tabs.length>count,'chrome.action.onClicked ran for an extension without a popup');
   console.log('chromium features flow passed');

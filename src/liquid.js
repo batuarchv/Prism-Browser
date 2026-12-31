@@ -22,9 +22,12 @@
   // Where the row rests: the list may be gliding (favorites-flow.js), and the lens glides along with it.
   let list=row;while(list.parentElement!==scroll)list=list.parentElement;const glide=parseFloat(getComputedStyle(list).translate.split(' ')[1])||0;
   return {el:row,x:a.left-b.left+scroll.scrollLeft,y:a.top-b.top+scroll.scrollTop-glide,w:a.width,h:a.height};}
+ // The lens sits in the list its observer watches, and classList writes the attribute even when nothing changes: only
+ // real changes are written, or every measurement would ask for the next one, forever.
+ const lit=on=>{if(lens.classList.contains('on')!==on)lens.classList.toggle('on',on);};
  function placeLens(animate){const to=lensTarget();
-  if(!to){lens.classList.remove('on');root.removeAttribute('data-lens');shown=null;return;}
-  const from=shown;shown=to;root.dataset.lens='';lens.classList.add('on');
+  if(!to){lit(false);root.removeAttribute('data-lens');shown=null;return;}
+  const from=shown;shown=to;root.dataset.lens='';lit(true);
   lens.style.transform=`translate(${to.x}px,${to.y}px)`;lens.style.width=to.w+'px';lens.style.height=to.h+'px';
   if(!animate||!from||reduced()||from.el===to.el&&from.y===to.y)return;
   const dy=from.y-to.y,dx=from.x-to.x,sy=from.h/to.h;if(Math.abs(dy)<1&&Math.abs(dx)<1)return;
@@ -33,7 +36,9 @@
   const stretch=Math.min(.18,Math.abs(dy)/400);
   lensAnim=lens.animate([{transform:`translate(${from.x}px,${from.y}px) scale(1,${sy})`},{transform:`translate(${to.x+dx*.5}px,${to.y+dy*.5}px) scale(${1-stretch*.4},${1+stretch})`,offset:.35},{transform:`translate(${to.x}px,${to.y}px)`}],{duration:parseFloat(getComputedStyle(root).getPropertyValue('--t-lens'))||440,easing:spring('lens'),composite:'replace'});}
  // One measurement per frame; a move asked for in that frame stays a move even if a plain re-measure comes after it.
- let lensFrame=0,lensMove=false;const queueLens=animate=>{lensMove=lensMove||animate;if(lensFrame)return;lensFrame=requestAnimationFrame(()=>{lensFrame=0;const m=lensMove;lensMove=false;placeLens(m);});};
+ let lensFrame=0,lensMove=false;const queueLens=animate=>{lensMove=lensMove||animate;if(lensFrame)return;lensFrame=requestAnimationFrame(()=>{lensFrame=0;const m=lensMove;lensMove=false;placeLens(m);
+  // Rows still gliding to their places are measured again next frame, until they rest.
+  if(shown&&window.PrismHitbox?.gliding(scroll,lens))queueLens(false);});};
  let lastActive=null;
  // Tab rows are rebuilt or moved by renderTabs()/ui-motion.js; the lens re-measures after the list settles.
  if(scroll){new MutationObserver(()=>queueLens(false)).observe(scroll,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
@@ -111,6 +116,7 @@
    // A black or grey icon has no colour to lend; its light would only make the sidebar look dirty.
    const top=Math.max(r,gg,b)/w,low=Math.min(r,gg,b)/w;if(w>2&&top>=90&&(top-low)/top>=.3)out='#'+[r,gg,b].map(v=>Math.round(v/w).toString(16).padStart(2,'0')).join('');}catch{}
   iconColors.set(src,out);return out;}
+ window.prismIconColor=iconColor;
  function pageLight(s){const t=s.tabs?.find(x=>x.id===s.activeId);let c=t&&!t.sleeping&&/^#[0-9a-f]{6}$/i.test(t.themeColor||'')?t.themeColor:'';
   if(!c&&t&&!t.sleeping){const img=scroll?.querySelector('.tab.selected .tab-icon img');if(img){c=iconColor(img);if(!c&&!img.complete)img.addEventListener('load',()=>state&&pageLight(state),{once:true});}}
   if(c===lightKey)return;lightKey=c;if(c){root.style.setProperty('--page-light',c);root.dataset.pageLight='';}else{delete root.dataset.pageLight;}}

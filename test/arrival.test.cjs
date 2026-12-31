@@ -1,0 +1,9 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),{EventEmitter}=require('node:events');
+const {createArrival,tintUntilPainted}=require('../src/arrival.cjs');
+function page(){const wc=new EventEmitter();wc.isDestroyed=()=>false;let paint;wc.executeJavaScriptInIsolatedWorld=()=>new Promise(r=>{paint=r;});const colors=[];return {webContents:wc,colors,setBackgroundColor:c=>colors.push(c),paint:async()=>{wc.emit('did-navigate');paint(true);await new Promise(r=>setImmediate(r));}};}
+function make(active=()=>1){let layouts=0;const a=createArrival({layout:()=>layouts++,emit:()=>{},color:()=>'#111',active});return {a,layouts:()=>layouts};}
+test('a page opened from the start page waits for its paint and for the tile to land',async()=>{const {a,layouts}=make(),t={id:1,view:page()};a.ask();a.watch(t,t.view);assert.equal(t.arriving,true);await t.view.paint();assert.equal(t.arriving,true);a.landed(1);assert.equal(t.arriving,false);assert.equal(layouts(),1);});
+test('the order does not matter, and another tab in front ends the wait',async()=>{const one=make(),t={id:1,view:page()};one.a.ask();one.a.watch(t,t.view);one.a.landed(1);assert.equal(t.arriving,true);await t.view.paint();assert.equal(t.arriving,false);
+ const two=make(),u={id:1,view:page()};two.a.ask();two.a.watch(u,u.view);two.a.leave(2);assert.equal(u.arriving,false);});
+test('a page nobody asked for takes its place at once',()=>{const {a}=make(),t={id:1,view:page()};a.watch(t,t.view);assert.ok(!t.arriving);const b=make(()=>2),u={id:1,view:page()};b.a.ask();b.a.watch(u,u.view);assert.ok(!u.arriving);});
+test('Prism’s page colour until the first paint, then white for sites without a background',async()=>{const v=page();let done=0;tintUntilPainted(v,'#111',()=>done++);assert.deepEqual(v.colors,['#111']);await v.paint();v.webContents.emit('did-stop-loading');await new Promise(r=>setTimeout(r,80));assert.deepEqual(v.colors,['#111','#ffffff']);assert.equal(done,1);});

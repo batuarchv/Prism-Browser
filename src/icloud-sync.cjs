@@ -24,7 +24,7 @@ function track(prev,entries,now,{digest=hash}={}){
  const out={},seen=new Set();let order=0;
  for(const [key,data] of entries){if(seen.has(key))continue;seen.add(key);const h=digest(data),old=prev?.[key];
   out[key]=old&&!old.deleted&&old.h===h?{...old,o:order}:{h,t:now,o:order,data};order++;}
- for(const [key,old] of Object.entries(prev||{}))if(!seen.has(key)&&now-old.t<TOMBSTONE_DAYS*864e5)out[key]=old.deleted?old:{t:now,deleted:true};
+ for(const [key,old] of Object.entries(prev||{}))if(!seen.has(key)&&(!old.deleted||now-old.t<TOMBSTONE_DAYS*864e5))out[key]=old.deleted?old:{t:now,deleted:true};
  return out;}
 // The newest version of every item across indexes. Equal times are settled the same way on every Mac.
 function newer(a,b){if(!a)return b;if(!b)return a;if(a.t!==b.t)return a.t>b.t?a:b;const ka=(a.deleted?'1':'0')+(a.h||''),kb=(b.deleted?'1':'0')+(b.h||'');return ka>=kb?a:b;}
@@ -40,7 +40,7 @@ function apply(current,merged,{keyOf,same=keyOf}){
  return out;}
 
 const bookmarkKey=b=>b.id,bookmarkSame=b=>b.url+'\0'+(b.folder||'');
-const webURL=u=>{try{const x=new URL(u);return /^https?:$/.test(x.protocol)?x.href:null;}catch{return null;}};
+const webURL=u=>{try{const x=new URL(u);x.username=x.password='';return /^https?:$/.test(x.protocol)?x.href:null;}catch{return null;}};
 function cleanBookmark(b){if(!b||typeof b!=='object'||typeof b.id!=='string'||!webURL(b.url))return null;const out={id:b.id.slice(0,200),title:String(b.title||'').slice(0,200),url:webURL(b.url),folder:String(b.folder||'').slice(0,200),favorite:!!b.favorite};if(b.icon!==undefined)out.icon=b.icon;return JSON.stringify(out).length<=MAX_RECORD?out:null;}
 function cleanTabs(list){return (Array.isArray(list)?list:[]).map(t=>({title:String(t?.title||'').slice(0,300),url:webURL(t?.url)})).filter(t=>t.url).slice(0,MAX_TABS);}
 

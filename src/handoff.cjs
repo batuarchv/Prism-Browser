@@ -10,7 +10,7 @@ function createHandoff({app,enabled=()=>false,delay=800}={}){
  let current='',timer=null;
  function clear(){clearTimeout(timer);timer=null;if(!current)return;current='';try{app.invalidateCurrentActivity?.();}catch{}}
  // Called whenever the active tab or its address changes. A quick run of changes is offered once.
- function update(tab){const url=enabled()?shareable(tab):null;if(!url)return clear();if(url===current)return;clearTimeout(timer);
+ function update(tab){const url=enabled()?shareable(tab):null;if(!url)return clear();clearTimeout(timer);timer=null;if(url===current)return;
   timer=setTimeout(()=>{timer=null;current=url;try{app.setUserActivity(TYPE,{},url);}catch{current='';}},delay);timer.unref?.();}
  // A page handed to this Mac from another device: only web addresses are accepted.
  function receive(type,details){if(type!==TYPE)return null;return shareable({url:details?.webpageURL});}

@@ -1,6 +1,7 @@
 // Sidebar tabs: drag to reorder (the row lifts and follows the pointer, the others slide aside to show the slot, and on
 // release it settles there), or drag it over the page to open it in split view: the page shows drop zones for the left,
-// right, top and bottom; the middle just switches to the tab. Esc cancels. ⌥↑ and ⌥↓ move the focused tab.
+// right, top and bottom; the middle just switches to the tab. Dropped outside the window it becomes a Lens window, with its
+// picture on the pointer until then (0.71). Esc cancels. ⌥↑ and ⌥↓ move the focused tab.
 (() => {
  if(typeof toolMode!=='undefined'&&toolMode)return;
  const list=document.getElementById('tabs');if(!list)return;
@@ -46,42 +47,51 @@
   const over=rows().find(r=>{if(r===drag.row||r.classList.contains('pinned'))return false;const b=r.getBoundingClientRect();return y>=b.top+b.height*.28&&y<=b.bottom-b.height*.28;});
   if(!over){clearGroupTarget();return false;}
   if(drag.groupTarget===over)return true;
-  if(drag.pendingGroup!==over){clearGroupTarget();drag.pendingGroup=over;groupTimer=setTimeout(()=>{if(!drag||drag.pendingGroup!==over)return;resetOthers();over.classList.add('group-target');drag.groupTarget=over;drag.groupId=Number(over.dataset.tabId);},380);}
+  if(drag.pendingGroup!==over){clearGroupTarget();drag.pendingGroup=over;groupTimer=setTimeout(()=>{if(!drag||drag.pendingGroup!==over)return;resetOthers();over.classList.add('group-target');act('haptic');drag.groupTarget=over;drag.groupId=Number(over.dataset.tabId);},380);}
   return !!drag.groupTarget;}
  function slotFor(y){let best=0,dist=Infinity;drag.rects.forEach((r,i)=>{const d=Math.abs(r.top+r.height/2-y);if(d<dist){dist=d;best=i;}});return best;}
  function layout(target){const order=drag.items.filter(el=>el!==drag.row);order.splice(target,0,drag.row);
   order.forEach((el,i)=>{if(el===drag.row)return;el.style.transform=`translateY(${drag.rects[i].top-drag.rects[drag.items.indexOf(el)].top}px)`;});drag.target=target;drag.order=order;}
  function resetOthers(){for(const el of drag.items)if(el!==drag.row)el.style.transform='';drag.target=drag.start;drag.order=drag.items;}
- function start(){drag.items=rows();drag.start=drag.items.indexOf(drag.row);drag.rects=drag.items.map(el=>el.getBoundingClientRect());drag.target=drag.start;drag.order=drag.items;drag.started=true;
-  window.tabsDragging=true;document.documentElement.classList.add('tab-dragging');favorites?.classList.add('tab-drop-ready');list.setPointerCapture(drag.pointer);list.classList.add('reordering');drag.row.classList.add('lifted');window.addEventListener('keydown',onKey,true);}
- function clear(d){window.removeEventListener('keydown',onKey,true);favorites?.classList.remove('tab-drop-ready','tab-drop-over');list.classList.remove('reordering');for(const el of d.items){el.style.transform='';el.classList.remove('lifted','settling','to-split');el.style.removeProperty('--lift');}
+ // Pressing a tab opens it, which draws the rows again; the drag goes on with the new row, not the one that is gone (0.71:
+ // dragging a tab that wasn't open often did nothing).
+ function start(){drag.items=rows();if(!drag.items.includes(drag.row))drag.row=drag.items.find(r=>r.dataset.tabId===drag.row.dataset.tabId);if(!drag.row){drag=null;return false;}drag.start=drag.items.findIndex(el=>el.dataset.tabId===drag.row.dataset.tabId);if(drag.start<0){drag=null;return;}
+  drag.row=drag.items[drag.start];list.setPointerCapture(drag.pointer);drag.rects=drag.items.map(el=>el.getBoundingClientRect());drag.target=drag.start;drag.order=drag.items;drag.started=true;
+  window.tabsDragging=true;document.documentElement.classList.add('tab-dragging');favorites?.classList.add('tab-drop-ready');list.classList.add('reordering');drag.row.classList.add('lifted');window.addEventListener('keydown',onKey,true);return true;}
+ const beyond=(x,y)=>x<-8||y<-8||x>innerWidth+8||y>innerHeight+8;
+ function pull(on){drag.pulling=on;drag.row.classList.toggle('to-lens',on);act('tab-carry',on?{id:Number(drag.row.dataset.tabId)}:null);
+  if(!on)return;if(drag.splitting){drag.splitting=false;drag.row.classList.remove('to-split');cancel();}if(drag.favorite){drag.favorite=false;favorites.classList.remove('tab-drop-over');drag.row.classList.remove('to-favorite');}clearGroupTarget();resetOthers();drag.row.style.setProperty('--lift','none');}
+ function clear(d){window.removeEventListener('keydown',onKey,true);favorites?.classList.remove('tab-drop-ready','tab-drop-over');list.classList.remove('reordering');for(const el of d.items){el.style.transform='';el.classList.remove('lifted','settling','to-split','to-lens');el.style.removeProperty('--lift');}
   window.tabsDragging=false;document.documentElement.classList.remove('tab-dragging');tabKey='';renderTabs();}
- async function finish(commit){const d=drag;drag=null;if(!d)return;
-  if(d.splitting){const opened=commit&&await drop();if(!opened)cancel();clear(d);return;}
-  if(d.favorite){if(commit)await act('tab-to-favorite',{id:Number(d.row.dataset.tabId),index:d.favoriteIndex});clear(d);return;}
-  if(d.groupTarget){const target=d.groupId;d.groupTarget.classList.remove('group-target');clearTimeout(groupTimer);if(commit)await act('tab-group',{id:Number(d.row.dataset.tabId),target});clear(d);return;}
+ async function finish(commit){const d=drag;drag=null;if(!d)return;try{
+  if(d.pulling){act('tab-carry',null);if(commit)await act('tab-to-lens',{id:Number(d.row.dataset.tabId)});clear(d);return;}
+  if(d.splitting){const opened=commit&&await drop();if(!opened)cancel();return;}
+  if(d.favorite){if(commit)await act('tab-to-favorite',{id:Number(d.row.dataset.tabId),index:d.favoriteIndex});return;}
+  if(d.groupTarget){const target=d.groupId;d.groupTarget.classList.remove('group-target');clearTimeout(groupTimer);if(commit)await act('tab-group',{id:Number(d.row.dataset.tabId),target});return;}
   const slot=commit?d.rects[d.target]:d.rects[d.start],from=d.rects[d.start];if(!commit)for(const el of d.items)if(el!==d.row)el.style.transform='';
   d.row.classList.remove('lifted');d.row.classList.add('settling');d.row.style.setProperty('--lift',`translate(0px,${slot.top-from.top}px)`);
-  const done=()=>{if(commit&&d.target!==d.start){const next=d.order[d.target+1];for(const el of d.order)list.append(el);act('tab-reorder',{id:Number(d.row.dataset.tabId),beforeId:next?Number(next.dataset.tabId):null});}clear(d);};
-  if(reduced())done();else setTimeout(done,180);}
+  if(!reduced())await new Promise(resolve=>setTimeout(resolve,180));
+  if(commit&&d.target!==d.start){const next=d.order[d.target+1];for(const el of d.order)list.append(el);act('tab-reorder',{id:Number(d.row.dataset.tabId),beforeId:next?Number(next.dataset.tabId):null});}}finally{clear(d);}}
  function onKey(event){if(event.key==='Escape'&&drag){event.preventDefault();event.stopPropagation();if(drag.splitting){cancel();drag.splitting=false;}finish(false);}}
  list.addEventListener('pointerdown',event=>{const row=event.target.closest('.tab');if(!row||!list.contains(row)||event.button!==0||!row.dataset.tabId||event.target.closest('.tab-close,input'))return;
   drag={row,pointer:event.pointerId,x:event.clientX,y:event.clientY,started:false,splitting:false};});
  window.addEventListener('pointermove',event=>{if(!drag||event.pointerId!==drag.pointer)return;const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
-  if(!drag.started){if(Math.hypot(dx,dy)<5)return;start();}
+  if(!drag.started){if(Math.hypot(dx,dy)<5||!start())return;}
+  if(beyond(event.clientX,event.clientY)){if(!drag.pulling)pull(true);return;}
+  if(drag.pulling)pull(false);
   if(outside(event.clientX)){if(!drag.splitting){drag.splitting=true;resetOthers();drag.row.classList.add('to-split');begin(Number(drag.row.dataset.tabId));}
    over(event.clientX,event.clientY);drag.row.style.setProperty('--lift',`translate(${dx}px,${dy}px) scale(.96)`);return;}
   if(drag.splitting){drag.splitting=false;drag.row.classList.remove('to-split');cancel();}
   if(overFavorites(event.clientX,event.clientY)){if(!drag.favorite){drag.favorite=true;resetOthers();favorites.classList.add('tab-drop-over');drag.row.classList.add('to-favorite');}drag.favoriteIndex=favoriteIndex(event.clientX);drag.row.style.setProperty('--lift',`translate(${dx}px,${dy}px) scale(.9)`);return;}
   if(drag.favorite){drag.favorite=false;favorites.classList.remove('tab-drop-over');drag.row.classList.remove('to-favorite');}
-  drag.row.style.setProperty('--lift',`translate(${Math.max(-12,Math.min(12,dx))}px,${dy}px)`);if(groupHover(event.clientX,event.clientY)&&drag.groupTarget)return;const target=slotFor(event.clientY);if(target!==drag.target&&!drag.pendingGroup)layout(target);});
+  drag.row.style.setProperty('--lift',`translate(${Math.max(-12,Math.min(12,dx))}px,${dy}px)`);if(groupHover(event.clientX,event.clientY)&&drag.groupTarget)return;const target=slotFor(event.clientY);if(target!==drag.target&&!drag.pendingGroup){layout(target);act('haptic');}});
  const end=event=>{if(!drag||event.pointerId!==drag.pointer)return;if(drag.started){suppressClick=true;finish(event.type==='pointerup');}else drag=null;};
  // Window-level, because hiding the page for the drop zones can take the pointer capture away mid-drag.
  window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);window.addEventListener('blur',()=>{if(drag?.started)finish(false);});
  // The click that ends a drag must not select or close the tab.
  list.addEventListener('click',event=>{if(suppressClick){suppressClick=false;event.preventDefault();event.stopImmediatePropagation();}},true);
  // Keyboard: ↑ ↓ Home End move between tabs, ⇧F10 or the menu key opens the tab menu, ⌥↑ / ⌥↓ move the focused tab.
- list.addEventListener('keydown',event=>{const main=event.target.closest?.('.tab-main');if(!main||event.altKey)return;const all=[...list.querySelectorAll('.tab .tab-main')],i=all.indexOf(main);
+ list.addEventListener('keydown',event=>{const main=event.target.closest?.('.tab-main');if(!main||event.altKey)return;const all=rows().map(row=>row.querySelector('.tab-main')),i=all.indexOf(main);
   if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){event.preventDefault();act('tab-menu',Number(main.closest('.tab').dataset.tabId));return;}
   const next={ArrowUp:all[i-1],ArrowDown:all[i+1],Home:all[0],End:all.at(-1)}[event.key];if(next){event.preventDefault();next.focus();}});
  list.addEventListener('keydown',event=>{if(!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key))return;const row=event.target.closest('.tab');if(!row)return;
