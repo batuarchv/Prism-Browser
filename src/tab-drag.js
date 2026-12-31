@@ -12,19 +12,28 @@
  const zone=document.createElement('div');zone.id='split-drop';zone.hidden=true;zone.setAttribute('aria-hidden','true');
  const picture=document.createElement('img');picture.alt='';picture.draggable=false;
  const hint=document.createElement('div');hint.className='split-drop-zone';const hintLabel=document.createElement('span');hint.append(hintLabel);
- zone.append(picture,hint);document.body.append(zone);
- const LABELS={left:'Open on the left',right:'Open on the right',top:'Open on top',bottom:'Open below',center:'Open tab'};
+ // With a split, every page has its own picture, and the zones are worked out inside the page under the pointer.
+ const pictures=document.createElement('div');pictures.className='split-drop-pictures';const box=document.createElement('div');box.className='split-drop-box';box.append(hint);
+ zone.append(picture,pictures,box);document.body.append(zone);
+ const LABELS={left:'Open on the left',right:'Open on the right',top:'Open on top',bottom:'Open below',center:'Open tab'},HERE='Show here';
  let split=null;
  async function begin(id){if(split)return;const s=split={id,side:null,ready:false,last:null};const r=await act('drag-split-begin');
   if(split!==s){act('drag-split-end');return;}if(!r?.area){cancel();return;}
   s.area=r.area;Object.assign(zone.style,{left:r.area.x+'px',top:r.area.y+'px',width:r.area.width+'px',height:r.area.height+'px'});
-  if(r.image)picture.src=r.image;else picture.removeAttribute('src');zone.hidden=false;s.ready=true;if(s.last)over(s.last.x,s.last.y);}
- function sideAt(x,y){const a=split.area,rx=(x-a.x)/a.width,ry=(y-a.y)/a.height;if(rx<0||ry<0||rx>1||ry>1)return null;
+  s.panes=Array.isArray(r.panes)&&r.panes.length?r.panes:null;s.full=!!r.full;picture.hidden=!!s.panes;
+  pictures.replaceChildren(...(s.panes||[]).map(p=>{const img=document.createElement('img');img.alt='';img.draggable=false;if(p.image)img.src=p.image;Object.assign(img.style,{left:p.rect.x-r.area.x+'px',top:p.rect.y-r.area.y+'px',width:p.rect.width+'px',height:p.rect.height+'px'});return img;}));
+  if(r.image)picture.src=r.image;else picture.removeAttribute('src');place(null);zone.hidden=false;s.ready=true;if(s.last)over(s.last.x,s.last.y);}
+ function place(p){const a=split.area,r=p?.rect||a;Object.assign(box.style,{left:r.x-a.x+'px',top:r.y-a.y+'px',width:r.width+'px',height:r.height+'px'});}
+ function sideAt(x,y,a=split.area){const rx=(x-a.x)/a.width,ry=(y-a.y)/a.height;if(rx<0||ry<0||rx>1||ry>1)return null;
   return rx<.3?'left':rx>.7?'right':ry<.3?'top':ry>.7?'bottom':'center';}
- function over(x,y){if(!split)return;split.last={x,y};if(!split.ready)return;const side=sideAt(x,y);if(side===split.side)return;split.side=side;
-  hint.dataset.side=side||'';hintLabel.textContent=side?tr(LABELS[side]):'';}
+ const paneAt=(x,y)=>split.panes?.find(p=>x>=p.rect.x-4&&x<=p.rect.x+p.rect.width+4&&y>=p.rect.y-40&&y<=p.rect.y+p.rect.height+4)||null;
+ function over(x,y){if(!split)return;split.last={x,y};if(!split.ready)return;const pane=split.panes?paneAt(x,y):null;let side=split.panes?pane&&sideAt(x,Math.max(y,pane.rect.y),pane.rect):sideAt(x,y);
+  // Four pages is the most: then any part of a page means the tab takes that page's place.
+  if(side&&split.full&&pane&&pane.id!==split.id)side='center';
+  const key=(pane?.id??'')+':'+side;if(key===split.key)return;split.key=key;split.side=side;split.target=pane?.id??null;place(pane);
+  hint.dataset.side=side||'';hintLabel.textContent=side?tr(pane&&side==='center'?HERE:LABELS[side]):'';}
  async function drop(){const s=split;split=null;zone.hidden=true;hint.dataset.side='';if(!s)return false;
-  if(!s.ready||!s.side){act('drag-split-end');return false;}await act('split-drop',{id:s.id,side:s.side});return true;}
+  if(!s.ready||!s.side){act('drag-split-end');return false;}await act('split-drop',{id:s.id,side:s.side,target:s.target});return true;}
  function cancel(){const s=split;split=null;zone.hidden=true;hint.dataset.side='';if(s)act('drag-split-end');}
  // 0.39.2: dragging a tab up onto Favorites makes it a favorite. While a tab is lifted the grid shows a drop target
  // (also when there are no favorites yet); over it, the row shrinks to a tile and the grid lights up.

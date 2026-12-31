@@ -1,0 +1,36 @@
+/* Split view with three or four pages (0.1 Beta, split-layout.cjs). Each page wears its name on a 34 pt strip in the
+   window's own surface above it, like the bar over two pages; the 8 pt gaps between pages are the dividers. Same capsule,
+   same quiet grey, the page you are in shows in ink. No outlines, no colour rails. */
+#split-heads{position:fixed;inset:0;z-index:8;pointer-events:none}
+#split-heads[hidden]{display:none}
+.split-head{position:absolute;height:34px;display:flex;align-items:center;gap:4px;min-width:0;pointer-events:auto;color:var(--muted);font-size:12px}
+.split-head .split-side{flex:1;display:flex;align-items:center;gap:2px;min-width:0;height:34px;padding-left:4px;overflow:hidden}
+.split-head .split-name{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;height:26px;padding:0 10px 0 8px;border:0;border-radius:var(--ctl-r,13px);background:none;color:var(--muted);font-size:12px;font-weight:500;transition:color 140ms ease-out,background-color 140ms ease-out}
+.split-head .split-name>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.split-head .split-name :is(img,.site-icon,.icon,svg){flex:none;width:15px;height:15px;border-radius:4px;opacity:.6;transition:opacity 140ms ease-out}
+.split-head .split-side.active .split-name{color:var(--ink)}
+.split-head .split-side.active .split-name :is(img,.site-icon,.icon,svg){opacity:1}
+.split-head .split-name:hover{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+.split-head :is(.split-away,.split-controls button){display:grid;place-items:center;flex:none;width:26px;height:26px;padding:0;border:0;border-radius:var(--ctl-r,13px);background:none;color:var(--muted)}
+.split-head :is(.split-away,.split-controls button):hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.split-head :is(.split-away,.split-controls) .icon{width:13px;height:13px}
+.split-head .split-away{opacity:0;transition:opacity 120ms ease-out}
+.split-head:is(:hover,:focus-within) .split-away{opacity:1}
+.split-head .split-controls{display:flex;gap:4px;padding-right:2px}
+/* Dividers: the gap itself, with the same small grip as the divider between two pages. */
+.split-divider{position:absolute;pointer-events:auto;touch-action:none;outline-offset:-2px}
+.split-divider:before{content:'';position:absolute;inset:0;margin:auto;width:4px;height:44px;border-radius:2px;background:color-mix(in srgb,var(--ink) 22%,transparent);transition:background-color var(--motion,160ms) var(--ease-out,ease-out),transform var(--motion,160ms) var(--ease-out,ease-out)}
+.split-divider[aria-orientation=horizontal]:before{width:44px;height:4px}
+.split-divider:is(:hover,:focus-visible):not([data-rest]):before,.split-divider.dragging:before{background:var(--accent)}
+.split-divider.dragging:before{transform:scale(1.25)}
+/* Dropping a tab on a split: each page shows as its own picture, and the zone sits inside the page under the pointer. */
+.split-drop-pictures img{position:absolute;border-radius:var(--page-radius,13px);object-fit:fill}
+#split-drop>img[hidden]{display:none}
+.split-drop-box{position:absolute;z-index:2;pointer-events:none}
+.split-drop-box>.split-drop-zone{z-index:auto}
+[data-motion=reduced] :is(.split-divider:before,.split-head .split-name,.split-head .split-away){transition:none}
+@media(prefers-reduced-motion:reduce){:is(.split-divider:before,.split-head .split-name,.split-head .split-away){transition:none}}
+/* Settings → Tabs & layout: four choices in one row of small pictures; the grid one is a real 2 × 2. */
+.layout-choices:has(#layout-grid){grid-template-columns:repeat(4,minmax(0,1fr))}
+.layout-mini.grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+#split-form [data-more][hidden]{display:none}

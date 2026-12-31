@@ -1,6 +1,6 @@
 // 0.45: a web app in the Dock (web-apps.cjs) is this same code started from its own bundle; it runs web-app.cjs only.
 {const webApp=require('./web-app.cjs').fromBundle(process.execPath);if(webApp){require('./web-app.cjs').run(webApp);return;}}
-const {cleanTitle,tidyOrder,splitBounds,splitPanes,AWAY,normalizeProfile,pipScript}=require('./workspace.cjs');
+const {cleanTitle,tidyOrder,splitBounds,splitPanes,AWAY,normalizeProfile,pipScript}=require('./workspace.cjs');const splitLayout=require('./split-layout.cjs');
 const {createTabSelection}=require("./tab-selection.cjs");const tabSelection=createTabSelection();let tabPictures=null,extras=null;// ⌃Tab switcher and sidebar previews (tab-pictures.cjs)
 const {budgetCandidates,createStateTransport}=require('./performance.cjs');
 const {visit,closedTabs,cleanURL}=require('./browsing.cjs');
@@ -149,7 +149,7 @@ const betaReport=require('./beta-report.cjs').createBetaReport({app,dir:path.joi
 function saveSettings(){if(smoke)return;fs.mkdirSync(path.dirname(settingsFile),{recursive:true});fs.writeFileSync(settingsFile+'.tmp',JSON.stringify(settings),{mode:0o600});fs.renameSync(settingsFile+'.tmp',settingsFile);}
 let extensionApi,extensionApis,sidePanels,passwords,ai,autofill,wallet,pageAssistant;
 // 0.70: web panels (web-panels.cjs), screenshots and page notes (page-tools.cjs), changeable shortcuts (shortcut-keys.js).
-let messageWindow=null,findWindow=null,webPanels=null,pageNotesStore=null,noteOpen='',shortcutRecording=false;const pageTools=require('./page-tools.cjs'),shortcutKeys=require('./shortcut-keys.js');require('./tools-locales.js');require('./discover-locales.js');require('./polish-locales.js');
+let messageWindow=null,findWindow=null,webPanels=null,pageNotesStore=null,noteOpen='',shortcutRecording=false;const pageTools=require('./page-tools.cjs'),shortcutKeys=require('./shortcut-keys.js');require('./tools-locales.js');require('./discover-locales.js');require('./polish-locales.js');require('./split-locales.js');
 const pageNotes=()=>pageNotesStore||(pageNotesStore=pageTools.createPageNotes({file:path.join(app.getPath('userData'),'page-notes.json'),persist:!smoke}));
 let translator,groupNaming=0,tidyGroups=null,userMemory=null,cleanup=null,cleanupCheck=null;// Translate this page and smart group names (0.70)
 let space=settings.spaces.find(s=>!s.locked)?.id||fallbackSpace(settings.spaces),privateSession,privateNetwork,privateServices,normalNetwork;
@@ -422,11 +422,11 @@ const {createSlides,IN_MS}=require('./view-slide.cjs'),slides=createSlides({redu
 // The sidebar lies left of the pages and the toolbar above them, and a page view would cover both. So only the second
 // page ever moves: it slides in and out on the free side, or over the first page to take its place.
 const splitAxis=()=>split.mode==='horizontal'?'y':'x',splitDocked=()=>split.mode!=='horizontal'&&pageArea.x+pageArea.width<win.getContentSize()[0]-8;
-function splitIn(t){if(!t?.view||!pageArea||splitDocked())return;const [first,second]=splitBounds(pageArea,split.mode,split.ratio),axis=splitAxis(),by={[axis]:axis==='y'?second.height+8:second.width+8};
+function splitIn(t){if(!t?.view||!pageArea||splitLayout.isMulti(split)||splitDocked())return;const [first,second]=splitBounds(pageArea,split.mode,split.ratio),axis=splitAxis(),by={[axis]:axis==='y'?second.height+8:second.width+8};
  if(split.ids[1]===t.id){slides.enter(t.view,by);return;}
  // The new page is the first one: the page that was here moves off it, to the second place.
  const moved=tabs.find(x=>x.id===split.ids[1]);if(moved?.view){win.contentView.addChildView(moved.view);slides.enter(moved.view,{[axis]:first[axis]-second[axis]});}}
-function endSplit(gone){if(!split)return;const axis=splitAxis(),docked=pageArea?splitDocked():true,first=split.ids[0]===gone?.id,stays=tabs.find(t=>t.id===split.ids.find(id=>id!==gone?.id)),view=gone?.view,live=!!view?._prismVisible&&!docked&&!!stays?.view;
+function endSplit(gone){if(!split)return;if(splitLayout.isMulti(split)){split=gone?splitLayout.withoutPage(split,gone.id):null;layout();emit();return;}const axis=splitAxis(),docked=pageArea?splitDocked():true,first=split.ids[0]===gone?.id,stays=tabs.find(t=>t.id===split.ids.find(id=>id!==gone?.id)),view=gone?.view,live=!!view?._prismVisible&&!docked&&!!stays?.view;
  const done=()=>{if(gone?.view===view&&view&&!view.webContents.isDestroyed()){view._prismBounds='';layout();}};
  if(live&&first){const by={[axis]:stays.view.getBounds()[axis]-pageArea[axis]};split=null;win.contentView.addChildView(stays.view);slides.enter(stays.view,by);slides.leave(view,{},done,{ms:IN_MS});}
  else if(live){const b=view.getBounds(),end=pageArea[axis]+(axis==='y'?pageArea.height:pageArea.width)+8;split=null;win.contentView.addChildView(view);slides.leave(view,{[axis]:end-b[axis]},done);}
@@ -435,11 +435,13 @@ function endSplit(gone){if(!split)return;const axis=splitAxis(),docked=pageArea?
 function layout() {
  if(!win||win.isDestroyed())return;
  const [w,h]=win.getContentSize(),left=(settings.compactMode?!compactReveal:settings.sidebarCollapsed)?6:Math.min(resizeWidth??settings.sidebarWidth,w-400);
- if(split&&!split.ids.every(id=>tabs.some(t=>t.id===id&&inSpace(t,space))))split=null;
- const bar=split||inspector?.isOpen()?34:0,inspectorWidth=0,top=toolbarTop();
+ if(split&&!split.ids.every(id=>tabs.some(t=>t.id===id&&inSpace(t,space)))){for(const id of [...split.ids])if(!tabs.some(t=>t.id===id&&inSpace(t,space)))split=splitLayout.withoutPage(split,id);if(split&&!split.ids.every(id=>tabs.some(t=>t.id===id&&inSpace(t,space))))split=null;}
+ const multi=splitLayout.isMulti(split),bar=multi?0:split||inspector?.isOpen()?34:0,inspectorWidth=0,top=toolbarTop();
  const panelWidth=space==='private'?0:sidePanels?.reserve()||webPanels?.reserve()||0;
  const area={x:left,y:top+bar,width:Math.max(1,w-left-6-panelWidth-(inspectorWidth?inspectorWidth+8:0)),height:Math.max(1,h-top-6-bar)};pageArea=area;if(savePrompt?.visible())savePrompt.place();
- const pair=split?splitPanes(area,split.mode,split.pull??split.ratio,splitDocked()):null;
+ // Three or four pages (split-layout.cjs): each page has its own name strip, so the bar above them is not needed.
+ if(multi){split.geometry=splitLayout.multiPanes(area,split.mode,split.ids.length,split.sizes);}else if(split)delete split.geometry;
+ const pair=multi?split.geometry.panes:split?splitPanes(area,split.mode,split.pull??split.ratio,splitDocked()):null;
  const buttons=!(settings.compactMode&&!compactReveal);if(win._prismButtons!==buttons){win.setWindowButtonVisibility?.(buttons);win._prismButtons=buttons;}
  for(const t of tabs)if(t.view&&!t.pip){const full=htmlFullscreen===t.view.webContents;const visible=!overlay&&!resizeCover&&(htmlFullscreen?full:split?split.ids.includes(t.id):t.id===activeId);const bounds=full?{x:0,y:0,width:w,height:h}:pair&&split.ids.includes(t.id)?pair[split.ids.indexOf(t.id)]:t.arriving?{...area,x:w-1,y:h-1}:area;const radius=full?0:corners.page;if(t.view._prismRadius!==radius){t.view.setBorderRadius(radius);t.view._prismRadius=radius;}if(slides.leaving(t.view)){if(!visible)continue;slides.stop(t.view);t.view._prismBounds='';}const key=JSON.stringify(bounds),at=visible?slides.at(t.view,bounds):bounds;if(visible&&t.view._prismBounds!==key){t.view.setBounds(at);t.view._prismBounds=key;}if(t.view._prismVisible!==visible){showTabView(t.view,visible);t.view._prismVisible=visible;}}
  sidePanels?.place(area,!overlay&&!htmlFullscreen&&space!=='private');webPanels?.place(area,!sidePanels?.snapshot()&&!overlay&&!htmlFullscreen&&space!=='private');reader?.place(area,!overlay&&!resizeCover&&!htmlFullscreen&&!split,activeId);peek?.follow();if(find.open)findWindow?.place(!overlay&&!htmlFullscreen);
@@ -723,7 +725,7 @@ function nameGroup(group){if(!settings.smartGroupNames||!ai||ai.provider()!=='lo
  if(!first.some(x=>require('./tab-groups.cjs').siteName(x.url)===was)&&!first[0].smartName)return;const ticket=++groupNaming;
  ai.groupName(first.map(x=>({title:x.customTitle||x.title,url:x.url}))).then(name=>{const now=members();if(ticket!==groupNaming||!now.length||now[0].groupName!==was)return;require('./tab-groups.cjs').rename(now,group,name);for(const x of now)x.smartName=true;persist();emit();}).catch(()=>{});}
 function selectTab(id) {
-  if(id!==activeId){savePrompt?.close('tab');inspector?.close();peek?.close();if(split){const target=tabs.find(t=>t.id===id);if(!target?.url||!inSpace(target,space))split=null;else if(!split.ids.includes(id)){split.ids[split.ids.indexOf(activeId)===1?1:0]=id;}}gmailGeneration++;toolWindows?.closeAll();if(htmlFullscreen)exitPageFullscreen();}
+  if(id!==activeId){savePrompt?.close('tab');inspector?.close();peek?.close();if(split){const target=tabs.find(t=>t.id===id);if(!target?.url||!inSpace(target,space))split=null;else if(!split.ids.includes(id)){split.ids[Math.max(0,split.ids.indexOf(activeId))]=id;}}gmailGeneration++;toolWindows?.closeAll();if(htmlFullscreen)exitPageFullscreen();}
   autofill?.dismiss();
   const t=tabs.find(t=>t.id===id); if (!t||spaceLocked(t.space)) return;
   const old=tabs.find(t=>t.id===activeId); if (old){old.lastUsed=Date.now();captureScroll(old);}
@@ -995,14 +997,14 @@ async function closeTabNow(t,id) {
   }
   if(t.pip)await within(pip?.end('close'),1500);if(!tabs.includes(t))return;media?.forget(t.id);reader?.close(t.id);
   recentlyClosed.push(t,tabs.indexOf(t));lastCloseAt=Date.now();if(t.pinned)feedback('pinned-removed');if(id===activeId)closeFind(false);
-  const paired=!!split?.ids.includes(id);if(paired)split=null;tabSelection.remove(id);tabPictures?.forget(id);const index=tabs.indexOf(t); dispose(t); tabs.splice(index,1);
+  const paired=!!split?.ids.includes(id);if(paired)split=splitLayout.withoutPage(split,id);tabSelection.remove(id);tabPictures?.forget(id);const index=tabs.indexOf(t); dispose(t); tabs.splice(index,1);
   if(activeId===id)afterActiveClosed();else if(paired)layout();
   emit(); persist();
 }
 // After the active tab is closed (×, ⌘W, or a pinned tab parked), go back to the tab used just before it in this space.
 // Closed pinned tabs are not woken up again, and no blank tab is made: an empty space shows the start page with no tab
 // row, and typing an address or opening a favorite there makes the tab.
-function afterActiveClosed(){const remaining=tabs.filter(x=>inSpace(x,space)&&!x.parked&&x.id!==activeId);if(remaining.length){selectTab(tabSelection.previous(remaining).id);return;}showEmptySpace();}
+function afterActiveClosed(){const shown=split?.ids.find(id=>id!==activeId&&tabs.some(t=>t.id===id));if(shown){selectTab(shown);return;}const remaining=tabs.filter(x=>inSpace(x,space)&&!x.parked&&x.id!==activeId);if(remaining.length){selectTab(tabSelection.previous(remaining).id);return;}showEmptySpace();}
 function showEmptySpace(){const old=tabs.find(t=>t.id===activeId);if(old){old.lastUsed=Date.now();captureScroll(old);}closeFind(false);activeId=null;delete selectedInSpace[space];toolWindows?.closeAll();sidePanels?.sync();layout();emit();persist();}
 // Sorted downloads (0.71, download-folders.cjs): after the name is settled, a file saved straight into the download
 // folder moves into a type folder or one of your own folders there. Files saved elsewhere (Save As) stay put.
@@ -1137,7 +1139,7 @@ async function undoKey(){
 const pulledTabs=new Set();
 async function tabToLens(t,at=screen.getCursorScreenPoint()){if(!peek||!/^https?:/i.test(t?.url||''))return false;if(t.pip)await within(pip?.end('return'),1500);if(!tabs.includes(t)||t.closing)return false;
  const {url,view}=t,space=t.space;if(!view||t.pinned||t.favoriteId||t.hung){peek.openDropped({url,space,at});if(t.pinned&&!t.parked)await parkTab(t);else if(!t.pinned&&!t.favoriteId)await closeTab(t.id);return true;}
- captureNavigation(t);media?.forget(t.id);reader?.close(t.id);if(inspector?.owner()===view.webContents)inspector.close();if(htmlFullscreen===view.webContents)exitPageFullscreen();if(split?.ids.includes(t.id))split=null;
+ captureNavigation(t);media?.forget(t.id);reader?.close(t.id);if(inspector?.owner()===view.webContents)inspector.close();if(htmlFullscreen===view.webContents)exitPageFullscreen();if(split?.ids.includes(t.id))split=splitLayout.withoutPage(split,t.id);
  const index=tabs.indexOf(t),wasActive=t.id===activeId;if(wasActive){closeFind(false);autofill?.dismiss();passwords?.cancelPicker();}
  tabSelection.remove(t.id);tabs.splice(index,1);t.lens=true;pulledTabs.add(t);win.contentView.removeChildView(view);view.setVisible(true);
  if(space!=='private'){sidePanels?.forgetTab(view.webContents.id);if(view.inExtensions){extensionApi?.removeTab(view.webContents);view.inExtensions=false;}}
@@ -1153,7 +1155,7 @@ const currentSpace=()=>space;
 async function parkTab(t){if(t.closing)return;t.closing=true;try{await parkTabNow(t);}finally{t.closing=false;}}
 async function parkTabNow(t){
  if(t.view){try{const dirty=await holdsInput(t.view.webContents);if(!dirty&&!await extras?.mayLeave(t))return;if(dirty){const result=await dialog.showMessageBox(win,{type:'question',message:translate(settings.language,'Close this tab and discard your input?'),buttons:[translate(settings.language,'Keep tab'),translate(settings.language,'Discard input')],defaultId:0,cancelId:0});if(result.response!==1)return;}}catch{}}
- if(t.pip)await within(pip?.end('close'),1500);if(!tabs.includes(t))return;media?.forget(t.id);const paired=!!split?.ids.includes(t.id);if(paired)split=null;
+ if(t.pip)await within(pip?.end('close'),1500);if(!tabs.includes(t))return;media?.forget(t.id);const paired=!!split?.ids.includes(t.id);if(paired)split=splitLayout.withoutPage(split,t.id);
  const wasActive=t.id===activeId;if(wasActive)closeFind(false);dispose(t);
  if(t.home){t.url=t.home;t.title=t.homeTitle||t.title;}t.recovery=null;t.parked=true;t.error='';
  if(wasActive)afterActiveClosed();else if(paired)layout();
@@ -1304,7 +1306,9 @@ async function action(name,value) {
    {label:'Add to Folder',enabled:!!target.url&&space!=='private',submenu:[{label:'Pinned',click:()=>action('tab-to-folder',{id:target.id,folder:''})},...(library.folders.length?[{type:'separator'}]:[]),...library.folders.map(folder=>({label:folder,click:()=>action('tab-to-folder',{id:target.id,folder})}))]},
    ...homeMenu(target.url),
    {label:'Move to Lens Window',enabled:/^https?:/i.test(target.url||''),click:()=>action('tab-to-lens',{id:target.id})},
-   {label:'Split with Current Tab',enabled:target.id!==activeId&&!!target.url,click:()=>action('split-start',{id:target.id,mode:'vertical'})},
+   ...(split?[{label:'Add to Split View',enabled:!!target.url&&!split.ids.includes(target.id)&&split.ids.length<4,click:()=>action('split-add',{id:target.id})}]:[{label:'Split with Current Tab',enabled:target.id!==activeId&&!!target.url,click:()=>action('split-start',{id:target.id,mode:'vertical'})}]),
+   // A group of two to four pages opens side by side in one go.
+   ...(groupPages=>groupPages.length>=2&&groupPages.length<=4?[{label:'Show Group Side by Side',click:()=>action('split-start',{ids:groupPages.map(t=>t.id)})}]:[])(target.group?tabs.filter(t=>t.group===target.group&&t.url&&inSpace(t,space)):[]),
    ...(watchRow=>watchRow?[{label:'Tell Me When This Page Changes',type:'checkbox',checked:watchRow.on,click:watchRow.toggle}]:[])(extras?.watchMenu(target)),
    {label:'Never Sleep This Tab',type:'checkbox',checked:!!target.keepAwake,enabled:!!target.url,...(target.id===activeId&&shortcutKeys.accelerator(settings.shortcuts,'keep-awake')?{accelerator:shortcutKeys.accelerator(settings.shortcuts,'keep-awake'),registerAccelerator:false}:{}),click:()=>action('protect',target.id)},
    // Private (0.63.1): the same Stay signed in switch as the site popover (private-keep.cjs).
@@ -1345,29 +1349,54 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   for(const item of plan.items){const t=tabs.find(x=>x.id===item.id);if(!t||!tc.eligible(t,{activeId,space,inSpace}))continue;await closeTab(t.id);if(!tabs.includes(t))n++;}
   emit();if(n)offerUndo(n===1?menuLabel('Closed 1 tab'):menuLabel('Closed {n} tabs').replace('{n}',n),async()=>{for(let i=0;i<n;i++)await action('reopen');if(tabs.some(x=>x.id===before))selectTab(before);},n);return {closed:n};}
  if(name==='tabs-untidy'){if(tidyGroups){for(const x of tabs){const tag=tidyGroups.get(x.id);if(tag){x.group=tag[0];x.groupName=tag[1];}}tidyGroups=null;}if(tidyUndo){const ranks=new Map(tidyUndo.map((id,i)=>[id,i]));tabs.sort((a,b)=>(ranks.get(a.id)??Infinity)-(ranks.get(b.id)??Infinity));tidyUndo=null;persist();emit();}return;}
+ // Three or four pages at once (split-layout.cjs): {ids:[…]} in their order, the current page first if it is among them.
+ if(name==='split-start'&&Array.isArray(value?.ids)){const ids=[...new Set(value.ids.map(Number))].filter(id=>tabs.some(t=>t.id===id&&t.url&&inSpace(t,space))).slice(0,4);if(ids.length<2)return {error:'Choose two to four open pages.'};
+  inspector?.close();toolWindows?.closeAll();split=ids.length===2?{ids,mode:value.mode==='horizontal'?'horizontal':'vertical',ratio:.5}:{ids,mode:splitLayout.fits(value.mode,ids.length)?value.mode:splitLayout.defaultLayout(ids.length,pageArea?.width),sizes:{}};
+  for(const id of ids)attach(tabs.find(t=>t.id===id));selectTab(ids.includes(activeId)?activeId:ids[0]);layout();emit();return;}
+ // One more page next to the ones already shown, up to four.
+ if(name==='split-add'){const add=tabs.find(t=>t.id===Number(value?.id??value)&&t.url&&inSpace(t,space));if(!add)return {error:'Open a page first.'};
+  if(!split)return action('split-start',{id:add.id,mode:'vertical'});if(split.ids.includes(add.id)){selectTab(add.id);return;}if(split.ids.length>=4)return {error:'Split view shows up to four pages.'};
+  const ids=[...split.ids,add.id];split=splitLayout.insert(split,split.ids.at(-1),split.mode==='horizontal'||split.mode==='rows'?'bottom':'right',add.id,pageArea?.width)||{ids,mode:splitLayout.defaultLayout(ids.length,pageArea?.width),sizes:{}};
+  inspector?.close();toolWindows?.closeAll();attach(add);selectTab(add.id);layout();emit();return;}
+ if(name==='split-layout-menu'&&split){const n=split.ids.length;Menu.buildFromTemplate(localizedMenu([
+   ...splitLayout.LAYOUTS[n].map(mode=>({label:splitLayout.layoutName(mode,n),type:'radio',checked:split.mode===mode,click:()=>action('split-mode',mode)})),
+   {type:'separator'},
+   ...(n>2?[{label:'Even Sizes',enabled:Object.keys(split.sizes||{}).length>0,click:()=>action('split-size',{even:true})},{label:'Move Pages Around',click:()=>action('split-swap')}]:[{label:'Swap Pages',click:()=>action('split-swap')}]),
+   {type:'separator'},{label:'End Split View',click:()=>action('split-end')}])).popup({window:win,...(Number.isFinite(value?.x)&&Number.isFinite(value?.y)?{x:Math.round(value.x),y:Math.round(value.y)}:{})});return;}
+ if(name==='split-size'&&splitLayout.isMulti(split)){if(value?.even){split.sizes=splitLayout.even(split.sizes,value.key);layout();emit();return;}
+  split.sizes=splitLayout.resize(split.sizes||{},split.geometry,String(value?.key||''),Number(value?.i),Number(value?.pos));layout();value?.done?emit():emitLazy();return;}
  if(name==='split-start'){const current=tabs.find(t=>t.id===activeId),other=tabs.find(t=>t.id===value?.id&&inSpace(t,space));if(!current?.url||!other?.url||current===other)return {error:'Choose two different open pages.'};inspector?.close();split={ids:[current.id,other.id],mode:value.mode==='horizontal'?'horizontal':'vertical',ratio:.5};attach(other);toolWindows?.closeAll();splitIn(other);layout();emit();return;}
- if(name==='split-end'){endSplit(tabs.find(x=>x.id===split?.ids.find(id=>id!==activeId)));return;}
- if(name==='split-away'&&split){const gone=tabs.find(x=>x.id===value&&split.ids.includes(x.id));if(!gone)return;if(gone.id===activeId)selectTab(split.ids.find(id=>id!==gone.id));endSplit(gone);return;}
+ if(name==='split-end'){if(splitLayout.isMulti(split)){split=null;layout();emit();return;}endSplit(tabs.find(x=>x.id===split?.ids.find(id=>id!==activeId)));return;}
+ if(name==='split-away'&&split){const gone=tabs.find(x=>x.id===value&&split.ids.includes(x.id));if(!gone)return;if(splitLayout.isMulti(split)){const was=gone.id===activeId;split=splitLayout.withoutPage(split,gone.id);if(was)selectTab(split.ids[0]);layout();emit();return;}if(gone.id===activeId)selectTab(split.ids.find(id=>id!==gone.id));endSplit(gone);return;}
  // Dragging a tab or favorite over the page: the page is shown as a picture so the sidebar can draw drop zones on it.
  if(name==='prewarm-tool'){toolWindows?.prewarm();return;}
- if(name==='drag-split-begin'){const shown=tabs.find(x=>x.id===activeId),image=shown?.view?await shown.view.webContents.capturePage().catch(()=>null):null;overlay=true;layout();return {image:image&&!image.isEmpty()?image.resize({width:1000}).toDataURL():null,area:pageArea,split:!!split};}
+ if(name==='drag-split-begin'){const shown=tabs.find(x=>x.id===activeId),picture=async v=>{const image=v?await v.webContents.capturePage().catch(()=>null):null;return image&&!image.isEmpty()?image.resize({width:Math.min(1000,Math.max(1,image.getSize().width))}).toDataURL():null;};
+  // With a split, each page is drawn where it is, and the drop zones are worked out per page.
+  const panes=split?await Promise.all(split.ids.map(async id=>{const v=tabs.find(x=>x.id===id)?.view;return v?._prismVisible?{id,rect:v.getBounds(),image:await picture(v)}:null;})):null;
+  const image=panes?null:await picture(shown?.view);overlay=true;layout();return {image,area:pageArea,split:!!split,panes:panes?.filter(Boolean)||null,full:!!split&&split.ids.length>=4};}
  if(name==='drag-split-end'){overlay=false;layout();return;}
  if(name==='split-drop'&&value){overlay=false;const dragged=tabs.find(x=>x.id===value.id&&inSpace(x,space)&&x.url),side=['left','right','top','bottom'].includes(value.side)?value.side:'center';
   if(!dragged){layout();return {error:'Open a page first.'};}
+  // Dropped on one page of a split: its middle (or any part, once four are shown) puts the tab there; an edge adds it
+  // beside that page.
+  const onto=split&&split.ids.includes(Number(value.target))?Number(value.target):null;
+  if(onto!==null&&dragged.id!==onto&&(side==='center'||split.ids.length>=4&&!split.ids.includes(dragged.id))){if(split.ids.includes(dragged.id)){const a=split.ids.indexOf(dragged.id),b=split.ids.indexOf(onto);[split.ids[a],split.ids[b]]=[split.ids[b],split.ids[a]];}else split.ids[split.ids.indexOf(onto)]=dragged.id;attach(dragged);selectTab(dragged.id);layout();emit();return;}
+  if(onto!==null&&side!=='center'&&dragged.id!==onto&&(split.ids.length>2||!split.ids.includes(dragged.id))){const next=splitLayout.insert(split,onto,side,dragged.id,pageArea?.width);if(next){inspector?.close();toolWindows?.closeAll();split=next.ids.length===2?splitLayout.toPair({mode:side==='top'||side==='bottom'?'horizontal':'vertical'},next.ids):next;attach(dragged);selectTab(dragged.id);layout();emit();return;}}
   if(side==='center'){selectTab(dragged.id);layout();emit();return;}
   const first=side==='left'||side==='top',mode=side==='left'||side==='right'?'vertical':'horizontal';let otherId;
   if(split){otherId=split.ids[first?1:0];if(otherId===dragged.id)otherId=split.ids[first?0:1];}
   else{const active=tabs.find(x=>x.id===activeId);otherId=active&&active!==dragged&&active.url&&inSpace(active,space)?active.id:tabs.filter(x=>x!==dragged&&x.url&&inSpace(x,space)).sort((a,b)=>b.lastUsed-a.lastUsed)[0]?.id;}
   const other=tabs.find(x=>x.id===otherId);if(!other){selectTab(dragged.id);layout();emit();return;}
   inspector?.close();toolWindows?.closeAll();split={ids:first?[dragged.id,other.id]:[other.id,dragged.id],mode,ratio:split?.ratio||.5};attach(other);attach(dragged);splitIn(dragged);selectTab(dragged.id);layout();emit();return;}
- if(name==='split-mode'&&split){split.mode=value==='horizontal'?'horizontal':'vertical';layout();emit();return;}
- if(name==='split-ratio'&&split){if(typeof value==='number'&&Number.isFinite(value)){split.ratio=Math.max(.25,Math.min(.75,value));delete split.pull;layout();emit();return;}
+ if(name==='split-mode'&&split){if(splitLayout.isMulti(split)){if(splitLayout.fits(value,split.ids.length)&&value!==split.mode){split.mode=value;split.sizes={};}layout();emit();return;}split.mode=value==='horizontal'?'horizontal':'vertical';layout();emit();return;}
+ if(name==='split-ratio'&&split&&!splitLayout.isMulti(split)){if(typeof value==='number'&&Number.isFinite(value)){split.ratio=Math.max(.25,Math.min(.75,value));delete split.pull;layout();emit();return;}
   // Dragging: past a quarter the smaller page keeps its size and goes with the finger. Let go far enough out and it
   // closes; otherwise it comes back.
   if(value?.done){const at=split.pull??split.ratio;if(at<AWAY||at>1-AWAY&&!splitDocked()){endSplit(tabs.find(t=>t.id===split.ids[at<AWAY?0:1]));return;}
    const second=tabs.find(t=>t.id===split.ids[1]),axis=splitAxis(),from=second?.view?.getBounds()[axis];delete split.pull;if(at!==split.ratio&&second?.view)slides.enter(second.view,{[axis]:from-splitBounds(pageArea,split.mode,split.ratio)[1][axis]});layout();emit();return;}
   if(Number.isFinite(value?.at)){const at=Math.max(0,Math.min(1,value.at));split.ratio=Math.max(.25,Math.min(.75,at));split.pull=at;if(at<.25){const v=tabs.find(t=>t.id===split.ids[1])?.view;if(v&&!split.raised){win.contentView.addChildView(v);split.raised=true;}}layout();emitLazy();}return;}
  if(name==='panel-moving'){slides.go();return;}
+ if(name==='split-swap'&&splitLayout.isMulti(split)){split.ids.unshift(split.ids.pop());layout();emit();return;}
  if(name==='split-swap'&&split){split.ids.reverse();
   // They change places in front of you, each from where it was.
   if(!splitDocked()){const next=splitBounds(pageArea,split.mode,split.ratio),axis=splitAxis();split.ids.forEach((id,i)=>{const v=tabs.find(t=>t.id===id)?.view;if(v?._prismVisible)slides.enter(v,{[axis]:v.getBounds()[axis]-next[i][axis]});});}
