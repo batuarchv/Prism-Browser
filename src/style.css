@@ -1096,7 +1096,7 @@ img.glass-fallback{visibility:hidden!important}
 .bookmark-row:hover .tab-close,.bookmark-row:focus-within .tab-close,.bookmark-row.selected .tab-close{opacity:1}
 #bookmarks summary{margin:2px 0;border:1px solid transparent;padding:7px 9px;gap:9px}
 #bookmarks summary:before{display:none}
-#bookmarks summary:after{content:'›';margin-left:auto;padding-right:4px;color:var(--muted);font-size:15px;line-height:1;transition:transform .12s;opacity:.7}
+#bookmarks summary:after{content:'›' / '';margin-left:auto;padding-right:4px;color:var(--muted);font-size:15px;line-height:1;transition:transform .12s;opacity:.7}
 #bookmarks details[open]>summary:after{transform:rotate(90deg)}
 #bookmarks .folder-icon{display:grid;place-items:center;width:20px;height:20px;flex-shrink:0;color:var(--muted)}
 #bookmarks .folder-icon .icon{width:17px;height:17px}
@@ -1316,7 +1316,7 @@ input,textarea,[contenteditable]:not([contenteditable=false]),#pa-result,.select
 :root #preferences[data-mode=settings] #prefs-content input[role=switch]::before{left:2px;top:2px;width:22px;height:18px;border-radius:9px;background:#fff;box-shadow:0 1px 2px color-mix(in srgb,#000 22%,transparent),0 0 0 .5px color-mix(in srgb,#000 6%,transparent)}
 :root #preferences[data-mode=settings] #prefs-content input[role=switch]:checked{background:var(--accent)}
 :root #preferences[data-mode=settings] #prefs-content input[role=switch]:checked::before{transform:translateX(12px)}
-:root #preferences[data-mode=settings] #prefs-content input[role=switch]:focus-visible{outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}
+:root #preferences[data-mode=settings] #prefs-content input[role=switch]:focus-visible{outline-offset:1px}
 .search-flash{animation:prefs-flash 1.4s ease-out}
 @keyframes prefs-flash{0%,35%{background:color-mix(in srgb,var(--accent) 18%,transparent)}100%{background:transparent}}
 /* Search results */

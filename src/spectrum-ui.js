@@ -93,7 +93,7 @@
  // ───────── The panel (Prism's glass popover, section quick-spectrum) ─────────
  const content=$('prefs-content');if(!content)return;
  const pane=el('section','sp-panel');pane.dataset.pane='spectrum';pane.hidden=true;pane.setAttribute('aria-label','Spectrum');content.append(pane);
- pane.innerHTML='<header class="sp-head"><span class="sp-mark" aria-hidden="true"></span><strong class="sp-day"></strong><div class="sp-scope" role="radiogroup"><button type="button" role="radio" data-all="0"></button><button type="button" role="radio" data-all="1"></button></div></header>'
+ pane.innerHTML='<header class="sp-head"><span class="sp-mark" aria-hidden="true"></span><strong class="sp-day"></strong><div class="sp-scope" role="radiogroup" aria-label="Usage"><button type="button" role="radio" data-all="0"></button><button type="button" role="radio" data-all="1"></button></div></header>'
   +'<div class="sp-hero"><span class="sp-total"></span><span class="sp-pace" hidden></span></div><p class="sp-summary"></p>'
   +'<div class="sp-focusbox"><div class="sp-focus-row"><span class="sp-focus-mark" aria-hidden="true"></span><span class="sp-focus-words"><strong></strong><small></small></span><span class="sp-focus-actions"></span></div>'
   +'<div class="sp-make" hidden><div class="sp-make-bar"><i class="mk"></i><i class="br"></i></div><div class="sp-make-legend"></div></div></div>'

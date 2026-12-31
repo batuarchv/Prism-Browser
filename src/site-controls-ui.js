@@ -19,8 +19,9 @@
  const DEVICE_KIND={hid:'Input device',usb:'USB device',serial:'Serial port',bluetooth:'Bluetooth device'};
  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
  function tile(kind){const [name,color]=TILES[kind]||['star','#8e8e93'],box=el('span','site-tile');box.style.setProperty('--tile',color);box.append(icon(name));return box;}
- function row(kind,label,detail,...controls){const r=el('div','site-row'),text=el('span','site-label');text.append(el('span','site-name',label));if(detail)text.append(el('small','site-detail',detail));r.append(tile(kind),text,...controls);return r;}
+ function row(kind,label,detail,...controls){const r=el('div','site-row');r.dataset.row=kind;const text=el('span','site-label');text.append(el('span','site-name',label));if(detail)text.append(el('small','site-detail',detail));r.append(tile(kind),text,...controls);return r;}
  function actionRow(kind,label,detail,run){const r=row(kind,label,detail);r.classList.add('site-action');r.tabIndex=0;r.setAttribute('role','button');r.onclick=run;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();run();}};return r;}
+ function named(b,label){b.setAttribute('aria-label',label);return b;}
  function button(text,run,cls='site-button'){const b=el('button',cls,text);b.type='button';b.onclick=run;return b;}
  function group(title,rows){const box=el('section','site-group');if(title)box.setAttribute('aria-label',title);const list=el('div','site-list');list.append(...rows);box.append(list);return box;}
  // The site: its icon, address and connection. Answers to a change carry no icon, so the last one is kept.
@@ -32,7 +33,11 @@
  // After a permission changes, a Reload row appears: pages such as Google Meet only read camera access once.
  let changed=null;
  async function run(name,value){if(name==='site-permission'||name==='site-permissions-reset')changed=value?.permission||'all';const info=await act(name,value);if(info&&info.site!==undefined)render(info);else refresh();}
- function render(info){clearTimeout(timer);cssArea=null;
+ // A change redraws the popover; the control that had the keyboard gets it back (same row, same place in it).
+ const focusables=root=>[...root.querySelectorAll('button,select,input,textarea,[tabindex]')];
+ function focusKey(){const a=document.activeElement,r=a?.closest?.('.site-row');if(!r||!pane.contains(r))return null;return {row:r.dataset.row,at:focusables(r).indexOf(a)};}
+ function render(info){const had=focusKey();try{draw(info);}finally{if(had){const r=pane.querySelector(`.site-row[data-row="${had.row}"]`),c=r&&focusables(r)[had.at];(c||r?.querySelector('button,select,input,[tabindex]'))?.focus({preventScroll:true});}}}
+ function draw(info){clearTimeout(timer);cssArea=null;
   const h1=document.querySelector('.prefs-heading h1');if(h1)h1.textContent=info.host||'';
   if(!info.site){pane.replaceChildren(el('p','site-empty',t('Site settings are unavailable here.')));fit();return;}
   // Private (0.63): only "Stay signed in", so a site such as Discord stops asking for the password every time.
@@ -51,7 +56,7 @@
   const cookies=info.cookies===1?t('1 cookie'):t('{n} cookies').replace('{n}',info.cookies);
   // "Clear" alone is the glass slider's clear, as in transparent.
   const clear=t('Clear (action)').replace(' (action)','');
-  const rows=[row('zoom',t('Zoom'),'',zoom),row('cookies',t('Cookies and site data'),info.cookies?cookies:'',button(clear,()=>run('site-data-clear'))),row('cache',t('Cache'),'',button(clear,()=>run('site-cache-clear')))];
+  const rows=[row('zoom',t('Zoom'),'',zoom),row('cookies',t('Cookies and site data'),info.cookies?cookies:'',named(button(clear,()=>run('site-data-clear')),clear+' · '+t('Cookies and site data'))),row('cache',t('Cache'),'',named(button(clear,()=>run('site-cache-clear')),clear+' · '+t('Cache')))];
   if(info.hidden)rows.push(row('erase',t('Hidden elements'),String(info.hidden),button(t('Restore'),()=>run('site-erase-restore'))));
   const erase=actionRow('erase',t('Erase elements'),t('Click parts of the page to hide them'),()=>{act('site-erase');act('close-tool');});erase.append(icon('chevron'));rows.push(erase);
   parts.push(group(t('This site'),rows));
@@ -70,7 +75,9 @@
   const fonts=FONT_CHOICES.some(([v])=>v===(look.font||''))?FONT_CHOICES:[...FONT_CHOICES,[look.font,look.font.replace(/^family:/,'')]];
   const font=row('font',t('Typeface'),'',select(t('Typeface'),fonts,look.font||'',v=>set('font',v)));
   const swatches=el('div','site-swatches');swatches.setAttribute('role','radiogroup');swatches.setAttribute('aria-label',t('Tint'));
-  for(const c of ['',...TINTS]){const b=button('',()=>set('tint',c),'site-swatch'+(c?'':' none'));b.setAttribute('role','radio');b.setAttribute('aria-checked',String((look.tint||'')===c));const named=t(TINT_NAMES[c]||'No tint');b.setAttribute('aria-label',named);b.title=named;if(c)b.style.setProperty('--swatch',c);swatches.append(b);}
+  for(const c of ['',...TINTS]){const b=button('',()=>set('tint',c),'site-swatch'+(c?'':' none'));b.setAttribute('role','radio');b.setAttribute('aria-checked',String((look.tint||'')===c));const named=t(TINT_NAMES[c]||'No tint');b.setAttribute('aria-label',named);b.title=named;if(c)b.style.setProperty('--swatch',c);b.tabIndex=(look.tint||'')===c?0:-1;swatches.append(b);}
+  // One Tab stop; the arrows pick the next tint, as in any radio group.
+  swatches.onkeydown=e=>{const step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!step)return;e.preventDefault();const all=[...swatches.children],n=all[(all.indexOf(document.activeElement)+step+all.length)%all.length];n.focus();n.click();};
   const tint=row('tint',t('Tint'),'');tint.classList.add('site-tint-row');tint.append(swatches);
   const css=actionRow('css',t('Custom CSS'),look.css?t('On'):'',()=>{cssOpen=!cssOpen;render(info);});css.append(icon('chevron'));css.setAttribute('aria-expanded',String(cssOpen));
   const rows=[dark,font,tint,css];

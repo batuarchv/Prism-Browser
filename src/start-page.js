@@ -48,7 +48,7 @@
  // ---- The fan
  const field=document.getElementById('search'),form=document.getElementById('search-form');
  const fan=make('div','fan'),rays=make('div','fan-rays'),beam=make('i','fan-beam'),glass=make('img','fan-glass'),inside=make('i','fan-inside'),answers=make('div','fan-answers');
- fan.setAttribute('aria-hidden','true');glass.alt='';glass.draggable=false;fan.append(beam,rays,inside,glass);welcome.prepend(fan);answers.id='start-answers';answers.setAttribute('role','listbox');wrap.append(answers);
+ fan.setAttribute('aria-hidden','true');glass.alt='';glass.draggable=false;fan.append(beam,rays,inside,glass);welcome.prepend(fan);answers.id='start-answers';answers.setAttribute('role','listbox');field.setAttribute('role','combobox');field.setAttribute('aria-controls','start-answers');field.setAttribute('aria-autocomplete','list');field.setAttribute('aria-expanded','false');wrap.append(answers);
  // The colours light really leaves a prism in, all equally bright, from the top ray to the bottom one.
  const HUES=[24,48,86,148,205,252,304],hue=k=>{const x=Math.max(0,Math.min(1,k))*(HUES.length-1),i=Math.min(HUES.length-2,Math.floor(x));return Math.round(HUES[i]+(HUES[i+1]-HUES[i])*(x-i));};
  let geo=null,ends=[],picked=0,hot=-1,found=[],asked=0,askTimer=0;
@@ -86,7 +86,9 @@
  const names={google:'Google',duckduckgo:'DuckDuckGo',bing:'Bing',brave:'Brave Search',ecosia:'Ecosia',kagi:'Kagi',perplexity:'Perplexity',startpage:'Startpage',yandex:'Yandex'},host=url=>{try{return shortHost(new URL(url).hostname);}catch{return '';}},HINT={tab:'Switch to tab',calc:'Copy',convert:'Copy',archive:'Archived',action:'Action'};
  // An answer that stays while you go on typing keeps its button and slides to its new ray; a new one appears on its ray.
  function answer(items){found=items;const old=new Map([...answers.children].map(b=>[b.dataset.row,b]));answers.replaceChildren(...items.map(item=>{const kept=item.id!=='go'&&old.get(item.id);if(kept&&kept.dataset.title===item.title){kept.classList.remove('fresh');return kept;}const b=make('button','fan-answer');if(item.id!=='go'||!old.has('go'))b.classList.add('fresh');else b.style.cssText=old.get('go').style.cssText;b.dataset.title=item.title;b.type='button';b.tabIndex=-1;b.setAttribute('role','option');const art=make('span','start-site-icon');art.append(item.icon?icon(item.icon):symbol(item.detail,item.title));
-   const label=make('span','start-site-title');const search=item.kind==='go'&&item.icon==='search';label.textContent=search?field.value.trim():item.kind==='action'?t(item.title):item.title;const from=search?names[live?.settings.searchEngine]||'':HINT[item.kind]||item.kind==='go'?t(HINT[item.kind]||'Open'):host(item.detail);if(from&&from.toLowerCase()!==item.title.toLowerCase()){const s=make('small');s.textContent=from;b.append(s);}b.prepend(art,label);b.dataset.row=item.id;b.dataset.key=item.key||'';b.dataset.kind=item.kind;b.dataset.url=item.kind==='go'?field.value.trim():item.kind==='suggest'?item.title:item.detail||'';return b;}));place();}
+   const label=make('span','start-site-title');const search=item.kind==='go'&&item.icon==='search';label.textContent=search?field.value.trim():item.kind==='action'?t(item.title):item.title;const from=search?names[live?.settings.searchEngine]||'':HINT[item.kind]||item.kind==='go'?t(HINT[item.kind]||'Open'):host(item.detail);if(from&&from.toLowerCase()!==item.title.toLowerCase()){const s=make('small');s.textContent=from;b.append(s);}b.prepend(art,label);b.dataset.row=item.id;b.dataset.key=item.key||'';b.dataset.kind=item.kind;b.dataset.url=item.kind==='go'?field.value.trim():item.kind==='suggest'?item.title:item.detail||'';return b;}));place();speak();}
+ // VoiceOver: the field is a combobox over the answers, and the answer the keys light is its active one.
+ function speak(){const kids=[...answers.children],open=!!geo?.wide&&typing()&&kids.length>0;field.setAttribute('aria-expanded',String(open));kids.forEach((b,i)=>{b.id='start-answer-'+i;b.setAttribute('aria-selected',String(open&&i===picked));});if(open)field.setAttribute('aria-activedescendant','start-answer-'+Math.min(picked,kids.length-1));else field.removeAttribute('aria-activedescendant');}
  function ask(){const q=field.value.trim(),turn=++asked;clearTimeout(askTimer);picked=0;hot=-1;if(!geo?.wide)return;if(!q){answer([]);return;}
   const first={id:'go',kind:'go',title:q,icon:'search'};if(!found.length)answer([first]);
   const low=q.toLocaleLowerCase();
@@ -96,7 +98,7 @@
    askTimer=setTimeout(async()=>{const more=await window.prism.action('start-suggest',q).catch(()=>null);if(turn===asked&&typing())answer(under(own,Array.isArray(more)?more:[]));},60);},found.length?30:0);}
  field.addEventListener('input',ask);
  field.addEventListener('keydown',e=>{if(e.isComposing||!geo?.wide)return;if(e.key==='Escape'&&field.value){e.preventDefault();e.stopPropagation();field.value='';ask();return;}
-  if(!['ArrowDown','ArrowUp'].includes(e.key)||!typing()||!found.length)return;e.preventDefault();picked=Math.max(0,Math.min(found.length-1,picked+(e.key==='ArrowDown'?1:-1)));place();});
+  if(!['ArrowDown','ArrowUp'].includes(e.key)||!typing()||!found.length)return;e.preventDefault();picked=Math.max(0,Math.min(found.length-1,picked+(e.key==='ArrowDown'?1:-1)));place();speak();});
  // Under the light: up to three pages left half way (the tabs closed last, the Reading List, the latest pages). They
  // stand aside while something is typed.
  const left=make('div','start-resume'),leftTitle=make('span','start-resume-title');left.hidden=true;left.setAttribute('role','group');wrap.append(left);const leftRows=new Map();

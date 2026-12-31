@@ -3,7 +3,7 @@
 // read without a name. Then drives the keyboard: the tab list is one Tab stop, ↑ ↓ move, Return chooses and keeps the
 // keyboard, Delete closes, F6 moves between the page and the sidebar.
 const assert=require('node:assert/strict');const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const ROLES=new Set(['button','link','checkbox','switch','tab','menuitem','menuitemcheckbox','menuitemradio','option','textbox','searchbox','combobox','slider','radio','PopUpButton','ToggleButton','listbox','spinbutton','DisclosureTriangle']);
+const ROLES=new Set(['button','link','checkbox','switch','tab','menuitem','menuitemcheckbox','menuitemradio','option','textbox','searchbox','combobox','slider','radio','PopUpButton','ToggleButton','listbox','spinbutton','DisclosureTriangle','radiogroup','tablist','dialog']);
 async function axTree(wc){const d=wc.debugger;const mine=!d.isAttached();if(mine)d.attach('1.3');
  try{await d.sendCommand('Accessibility.enable');const {nodes}=await d.sendCommand('Accessibility.getFullAXTree');const out=[];
   for(const n of nodes){if(n.ignored||!ROLES.has(n.role?.value))continue;let html='';if(n.backendDOMNodeId){try{html=(await d.sendCommand('DOM.getOuterHTML',{backendNodeId:n.backendDOMNodeId})).outerHTML.slice(0,160);}catch{}}
@@ -12,7 +12,7 @@ async function axTree(wc){const d=wc.debugger;const mine=!d.isAttached();if(mine
 // No name, or a name that is only punctuation or a hex colour.
 const unnamed=nodes=>nodes.filter(n=>!n.name||/^[^\p{L}\p{N}]{1,3}$/u.test(n.name)||/^#[0-9a-f]{3,8}$/i.test(n.name));
 exports.axTree=axTree;
-exports.run=async({app,win,action,makeTab,toolWindows,snapshot})=>{const {session}=require('electron');let failed=0;
+exports.run=async({app,win,action,makeTab,toolWindows,snapshot,commandBar})=>{const {session}=require('electron');let failed=0;
  const check=async(name,fn)=>{try{await fn();console.log('ok',name);}catch(e){failed++;console.log('FAIL',name,e.message);}};
  const key=(wc,keyCode,modifiers=[])=>{wc.sendInputEvent({type:'keyDown',keyCode,modifiers});if(keyCode==='Return')wc.sendInputEvent({type:'char',keyCode:'\r',modifiers});wc.sendInputEvent({type:'keyUp',keyCode,modifiers});};
  const js=code=>win.webContents.executeJavaScript(code);
@@ -26,7 +26,11 @@ exports.run=async({app,win,action,makeTab,toolWindows,snapshot})=>{const {sessio
  for(const section of ['quick-spaces','quick-spectrum','quick-downloads','quick-site','quick-extensions','quick-note']){
   await action('open-tool',{section,anchor:{x:240,y:300,left:12}});await wait(900);
   await check(section+' has no unnamed control',async()=>assert.deepEqual(unnamed(await axTree(toolWindows.get().webContents)),[]));
-  if(section==='quick-site')await check('site tints read colour names',async()=>{const radios=(await axTree(toolWindows.get().webContents)).filter(n=>n.role==='radio').map(n=>n.name);assert.ok(radios.includes('Pink')&&radios.includes('Yellow'),radios.join(','));});
+  if(section==='quick-site'){const pop=toolWindows.get().webContents;
+   await check('site tints read colour names',async()=>{const radios=(await axTree(pop)).filter(n=>n.role==='radio').map(n=>n.name);assert.ok(radios.includes('Pink')&&radios.includes('Yellow'),radios.join(','));});
+   await check('a tint picked with the arrows keeps the keyboard after the popover redraws',async()=>{pop.focus();await pop.executeJavaScript(`document.querySelector('.site-swatch[tabindex="0"]').focus()`);key(pop,'Right');
+    assert.ok(await until(()=>pop.executeJavaScript(`document.activeElement?.classList.contains('site-swatch')&&document.activeElement.getAttribute('aria-label')==='Pink'&&document.activeElement.getAttribute('aria-checked')==='true'`)),'Pink chosen and focused');
+    assert.equal(await pop.executeJavaScript(`[...document.querySelectorAll('.site-swatch')].filter(b=>b.tabIndex===0).length`),1);});}
   toolWindows.closeAll();await wait(400);}
  await action('open-tool',{section:'general'});await wait(1200);const prefs=toolWindows.get().webContents;
  const sections=await prefs.executeJavaScript('[...new Set([...document.querySelectorAll("#preferences [data-section]")].map(b=>b.dataset.section))]');
@@ -48,5 +52,13 @@ exports.run=async({app,win,action,makeTab,toolWindows,snapshot})=>{const {sessio
   assert.ok(await until(()=>!snapshot().tabs.some(t=>t.id===one.id)),'closed');await wait(400);assert.equal(typeof await focused(),'number');});
  await check('F6 moves from the sidebar into the page and back',async()=>{const page=snapshot().tabs.find(t=>t.id===snapshot().activeId);const view=require('electron').webContents.getAllWebContents().find(w=>w.getURL()===page.url&&w!==win.webContents);
   key(win.webContents,'F6');assert.ok(await until(()=>view.isFocused()),'page focused');key(view,'F6');assert.ok(await until(async()=>win.webContents.isFocused()&&typeof await focused()==='number'),'chosen tab focused');
-  key(view,'F6',['shift']);assert.ok(await until(async()=>await focused()==='address'),'⇧F6 focuses the address field');});
+  key(win.webContents,'F6');assert.ok(await until(()=>view.isFocused()),'page focused again');key(view,'F6',['shift']);assert.ok(await until(async()=>await focused()==='address'),'⇧F6 focuses the address field');});
+ await check('holding Delete closes one tab, not a run of them',async()=>{const before=snapshot().tabs.length;win.webContents.focus();await js(`document.querySelector('#tabs .tab-main[tabindex="0"]').focus()`);
+  win.webContents.sendInputEvent({type:'keyDown',keyCode:'Delete'});for(let i=0;i<4;i++){await wait(60);win.webContents.sendInputEvent({type:'keyDown',keyCode:'Delete',modifiers:['isAutoRepeat']});}win.webContents.sendInputEvent({type:'keyUp',keyCode:'Delete'});
+  await wait(800);assert.equal(snapshot().tabs.length,before-1);});
+ await check('Beam reads an empty list as closed and a filled one as open',async()=>{const {BrowserWindow}=require('electron');await commandBar().open();await wait(1200);const beam=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('command-bar.html')).webContents;
+  const st=()=>beam.executeJavaScript(`[document.getElementById('command-input').getAttribute('aria-expanded'),document.getElementById('command-input').hasAttribute('aria-activedescendant')]`);
+  if((await st())[0]==='true'){await beam.executeJavaScript(`(()=>{const i=document.getElementById('command-input');i.value='zzqqxxnothing';i.dispatchEvent(new Event('input'));})()`);}
+  beam.focus();for(const ch of 'alpha')beam.sendInputEvent({type:'char',keyCode:ch});assert.ok(await until(async()=>(await st())[0]==='true'),'filled list is expanded');assert.equal((await st())[1],true);
+  assert.equal(unnamed(await axTree(beam)).length,0,'no unnamed control in Beam');commandBar().hide();});
  console.log(failed?'A11Y FLOW FAILED':'A11Y FLOW PASSED');app.exit(failed?1:0);};

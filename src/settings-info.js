@@ -28,7 +28,9 @@
  function name(row,box,title,small){const control=row.querySelector('input:not([type=hidden]),select,textarea');if(!control||control.closest('.info-button'))return;
   let label=title;if(title.nodeType===3){label=document.createElement('span');label.className='info-name';title.replaceWith(label);label.append(title);}
   label.id||=`setting-name-${++ids}`;small.id||=`setting-info-${ids}`;control.id||=`setting-control-${ids}`;
-  if(!control.hasAttribute('aria-label'))control.setAttribute('aria-labelledby',label.id);control.setAttribute('aria-describedby',small.id);if(row.tagName==='LABEL')row.htmlFor=control.id;}
+  if(!control.hasAttribute('aria-label'))control.setAttribute('aria-labelledby',label.id);control.setAttribute('aria-describedby',small.id);if(row.tagName==='LABEL')row.htmlFor=control.id;
+  // A select shown as a segmented control (prefs-ui.js) is hidden; its choices are read under the same name.
+  const seg=control.nextElementSibling;if(seg?.matches('.segmented')){seg.removeAttribute('aria-label');seg.setAttribute('aria-labelledby',label.id);seg.setAttribute('aria-describedby',small.id);}}
  function rows(root){
   for(const row of root.querySelectorAll('.setting-row:not([data-info])')){row.dataset.info='';
    const small=row.querySelector(':scope>*>small:not([id]),:scope>summary>*>small:not([id])');if(!small)continue;const box=small.parentElement;

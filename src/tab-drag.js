@@ -93,8 +93,10 @@
  // Keyboard: ↑ ↓ Home End move between tabs, Delete closes the focused one, ⇧F10 or the menu key opens the tab menu, ⌥↑ / ⌥↓ move the focused tab.
  list.addEventListener('keydown',event=>{const main=event.target.closest?.('.tab-main');if(!main||event.altKey)return;const all=rows().map(row=>row.querySelector('.tab-main')),i=all.indexOf(main);
   if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){event.preventDefault();act('tab-menu',Number(main.closest('.tab').dataset.tabId));return;}
-  if((event.key==='Delete'||event.key==='Backspace')&&!event.metaKey&&!event.ctrlKey){event.preventDefault();const stay=all[i+1]||all[i-1];if(stay)window.prismRefocusTab=Number(stay.closest('.tab').dataset.tabId);main.closest('.tab').querySelector('.tab-close')?.click();return;}
-  const next={ArrowUp:all[i-1],ArrowDown:all[i+1],Home:all[0],End:all.at(-1)}[event.key];if(next){event.preventDefault();for(const b of all)b.tabIndex=b===next?0:-1;next.focus();}});
+  // Held down, Delete closes one tab, not a run of them; the next tab takes the keyboard only once this one is gone.
+  if((event.key==='Delete'||event.key==='Backspace')&&!event.metaKey&&!event.ctrlKey){event.preventDefault();if(event.repeat)return;const stay=all[i+1]||all[i-1],id=Number(main.closest('.tab').dataset.tabId);
+   window.prismCloseFocus=stay?{closing:id,stay:Number(stay.closest('.tab').dataset.tabId),at:performance.now()}:null;main.closest('.tab').querySelector('.tab-close')?.click();return;}
+  const next={ArrowUp:all[i-1],ArrowDown:all[i+1],Home:all[0],End:all.at(-1)}[event.key];if(next){event.preventDefault();main.tabIndex=-1;next.tabIndex=0;next.focus();}});
  list.addEventListener('keydown',event=>{if(!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key))return;const row=event.target.closest('.tab');if(!row)return;
   const all=rows(),i=all.indexOf(row),up=event.key==='ArrowUp';const target=up?all[i-1]:all[i+2];if(up&&!target)return;if(!up&&i>=all.length-1)return;
   event.preventDefault();const id=Number(row.dataset.tabId);window.prismRefocusTab=id;act('tab-reorder',{id,beforeId:target?Number(target.dataset.tabId):null});});
