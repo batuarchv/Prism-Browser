@@ -96,7 +96,7 @@ enum ScreenshotScenes {
 
     /// A page of its own, with nothing to load. Its name is in its address, for a test to tell it by.
     private static func page(_ name: String, _ body: String) -> String {
-        let html = "<meta name=viewport content=\"width=device-width\"><body style=\"margin:0;padding:8px;font:20px system-ui\">" + body
+        let html = "<meta name=viewport content=\"width=device-width\"><body style=\"color-scheme:light dark;margin:0;padding:8px;font:20px system-ui\">" + body
         return "data:text/html;charset=utf-8;name=\(name);base64," + Data(html.utf8).base64EncodedString()
     }
 
