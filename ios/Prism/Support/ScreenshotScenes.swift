@@ -58,16 +58,24 @@ enum ScreenshotScenes {
         check("sidebar", before, ui.sidebar * 1000, halfway: before > 1 && before < 999)
         ui.releaseSidebar(velocity: -3)
         await pause(8)
-        ui.openOverview()
-        await pause(9)
-        let card = ui.seen.page.width
-        ui.closeOverview()
-        await halfway { ui.seen.page.width > card + 40 }
-        before = ui.seen.page.width
-        ui.lift(); ui.raise(up: 0, aside: 0)
-        check("page", before, ui.page.width, halfway: before > 100 && before < ui.screen.width)
-        ui.drop()
-        await pause(8)
+        // A main thread held up for longer than the whole move draws nothing between its ends, and then there is nothing to
+        // catch: the page is home already. That says nothing about catching, so the move is made again.
+        for attempt in 1...3 {
+            ui.openOverview()
+            await pause(9)
+            let card = ui.seen.page.width
+            ui.closeOverview()
+            await halfway { ui.seen.page.width > card + 40 || ui.flying == nil }
+            before = ui.seen.page.width
+            let running = ui.flying != nil && before > card + 40 && before < ui.screen.width - 1
+            if running || attempt == 3 {
+                ui.lift(); ui.raise(up: 0, aside: 0)
+                check("page", before, ui.page.width, halfway: running)
+                ui.drop()
+            }
+            await pause(8)
+            if running { break }
+        }
         // Beam's keyboard goes with Beam, once, and doesn't come up again behind it.
         final class Count: @unchecked Sendable { var shown = 0 }
         let keyboards = Count()
@@ -82,11 +90,21 @@ enum ScreenshotScenes {
         found.append(shown == 0 ? "NO KEYBOARD" : keyboards.shown == shown ? "keyboard gone" : "KEYBOARD CAME BACK")
         found.append(ui.beam || ui.overviewMounted || ui.flying != nil || ui.sidebarMounted ? "LEFTOVERS" : "all put away")
         ui.report = found.joined(separator: ", ")
+        // The test waits for this and doesn't look before: reading the screen for it would hold up the very moves it is about.
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("local.prism.browser.ios.caught" as CFString), nil, nil, true)
+    }
+
+    /// A page of its own, with nothing to load.
+    private static func page(_ body: String) -> String {
+        let html = "<meta name=viewport content=\"width=device-width\"><body style=\"margin:0;padding:8px;font:20px system-ui\">" + body
+        return "data:text/html;charset=utf-8;base64," + Data(html.utf8).base64EncodedString()
     }
 
     static func prepare(_ scene: String, store: BrowserStore) {
         let personal = store.spaces[0].id
-        let sites = ["https://www.apple.com/iphone/", "https://en.wikipedia.org/wiki/Prism", "https://github.com/batuarchv/Prism-Browser",
+        // For the tests of a finger's moves alone: pages that cost nothing, so a slow simulator keeps up with the finger.
+        let light = scene == "catch" || scene == "light"
+        let sites = light ? (1...5).map { Self.page("<p>Page \($0)</p><div style=\"height:3000px\"></div>") } : ["https://www.apple.com/iphone/", "https://en.wikipedia.org/wiki/Prism", "https://github.com/batuarchv/Prism-Browser",
                      "https://www.youtube.com", "https://news.ycombinator.com"]
         let titles = ["iPhone - Apple", "Prism - Wikipedia", "batuarchv/Prism-Browser", "YouTube", "Hacker News"]
         if scene != "start" && scene != "private" {

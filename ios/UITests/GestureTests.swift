@@ -90,7 +90,10 @@ final class GestureTests: XCTestCase {
     /// A finger can take hold of a move that is still running, exactly where the thing is on screen.
     func testARunningMoveCanBeCaught() {
         app.launchArguments = ["-PrismScreenshot", "catch", "-PrismSlow", "10", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        // Prism says when it is done. Looking for the report meanwhile would hold up its moves, on the same thread.
+        let done = XCTDarwinNotificationExpectation(notificationName: "local.prism.browser.ios.caught")
         app.launch()
+        wait(for: [done], timeout: slow * 2)
         let report = element("motion-report")
         XCTAssertTrue(report.waitForExistence(timeout: slow * 4))
         print("Caught: \(report.label)")
@@ -125,7 +128,8 @@ final class GestureTests: XCTestCase {
     }
 
     func testLeftEdgeOpensTheSidebarAndASwipeClosesIt() {
-        open("page")
+        // A light page: a real site can hold up a slow simulator for longer than the finger is on the screen.
+        open("light")
         waitForPage()
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.45))
         edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.45)), withVelocity: 900, thenHoldForDuration: 0)
