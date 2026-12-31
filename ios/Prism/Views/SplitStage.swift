@@ -163,22 +163,25 @@ private struct SplitCaption: View {
     let bottom: CGFloat
 
     var body: some View {
-        HStack(spacing: 8) {
-            FaviconView(url: tab.url, size: 18)
-            Text(tab.url.map { store.settings.search.query(in: $0) ?? $0.displayHost } ?? T("New Tab"))
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(store.theme.text)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, 16)
-        .frame(height: 40)
-        .frame(maxWidth: 260)
-        .contentShape(Capsule())
-        .prismGlass(in: Capsule(), style: store.settings.glass, interactive: true)
-        .onTapGesture {
+        // A button, not a tap gesture: it takes a slow finger as well as a quick one.
+        Button {
             Haptics.tick()
             withAnimation(PrismMotion.spring(0.3, bounce: 0.08)) { store.select(tabID: tab.id) }
+        } label: {
+            HStack(spacing: 8) {
+                FaviconView(url: tab.url, size: 18)
+                Text(tab.url.map { store.settings.search.query(in: $0) ?? $0.displayHost } ?? T("New Tab"))
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(store.theme.text)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 40)
+            .frame(maxWidth: 260)
+            .contentShape(Capsule())
         }
+        .buttonStyle(.plain)
+        .prismGlass(in: Capsule(), style: store.settings.glass, interactive: true)
         .contextMenu {
             Button { store.closeSplit(keep: tab.id) } label: { Label(T("Show Only This Page"), systemImage: "rectangle") }
             Button { store.swapSplit() } label: { Label(T("Swap Sides"), systemImage: "arrow.left.arrow.right") }
@@ -186,9 +189,7 @@ private struct SplitCaption: View {
             Button(role: .destructive) { withAnimation { store.close(tabID: tab.id) } } label: { Label(T("Close Tab"), systemImage: "xmark") }
         }
         .padding(.bottom, 4 + max(8, bottom))
-        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("split-caption")
-        .accessibilityAddTraits(.isButton)
         .accessibilityHint(T("Brings this page to the front"))
     }
 }

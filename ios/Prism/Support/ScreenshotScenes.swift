@@ -94,17 +94,17 @@ enum ScreenshotScenes {
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("local.prism.browser.ios.caught" as CFString), nil, nil, true)
     }
 
-    /// A page of its own, with nothing to load.
-    private static func page(_ body: String) -> String {
+    /// A page of its own, with nothing to load. Its name is in its address, for a test to tell it by.
+    private static func page(_ name: String, _ body: String) -> String {
         let html = "<meta name=viewport content=\"width=device-width\"><body style=\"margin:0;padding:8px;font:20px system-ui\">" + body
-        return "data:text/html;charset=utf-8;base64," + Data(html.utf8).base64EncodedString()
+        return "data:text/html;charset=utf-8;name=\(name);base64," + Data(html.utf8).base64EncodedString()
     }
 
     static func prepare(_ scene: String, store: BrowserStore) {
         let personal = store.spaces[0].id
         // For the tests of a finger's moves alone: pages that cost nothing, so a slow simulator keeps up with the finger.
-        let light = scene == "catch" || scene == "light"
-        let sites = light ? (1...5).map { Self.page("<p>Page \($0)</p><div style=\"height:3000px\"></div>") } : ["https://www.apple.com/iphone/", "https://en.wikipedia.org/wiki/Prism", "https://github.com/batuarchv/Prism-Browser",
+        let light = ["catch", "light", "split-light"].contains(scene)
+        let sites = light ? (1...5).map { Self.page("page\($0)", "<p>Page \($0)</p><div style=\"height:3000px\"></div>") } : ["https://www.apple.com/iphone/", "https://en.wikipedia.org/wiki/Prism", "https://github.com/batuarchv/Prism-Browser",
                      "https://www.youtube.com", "https://news.ycombinator.com"]
         let titles = ["iPhone - Apple", "Prism - Wikipedia", "batuarchv/Prism-Browser", "YouTube", "Hacker News"]
         if scene != "start" && scene != "private" {
@@ -118,7 +118,7 @@ enum ScreenshotScenes {
             }
             if let si = store.spaces.firstIndex(where: { $0.id == personal }) {
                 store.spaces[si].activeTab = store.spaces[si].tabs.first?.id
-                if scene != "split" { store.togglePin(tabID: store.spaces[si].tabs[2].id) }
+                if !scene.hasPrefix("split") { store.togglePin(tabID: store.spaces[si].tabs[2].id) }
             }
             for (i, s) in sites.enumerated() {
                 store.history.append(HistoryEntry(url: URL(string: s)!, title: titles[i], visits: 8 - i, lastVisit: Date()))
@@ -141,8 +141,8 @@ enum ScreenshotScenes {
             """
             if let url = URL(string: "data:text/html;charset=utf-8;base64," + Data(html.utf8).base64EncodedString()) { store.newTab(url: url) }
         }
-        // Two pages side by side, Apple's and Wikipedia's, for a wide screen.
-        if scene == "split", let si = store.spaces.firstIndex(where: { $0.id == personal }), store.spaces[si].tabs.count > 1 {
+        // Two pages side by side for a wide screen: Apple's and Wikipedia's, or two light ones for the test.
+        if scene.hasPrefix("split"), let si = store.spaces.firstIndex(where: { $0.id == personal }), store.spaces[si].tabs.count > 1 {
             let tabs = store.spaces[si].tabs
             store.spaces[si].split = SplitPair(leading: tabs[0].id, trailing: tabs[1].id, leadingFront: true)
         }

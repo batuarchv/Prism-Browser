@@ -420,20 +420,21 @@ final class GestureTests: XCTestCase {
         #endif
         let wide: UIDeviceOrientation = duo ? .portrait : .landscapeLeft
         device.orientation = wide
-        open("split")
+        // Light pages, so the simulator has time for the fingers: with Apple's page beside Wikipedia's a tap can be lost.
+        open("split-light")
         guard element("split-divider").waitForExistence(timeout: 20) else {
             if duo { return XCTFail("Missing divider on the open Duo") }
             throw XCTSkip("Only one page fits on this screen")
         }
         XCTAssertTrue(element("split-caption").exists)
-        waitForLabel("address", "apple.com")
+        waitForLabel("address", "name=page1")
         picture("split-side-by-side")
         // The whole bar is on the screen, under its own page.
         let bar = element("address").frame, screen = app.windows.firstMatch.frame
         XCTAssertLessThanOrEqual(bar.maxY, screen.maxY)
         XCTAssertLessThan(bar.maxX, element("split-divider").frame.midX)
         element("split-caption").tap()
-        waitForLabel("address", "wikipedia.org")
+        waitForLabel("address", "name=page2")
         let divider = element("split-divider")
         let middle = divider.frame.midX
         drag(divider, by: CGVector(dx: -divider.frame.minX * 0.3, dy: 0))
@@ -449,7 +450,7 @@ final class GestureTests: XCTestCase {
         _ = edge.waitForExistence(timeout: slow)
         drag(edge, by: CGVector(dx: -edge.frame.midX + 6, dy: 0))
         XCTAssertTrue(element("split-divider").waitForNonExistence(timeout: slow))
-        // The page that was in front, Wikipedia's, has the screen.
-        waitForLabel("address", "wikipedia.org")
+        // The page that was in front, the second, has the screen.
+        waitForLabel("address", "name=page2")
     }
 }
