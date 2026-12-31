@@ -154,3 +154,9 @@
 :root #preferences[data-mode=settings] #prefs-content input[role=switch]:checked:active::before{transform:translateX(8px)}
 :root[data-motion=reduced] #preferences #prefs-content :is(button,summary,input,details)::before,:root[data-motion=reduced] #preferences #prefs-content summary::after,:root[data-motion=reduced] #preferences #prefs-content details::details-content{transition-duration:0s!important}
 :root[data-motion=reduced] #preferences #prefs-content :is(button:active,button.site-swatch:hover):not(#_){transform:none!important}
+
+/* Keyboard focus (0.70 VoiceOver pass): menus, switches, sliders and disclosure rows in Settings show the same ring as
+   its buttons; selects had none because their capsule rule above clears every shadow. The glass slider keeps its ring on the thumb. */
+:root #preferences[data-mode=settings] #prefs-content :is(select,input[type=checkbox],input[type=radio],input[type=range],input[type=color],summary,[tabindex="0"]):not(.glass-slider *):focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 60%,transparent)!important;outline-offset:1px}
+:root #preferences[data-mode=settings] #prefs-content summary:focus-visible{outline-offset:-2px!important}
+:root #preferences[data-mode=settings] #prefs-content .accent-custom:has(input:focus-visible){outline:2px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:2px}

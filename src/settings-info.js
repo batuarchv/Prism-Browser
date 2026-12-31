@@ -21,11 +21,21 @@
  // The name's own text node: the (i) goes right after it, before the hidden explanation. A paragraph with links
  // (Imports' fine print) stays as it is.
  function titleNode(box){for(const node of box.childNodes)if(node.nodeType===3&&node.nodeValue.trim())return node;const strong=box.querySelector(':scope>strong,:scope>b,:scope>span:not(.info-button)');return strong||null;}
+ // The (i) sits inside the row's <label>, and a label names its first control, so VoiceOver read every switch and menu
+ // as just "switch" (and a click on the name opened the bubble). The control is named by the setting's name alone and
+ // described by the hidden explanation; the label points at it again.
+ let ids=0;
+ function name(row,box,title,small){const control=row.querySelector('input:not([type=hidden]),select,textarea');if(!control||control.closest('.info-button'))return;
+  let label=title;if(title.nodeType===3){label=document.createElement('span');label.className='info-name';title.replaceWith(label);label.append(title);}
+  label.id||=`setting-name-${++ids}`;small.id||=`setting-info-${ids}`;control.id||=`setting-control-${ids}`;
+  if(!control.hasAttribute('aria-label'))control.setAttribute('aria-labelledby',label.id);control.setAttribute('aria-describedby',small.id);if(row.tagName==='LABEL')row.htmlFor=control.id;
+  // A select shown as a segmented control (prefs-ui.js) is hidden; its choices are read under the same name.
+  const seg=control.nextElementSibling;if(seg?.matches('.segmented')){seg.removeAttribute('aria-label');seg.setAttribute('aria-labelledby',label.id);seg.setAttribute('aria-describedby',small.id);}}
  function rows(root){
   for(const row of root.querySelectorAll('.setting-row:not([data-info])')){row.dataset.info='';
    const small=row.querySelector(':scope>*>small:not([id]),:scope>summary>*>small:not([id])');if(!small)continue;const box=small.parentElement;
    if(!small.textContent.trim()||small.querySelector('a,button,input'))continue;const title=titleNode(box);if(!title)continue;
-   small.classList.add('info-text');title.after(button(small));row.classList.add('has-info');}
+   small.classList.add('info-text');title.after(button(small));row.classList.add('has-info');name(row,box,title,small);}
   // A pane's own sentence (the header under its name) and section sentences move behind an (i) by the heading.
   for(const hero of root.querySelectorAll('.pane-hero:not([data-info])')){const p=hero.querySelector('p'),h=hero.querySelector('h2');if(!p||!h)continue;hero.dataset.info='';p.classList.add('info-text');h.after(button(p));}
   for(const p of root.querySelectorAll('p.section-description:not(.moved-to-hero):not([data-info])')){p.dataset.info='';if(p.querySelector('a,button,input'))continue;

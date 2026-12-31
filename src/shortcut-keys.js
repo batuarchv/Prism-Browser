@@ -61,6 +61,8 @@ const TAB_ALIASES=['CmdOrCtrl+Shift+]','CmdOrCtrl+Shift+['];
 // Keys Prism reserves and a person can't take: quitting, hiding, closing the window, the spaces (⌃1…⌃9), the tabs (⌘1…⌘9
 // as in Safari and Chrome, ⌘9 being the last), undo and the editing keys every text field needs.
 const RESERVED=['CmdOrCtrl+Q','CmdOrCtrl+H','CmdOrCtrl+Alt+H','CmdOrCtrl+M','CmdOrCtrl+Shift+W','CmdOrCtrl+Z','CmdOrCtrl+Shift+Z','CmdOrCtrl+X','CmdOrCtrl+C','CmdOrCtrl+V','CmdOrCtrl+A','CmdOrCtrl+Alt+Shift+V','CmdOrCtrl+Plus','CmdOrCtrl+=','CmdOrCtrl+-','CmdOrCtrl+0','Control+Z',...Array.from({length:9},(_,i)=>'Control+'+(i+1)),...Array.from({length:9},(_,i)=>'CmdOrCtrl+'+(i+1)),...TAB_ALIASES];
+// F6 and ⇧F6 move the keyboard between the page and Prism's controls (main.cjs), as in Chrome and Firefox.
+RESERVED.push('F6','Shift+F6');
 // KeyboardEvent.code → the key's name in an accelerator. code is the key's place on the keyboard, so ⌥ (which turns R into
 // ®) and other layouts still give the right letter.
 const CODES={BracketLeft:'[',BracketRight:']',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",Backquote:'`',Minus:'-',Equal:'=',Backslash:'\\',Space:'Space',Enter:'Return',Tab:'Tab',Backspace:'Backspace',Delete:'Delete',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Home:'Home',End:'End',PageUp:'PageUp',PageDown:'PageDown'};
