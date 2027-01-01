@@ -124,7 +124,15 @@ function createAI({app,safeStorage,settings,emit,downloads,saveDownloads,isPriva
  async function setupPlan(text){available();if(settings.aiProvider!=='local')throw Error('Apple Intelligence builds the setup.');needLocal();
   const input=require('./setup-plan.cjs').modelInput(String(text??'').slice(0,200));if(!input.request)throw Error('Say what you use Prism for.');
   return runLocal({...input,language:languageName()},false,['--setup'],{timeout:20000});}
+ // For someone whose field Prism knows, the model only chooses the sites, from the ones people in that field use.
+ async function setupSites(text,pool){available();if(settings.aiProvider!=='local')throw Error('Apple Intelligence builds the setup.');needLocal();
+  const input=require('./setup-plan.cjs').sitesInput(String(text??'').slice(0,200),pool);if(!input.request||!input.sites.length)throw Error('Say what you use Prism for.');
+  return runLocal(input,false,['--setup-sites'],{timeout:12000});}
+ // Before either, when the words don't name a field Prism knows: which of its fields fit them (ids from the list).
+ async function setupFields(text,fields){available();if(settings.aiProvider!=='local')throw Error('Apple Intelligence builds the setup.');needLocal();
+  const request=String(text??'').replace(/\s+/g,' ').trim().slice(0,200);if(!request)throw Error('Say what you use Prism for.');
+  return runLocal({request,fields:(Array.isArray(fields)?fields:[]).filter(f=>typeof f==='string').slice(0,200)},false,['--setup-fields'],{timeout:8000});}
  function beamName(){return settings.aiProvider==='claude'&&fs.existsSync(keyFileFor('claude'))?'Claude':settings.aiProvider==='local'&&availability?.available!==false?'Apple Intelligence':null;}
- return {setupPlan,fileFolder,tabsDone,describeDay,beam,beamGrounded,readerTidy,beamName,prewarm,prepareTranslate,summarize,tabTopics,groupName,visionLabels,boardNames,detectLanguage,translate,stop:()=>helperProcess?.stop(),languageName,provider:()=>settings.aiProvider,async pageKey(){available();return key();},enqueue,snapshot,status,saveKey,suggest,apply,clearKey(){fs.rmSync(keyFileFor(settings.aiProvider),{force:true});pending.clear();emit();}};
+ return {setupPlan,setupSites,setupFields,fileFolder,tabsDone,describeDay,beam,beamGrounded,readerTidy,beamName,prewarm,prepareTranslate,summarize,tabTopics,groupName,visionLabels,boardNames,detectLanguage,translate,stop:()=>helperProcess?.stop(),languageName,provider:()=>settings.aiProvider,async pageKey(){available();return key();},enqueue,snapshot,status,saveKey,suggest,apply,clearKey(){fs.rmSync(keyFileFor(settings.aiProvider),{force:true});pending.clear();emit();}};
 }
 module.exports={createAI};

@@ -60,12 +60,22 @@ const livePlan=setup.querySelector('.fr-plan');let livePlayer=null,liveEngine='g
 livePlan.append(frEl('div',{className:'fr-plan-side'},frEl('div',{className:'fr-plan-lights'},frEl('i'),frEl('i'),frEl('i')),frEl('div',{className:'fr-plan-spaces'}),frEl('div',{className:'fr-plan-sites'})),frEl('div',{className:'fr-plan-page'},frEl('div',{className:'fr-scene',ariaHidden:'true'}),frEl('ul',{className:'fr-plan-tries'}),frEl('p',{className:'fr-plan-hint'})));
 const liveEl=name=>livePlan.querySelector('.fr-'+name);
 const siteKeys=new Map(window.PrismSetup?Object.entries(PrismSetup.SITES).map(([key,s])=>[s.url,key]):[]);
+// Sites of someone's own field (setup-catalog.cjs in the main process knows some 1,800; a plan made from the person's
+// words brings the few it chose): name, address, colour and, where there is one, a drawn icon.
+const fieldSites=new Map(),fieldIcons=new Map();
+function learnSites(extras){for(const [key,s] of Object.entries(extras&&typeof extras==='object'?extras:{})){if(!s||typeof s.url!=='string'||!/^https:\/\//.test(s.url)||typeof s.title!=='string')continue;
+  fieldSites.set(key,{title:s.title,url:s.url,color:/^#[0-9a-f]{6}$/i.test(s.color||'')?s.color:'#7a8190'});siteKeys.set(s.url,key);if(typeof s.icon==='string'&&s.icon.startsWith('data:image/svg+xml,'))fieldIcons.set(key,s.icon);}}
+const drawnIcon=key=>window.PrismSetupIcons?.src(key)||fieldIcons.get(key)||'';
 // Until a site's own icon has come, its drawn one stands in for the letter in the sidebar and on the start page too.
-window.prismDrawnIcon=url=>window.PrismSetupIcons?.src(siteKeys.get(url))||'';
+window.prismDrawnIcon=url=>drawnIcon(siteKeys.get(url));
 // Prism keeps one icon per address (www.google.com), so sites that share one, like Google and Maps, always wear their drawn icons.
 const sharedSites=new Set(window.PrismSetup?PrismSetup.sharedSites():[]);
 window.prismOwnIcon=url=>sharedSites.has(url)?window.prismDrawnIcon(url):'';
-function siteArt(url,title,color,className){const src=PrismSetupIcons.src(siteKeys.get(url))||siteImage(url).icon,box=frEl('span',{className});if(src)box.append(frEl('img',{src,alt:'',draggable:false}));else{box.textContent=title[0];box.style.background=color;}return box;}
+function siteArt(url,title,color,className){const src=drawnIcon(siteKeys.get(url))||siteImage(url).icon,box=frEl('span',{className});if(src)box.append(frEl('img',{src,alt:'',draggable:false}));else{box.textContent=title[0];box.style.background=color;box.dataset.waits=url;}return box;}
+// A site that had only its letter gets its own icon the moment it arrives.
+function freshSiteArt(){for(const box of setup.querySelectorAll('[data-waits]')){const src=siteImage(box.dataset.waits).icon;if(!src)continue;delete box.dataset.waits;box.textContent='';box.style.background='';box.append(frEl('img',{src,alt:'',draggable:false}));}}
+// A site with no icon yet, as a picture for the scenes: its letter on its colour.
+function siteTile(s){const letter=String(s.title||'').slice(0,1).toUpperCase().replace(/[<>&'"]/g,'');return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='${s.color}'/><text x='32' y='43' text-anchor='middle' font-family='-apple-system,system-ui,sans-serif' font-size='30' font-weight='600' fill='#fff'>${letter}</text></svg>`);}
 // The title's words, so they can arrive one after another.
 function kinetic(text){const h=frEl('h1',{id:'setup-title',tabIndex:-1});text.split(' ').forEach((w,i)=>{if(i)h.append(' ');const s=frEl('span',{className:'fr-w',textContent:w});s.dataset.frIn='';h.append(s);});return h;}
 function drawBrand(on){const brand=setup.querySelector('.fr-brand');brand.hidden=!on;livePlan.hidden=!on;if(!on||brand.firstChild)return;
@@ -80,7 +90,7 @@ function lightLens(host,target,color){if(!host||!target)return;let lens=host.que
   if(reducedMotion()){old.forEach(o=>o.remove());continue;}
   b.animate([{transform:'translateX(103%)',opacity:0},{transform:'translateX(86%)',opacity:1,offset:.16},{transform:'none',opacity:1}],{duration:820,easing:'cubic-bezier(.3,.55,.15,1)'});for(const o of old)o.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX(-45%)'}],{duration:380,easing:'ease-in-out',fill:'forwards'}).onfinish=()=>o.remove();}}
 async function currentPlan(){return (purposeId==='custom'?customPlan:null)||await readyPlan(purposeId&&purposeId!=='custom'?purposeId:'everyday');}
-const planSites=plan=>(plan?.sites||[]).map(k=>PrismSetup.SITES[k]).filter(Boolean).slice(0,8);
+const planSites=plan=>(plan?.sites||[]).map(k=>PrismSetup.SITES[k]||fieldSites.get(k)).filter(Boolean).slice(0,8);
 const pickedSites=()=>favoriteSites().filter(([,url])=>favoritePicks.has(url)).map(([title,url,color])=>({title,url,color})).slice(0,8);
 // Eight places; only the ones that change turn over. A favorite just picked flies in from its tile.
 function drawSites(sites,flying){const box=liveEl('plan-sites'),key=sites.map(s=>s.url).join(' ');if(key===liveSites)return;liveSites=key;while(box.children.length<8)box.append(frEl('span',{className:'fr-plan-slot'}));
@@ -97,7 +107,7 @@ function keysOf(line){const f=window.PrismSetup?.featureOf(line),mac=!['win','li
 function liveMark(i){for(const list of [liveEl('plan-tries'),setup.querySelector('.fr-tries')]){const rows=[...list?.querySelectorAll('li,.fr-try')||[]];rows.forEach((r,j)=>r.classList.toggle('on',j===i));if(list&&rows[i])lightLens(list,rows[i],'var(--plan)');}}
 const SPEECH={en:['Hello','world','Welcome'],tr:['Merhaba','dünya','Hoş geldin'],es:['Hola','mundo','Bienvenida'],pt:['Olá','mundo','Boas-vindas'],fr:['Bonjour','le monde','Bienvenue'],uk:['Привіт','світ','Вітаємо']};
 function playLive(keys,plan,lines=[]){const id=keys.join()+'|'+(plan?.label||plan?.purpose||'')+'|'+state.settings.language+'|'+setup.dataset.step;if(id===liveKeys&&livePlayer)return;liveKeys=id;livePlayer?.stop();const urls=planSites(plan),to=SPEECH[state.settings.language]||SPEECH.en,from=to===SPEECH.fr?SPEECH.en:SPEECH.fr;
- const ctx={icon,site:i=>{const s=urls[i%Math.max(1,urls.length)];return s?PrismSetupIcons.src(siteKeys.get(s.url)):'';},word:urls[0]?.title,words:from.map((w,i)=>[w,to[i]]),engine:()=>PrismSetupIcons.src(liveEngine)||PrismSetupIcons.src('google')};
+ const ctx={icon,site:i=>{const s=urls[i%Math.max(1,urls.length)];return s?drawnIcon(siteKeys.get(s.url))||siteImage(s.url).icon||siteTile(s):'';},word:urls[0]?.title,words:from.map((w,i)=>[w,to[i]]),engine:()=>PrismSetupIcons.src(liveEngine)||PrismSetupIcons.src('google')};
  livePlayer=PrismScenes.play(liveEl('scene'),keys,ctx,{reduced:reducedMotion(),onScene:i=>{liveMark(i);if(lines.length)litSpace(i);}});}
 function drawPlan(plan,mode){const tries=liveEl('plan-tries'),hint=liveEl('plan-hint');livePlan.dataset.mode=mode||'plan';
  if(!plan){const ai=state?.ai?.local?.available===true;livePlayer?.stop();livePlayer=null;liveKeys='';tries.replaceChildren();drawSites([]);liveEl('plan-spaces').replaceChildren(...[0,1,2].map(()=>frEl('i',{className:'fr-plan-ghost'})));setup.style.removeProperty('--plan');
@@ -113,14 +123,23 @@ async function showLive(step){if(step.id==='hello'){livePlayer?.stop();livePlaye
 // ---- What will you use Prism for?
 // purposeId: a ready-made setup's id or 'custom'. purposeTouched: the person chose here (a later visit from Settings
 // applies only an explicit choice). customPlan: the plan made for customFor, the words it was made from.
-let purposeId='',purposeTouched=false,customText='',customPlan=null,customFor='',planTicket=0,planBusy=false,planTimer=0;
+let purposeId='',purposeTouched=false,customText='',customPlan=null,customFor='',planTicket=0,planBusy=false,planTimer=0,exampleTimer=0;
 const planCache=new Map();
 const ownWords=()=>customText.replace(/\s+/g,' ').trim();
 async function readyPlan(id){if(!planCache.has(id+':'+state.settings.language))planCache.set(id+':'+state.settings.language,await act('setup-plan',{purpose:id}).catch(()=>null));return planCache.get(id+':'+state.settings.language);}
 function planColor(value,accentName){const dark=document.documentElement.dataset.theme==='dark',of=name=>{const p=prismPresets.find(x=>x.name===name);return p?(dark?p.dark[6]:p.light[6]):'';};
  if(/^#[0-9a-f]{6}$/i.test(value||''))return value;const m=/^preset:(.+)$/.exec(value||'');return (m?of(m[1]):of(accentName))||'';}
-async function askPlan(text){const ticket=++planTicket,here=()=>setup.dataset.step==='purpose'&&purposeId==='custom';planBusy=true;if(here())drawPlan(null,'busy');syncFooter();let plan=null;try{plan=await act('setup-plan',{text});}catch{}
- if(ticket!==planTicket)return;planBusy=false;customPlan=plan&&!plan.error?plan:null;customFor=text;if(here())drawPlan(customPlan);syncFooter();}
+// The setup for the person's own words. What Prism reads off them by itself comes back at once: when they name a
+// field it knows, that field's setup shows right away. Apple Intelligence takes several seconds, so it is asked only
+// once the typing has stopped (now: they pressed Return or Continue), and nobody waits for it when there is a setup
+// already: its answer is swapped in only if the person is still looking at this one.
+async function askPlan(text,now=false){const ticket=++planTicket,here=()=>setup.dataset.step==='purpose'&&purposeId==='custom',fresh=()=>ticket===planTicket;planBusy=true;syncFooter();
+ const take=plan=>{planBusy=false;customPlan=plan&&!plan.error?plan:null;customFor=text;learnSites(customPlan?.extras);if(here())drawPlan(customPlan);syncFooter();};
+ const full=async()=>{if(!now)await new Promise(done=>setTimeout(done,550));if(!fresh())return undefined;try{return await act('setup-plan',{text});}catch{return null;}};
+ let quick=null;try{quick=await act('setup-plan',{text,quick:true});}catch{}
+ if(!fresh())return;
+ if(quick&&!quick.error&&quick.known){take(quick);if(quick.more)full().then(plan=>{if(fresh()&&here()&&customFor===text&&plan&&!plan.error&&plan.source==='ai')take(plan);});return;}
+ if(here())drawPlan(null,'busy');const plan=await full();if(fresh())take(plan);}
 function stepPurpose(){return {id:'purpose',morph:true,draw(box){const S=window.PrismSetup,phrases=purposePhrases();
  if(!purposeId)purposeId=S.ORDER.includes(state.settings.setupPurpose)?state.settings.setupPurpose:state.settings.setupPurpose==='custom'&&state.settings.setupLabel?'custom':phrases[cycleIndex]?.id||S.ORDER[0];
  if(purposeId==='custom'&&!customText)customText=state.settings.setupLabel||'';
@@ -136,14 +155,21 @@ function stepPurpose(){return {id:'purpose',morph:true,draw(box){const S=window.
  const own=S.split(frT(S.CUSTOM_PHRASE)),field=frEl('input',{type:'text',id:'setup-own',className:'fr-own',maxLength:40,value:customText,placeholder:frT('something else'),autocomplete:'off',spellcheck:false});field.setAttribute('aria-label',frT('Something else'));
  const ownRow=frEl('label',{className:'fr-use fr-use-own'},frEl('span',{className:'fr-use-text'},frEl('span',{className:'fr-for-rest',textContent:own.before}),field,frEl('span',{className:'fr-for-rest',textContent:own.after})));ownRow.dataset.use='custom';ownRow.setAttribute('role','radio');if(purposeId==='custom')ownRow.querySelector('.fr-use-text').dataset.frShared='phrase';else ownRow.dataset.frIn='';
  field.onfocus=()=>{if(purposeId!=='custom')choose('custom');};
- field.oninput=()=>{customText=field.value;purposeTouched=true;if(purposeId!=='custom')choose('custom');clearTimeout(planTimer);const text=ownWords();if(text!==customFor){planTicket++;planBusy=false;drawPlan(null,'hint');}syncFooter();if(text.length>=3)planTimer=setTimeout(()=>{if(field.isConnected&&ownWords()===text&&text!==customFor)askPlan(text);},900);};
- field.onkeydown=event=>{if(event.key!=='Enter')return;event.preventDefault();event.stopPropagation();clearTimeout(planTimer);const text=ownWords();if(!text)return;if(customPlan&&customFor===text&&!planBusy)$('setup-next').click();else if(!planBusy)askPlan(text);};
+ // While the field is empty it says what could go there: "something else", then a few of the roles Prism knows, each
+ // fading out for the next while the line under it glides to the new length. Typing stops it; with Reduce Motion the
+ // first one stays. The width is set only for the glide, so a typed word sizes the field by itself again.
+ const examples=[frT('something else'),...S.EXAMPLES.map(p=>S.split(frT(p)).word)],meter=frEl('span',{className:'fr-own-meter',ariaHidden:'true'});let example=0;ownRow.firstChild.append(meter);
+ clearInterval(exampleTimer);exampleTimer=setInterval(()=>{if(!field.isConnected){clearInterval(exampleTimer);return;}if(field.value||document.hidden||reducedMotion())return;
+  field.style.width=field.getBoundingClientRect().width+'px';field.classList.add('fr-own-out');
+  setTimeout(()=>{if(!field.isConnected)return;example=(example+1)%examples.length;field.placeholder=examples[example];meter.textContent=examples[example];if(field.value)field.style.width='';else field.style.width=Math.ceil(meter.getBoundingClientRect().width)+2+'px';field.classList.remove('fr-own-out');},420);},2800);
+ field.oninput=()=>{field.style.width='';customText=field.value;purposeTouched=true;if(purposeId!=='custom')choose('custom');clearTimeout(planTimer);const text=ownWords();if(text!==customFor){planTicket++;planBusy=false;drawPlan(null,'hint');}syncFooter();if(text.length>=2)planTimer=setTimeout(()=>{if(field.isConnected&&ownWords()===text&&text!==customFor)askPlan(text);},350);};
+ field.onkeydown=event=>{if(event.key!=='Enter')return;event.preventDefault();event.stopPropagation();clearTimeout(planTimer);const text=ownWords();if(!text)return;if(customPlan&&customFor===text&&!planBusy)$('setup-next').click();else if(!planBusy)askPlan(text,true);};
  list.append(ownRow);
  list.onkeydown=event=>{if(!['ArrowDown','ArrowUp'].includes(event.key))return;event.preventDefault();const all=rows(),i=all.findIndex(r=>r.dataset.use===purposeId),next=all[(i+(event.key==='ArrowDown'?1:-1)+all.length)%all.length];if(next.dataset.use==='custom')field.focus();else{next.focus();choose(next.dataset.use);}};
  box.append(ask,list);choose(purposeId,false);},
  // Leaving forward makes the setup real: spaces, accent and a few settings. "Set Up Later" keeps only an explicit choice.
  async leave(skipping){if((skipping||state.settings.onboardingComplete)&&!purposeTouched)return;let plan=null;
-  if(purposeId==='custom'){const text=ownWords();if(!text)return;clearTimeout(planTimer);if(!customPlan||customFor!==text||planBusy)await askPlan(text);plan=customPlan;if(plan)plan={...plan,label:text};}else plan=await readyPlan(purposeId);
+  if(purposeId==='custom'){const text=ownWords();if(!text)return;clearTimeout(planTimer);if(!customPlan||customFor!==text||planBusy)await askPlan(text,true);plan=customPlan;if(plan)plan={...plan,label:text};}else plan=await readyPlan(purposeId);
   if(!plan)return;const result=await act('setup-apply',{plan}).catch(()=>null);if(!result||result.error)return;
   const key=plan.purpose+':'+plan.label;if(setupSitesFor!==key){setupSitesFor=key;setupSites=(result.favorites||[]).map(f=>[f.title,f.url,f.color||'#7a8190']);favoritePicks.clear();for(const [,url] of setupSites.slice(0,8))favoritePicks.add(url);}}};}
 
@@ -286,7 +312,7 @@ setup.addEventListener('keydown',event=>{const field=event.target.closest?.('sel
  if(!field&&(event.key==='ArrowRight'||event.key==='ArrowLeft')&&!event.target.closest?.('.fr-modes,.fr-colors')){event.preventDefault();if(event.key==='ArrowRight'){if(setupPage<setupSteps.length-1&&!$('setup-next').disabled)swipeSetup(1);}else swipeSetup(-1);return;}
  if(event.key==='Tab'){const elements=[...setup.querySelectorAll('button,select,input,a[href]')].filter(el=>!el.hidden&&!el.disabled&&el.tabIndex>=0&&el.getClientRects().length);const first=elements[0],last=elements.at(-1);if(event.shiftKey&&(document.activeElement===first||document.activeElement===$('setup-title'))){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
 $('reopen-setup').onclick=showSetup;if($('show-tour'))$('show-tour').onclick=()=>act('tour');
-window.prism.onState(next=>{$('setup-language').value=next.settings.language;$('setup-language').setAttribute('aria-label',globalThis.PrismLanguages?.translate(next.settings.language,'Language')||'Language');if(!setupShown&&!next.settings.onboardingComplete)showSetup();if(onboardingOpen){updateSetupProgress(next);syncLook();
+window.prism.onState(next=>{$('setup-language').value=next.settings.language;$('setup-language').setAttribute('aria-label',globalThis.PrismLanguages?.translate(next.settings.language,'Language')||'Language');if(!setupShown&&!next.settings.onboardingComplete)showSetup();if(onboardingOpen){updateSetupProgress(next);syncLook();setTimeout(freshSiteArt);
  // A new language redraws the step, so the words follow at once.
  if(setupLanguage!==next.settings.language){setupLanguage=next.settings.language;planCache.clear();setTimeout(()=>{if(onboardingOpen&&setupIntro!=='wait')drawSetup();});}}else setupLanguage=next.settings.language;});
 act('state');

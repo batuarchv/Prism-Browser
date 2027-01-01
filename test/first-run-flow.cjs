@@ -41,9 +41,16 @@ exports.run=async({app,win,snapshot,settings,action,library,tabs,makeTab,selectT
   // Turkish: the wordmark stays, the line under it and the screens are translated.
   await action('set-setting',{key:'language',value:'tr'});await delay(400);await js('showSetup()');await delay(400);assert.equal(await js("document.querySelector('#onboarding .fr-word').textContent"),'prism.');assert.match(await js("document.querySelector('#onboarding .fr-for').textContent"),/ için$/);await shot('tr-1-hello');
   await next();assert.equal(await js("document.getElementById('setup-title').textContent"),'Prism’i ne için kullanacaksın?');
+  // The empty field shows examples in turn, each fading out for the next; a typed word stops that and sizes the field again.
+  assert.equal(await js("document.getElementById('setup-own').placeholder"),'başka bir şey');for(let i=0;i<50&&await js("document.getElementById('setup-own').placeholder")==='başka bir şey';i++)await delay(100);
+  assert.equal(await js("document.getElementById('setup-own').placeholder"),'oyuncular','the first example follows');assert.match(await js("document.getElementById('setup-own').style.width"),/^\d+px$/,'the line glides to the new length');
   // Your own words: the setup comes back for them (the model is a stand-in here) and Continue applies it.
-  await js("(()=>{const i=document.getElementById('setup-own');i.value='fotoğrafçı';i.dispatchEvent(new Event('input',{bubbles:true}));})()");
-  for(let i=0;i<40&&!(await js("document.querySelectorAll('#onboarding .fr-plan-space').length"));i++)await delay(150);assert.ok(await js("document.querySelectorAll('#onboarding .fr-plan-space').length")>=2,'a setup for your own words');await shot('tr-2-purpose-own');
+  await js("(()=>{const i=document.getElementById('setup-own');i.value='fotoğrafçı';i.dispatchEvent(new Event('input',{bubbles:true}));})()");assert.equal(await js("document.getElementById('setup-own').style.width"),'');
+  let waited=false;const typed=Date.now();for(let i=0;i<120&&!(await js("document.querySelectorAll('#onboarding .fr-plan-space').length"));i++){waited=waited||await js("document.querySelector('#onboarding .fr-plan-page').parentElement.dataset.mode")==='busy';await delay(50);}
+  assert.ok(await js("document.querySelectorAll('#onboarding .fr-plan-space').length")>=2,'a setup for your own words');assert.equal(waited,false,'a field Prism knows is set up at once, with no wait for the model');assert.ok(Date.now()-typed<2500,'and it is there in a moment');
+  // The words name a field Prism knows, so the small Prism shows that field's own sites, with the icons the setup brought along.
+  const own=await js("[...document.querySelectorAll('#onboarding .fr-plan-sites > *')].map(s=>s.dataset.url||'')");assert.ok(own.some(u=>/lightroom\.adobe/.test(u))&&own.some(u=>/pixieset/.test(u)),'photographers get their own sites: '+own);
+  assert.equal(await js("[...document.querySelectorAll('#onboarding .fr-plan-sites > *')].every(s=>!s.dataset.url||!!s.firstElementChild)"),true,'every site has a picture or its letter');await shot('tr-2-purpose-own');
   await next();assert.equal(await js("document.getElementById('setup-title').textContent"),'Eşyalarını getir');assert.equal(snapshot().settings.setupPurpose,'custom');assert.equal(snapshot().settings.setupLabel,'fotoğrafçı');await shot('tr-3-import');
   // Arc: one button brings every profile over, then the Moving from Arc page opens after setup.
   await js("document.querySelector('#onboarding .fr-arc .primary').click()");for(let i=0;i<40&&!(await js('arcMoved'));i++)await delay(150);assert.equal(await js('arcMoved'),true,'Arc import finished: '+await js("document.querySelector('#onboarding .fr-arc-status').textContent"));

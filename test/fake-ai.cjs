@@ -10,6 +10,10 @@ async function runner(value,status,args=[],{onPartial}={}){
  if(args.includes('--tabs-done'))return {done:(value?.tabs||[]).filter(t=>/done|bitti/i.test(t.title)).map(t=>({id:t.id,reason:'Looks finished'}))};
  // First launch (setup-plan.cjs): a setup for "something else". One icon, one site and one feature are made up on
  // purpose, the way a model can slip, so flows show that Prism drops what is not on its lists.
+ // Which fields fit words that name none (setup-catalog.cjs): one real id, one made up, for "island" only.
+ // The sites for a known field: the second and first it was offered, one made up, one by its name, and Gmail.
+ if(args.includes('--setup-sites')){await wait(process.env.PRISM_TEST_FAKE_AI==='slow'?2500:200);const s=Array.isArray(value?.sites)?value.sites:[];return {sites:[s[1]?.key,s[0]?.key,'hospital-intranet',s[4]?.title,'gmail'].filter(Boolean)};}
+ if(args.includes('--setup-fields')){await wait(50);return {fields:/island/i.test(String(value?.request||''))?['gamer','astronaut','streamer: Streamer']:[]};}
  if(args.includes('--setup')){await wait(process.env.PRISM_TEST_FAKE_AI==='slow'?2500:300);return {spaces:[{name:'Clinic',icon:'heart'},{name:'Learning',icon:'stethoscope'},{name:'Personal',icon:'person'}],sites:['gmail','calendar','hospital-intranet','pubmed','youtube','wikipedia'],features:['reading-list','translate','x-ray-vision','shield'],accent:'Aurora'};}
  if(!args.includes('--beam')&&!args.includes('--ask'))return {};
  const slow=process.env.PRISM_TEST_FAKE_AI==='slow';await wait(slow?2500:300);

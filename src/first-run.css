@@ -115,8 +115,10 @@
 #onboarding.first-run .fr-use[aria-checked=true]{color:var(--ink)}
 #onboarding.first-run .fr-use[aria-checked=true] .fr-for-rest{color:color-mix(in srgb,var(--ink) 46%,transparent)}
 #onboarding.first-run .fr-use:active{transform:none}
-#onboarding.first-run .fr-own{box-sizing:border-box;flex:0 1 auto;field-sizing:content;min-width:2em;max-width:100%;height:34px;padding:0 0 2px;border:0;border-bottom:1.5px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:0;background:none;box-shadow:none;outline:none;font:inherit;letter-spacing:inherit;color:var(--ink)}
-#onboarding.first-run .fr-own::placeholder{color:color-mix(in srgb,var(--ink) 34%,transparent)}
+#onboarding.first-run .fr-own{box-sizing:border-box;flex:0 1 auto;field-sizing:content;min-width:2em;max-width:100%;height:34px;padding:0 0 2px;border:0;border-bottom:1.5px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:0;background:none;box-shadow:none;outline:none;font:inherit;letter-spacing:inherit;color:var(--ink);transition:width 520ms var(--e-morph)}
+#onboarding.first-run .fr-own::placeholder{color:color-mix(in srgb,var(--ink) 34%,transparent);opacity:1;transition:opacity 520ms ease,filter 520ms ease}
+#onboarding.first-run .fr-own.fr-own-out::placeholder{opacity:0;filter:blur(5px);transition-duration:380ms}
+#onboarding.first-run .fr-own-meter{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;white-space:pre}
 #onboarding.first-run .fr-own:focus{border-bottom-color:var(--accent)}
 /* The Prism being made: a small window of the same glass. Its spaces carry the light, its page plays the scenes. */
 #onboarding.first-run .fr-plan{position:relative;display:grid;grid-template-columns:138px minmax(0,1fr);width:396px;height:404px;margin-bottom:10px;border-radius:18px;overflow:hidden;background:color-mix(in srgb,var(--pz-veil) 44%,transparent);box-shadow:var(--fr-edge),0 0 0 .5px var(--pz-lo),0 30px 60px -30px var(--pz-sh),0 8px 20px -12px var(--pz-sh)}
