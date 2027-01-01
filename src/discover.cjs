@@ -1,7 +1,7 @@
 // Discover Prism (0.1 Beta): one quiet page with the few things that set Prism apart, for someone who has just
 // started. It opens in a tab at prism-notes://discover (Help → Discover Prism, Beam, the end of the tour) and needs no
 // network. Each row is a name, one line and its keys, which follow the person's own shortcuts. A row that can be tried
-// is one big link to prism-notes://do/<command>, which Prism runs and answers with 204, so the page stays put.
+// is one big link to prism-notes://do/<command>, which Prism runs when the page follows it (release-notes.cjs), so the page stays put.
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // Commands the page's links may run. All of them only open something, so a link from anywhere is harmless.
 const COMMANDS=['beam','lens-window','board','privacy-report','tour'];

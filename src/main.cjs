@@ -487,7 +487,8 @@ const swipeForwarder=`(()=>{if(window.__prismSwipeForward||window===top)return;w
  addEventListener('wheel',e=>{if(!e.isTrusted||e.ctrlKey)return;const now=performance.now();if(!e.deltaX&&now>until)return;until=now+250;
   try{top.postMessage({prismSwipeWheel:1,dx:e.deltaX,dy:e.deltaY,l:can(e.target,-1),r:can(e.target,1),prevented:e.defaultPrevented},'*');}catch{}},{passive:true});})();`;
 const swipeEnabled=()=>settings.trackpadGestures&&systemSwipe;
-function registerGestures(ses){ses.registerPreloadScript({id:'prism-gestures',type:'frame',filePath:path.join(__dirname,'gesture-preload.cjs')});ses.registerPreloadScript({id:'prism-shield',type:'frame',filePath:path.join(__dirname,'shield-preload.cjs')});}
+// Every session that holds tabs passes through here, so this is also where file: addresses are turned away (session-files.cjs).
+function registerGestures(ses){require('./session-files.cjs').refuseFiles(ses);ses.registerPreloadScript({id:'prism-gestures',type:'frame',filePath:path.join(__dirname,'gesture-preload.cjs')});ses.registerPreloadScript({id:'prism-shield',type:'frame',filePath:path.join(__dirname,'shield-preload.cjs')});}
 function applyPinch(wc){if(wc&&!wc.isDestroyed())wc.setVisualZoomLevelLimits(1,settings.trackpadGestures?3:1).catch(()=>{});}
 function swipeRequest(event,value){const t=tabs.find(t=>t.view?.webContents===event.sender);if(!t||(t.id!==activeId&&!split?.ids.includes(t.id))||event.senderFrame!==event.sender.mainFrame)return null;
  const history=event.sender.navigationHistory;
@@ -652,7 +653,7 @@ function attach(t) {
   wc.on('leave-html-full-screen',()=>{if(htmlFullscreen===wc){htmlFullscreen=null;layout();}});
   // Prism's own pages (Discover, Moving from Arc, release notes) link to each other and to prism-notes://do/<command>;
   // those links stay inside Prism instead of being handed to macOS as an unknown app link.
-  wc.on('will-navigate', (event,url) => {if(ownPageLink(wc,url))return;if (!allowedTabURL(url)) {event.preventDefault();openExternalLink(wc,url,isPrivate);}else if(peekLink(t,url))event.preventDefault();else if(leavesHome(t,url)){event.preventDefault();openPage(url,t.space);}else if(crossesKept(t,url,kept)){event.preventDefault();moveKept(t,url);}});
+  wc.on('will-navigate', (event,url) => {if(require('./release-notes.cjs').button(wc,event,url))return;if(ownPageLink(wc,url))return;if (!allowedTabURL(url)) {event.preventDefault();openExternalLink(wc,url,isPrivate);}else if(peekLink(t,url))event.preventDefault();else if(leavesHome(t,url)){event.preventDefault();openPage(url,t.space);}else if(crossesKept(t,url,kept)){event.preventDefault();moveKept(t,url);}});
   wc.on('will-redirect', (event,url,_inPlace,main) => {if (!allowedTabURL(url)) {event.preventDefault();if(main)openExternalLink(wc,url,isPrivate);}else if(main&&crossesKept(t,url,kept)){event.preventDefault();moveKept(t,url);}});
   wc.on('focus',()=>{if(split?.ids.includes(t.id)&&t.id!==activeId)selectTab(t.id);});
   // Force click (0.47): the link under the pointer arms the native deep-press hook; see forceClickLens().
