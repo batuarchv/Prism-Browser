@@ -64,10 +64,14 @@
   pool=all;count=Math.min(all.length,Math.max(Math.min(room,7),Math.min(room,favorites.children.length)));
   wrap.toggleAttribute('data-asking',asking);fan.toggleAttribute('data-asking',asking);answers.hidden=!asking;
   for(const [k,v]of Object.entries({'--fan-y':g.y+'px','--fan-out':g.out+'px','--fan-size':g.size+'px','--reach':g.reach+'px'}))welcome.style.setProperty(k,v);
-  if(!asking){lay(turner?.stats().q||0);lit();return;}
+  if(!asking){lay(turner?.stats().q||0);lit();join();return;}
   ends=[...answers.children];for(const el of all)el.classList.add('off');const n=ends.length;gap=Math.min(n>5?46:56,g.step);rayCount(Math.max(n,1));rays.toggleAttribute('data-whole',!n);for(const ray of rays.children)ray.style.removeProperty('opacity');
   ends.forEach((el,i)=>{const dy=(i-picked)*gap;stand(el,i,dy,[232,290,24,70,148,205,304][i%7],i);const out=Math.abs(dy)>g.reach*.92;el.classList.toggle('far',out);rays.children[i].classList.toggle('far',out);});
   lit();}
+ // A site drawn anew while the page is open (its icon came, a favorite was added) belongs to the light that is already
+ // there: it takes the time of this page's own entrance instead of fading in a second time.
+ function join(){const t=beam.getAnimations().find(a=>a.animationName==='beam-in')?.startTime;if(typeof t!=='number')return;
+  for(const list of [favorites,grid])for(const a of list.getAnimations({subtree:true}))if(a.animationName==='light-on'&&a.startTime!==t)a.startTime=t;}
  function rayCount(n){while(rays.children.length>n)rays.lastChild.remove();while(rays.children.length<n)rays.append(make('i'));}
  // Puts one place and its ray dy below the light.
  function stand(el,at,dy,h,i){const g=geo,a=Math.asin(Math.max(-.92,Math.min(.92,dy/g.reach))),ray=rays.children[at];
@@ -102,6 +106,8 @@
   box(){const g=measure(),r=welcome.getBoundingClientRect();if(!r.width)return null;if(g?.wide)return {x:r.left+g.out-g.size*.66,y:r.top+g.y-g.size*.55,size:g.size};const m=mark()?.getBoundingClientRect();return m?.width?{x:m.left,y:m.top+(m.height-m.width)/2,size:m.width}:null;},
   picture:()=>glass.src||`../assets/prism-glass-unlit${root.dataset.theme==='dark'?'-dark':''}-512.png`,
   wait(){welcome.dataset.landing='wait';},light(){welcome.dataset.landing='light';},land(){delete welcome.dataset.landing;}};
+ // Waking the glass and the sound takes a moment the first time, so both are asked for when the pointer comes near.
+ fan.addEventListener('pointerenter',e=>{if(e.pointerType==='touch'||!turner)return;if(!window.PrismLive?.still())window.PrismLive?.warm();requestIdleCallback(()=>window.PrismTick?.warm(),{timeout:400});});
  // Two fingers over the glass or the sites; anywhere else on the page they do nothing, as before.
  welcome.addEventListener('wheel',e=>{if(!turner||!geo?.wide)return;const r=welcome.getBoundingClientRect(),x=e.clientX-r.left;if(x<geo.out-geo.size*.46||e.target.closest?.('.start-resume'))return;if(turner.wheel(e))e.preventDefault();},{passive:false});
  // The ray in full light: the answer Enter opens, or the one under the pointer or the keyboard.

@@ -14,7 +14,7 @@ setup.innerHTML=`<div class="setup-shell"><header class="fr-top"><span id="setup
 document.body.append(setup);$('setup-language').onchange=e=>act('set-setting',{key:'language',value:e.target.value});
 let setupLanguage=null,setupPage=0,setupShown=false,setupSteps=[],setupGlass=null,arcMoved=false;
 // intro: '' (no intro), wait (the stage is still bringing the logo), play (the wordmark arrives), done.
-let setupIntro='',introTimer=0;
+let setupIntro='',introTimer=0,glassTimer=0,finishing=false;
 const frT=key=>window.prismLocale?.t?.(key)??key;
 const frEl=(tag,props={},...children)=>{const node=Object.assign(document.createElement(tag),props);node.append(...children);return node;};
 const reducedMotion=()=>document.documentElement.dataset.motion==='reduced'||matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -238,6 +238,8 @@ function drawSetup(){const step=setupSteps[setupPage],content=$('setup-content')
  let mark=null;if(step.title)content.append(kinetic(frT(step.title)),...(step.sub?[frEl('p',{className:'fr-sub',textContent:frT(step.sub)})]:[]));
  const body=frEl('div',{className:'fr-body'});content.append(body);drawBrand(step.id!=='hello',step.calm);mark=step.draw(body)||null;if(step.id!=='purpose')showLive(step);
  setup.querySelector('.setup-steps').replaceChildren(...setupSteps.map((_,i)=>{const dot=document.createElement('i');if(i===setupPage)dot.className='current';else if(i<setupPage)dot.className='done';return dot;}));
+ // While a page stands still, the glass that flies at the end is made ready (setup-handoff.js).
+ clearTimeout(glassTimer);if(setupPage>0&&!reducedMotion())glassTimer=setTimeout(()=>{if(onboardingOpen&&!finishing)window.PrismHandoff?.prepare();},900);
  $('setup-step').textContent=`${setupPage+1} / ${setupSteps.length}`;syncFooter();updateSetupProgress(state);window.prismGlassLogo?.apply();
  // The logo is live glass. While the stage is still bringing it, it stays out of sight; with no stage it turns in by itself.
  if(mark&&setupIntro!=='wait')setupGlass=window.PrismLive?.attach(mark,{frame:'large',light:true,drag:true,intro:setupIntro==='play'})||null;if(setupIntro!=='wait')$('setup-title').focus({focusVisible:false});}
@@ -263,10 +265,12 @@ function showSetup(){if(toolMode)return act('show-welcome');if(panel)closePanel(
  else if(mode==='play'){introTimer=setTimeout(()=>{setupIntro='done';setup.dataset.intro='done';},2600);if(!welcome?.compact)setup.querySelector('.setup-shell').animate([{opacity:0,transform:'scale(.97)'},{opacity:1,transform:'none'}],{duration:420,easing:FR_SPRING});}}
 // Setup is over. On the way out the small Prism grows into the browser and the glass flies to its place on the start page
 // (setup-handoff.js); with Reduce Motion, or with a page in front instead of the start page, setup fades.
-async function finishSetup(skipping=false){if(state?.passwords?.importBusy||setup.dataset.leaving!==undefined)return;const step=setupSteps[setupPage];if(step?.leave)await step.leave(skipping);
- const wide=document.documentElement.dataset.welcome==='window',start=window.prismStartPrism?.()||null,moves=!!start&&!!window.PrismHandoff&&!setup.hidden&&!reducedMotion()&&!livePlan.hidden&&livePlan.getClientRects().length>0,grow=wide?await act('welcome-growth').catch(()=>null):null;
- const ended=act('finish-onboarding');setupGlass?.destroy();setupGlass=null;clearInterval(cycleTimer);clearTimeout(introTimer);for(const el of [document.querySelector('main'),$('sidebar'),$('sidebar-resize')])el.inert=false;
- if(moves){$('search')?.focus({preventScroll:true});await Promise.all([PrismHandoff.run({setup,plan:livePlan,grow:grow||undefined,start}),ended]);}
+async function finishSetup(skipping=false){if(state?.passwords?.importBusy||finishing||setup.dataset.leaving!==undefined)return;finishing=true;clearTimeout(glassTimer);try{await leaveSetup(skipping);}finally{finishing=false;window.PrismLive?.hold(false);}}
+async function leaveSetup(skipping){const step=setupSteps[setupPage];if(step?.leave)await step.leave(skipping);
+ const wide=document.documentElement.dataset.welcome==='window',start=window.prismStartPrism?.()||null,moves=!!start&&!!window.PrismHandoff&&!setup.hidden&&!reducedMotion()&&!livePlan.hidden&&livePlan.getClientRects().length>0,grow=moves&&wide?await act('welcome-growth'):null;
+ if(moves)await PrismHandoff.prepare();
+ const ended=act('finish-onboarding',{grows:!!grow});setupGlass?.destroy();setupGlass=null;clearInterval(cycleTimer);clearTimeout(introTimer);for(const el of [document.querySelector('main'),$('sidebar'),$('sidebar-resize')])el.inert=false;
+ if(moves){$('search')?.focus({preventScroll:true});await Promise.all([PrismHandoff.run({setup,plan:livePlan,grow:grow?{...grow,step:part=>act('welcome-grow',part)}:undefined,start}),ended]);}
  else{await ended;delete document.documentElement.dataset.welcome;if(!setup.hidden&&!reducedMotion()){setup.dataset.leaving='fade';try{await setup.animate([{opacity:1},{opacity:0}],{duration:260,easing:'ease-out'}).finished;}catch{}delete setup.dataset.leaving;}setup.hidden=true;}
  onboardingOpen=false;livePlayer?.stop();livePlayer=null;overlay();
  if(arcMoved)act('moving-from-arc');

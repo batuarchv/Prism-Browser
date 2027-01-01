@@ -15,6 +15,7 @@ exports.run=async({app,win,action,snapshot,library})=>{
   await action('new');await until(async()=>(await order()).length===5,'five places');await delay(900);const first=await order();assert.equal(first[0],'Arxiv');
   const grip=await js(`(()=>{const r=document.querySelector('.fan-grip').getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2),w:r.width};})()`),px=await js(`Math.max(54,Math.min(92,parseFloat(document.getElementById('welcome').style.getPropertyValue('--fan-size'))*.3))`);
   const at=x=>({x:Math.round(grip.x+x),y:grip.y});await shot('0-rest');
+  await js('PrismLive.warm()');
   // A drag: part of a step follows the hand and changes nothing yet; past half way it is one step, with one tick.
   send({type:'mouseMove',...at(0)});send({type:'mouseDown',button:'left',clickCount:1,...at(0)});for(let i=1;i<=6;i++){send({type:'mouseMove',button:'left',modifiers:['leftButtonDown'],...at(px*.3*i/6)});await delay(16);}await delay(60);
   assert.equal(await js('ticks.length'),0);assert.ok(await js(`document.getElementById('welcome').hasAttribute('data-turning')`));await shot('1-third');

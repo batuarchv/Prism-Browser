@@ -31,10 +31,12 @@
  function create({surface,glass,size,step,move=()=>{},rest:still=()=>{},tick=()=>{},ready=()=>{},blocked=()=>false}){
   const live=()=>root.PrismLive,quiet=()=>document.documentElement.dataset.motion==='reduced'||matchMedia('(prefers-reduced-motion: reduce)').matches;
   // q: the turn as it shows. want: the turn the hand asks for. at: the rest it is in. goal: the rest it is heading for.
-  let q=0,want=0,v=0,at=0,goal=0,mode='rest',held=null,raf=0,last=0,silent=false,view=null,lean=0,leanTo=0,tilt=0,tiltTo=0,idle=0,axis='',spun=0,plain=false;
+  let q=0,want=0,v=0,at=0,goal=0,mode='rest',held=null,raf=0,last=0,silent=false,view=null,late=false,lean=0,leanTo=0,tilt=0,tiltTo=0,idle=0,axis='',spun=0,plain=false;
   const px=()=>clamp(size()*.3,54,92);
   // ---- The glass, drawn only while it moves; at rest the still picture is back.
-  function open(){if(view)return true;const L=live();if(!L||L.still?.())return false;const img=glass(),box=img?.offsetWidth;if(!box||!img.offsetParent)return false;
+  // Glass that is not ready yet is asked for and joins when it is, at a rest; the sites don't wait for it.
+  function open(){if(view)return true;const L=live();if(!L||L.still?.())return false;if(!L.ready()){if(!late){late=true;L.warm().then(ok=>{if(ok)wake();else late=false;});}return false;}
+   if(late&&mode!=='rest'&&Math.abs(q-Math.round(q))>.06)return false;late=false;const img=glass(),box=img?.offsetWidth;if(!box||!img.offsetParent)return false;
    const made=L.view(box,'large',Math.min(2,devicePixelRatio||1)),css=box*(1+L.geo.PAD*2);if(!L.paint(made,0,0,0))return false;view=made;const c=made.canvas;c.className='prism-live';c.setAttribute('aria-hidden','true');
    for(const [k,val]of Object.entries({position:'absolute',pointerEvents:'none',width:css+'px',height:css+'px',left:img.offsetLeft+box/2-css/2+'px',top:img.offsetTop+box/2-css/2+'px'}))c.style[k]=val;
    img.after(c);img.dataset.live='moving';return true;}
