@@ -125,6 +125,11 @@ test('Passwords: a site is told apart the way the Mac does it, with the Public S
   // The phone asks this file for every host; Passwords.swift no longer has a rule of its own.
   const swift = read('ios/Prism/Model/Passwords.swift'); assert.match(swift, /require\('site-key\.cjs'\)\.siteKey/); assert.doesNotMatch(swift, /parts\.suffix\(2\)/);
   assert.match(read('ios/project.yml'), /src\/site-key\.cjs/);
+  // Passkeys ask the same file whether a name is one that other people register under.
+  const shared = host => vm.runInContext(`require('site-key.cjs').publicSuffix(${JSON.stringify(host)})`, context);
+  for (const host of ['co.uk', 'github.io', 'com']) assert.equal(shared(host), true, host);
+  for (const host of ['bbc.co.uk', 'ada.github.io', 'apple.com']) assert.equal(shared(host), false, host);
+  assert.match(read('ios/Prism/Model/Passkeys.swift'), /host\.hasSuffix\("\." \+ rpId\) && !PasswordVault\.publicSuffix\(rpId\)/);
 });
 test('Passwords: a login is only put into a secure page of the site it was asked for', () => {
   const swift = read('ios/Prism/Model/Passwords.swift'), script = /static let script = """\n([^]*?)\n    """/.exec(swift)[1];

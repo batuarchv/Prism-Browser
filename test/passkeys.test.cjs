@@ -4,6 +4,9 @@ test('a site may only use passkeys for its own domain or a parent domain, over H
  assert.ok(validRp('apple.com','https://idmsa.apple.com/signin'));assert.ok(validRp('webauthn.io','https://webauthn.io/'));assert.ok(validRp('localhost','http://localhost:8080/'));
  assert.ok(!validRp('apple.com','https://apple.com.evil.test/'));assert.ok(!validRp('com','https://apple.com/'),'no bare public suffix');assert.ok(!validRp('example.com','http://example.com/'),'no plain HTTP');
  assert.ok(!validRp('other.test','https://example.com/'));assert.ok(!validRp('','https://example.com/'));
+ // A name other people register under is nobody's site: only the site itself or a domain of its own above it.
+ for(const [rp,page] of [['co.uk','https://bank.co.uk/'],['com.tr','https://banka.com.tr/'],['github.io','https://ada.github.io/'],['vercel.app','https://one.vercel.app/']])assert.ok(!validRp(rp,page),rp);
+ assert.ok(validRp('bank.co.uk','https://login.bank.co.uk/'));assert.ok(validRp('ada.github.io','https://ada.github.io/'));assert.ok(validRp('github.io','https://github.io/'),'the name itself, on its own page');
 });
 test('stored passkeys are validated, listings never include private keys, and removal works',()=>{
  assert.equal(clean({rpId:'a.test'}),null);let rows=[{credentialId:'id1',rpId:'a.test',privateKey:'secret',userName:'me'}];

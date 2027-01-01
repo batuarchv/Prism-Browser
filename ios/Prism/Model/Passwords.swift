@@ -59,10 +59,13 @@ final class PasswordVault {
         return answer
     }
 
+    /// A name other people register under (co.uk, github.io), which is nobody's own site. The same rule as the Mac.
+    static func publicSuffix(_ host: String) -> Bool { rule.call("PrismSite", "suffix", host.lowercased()) == "yes" }
+
     private static var sites: [String: String] = [:]
     private static let rule: JSRuntime = {
         let js = JSRuntime(storage: { _ in nil }, save: { _, _ in })
-        js.context.evaluateScript("globalThis.PrismSite={key:host=>String(require('site-key.cjs').siteKey(host))}")
+        js.context.evaluateScript("globalThis.PrismSite={key:host=>String(require('site-key.cjs').siteKey(host)),suffix:host=>require('site-key.cjs').publicSuffix(host)?'yes':'no'}")
         return js
     }()
 

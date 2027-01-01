@@ -13,8 +13,14 @@ const SHARED=new Set([
 // The Public Suffix List (tldts) knows many more of both; the narrower answer counts. On the Mac it comes with the ad
 // blocker; the iPhone app carries the same file (ios/Prism/Support/tldts-experimental.js).
 const suffixes=(()=>{for(const name of ['tldts-experimental','tldts-experimental.js'])try{const found=require(name);if(typeof found?.getDomain==='function')return found;}catch{}return null;})();
+const SECOND=/^(co|com|net|org|gov|edu|ac|gen|biz|info|k12|ltd|plc|me|nhs|web|bel|av|tv|nom|or|ne|go|mil|sch|police|tel|pol|dr|bbs)$/;
 function siteKey(host){host=String(host||'').toLowerCase().replace(/\.$/,'');if(!host||/^[\d.]+$/.test(host)||host.includes(':')||!host.includes('.'))return host;const parts=host.split('.');
  let keep=2;const two=parts.slice(-2).join('.'),three=parts.slice(-3).join('.');
- if(SHARED.has(two)||SHARED.has(three)&&parts.length>3)keep=SHARED.has(three)?4:3;else if(parts.at(-1).length===2&&/^(co|com|net|org|gov|edu|ac|gen|biz|info|k12|ltd|plc|me|nhs|web|bel|av|tv|nom|or|ne|go|mil|sch|police|tel|pol|dr|bbs)$/.test(parts.at(-2)))keep=3;
+ if(SHARED.has(two)||SHARED.has(three)&&parts.length>3)keep=SHARED.has(three)?4:3;else if(parts.at(-1).length===2&&SECOND.test(parts.at(-2)))keep=3;
  const own=parts.slice(-keep).join('.');let listed=null;try{listed=suffixes?.getDomain(host,{allowPrivateDomains:true});}catch{}return listed&&listed.length>own.length?listed:own;}
-module.exports={siteKey,SHARED,listed:!!suffixes};
+// A name other people register their own names under (com, co.uk, github.io): no site of its own, so nothing that
+// belongs to one site, like a passkey, may be made out in its name. A single label counts too.
+function publicSuffix(host){host=String(host||'').toLowerCase().replace(/\.$/,'');if(!host||/^[\d.]+$/.test(host)||host.includes(':'))return false;
+ try{const listed=suffixes?.getPublicSuffix(host,{allowPrivateDomains:true});if(listed)return listed===host;}catch{}
+ const parts=host.split('.');return parts.length===1||SHARED.has(host)||parts.length===2&&parts[1].length===2&&SECOND.test(parts[0]);}
+module.exports={siteKey,publicSuffix,SHARED,listed:!!suffixes};
