@@ -46,6 +46,13 @@ test('the words someone types find their field',()=>{
  // Said as what they do, not what they are.
  is('I build mobile games and stream on weekends','gamedev','streamer');is('oyun yapıyorum','gamedev');is('I make games','gamedev');is('I stream','streamer');is('I play games','gamer');
  is('I shoot weddings and edit the films myself','photographer','filmmaker');is('wedding photographer who also edits video','photographer','videoeditor');is('we make films','filmmaker');is('I love films','film');
+ // Shops and local trades: the owner's tools, not a startup's and not an online seller's.
+ is('shop owner','shop');is('esnaf','shop');is('florist','shop');is('çiçekçi','shop');is('butik sahibi','shop');is('dükkânım var','shop');is('kasap','shop');is('small business owner','shop');is('I work in retail','shop');is('I run a small bakery by the sea','shop');is('baker','chef');
+ is('tengo una tienda','shop');is('tenho uma loja','shop');is('commerçante','shop');is('маю магазин','shop');is('tienda online','ecommerce');is('loja online','ecommerce');is('boutique en ligne','ecommerce');is('інтернет-магазин','ecommerce');is('online mağaza','ecommerce');is('I sell on Etsy','ecommerce');
+ // "I run a small …" names a shop only when nothing else in the words names a field.
+ is('I run a small farm','shop');is('we run a small design studio','designer');is('I run a small cafe','restaurant');is('I run a small YouTube channel','creator');is('I run a small team','business');is('startup founder','founder');is('restaurant owner','restaurant');
+ // A shop in Türkiye gets its own tax office and invoices, and no card reader that is not sold there.
+ assert.deepEqual(C.pool(['shop'],['tr'],8),['googlebusiness','instagram','whatsapp','parasut','gibdijital','earsiv','trendyolpartner','kosgeb']);assert.deepEqual(C.pool(['shop'],[],8),['googlebusiness','instagram','whatsapp','canva','square','faire','metabusiness','quickbooks']);assert.ok(!C.pool(['shop'],['fr'],30).includes('square'));
  // Two things at once: the first said leads, a subject follows its teacher or student, and freelance never leads.
  is('developer and gamer','developer','gamer');is('student and gamer','student','gamer');is('tarih öğretmeni','teacher','humanities');is('music teacher','teacher','musician');is('biology student','student','biology');is('hukuk öğrencisi','student','lawyer');is('freelance illustrator','illustrator','freelancer');
  // Words that only look alike find nothing, or not the wrong thing.

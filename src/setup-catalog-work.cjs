@@ -463,6 +463,18 @@ marmiton | Marmiton | www.marmiton.org | #f47321 | French home recipes
 googlebusiness | Google Business Profile | business.google.com | #4285f4 | your listing on Search and Maps
 toast | Toast | pos.toasttab.com | #ff4c00 | restaurant point of sale
 square | Square | app.squareup.com | #000000 | payments and point of sale
+faire | Faire | www.faire.com | #1b1b1b | wholesale marketplace for independent shops
+ankorstore | Ankorstore | www.ankorstore.com | #10182c | wholesale from European brands
+homebase | Homebase | joinhomebase.com | #7e3dd4 | staff schedules and time clock
+sumup | SumUp | www.sumup.com | #0f131a | card reader and payments
+lightspeed | Lightspeed | www.lightspeedhq.com | #e81c1c | shop point of sale and stock
+yelpbiz | Yelp for Business | biz.yelp.com | #d32323 | your Yelp listing and reviews
+vistaprint | VistaPrint | www.vistaprint.com | #006196 | business cards, signs and packaging
+kosgeb | KOSGEB | www.kosgeb.gov.tr | #1d4f91 | Turkish small business grants and loans
+autoentrepreneur | autoentrepreneur.urssaf.fr | www.autoentrepreneur.urssaf.fr | #2e5caa | French micro-business declarations
+sebrae | Sebrae | sebrae.com.br | #0f6fb7 | Brazilian small business help and courses
+prom | Prom.ua | prom.ua | #7b04df | Ukrainian marketplace for small sellers
+diia | Дія | diia.gov.ua | #000000 | Ukrainian government services
 opentable | OpenTable | www.opentable.com | #da3743 | restaurant reservations
 resy | Resy | resy.com | #ff462d | restaurant reservations
 tripadvisor | Tripadvisor | www.tripadvisor.com | #34e0a1 | reviews of places to eat and stay
@@ -1074,7 +1086,7 @@ exports.fields=[
   words:'consult danisman strateji strategy consultor conseil консультант',
   sites:'powerpoint excel statista hbr mckinsey ft economist cbinsights crunchbase ibisworld linkedin miro claude chatgpt perplexity fishbowl preplounge nounproject flaticon ourworldindata worldbankdata gartner'},
  {id:'founder',name:'Founder or entrepreneur',hint:'startups, small business owners',like:'everyday',accent:'Midnight',space:['Company','rocket'],second:['Projects','briefcase'],features:'spaces beam tidy',
-  words:'founder kurucu entrepreneur girisimci startup ceo business_owner isletme_sahibi esnaf patron emprendedor empreendedor fundador fondateur підприєм засновник solopreneur indie_hacker kobi',
+  words:'founder kurucu entrepreneur girisimci startup ceo business_owner isletme_sahibi patron emprendedor empreendedor fundador fondateur підприєм засновник solopreneur indie_hacker kobi',
   sites:'gmail calendar notion linkedin x stripe producthunt hackernews ycombinator indiehackers crunchbase docsend linear slack claude chatgpt lenny firstround openvc wellfound mercury loom paulgraham stratechery tally posthog'},
  {id:'pm',name:'Product manager',hint:'product management, product owners',like:'everyday',accent:'Dusk',space:['Product','rocket'],second:['Research','book'],features:'spaces page-notes screenshot',
   words:'product_manag urun_yonetici product_owner pm product_lead gerente_de_producto chef_de_produit project_manag proje_yonetici scrum',
@@ -1088,8 +1100,12 @@ exports.fields=[
  {id:'social',name:'Social media manager',hint:'social media, community management',like:'everyday',accent:'Rose',space:['Social','chat'],second:['Ideas','star'],features:'boards screenshot spaces',
   words:'social_media sosyal_medya community_manag topluluk_yonetici redes_sociales reseaux_sociaux smm',
   sites:'metabusiness instagram tiktok linkedin canva capcut buffer later metricool tiktokcreative metaadlibrary googletrends notion hootsuite sproutsocial x pinteresttrends knowyourmeme socialblade bitly adobeexpress'},
+ {id:'shop',name:'Shop or local business owner',hint:'shops, boutiques, florists, grocers, salons, market stalls, small local businesses',like:'everyday',accent:'Honey',space:['Shop','cart'],second:['Suppliers','briefcase'],features:'spaces web-panels tidy',
+  words:'shop_owner store_owner shopkeeper storekeeper retail retailer run_a_shop run_a_store own_a_shop own_a_store have_a_shop have_a_store in_a_shop at_a_shop in_a_store at_a_store ~run_a_small ~own_a_small ~have_a_small small_business small_business_owner local_business local_shop bakery_owner run_a_bakery own_a_bakery small_bakery my_bakery firin_sahibi pastane_sahibi corner_shop gift_shop flower_shop florist boutique market_stall stallholder antique_dealer jeweler jeweller butcher greengrocer grocer optician salon_owner esnaf dukkan butik cicekci bakkal market_sahibi magaza kirtasiye tuhafiye zuccaciye manav kasap kuyumcu nalbur antikaci pazarci bufe kucuk_isletme kucuk_isletme_sahibi isyeri_sahibi tienda comerciante tendero floristeria ferreteria papeleria joyeria pequeno_negocio negocio_local loja lojista floricultura papelaria mercearia commercant magasin fleuriste petit_commerce epicerie магазин крамниц продавець торгівл квітникар',
+  sites:'googlebusiness instagram whatsapp canva square faire metabusiness quickbooks shopifyadmin homebase sumup lightspeed yelpbiz mailchimp vistaprint ankorstore alibaba etsy xero wave gmail sheets',bound:'square quickbooks homebase yelpbiz lightspeed',
+  tr:'parasut gibdijital earsiv trendyolpartner kosgeb sahibinden edevlet',fr:'ankorstore sumup autoentrepreneur impots',pt:'sebrae sumup',uk:'prom diia'},
  {id:'ecommerce',name:'Online seller',hint:'e-commerce, Shopify, Amazon, Etsy, dropshipping',like:'everyday',accent:'Honey',space:['Shop','cart'],second:['Suppliers','briefcase'],features:'spaces screenshot tidy',
-  words:'ecommerce e_commerce e_ticaret eticaret online_sell online_satis shopify amazon_seller etsy_seller dropship magaza tienda_online loja_online boutique_en_ligne trendyol satici',
+  words:'ecommerce e_commerce e_ticaret eticaret online_sell online_satis sell_online sell_on selling_on shopify amazon_seller etsy_seller dropship online_magaza sanal_magaza tienda_online loja_online boutique_en_ligne comercio_electron comercio_eletron інтернет_магазин online_shop online_store trendyol satici',
   sites:'shopifyadmin sellercentral etsy ebay canva metabusiness klaviyo stripe paypal keepa helium10 junglescout erank printful alibaba aliexpress merchantcenter ganalytics googleads metaads removebg',tr:'trendyolpartner sahibinden parasut'},
  {id:'logistics',name:'Logistics, import and export',hint:'freight, shipping, supply chain, trade',like:'everyday',accent:'Glacier',space:['Shipments','globe'],features:'spaces web-panels tidy',
   words:'logistic lojistik import ithalat export ihracat dis_ticaret freight nakliye supply_chain tedarik gumruk customs shipping',
@@ -1146,6 +1162,6 @@ exports.fields=[
   words:'yks tyt ayt lgs kpss ales dgs yds yokdil sinav sinava exam_prep test_prep sat gre gmat ielts toefl universite_hazirlik',
   sites:'khan quizlet ankiweb youtube pomofocus notion collegeboard ets ieltsorg gmatclub magoosh commonapp desmos wolframalpha chatgpt',tr:'osym yokatlas odsgm kunduz eba ogmmateryal'},
  {id:'business',name:'Manager or office professional',hint:'management, operations, general business',like:'everyday',accent:'Midnight',weak:1,space:['Work','briefcase'],second:['Projects','rocket'],features:'spaces beam tidy',
-  words:'business manager yonetici mudur isletme executive director direktor gerente directeur менеджер бізнес empresari operations operasyon',
+  words:'business manager yonetici mudur isletme executive director direktor gerente directeur менеджер бізнес empresari operations operasyon team_lead small_team run_a_team run_a_small_team manage_a_team takim_lider',
   sites:'gmail calendar docs sheets linkedin notion chatgpt drive slack zoom teams excel powerpoint trello asana miro hbr canva claude airtable'},
 ];

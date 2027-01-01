@@ -538,7 +538,7 @@ exports.fields=[
   words:'fashion moda modaci stylist stilist styliste estilista tekstil textile konfeksiyon clothing giyim couture buyer мода дизайнер_одягу',
   sites:'voguerunway pinterest instagram bof wgsn tagwalk modelscom wwd showstudio highsnobiety hypebeast ssense grailed vestiaire pantone onegranary thefashionspot techpacker swatchon dazed tiktok'},
  {id:'creator',name:'Content creator',hint:'YouTubers, TikTokers, influencers',like:'designers',accent:'Rose',space:['Channel','film',1],second:['Ideas','star'],features:'boards never-sleep screenshot',
-  words:'content_creat icerik_uretici youtuber tiktoker influencer fenomen creator creador_de_contenido criador_de_conteudo createur_de_contenu vlogger блогер контент instagramer reels shorts',
+  words:'content_creat icerik_uretici youtuber youtube_channel youtube_kanal tiktoker influencer fenomen creator creador_de_contenido criador_de_conteudo createur_de_contenu vlogger блогер контент instagramer reels shorts',
   sites:'youtubestudio tiktokstudio instagram capcut canva vidiq socialblade viewstats oneoften epidemicsound uppbeat notion linktree patreon metricool opusclip descript frameio googletrends passionfroot fourthwall tubebuddy stanstore kit beehiiv substack pexels photopea pixabay'},
  {id:'fiber',name:'Knitter, crocheter or sewist',hint:'knitting, crochet, sewing, quilting',like:'everyday',accent:'Rose',space:['Making','heart',1],features:'boards all-images reading-list',
   words:'knit knitter crochet orgu tig_isi sew sewing dikis terzi quilt tricot tejer costura вязан amigurumi nakis embroider',
