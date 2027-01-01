@@ -11,6 +11,26 @@ Since 0.33, Prism Shield also compiles uBlock Origin's filter lists and resource
 
 Prism's engine is Electron (MIT) with Chromium (BSD-3-Clause and the licences listed in its notices). Since 0.34 each build carries the notices for its exact Electron and Chromium version in Prism.app/Contents/Resources: ELECTRON-LICENSE and LICENSES.chromium.html. These permissive licences are compatible with Prism's GPL-3.0; the engine keeps its own licences.
 
+## Public Suffix List (tldts-experimental)
+
+Sites are told apart with tldts-experimental 7.5.2 by Thomas Parisot and Rémi Berson (MIT), which carries the Public Suffix List (https://publicsuffix.org/, Mozilla Public License 2.0). On the Mac it is in node_modules; Prism for iPhone carries the same unmodified file at ios/Prism/Support/tldts-experimental.js (node_modules/tldts-experimental/dist/index.cjs.min.js). Source: https://github.com/remusao/tldts.
+
+```
+Copyright (c) 2017 Thomas Parisot, 2018 Rémi Berson
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
 ## Classic bookmark icons (src/classic-icons/)
 
 Original logos of the named sites, downloaded from Wikimedia Commons and resized to 128 px. They are shown only as

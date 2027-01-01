@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {plist,readPlist,safeName,nameFrom}=require('../src/web-apps.cjs');
-const {sameSite,signIn}=require('../src/web-app.cjs');
+const {sameSite,signIn,ownSite,permissionRule}=require('../src/web-app.cjs');
 test('a web app Info.plist round-trips its keys and escapes text',()=>{const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'plist-')),'Info.plist');
  fs.writeFileSync(file,plist({exe:'Prism',id:'abc123',name:'Tom & Jerry <Mail>',url:'https://mail.example.com/?a=1&b=2',hostBundle:'/Applications/Prism.app',data:'/tmp/x',version:'0.45.0'}));
  const info=readPlist(file);assert.equal(info.PrismWebAppID,'abc123');assert.equal(info.PrismWebAppName,'Tom & Jerry <Mail>');assert.equal(info.PrismWebAppURL,'https://mail.example.com/?a=1&b=2');assert.equal(info.PrismHostApp,'/Applications/Prism.app');assert.equal(info.CFBundleExecutable,'Prism');
@@ -13,3 +13,11 @@ test('web app names are safe file names and come from the site',()=>{assert.equa
 test('a web app keeps its own site and sign-in pages, and sends other sites to Prism',()=>{assert.ok(sameSite('https://mail.google.com/a','https://www.google.com/b'));assert.ok(!sameSite('https://mail.google.com/','https://example.org/'));
  for(const url of ['https://accounts.google.com/o/oauth2/auth','https://appleid.apple.com/auth/authorize','https://login.microsoftonline.com/common','https://github.com/login/oauth/authorize'])assert.ok(signIn(url),url);
  assert.ok(!signIn('https://example.org/news'));});
+test('a web app gives what it was trusted with to its own site only',()=>{const app='https://web.whatsapp.com/';
+ assert.ok(ownSite('https://web.whatsapp.com/x',app));assert.ok(ownSite('https://static.whatsapp.com/',app));assert.ok(!ownSite('https://ads.example/',app));assert.ok(!ownSite('http://web.whatsapp.com/',app),'not over plain HTTP');
+ assert.ok(!ownSite('https://bob.github.io/','https://ada.github.io/'),'another name on a shared host is another site');assert.ok(!ownSite('about:blank',app));assert.ok(!ownSite('',app));
+ for(const free of ['mediaKeySystem','clipboard-sanitized-write','fullscreen','pointerLock','keyboardLock'])assert.equal(permissionRule(free,'https://ads.example/',app),'yes',free);
+ assert.equal(permissionRule('notifications','https://web.whatsapp.com/',app),'yes');assert.equal(permissionRule('notifications','https://accounts.example/login',app),'no');
+ for(const kind of ['clipboard-read','idle-detection','window-management']){assert.equal(permissionRule(kind,'https://ads.example/frame',app),'no',kind);assert.match(permissionRule(kind,'https://web.whatsapp.com/',app),/^[a-z]/,kind+' is a question');assert.notEqual(permissionRule(kind,'https://web.whatsapp.com/',app),'yes');}
+ assert.equal(permissionRule('media','https://ads.example/',app),null,'asked every time, of anyone');assert.equal(permissionRule('geolocation',app,app),null);
+ const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../src/web-app.cjs'),'utf8');assert.match(source,/setPermissionCheckHandler/);assert.doesNotMatch(source,/'clipboard-read','fullscreen'/);});

@@ -117,9 +117,14 @@ final class MacSync {
 
     // MARK: Connecting
 
-    /// A code opened from the Camera app, or by a page: the person has to say yes first.
+    /// A code opened from the Camera app or another app: the person has to say yes first. A Mac that is already linked
+    /// stays until it is disconnected in Settings, so a code from somewhere else never takes its place.
     func offer(_ url: URL) async {
         guard let link = MacLink(code: url) else { Toast.show(T("That isn't a Prism code"), symbol: "qrcode"); return }
+        if let current = saved.link, problem != .unknownLink {
+            Toast.show(TF("This iPhone already syncs with {name}. To connect another Mac, disconnect this one first in Settings → Your Mac.", ["name": current.name]), symbol: "laptopcomputer.and.iphone")
+            return
+        }
         // The window may still be on its way in.
         try? await Task.sleep(for: .milliseconds(500))
         guard await Dialogs.confirm(message: T("Bookmarks, tabs, history and boards will sync with this Mac. Continue only if you just scanned the code on your own Mac."), host: TF("Connect to {name}?", ["name": link.name])) else { return }

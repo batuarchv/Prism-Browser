@@ -1,0 +1,12 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {pinned,builds,verdict,report}=require('../scripts/engine-check.cjs');
+const listing=['aaa\trefs/tags/v45.2.1+wvcus','bbb\trefs/tags/v45.5.0+wvcus','ccc\trefs/tags/v45.5.0+wvcus^{}','ddd\trefs/tags/v46.0.0-alpha.3+wvcus','eee\trefs/tags/v44.9.9+wvcus','fff\trefs/tags/v45.10.0+wvcus','ggg\trefs/heads/main','hhh\trefs/tags/v45.9.0'].join('\n');
+test('the engine named in package.json is a castLabs build, and the check reads it',()=>{const now=pinned(require('../package.json'));assert.ok(now,'github:castlabs/electron-releases#v<version>+wvcus');assert.ok(now.major>=45);
+ assert.equal(pinned({devDependencies:{electron:'45.8.3'}}),null);assert.equal(pinned({devDependencies:{electron:'github:castlabs/electron-releases#v45.5.0+wvcus'}}).text,'45.5.0');});
+test('finished castLabs builds are read from the tag list, in order, without alphas',()=>{assert.deepEqual(builds(listing).map(v=>v.text),['44.9.9','45.2.1','45.5.0','45.10.0']);assert.deepEqual(builds(''),[]);});
+test('a newer build of the same line is the signal; Electron being ahead of castLabs is only said',()=>{const list=builds(listing),at=text=>({...list.find(v=>v.text===text)});
+ let v=verdict(at('45.10.0'),list,'45.12.1');assert.equal(v.newer,null);assert.equal(v.upstream,'45.12.1');assert.match(report(v),/nothing newer/);assert.match(report(v),/can’t move to it yet/);
+ v=verdict(at('45.5.0'),list,'45.10.0');assert.equal(v.newer,'45.10.0','10 is after 5');assert.equal(v.upstream,null);assert.match(report(v),/#v45\.10\.0\+wvcus/);
+ v=verdict(at('44.9.9'),list,null);assert.equal(v.newer,null);assert.equal(v.next,'45.10.0');
+ v=verdict(at('45.10.0'),list,'46.1.0');assert.equal(v.upstream,null,'another line is not this line');});
+test('the daily check can only read',()=>{const y=fs.readFileSync(path.join(__dirname,'../.github/workflows/engine.yml'),'utf8');assert.match(y,/permissions:\n  contents: read\n/);assert.match(y,/node scripts\/engine-check\.cjs/);assert.doesNotMatch(y,/write/);});

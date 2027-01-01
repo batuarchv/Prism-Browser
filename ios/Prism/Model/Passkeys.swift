@@ -92,8 +92,9 @@ final class Passkeys {
         let local = origin.protocol == "http" && host == "localhost"
         guard origin.protocol == "https" || local else { return Self.failed("NotAllowedError") }
         let port = origin.port == 0 || origin.port == 443 && !local ? "" : ":\(origin.port)", site = "\(origin.protocol)://\(host)\(port)"
-        // The site itself, a domain above it, or one that names this site as its own (instagram.com with accounts.meta.com).
-        let own = (host == rpId || host.hasSuffix("." + rpId)) && rpId.contains(".") == host.contains(".")
+        // The site itself, a domain of its own above it (never one that others register under, like co.uk), or one that
+        // names this site as its own (instagram.com with accounts.meta.com).
+        let own = (host == rpId || host.hasSuffix("." + rpId) && !PasswordVault.publicSuffix(rpId)) && rpId.contains(".") == host.contains(".")
         if !own { guard await relatedOrigins(of: rpId).contains(site) else { return Self.failed("SecurityError") } }
         let data = { (type: String) in Self.clientData(type, options.challenge ?? "", site, top: top) }
 

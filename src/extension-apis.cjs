@@ -8,6 +8,7 @@
 // its manifest has the permission. Only tabs Prism registered with the library (normal, non-private tabs) are reachable.
 const {BrowserWindow,ipcMain}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
+const reach=require('./extension-reach.cjs');
 
 // --- pure helpers (unit-tested) ---------------------------------------------------------------------------------------
 // Chrome's tab group colours; Prism keeps the name Chrome uses.
@@ -80,7 +81,8 @@ function createExtensionApis({ses,router,store,tabsApi,groups,sidePanelContexts=
  const send=(id,name,...args)=>{try{router.sendEvent(id,name,...args);}catch(error){log(error);}};
  const tabById=tabId=>{const wc=store.getTabById(Number(tabId));return wc&&!wc.isDestroyed()?wc:null;};
  const need=(tabId)=>{const wc=tabById(tabId);if(!wc)throw Error(`No tab with id: ${tabId}.`);return wc;};
- const restricted=url=>/^(chrome|devtools|prism|prism-notes|chrome-extension|about):/i.test(url||'')&&!/^about:blank/i.test(url||'')||/^https:\/\/chrome(webstore)?\.google\.com\/webstore/i.test(url||'')||/^https:\/\/chromewebstore\.google\.com\//i.test(url||'');
+ // Only web pages and a blank page can be debugged or pictured (extension-reach.cjs).
+ const restricted=url=>!reach.debuggable(url);
 
  // debugger: one extension at a time per tab, like Chrome. Prism's own short WebAuthn use (passkeys.cjs) is refused
  // while an extension is attached, and the extension is refused while Prism is.
@@ -89,11 +91,45 @@ function createExtensionApis({ses,router,store,tabsApi,groups,sidePanelContexts=
   if(wc){wc.removeListener('destroyed',a.onGone);wc.debugger.removeListener('message',a.onMessage);wc.debugger.removeListener('detach',a.onDetach);try{if(wc.debugger.isAttached())wc.debugger.detach();}catch{}}
   if(reason)send(a.extensionId,'debugger.onDetach',{tabId:wcId},reason);}
  const target=t=>{const id=t?.tabId??(t?.targetId!=null?Number(t.targetId):undefined);if(!Number.isInteger(Number(id)))throw Error('Either tab id or extension id must be specified.');return Number(id);};
- handle('debugger.attach',({extension},t,version='1.3')=>{const tabId=target(t),wc=need(tabId);
-  if(restricted(wc.getURL()))throw Error('Cannot access a chrome:// URL');
+ // A debugger never rides along to a page it could not have been attached to. Every tab is watched from the moment
+ // the library knows it: when its main frame sets off for such a page the debugger is detached before the page is
+ // asked for, so nothing the extension left behind (a script for new documents, say) runs there. heading is where a
+ // tab is going before it gets there, so attaching in that gap is refused too.
+ const heading=new WeakMap(),watched=new WeakSet();
+ function watch(wc){if(!wc||watched.has(wc)||typeof wc.on!=='function')return;watched.add(wc);
+  const leave=url=>{if(restricted(url))detach(wc.id,'target_closed');};
+  const start=(event,url,inPlace,main)=>{const to=event?.url??url;if(event?.isSameDocument??inPlace)return;
+   // A frame of the page setting off for such a page: which debugger session is that frame's can't be told here,
+   // so the extension loses its sessions for every frame of this tab. The tab's own session stays.
+   if(!(event?.isMainFrame??main)){if(!reach.inside(to))attached.get(wc.id)?.letGo();return;}
+   heading.set(wc,to);leave(to);};
+  wc.on('did-start-navigation',start);wc.on('did-redirect-navigation',start);
+  wc.on('did-navigate',(_e,url)=>{heading.delete(wc);leave(url);});
+  wc.on('did-fail-load',(_e,_code,_text,_url,main)=>{if(main)heading.delete(wc);});wc.on('did-stop-loading',()=>heading.delete(wc));}
+ for(const wc of store.tabs||[])watch(wc);store.on?.('tab-added',watch);
+ handle('debugger.attach',({extension},t,version='1.3')=>{const tabId=target(t),wc=need(tabId);watch(wc);
+  if(restricted(wc.getURL())||heading.has(wc)&&restricted(heading.get(wc)))throw Error('Cannot access a chrome:// URL');
   if(attached.has(tabId)||wc.debugger.isAttached())throw Error(`Another debugger is already attached to the tab with id: ${tabId}.`);
   wc.debugger.attach(typeof version==='string'&&/^1\.\d$/.test(version)?version:'1.3');
-  const a={extensionId:extension.id,onMessage:(_e,method,params,sessionId)=>send(extension.id,'debugger.onEvent',sessionId?{tabId,sessionId}:{tabId},method,params),
+  // Frames and workers of the page come as sessions of their own (Target.setAutoAttach). One that is not part of
+  // the web, such as another extension's frame inside the page, is let go at once and never reaches the extension.
+  // A session arrives before its frame has a page (its address is still empty). Until the address is known the
+  // extension may only get the session ready; it can run or read nothing there (ready() below).
+  const a={extensionId:extension.id,closed:new Set(),children:new Map(),// session id → {targetId, parent, known}
+   // Lets a frame's session go: detached on the tab, refused from then on, and reported to the extension if it knew it.
+   drop(sessionId,tell=true){const child=a.children.get(sessionId);a.children.delete(sessionId);a.closed.add(sessionId);wc.debugger.sendCommand('Target.detachFromTarget',{sessionId},child?.parent).catch(()=>{});
+    if(tell&&child)send(extension.id,'debugger.onEvent',child.parent?{tabId,sessionId:child.parent}:{tabId},'Target.detachedFromTarget',{sessionId,targetId:child.targetId});},
+   letGo(){for(const id of [...a.children.keys()])a.drop(id);},
+   // The frame's address as the tab reports it now: true once it is part of the web.
+   async ready(sessionId){const child=a.children.get(sessionId);if(!child)return false;if(child.known)return true;
+    let url='';try{url=(await wc.debugger.sendCommand('Target.getTargetInfo',{targetId:child.targetId}))?.targetInfo?.url||'';}catch{}
+    if(a.children.get(sessionId)!==child)return false;if(url==='')return false;if(!reach.inside(url)){a.drop(sessionId);return false;}child.known=true;return true;},
+   onMessage:(_e,method,params,sessionId)=>{
+    if(method==='Target.attachedToTarget'&&params?.sessionId){const info=params.targetInfo||{};a.children.set(params.sessionId,{targetId:info.targetId,parent:sessionId,known:!!info.url});if(!reach.inside(info.url)){a.drop(params.sessionId,false);return;}}
+    else if(method==='Target.targetInfoChanged'){const info=params?.targetInfo||{};for(const [id,child] of a.children)if(child.targetId===info.targetId){if(!reach.inside(info.url)){a.drop(id);return;}if(info.url)child.known=true;}}
+    else if(method==='Target.detachedFromTarget'&&params?.sessionId){a.children.delete(params.sessionId);if(a.closed.has(params.sessionId))return;}
+    if(sessionId&&a.closed.has(sessionId))return;
+    send(extension.id,'debugger.onEvent',sessionId?{tabId,sessionId}:{tabId},method,params);},
    onDetach:(_e,reason)=>{if(attached.get(tabId)===a){attached.delete(tabId);onDebugger({tabId,extensionId:extension.id,attached:false});wc.removeListener('destroyed',a.onGone);wc.debugger.removeListener('message',a.onMessage);wc.debugger.removeListener('detach',a.onDetach);send(extension.id,'debugger.onDetach',{tabId},reason==='target closed'?'target_closed':'canceled_by_user');}}};
   attached.set(tabId,a);onDebugger({tabId,extensionId:extension.id,attached:true});wc.debugger.on('message',a.onMessage);wc.debugger.on('detach',a.onDetach);
   a.onGone=()=>{if(attached.get(tabId)===a){attached.delete(tabId);onDebugger({tabId,extensionId:extension.id,attached:false});send(extension.id,'debugger.onDetach',{tabId},'target_closed');}};wc.once('destroyed',a.onGone);},{permission:'debugger'});
@@ -101,10 +137,20 @@ function createExtensionApis({ses,router,store,tabsApi,groups,sidePanelContexts=
  handle('debugger.sendCommand',async({extension},t,method,params)=>{const tabId=target(t),a=attached.get(tabId);
   if(!a||a.extensionId!==extension.id)throw Error(`Debugger is not attached to the tab with id: ${tabId}.`);
   if(typeof method!=='string'||!/^[A-Za-z]+\.[A-Za-z]+$/.test(method))throw Error('Invalid method.');
-  // Browser-level domains reach past the tab (other tabs, the file system, Prism itself); Chrome refuses them too.
-  if(/^(Browser|Target|SystemInfo|Storage|Tethering|IO|Memory|Tracing|Cast|DeviceAccess|FedCm|PWA|Extensions)\./.test(method)&&!/^Target\.(setAutoAttach|getTargetInfo)$/.test(method))throw Error(`'${method}' wasn't found`);
+  // Commands that reach past the tab (other tabs, files, Prism itself) are refused, as Chrome refuses them
+  // (extension-reach.cjs), and so is a frame that was let go.
+  const no=reach.refusal(method,params);if(no)throw Error(no);
+  if(t?.sessionId!=null){if(!a.children.has(t.sessionId))throw Error('No session with given id.');
+   if(!reach.setup(method)&&!await a.ready(t.sessionId))throw Error(a.children.has(t.sessionId)?'This frame has not loaded yet.':'No session with given id.');}
   return need(tabId).debugger.sendCommand(method,params&&typeof params==='object'?params:{},t?.sessionId);},{permission:'debugger'});
  handle('debugger.getTargets',()=>[...store.tabs].filter(wc=>!wc.isDestroyed()).map(wc=>({type:'page',id:String(wc.id),tabId:wc.id,title:wc.getTitle(),url:wc.getURL(),attached:attached.has(wc.id)||wc.debugger.isAttached(),faviconUrl:undefined})),{permission:'debugger'});
+
+ // tabs.update and tabs.create: the library only refuses chrome: and javascript: addresses. A tab goes to the web, a
+ // blank page or an installed extension's page, and nowhere else; a relative address is the extension's own page.
+ const installed=id=>!!extensions.getExtension?.(id);
+ const address=(url,extension)=>{let full;try{full=new URL(url,extension?.url).href;}catch{throw Error('Invalid URL');}if(!reach.tabAddress(full,installed))throw Error('Invalid URL');return full;};
+ for(const name of ['tabs.update','tabs.create']){let original=null;try{original=router.getHandler?.(name);}catch{}if(!original?.callback)continue;
+  handle(name,(event,...args)=>{for(const arg of args)if(arg&&typeof arg==='object'&&arg.url!=null&&arg.url!=='')address(String(arg.url),event.extension);return original.callback(event,...args);},{extensionContext:original.extensionContext,allowRemote:original.allowRemote,permission:original.permission});}
 
  // tabs.captureVisibleTab: the window's active tab, as a data: URL (jpeg by default, as in Chrome).
  handle('tabs.captureVisibleTab',async({extension},windowId,options)=>{if(windowId&&typeof windowId==='object'){options=windowId;windowId=undefined;}

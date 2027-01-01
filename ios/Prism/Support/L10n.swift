@@ -207,6 +207,7 @@ enum L10n {
         "Prism can't use the camera": "Prism kamerayı kullanamıyor",
         "Point the iPhone's own Camera app at the code instead, and open it in Prism.": "Onun yerine iPhone'un Kamera uygulamasını koda tut ve Prism'de aç.",
         "That isn't a Prism code": "Bu bir Prism kodu değil",
+        "This iPhone already syncs with {name}. To connect another Mac, disconnect this one first in Settings → Your Mac.": "Bu iPhone zaten {name} ile eşitleniyor. Başka bir Mac bağlamak için önce Ayarlar → Mac'in bölümünden bunun bağlantısını kes.",
         "Bookmarks, tabs, history and boards will sync with this Mac. Continue only if you just scanned the code on your own Mac.": "Yer işaretleri, sekmeler, geçmiş ve panolar bu Mac'le eşitlenecek. Yalnızca kodu az önce kendi Mac'inde okuttuysan devam et.",
         "Connect to {name}?": "{name} bağlansın mı?",
         "Connected to {name}": "{name} bağlandı",

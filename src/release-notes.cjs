@@ -29,11 +29,25 @@ ul{margin:0;padding:0;list-style:none}li{margin:10px 0;color:var(--muted);text-w
 footer{padding:26px 0 56px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 @media(max-width:680px){.release{grid-template-columns:minmax(0,1fr)}.release>*,h2{grid-column:1}.version{grid-row:auto;position:static;padding:0 0 6px}}
 </style></head><body><div class="hero">${logo?`<img src="${logo}" alt="">`:''}<h1>What’s new in Prism</h1><p>You have Prism ${esc(shown)}.</p></div><main>${cards}</main><footer>Prism is free software under the GPL-3.0.</footer></body></html>`;}
-// 0.50: prism-notes://arc is the Moving from Arc page; 0.1 Beta: prism-notes://discover is Discover Prism; prism-notes://do/<command> runs one of its buttons.
-function register(session,{root,version,shown=version,run=()=>{},t=k=>k,discover=()=>({})}){
+// 0.50: prism-notes://arc is the Moving from Arc page; 0.1 Beta: prism-notes://discover is Discover Prism; a
+// prism-notes://do/<command> link is one of their buttons.
+// A button runs when one of these pages follows its own link in its own tab (button(), from the tab's will-navigate).
+// Asking for the address does nothing: anything can ask for an address, a picture or a frame on a web page too.
+// The pages are shown only as a tab's own page, never inside another page.
+const commands=()=>[...require('./arc-move.cjs').COMMANDS,...require('./discover.cjs').COMMANDS];
+// The command behind a button's address, when `from` (the page whose link it is) is one of these pages. '' otherwise.
+function command(url,from){try{const to=new URL(url),page=new URL(from);if(to.protocol!=='prism-notes:'||to.host!=='do'||page.protocol!=='prism-notes:'||page.host==='do')return '';const cmd=to.pathname.replace(/^\//,'');return commands().includes(cmd)?cmd:'';}catch{return '';}}
+let runner=null;
+// For a tab's will-navigate: true when the tab's own page followed one of its buttons. The command runs and the page
+// stays put.
+function button(wc,event,url){let cmd='';try{cmd=command(url,wc.getURL());}catch{}if(!cmd)return false;
+ if(event?.isMainFrame===false||event?.initiator&&event.initiator!==wc.mainFrame)return false;
+ event.preventDefault();const run=runner;if(run)setImmediate(()=>run(cmd));return true;}
+const HEADERS={'content-type':'text/html; charset=utf-8','content-security-policy':"frame-ancestors 'none'",'x-frame-options':'DENY','x-content-type-options':'nosniff'};
+function register(session,{root,version,shown=version,run=()=>{},t=k=>k,discover=()=>({})}){runner=run;
  session.protocol.handle('prism-notes',request=>{let host='';try{host=new URL(request.url).host;}catch{}
-  if(host==='do'){const cmd=new URL(request.url).pathname.replace(/^\//,'');if(require('./arc-move.cjs').COMMANDS.includes(cmd)||require('./discover.cjs').COMMANDS.includes(cmd))setImmediate(()=>run(cmd));return new Response(null,{status:204});}
-  if(host==='discover'){let logo='';try{logo='data:image/png;base64,'+fs.readFileSync(path.join(root,'assets','prism-glass-256.png')).toString('base64');}catch{}return new Response(require('./discover.cjs').render({logo,t,...discover()}),{headers:{'content-type':'text/html; charset=utf-8'}});}
-  if(host==='arc'){let logo='';try{logo='data:image/png;base64,'+fs.readFileSync(path.join(root,'assets','prism-glass.png')).toString('base64');}catch{}return new Response(require('./arc-move.cjs').render({logo,t}),{headers:{'content-type':'text/html; charset=utf-8'}});}let markdown='',logo='';try{markdown=fs.readFileSync(path.join(root,'CHANGELOG.md'),'utf8');}catch{}try{logo='data:image/png;base64,'+fs.readFileSync(path.join(root,'assets','prism-glass.png')).toString('base64');}catch{}
-  return new Response(render({markdown,logo,version,shown}),{headers:{'content-type':'text/html; charset=utf-8'}});});}
-module.exports={register,render,parse,URL:'prism-notes://release'};
+  if(host==='do')return new Response(null,{status:204});
+  if(host==='discover'){let logo='';try{logo='data:image/png;base64,'+fs.readFileSync(path.join(root,'assets','prism-glass-256.png')).toString('base64');}catch{}return new Response(require('./discover.cjs').render({logo,t,...discover()}),{headers:HEADERS});}
+  if(host==='arc'){let logo='';try{logo='data:image/png;base64,'+fs.readFileSync(path.join(root,'assets','prism-glass.png')).toString('base64');}catch{}return new Response(require('./arc-move.cjs').render({logo,t}),{headers:HEADERS});}let markdown='',logo='';try{markdown=fs.readFileSync(path.join(root,'CHANGELOG.md'),'utf8');}catch{}try{logo='data:image/png;base64,'+fs.readFileSync(path.join(root,'assets','prism-glass.png')).toString('base64');}catch{}
+  return new Response(render({markdown,logo,version,shown}),{headers:HEADERS});});}
+module.exports={register,render,parse,command,button,URL:'prism-notes://release'};
