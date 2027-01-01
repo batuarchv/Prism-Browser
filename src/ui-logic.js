@@ -15,5 +15,10 @@
  function panelExtensions(list){return (Array.isArray(list)?list:[]).filter(e=>e&&e.loaded&&(e.hasPopup||e.hasSidePanel));}
  // The toolbar popover lists every turned-on extension (0.43); those without a panel run their own click.
  function toolbarExtensions(list){return (Array.isArray(list)?list:[]).filter(e=>e&&e.loaded);}
- const api={iconTone,panelExtensions,toolbarExtensions};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PrismUI=api;
+ // Prism's own pages (Discover, What's New, the move from Arc) are served at prism-notes:. They are part of the browser,
+ // not a site, so the address field names Prism instead of printing that address: 'Prism' at rest, and empty while the
+ // field is being typed in, so the placeholder invites a search rather than an address nobody can use.
+ function ownPage(url){return /^prism-notes:/i.test(String(url||''));}
+ function addressText(url,editing){return ownPage(url)?(editing?'':'Prism'):String(url||'');}
+ const api={iconTone,panelExtensions,toolbarExtensions,ownPage,addressText};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PrismUI=api;
 })(globalThis);
