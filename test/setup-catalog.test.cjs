@@ -43,6 +43,8 @@ test('the words someone types find their field',()=>{
  is('product manager','pm');is('dijital pazarlama','marketer');is('SEO','seo');is('sosyal medya uzmanı','social');is('e-ticaret','ecommerce');is('aşçı','chef');is('barista','barista');is('pilot','aviation');is('manager','business');is('director','business');is('memur','public');
  // Teaching and study.
  is('öğretmen','teacher');is('matematik öğretmeni','mathteacher');is('english teacher','esl');is('sınıf öğretmeni','primaryteacher');is('fen bilimleri öğretmeni','scienceteacher');is('school teacher','teacher');is('okul müdürü','teacher');is('Lise öğrencisi','student');is('university','student');is('kpss','examprep');is('étudiant','student');
+ // Said as what they do, not what they are.
+ is('I build mobile games and stream on weekends','gamedev','streamer');is('oyun yapıyorum','gamedev');is('I make games','gamedev');is('I stream','streamer');is('I play games','gamer');
  // Two things at once: the first said leads, a subject follows its teacher or student, and freelance never leads.
  is('developer and gamer','developer','gamer');is('student and gamer','student','gamer');is('tarih öğretmeni','teacher','humanities');is('music teacher','teacher','musician');is('biology student','student','biology');is('hukuk öğrencisi','student','lawyer');is('freelance illustrator','illustrator','freelancer');
  // Words that only look alike find nothing, or not the wrong thing.
