@@ -87,7 +87,9 @@
    stand(el,at,(s.slot-(n-1)/2)*gap,hue(n>1?s.slot/(n-1):.5),Math.max(0,s.from));el.classList.remove('far');ray.classList.remove('far');
    for(const e of [el,ray])if(s.seen<1)e.style.opacity=e===el?s.seen.toFixed(3):`calc(var(--ray-a)*${s.seen.toFixed(3)})`;else e.style.removeProperty('opacity');}
   if(n)for(const ray of rays.children)if(!used.has(ray))ray.style.opacity='0';
-  for(const el of pool)el.classList.toggle('off',!on.has(el));}
+  for(const el of pool)el.classList.toggle('off',!on.has(el));
+  // A new site stands in its place from the first picture on; only from there does it glide (polish.css).
+  const anew=pool.filter(el=>!el.hasAttribute('data-stands'));for(const el of anew)void getComputedStyle(el).transform;for(const el of anew)el.dataset.stands='';}
  // ---- The prism under the hand
  // While something is typed the same turn goes through the answers, as the arrow keys do.
  turner=window.PrismTurn?.create({surface:grip,glass:()=>glass,size:()=>geo?.size||300,

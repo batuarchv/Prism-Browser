@@ -254,7 +254,10 @@
    Under the real sidebar and page: the window's glass, and the small Prism's frame on its way to the window's edges.
    Over them: the small Prism's own drawing as it gives way, and the glass. */
 .handoff-under{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.handoff-under[data-glass]{background:var(--chrome)}
+/* A growing window is a picture or two ahead of its page: on that side the page's own tone runs out softly (--soft), so
+   the strip that is not drawn yet has no edge. */
+.handoff-under[data-glass]:before{content:'';position:absolute;inset:0;background:var(--chrome)}
+.handoff-under[data-glass]:before,.handoff-glow{mask-image:linear-gradient(to left,transparent,#000 var(--soft,0px)),linear-gradient(to top,transparent,#000 var(--soft,0px));mask-composite:intersect}
 /* The colour the card stood in goes out over the whole window, not with the card. */
 .handoff-glow{position:absolute;inset:0;background:radial-gradient(70% 90% at 100% 0%,color-mix(in oklab,var(--plan) 34%,transparent),transparent 70%),radial-gradient(60% 60% at 0% 108%,color-mix(in oklab,var(--plan) 22%,transparent),transparent 72%);opacity:.55}
 .handoff-under:not([data-glass]) .handoff-glow{display:none}

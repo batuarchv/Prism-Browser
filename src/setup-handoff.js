@@ -15,7 +15,7 @@
  // The prism's way: out of the page with a small spring, then over to its place while it comes nearer. near is its size
  // (1 in its place), way how far along it is, lift the height of its arc, turns in quarter turns (ends on a rest).
  // The window is as large as the browser a little before the small Prism is.
- const WIDE=.46,widened=t=>t>=WIDE?1:ease(t/WIDE);
+ const WIDE=.46,SOFT=130,widened=t=>t>=WIDE?1:ease(t/WIDE);
  const OUT=.07,LEAVE=.25,LAND=1.06,SMALL=.42,TURNS=5;
  function flight(t){const s=t-OUT;if(s<=0)return {near:0,way:0,lift:0,turns:-TURNS,nod:0,done:false};
   const pop=SMALL*(1-Math.exp(-13*s)*Math.cos(15*s)),x=clamp((t-LEAVE)/(LAND-LEAVE)),u=ease(x)*.45+x*.55,way=1-Math.pow(1-u,2.5),arc=Math.sin(Math.PI*way);
@@ -54,7 +54,7 @@
 
   function draw(t){const dx=(innerWidth-W0)*grow.left,dy=(innerHeight-H0)*grow.top,p=grown(t),W=innerWidth,H=innerHeight;
    set(shell,{left:from.shell.x+dx+'px',top:from.shell.y+dy+'px'});
-   const f=box(shifted(from.frame,dx,dy),{x:0,y:0,w:W,h:H},p),round=mix(18*zoom,16,p);set(glow,{opacity:String(.5*(1-ease(t/.5)))});set(frame,{left:f.x+'px',top:f.y+'px',width:f.w+'px',height:f.h+'px',borderRadius:round+'px',opacity:String(1-ease((p-.5)/.5))});
+   const f=box(shifted(from.frame,dx,dy),{x:0,y:0,w:W,h:H},p),round=mix(18*zoom,16,p);set(glow,{opacity:String(.5*(1-ease(t/.5)))});if(grow.step){const u=clamp(t/(WIDE+.12));under.style.setProperty('--soft',Math.round(SOFT*4*u*(1-u))+'px');}set(frame,{left:f.x+'px',top:f.y+'px',width:f.w+'px',height:f.h+'px',borderRadius:round+'px',opacity:String(1-ease((p-.5)/.5))});
    // The small Prism's own drawing goes with its frame while it gives way to the real parts.
    set(mini,{transform:`translate(${f.x}px,${f.y}px) scale(${f.w/wide0})`,opacity:String(1-ease(t/.13))});
    const w=sidebar.offsetWidth,s=box(shifted(from.side,dx,dy),{x:sidebar.offsetLeft,y:sidebar.offsetTop,w,h:H},p),k=s.w/w;

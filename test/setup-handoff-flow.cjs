@@ -26,9 +26,12 @@ exports.run=async({app,win,action,snapshot})=>{const check=name=>console.log('ok
   let width=0;for(const [,w]of log){assert.ok(w>=width,'never smaller again');width=w;}assert.equal(width,(await js('innerWidth')));assert.equal(snapshot().settings.onboardingComplete,true);assert.equal(await js('PrismLive.shared.held'),false,'graphics memory can be given back');
   // (A machine that draws very few pictures can see the light and the landing in one.)
   assert.match(log.map(l=>l[2]).filter((x,i,a)=>x!==a[i-1]).join(),/^wait(,light)?,$/,'the light waits, comes, and stays');check('one light, once');
-  // A site whose icon arrives now is drawn anew: it keeps its place in time instead of fading in again.
-  await wait(900);if(snapshot().bookmarks.some(b=>b.favorite)){await js("window.__tile=document.querySelector('#home-favorites .home-favorite');0");await action('save-bookmark',{title:'Behance',url:'https://behance.example/',favorite:true});await until(()=>js("document.querySelector('#home-favorites .home-favorite')!==__tile"),'the sites drawn anew');await js('new Promise(r=>requestAnimationFrame(r))');
+  // A site whose icon arrives now is drawn anew: it keeps its place in time instead of fading in again, and its place on
+  // the page instead of flying in from the corner.
+  await wait(900);if(snapshot().bookmarks.some(b=>b.favorite)){await js("window.__tile=document.querySelector('#home-favorites .home-favorite');0");await js(`window.__way=[];{const sites=()=>[...document.querySelectorAll('#home-favorites .home-favorite:not(.off)')].map(e=>getComputedStyle(e).transform).join();window.__stood=sites();let n=0;const look=()=>{const t=document.querySelector('#home-favorites .home-favorite');if(t!==__tile){__way.push(sites());if(++n>12)return;}requestAnimationFrame(look);};look();}0`);
+   const one=snapshot().bookmarks.find(b=>b.favorite);await action('save-bookmark',{...one,title:'Renamed'});await until(()=>js("document.querySelector('#home-favorites .home-favorite')!==__tile"),'the sites drawn anew');await js('new Promise(r=>requestAnimationFrame(r))');
    const now=await js("(()=>{const t=document.querySelector('#home-favorites .home-favorite'),el=t.querySelector('.bookmark-title');return {anew:t!==__tile,seen:getComputedStyle(el).opacity,playing:el.getAnimations().filter(a=>a.playState==='running').length};})()");
-   assert.deepEqual(now,{anew:true,seen:'1',playing:0});check('a site drawn anew does not fade in again');}
+   assert.deepEqual(now,{anew:true,seen:'1',playing:0});check('a site drawn anew does not fade in again');
+   await until(()=>js('__way.length>12'),'the pictures after it');const [stood,way]=await js('[__stood,__way]');assert.ok(stood.includes('matrix'));assert.deepEqual([...new Set(way)],[stood],'every site stays where it stood');check('nor does it fly in');}
   assert.deepEqual(errors,[]);console.log(JSON.stringify({passed:true,steps:after.length,live}));
  }catch(e){console.error(e);console.log(JSON.stringify({passed:false,errors}));process.exitCode=1;}app.exit(process.exitCode||0);};
