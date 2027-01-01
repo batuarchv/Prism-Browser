@@ -81,7 +81,7 @@ const RULES=[
   keys:['downloads'],where:'Settings → General → Downloads',shot:'downloads',doodle:'downloads'},
  {id:'bookmarks',chapter:'keep',title:'Mark your spots',
   text:'Bookmark a page and it joins the sidebar. Right-click one to change its icon to a symbol, a picture of your own or a classic logo. All of them live in one list you can export.',
-  keys:['bookmark'],where:'Settings → General → Favorites',shot:'bookmarks',doodle:'bookmarks'},
+  keys:['bookmark'],where:'Settings → General → Bookmarks',shot:'bookmarks',doodle:'bookmarks'},
  // ---- For makers
  {id:'boards',chapter:'make',title:'Pin it to the board',
   text:'Every space has a board: a free canvas for images, colours and notes. Right-click a picture to add it. Each one keeps its source and a credit line ready to copy.',
