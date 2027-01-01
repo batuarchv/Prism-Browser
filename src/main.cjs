@@ -1583,11 +1583,14 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   // What will you use Prism for (setup-plan.cjs): a ready-made setup, or one built from the person's own words by Apple
   // Intelligence on this Mac (a guess from keywords when it is not there). Applying checks the plan again.
   if(name==='setup-plan'){const plans=require('./setup-plan.cjs'),ready=plans.planFor(String(value?.purpose||''),settings.language);if(ready)return ready;
+   // quick: what Prism reads off the words by itself, at once (known: they name a field; more: Apple Intelligence
+   // may still improve on it, so the page asks again without quick and swaps the answer in if it is still there).
    // A plan from the person's own words may name sites of their field that the page doesn't carry: it gets them
    // beside the plan (name, address, colour, drawn icon), and their own icons start loading now.
-   const made=await plans.customPlan(String(value?.text||'').slice(0,200),{ai:space==='private'?null:ai,language:settings.language,region:app.getLocaleCountryCode?.()||''}),extras=plans.extrasFor(made);
+   const text=String(value?.text||'').slice(0,200),where={language:settings.language,region:app.getLocaleCountryCode?.()||''},fast=value?.quick===true?plans.quickPlan(text,where):null;
+   const made=fast?fast.plan:await plans.customPlan(text,{...where,ai:space==='private'?null:ai,report:(step,why)=>console.warn('Setup: Apple Intelligence gave no '+step+' ('+why+')')}),extras=plans.extrasFor(made);
    if(space!=='private')services?.warmIcons(Object.values(extras).filter(e=>!e.icon).map(e=>e.url)).catch(()=>{});
-   return {...made,extras};}
+   return {...made,extras,...(fast?{known:fast.known,more:fast.more&&space!=='private'}:{})};}
   if(name==='setup-apply'){if(space==='private')return {error:'Setup is unavailable in Private.'};const plans=require('./setup-plan.cjs');
    const r=plans.applyPlan(value?.plan,{spaces:settings.spaces,bookmarks:library.bookmarks,setupSpaces:settings.setupSpaces,firstRun:!settings.onboardingComplete,occupied:[...new Set(tabs.filter(t=>t.space!=='private').map(t=>t.space||'personal'))],settingsNow:settings});
    if(!r)return {error:'Invalid setup.'};const gone=settings.spaces.filter(s=>!r.spaces.some(x=>x.id===s.id));

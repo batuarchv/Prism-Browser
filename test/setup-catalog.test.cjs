@@ -45,6 +45,7 @@ test('the words someone types find their field',()=>{
  is('öğretmen','teacher');is('matematik öğretmeni','mathteacher');is('english teacher','esl');is('sınıf öğretmeni','primaryteacher');is('fen bilimleri öğretmeni','scienceteacher');is('school teacher','teacher');is('okul müdürü','teacher');is('Lise öğrencisi','student');is('university','student');is('kpss','examprep');is('étudiant','student');
  // Said as what they do, not what they are.
  is('I build mobile games and stream on weekends','gamedev','streamer');is('oyun yapıyorum','gamedev');is('I make games','gamedev');is('I stream','streamer');is('I play games','gamer');
+ is('I shoot weddings and edit the films myself','photographer','filmmaker');is('wedding photographer who also edits video','photographer','videoeditor');is('we make films','filmmaker');is('I love films','film');
  // Two things at once: the first said leads, a subject follows its teacher or student, and freelance never leads.
  is('developer and gamer','developer','gamer');is('student and gamer','student','gamer');is('tarih öğretmeni','teacher','humanities');is('music teacher','teacher','musician');is('biology student','student','biology');is('hukuk öğrencisi','student','lawyer');is('freelance illustrator','illustrator','freelancer');
  // Words that only look alike find nothing, or not the wrong thing.
@@ -55,7 +56,7 @@ test('the words someone types find their field',()=>{
  require('../src/setup-locales.js');const {translate}=require('../src/locales.js'),fields=['gamer','photographer','producer','illustrator','streamer','architect','filmmaker','artist3d','lawyer','chef'];assert.equal(P.EXAMPLES.length,fields.length);
  for(const lang of ['en',...LANGS])P.EXAMPLES.forEach((phrase,i)=>{const {word}=P.split(translate(lang,phrase));assert.ok(word&&word.length<=24,lang+': '+word);is(word,fields[i]);});
  // What is left over tells setup-plan.cjs when to ask the model as well.
- assert.equal(C.read('gamer').rest,0);assert.ok(C.read('I build mobile games and stream on weekends').rest>=3);});
+ assert.equal(C.read('gamer').rest,0);assert.equal(C.read('I am a nurse').rest,0,'small words say nothing more');assert.ok(C.read('wedding photographer who also likes hiking a lot').rest>=3);});
 
 test('a field’s sites come in its own order, local ones where the person is',()=>{
  assert.deepEqual(C.pool(['gamer'],[],6),['steam','discord','twitch','youtube','steamdb','isthereanydeal']);

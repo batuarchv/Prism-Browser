@@ -55,7 +55,8 @@ function read(text){
  if(rows.some(r=>!r.weak))rows=rows.filter(r=>!r.weak);
  // First said, first served; "history teacher" is a teacher first, and "freelance" or "mum" never leads.
  const place=r=>r.at+(r.field.lead?-2.5:0)+(r.field.tail?100:0);rows.sort((a,b)=>place(a)-place(b));
- return {ids:rows.slice(0,3).map(r=>r.field.id),rest:tokens.length-taken.size};}
+ // rest: how many other words of some length there are, which is how much the text says beyond its fields.
+ return {ids:rows.slice(0,3).map(r=>r.field.id),rest:tokens.filter((t,i)=>!taken.has(i)&&t.length>=3).length};}
 const match=text=>read(text).ids;
 
 // ---- A field's sites

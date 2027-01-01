@@ -106,25 +106,34 @@ function fromModel(raw,guess,language='en'){if(!raw||typeof raw!=='object'||Arra
  const highlights=[];for(const item of Array.isArray(raw.features)?raw.features.slice(0,12):[]){const f=P.featureOf(typeof item==='string'?item.trim():'');if(f&&!highlights.includes(f.label)&&highlights.length<3)highlights.push(f.label);}
  for(const label of guess.highlights)if(!highlights.includes(label)&&highlights.length<3)highlights.push(label);
  return validatePlan({purpose:'custom',label:guess.label,accent,spaces,sites,settings:guess.settings,highlights,source:'ai'});}
-// A setup for what the person typed. ai is the object from createAI. The words name a field most of the time; when
-// they name none, or one among many other words, the model is first asked which fields fit (setupFields, a few
-// seconds at most). With a field, the model then chooses that field's sites (setupSites) and the rest is the field's
-// own; without one it makes the whole setup from the everyday sites (setupPlan). Never throws: a model that is off,
-// busy, slow or wrong leaves the guess.
+// What can be shown the moment someone stops typing, with no model at all: the field's own setup when the words name
+// a field Prism knows (known). more says the words go on beyond the field's name, so Apple Intelligence may still
+// choose its sites better; the page shows this plan first either way and never waits for that.
+function quickPlan(text,{language='en',region=''}={}){const label=tidy(text),read=label?C.read(label):{ids:[],rest:0};
+ return {plan:planOf(label,read.ids,language,region),known:read.ids.length>0,more:read.ids.length>0&&read.rest>=3};}
+// A setup for what the person typed, with Apple Intelligence where it adds something. ai is the object from createAI.
+// On a real Mac the model takes six to thirteen seconds and its picks for a plain "gamer" or "avukat" are no better
+// than the field's own order, so it is asked only for what Prism can't read itself:
+// - a field and nothing much else: the field's own setup, at once;
+// - a field among other words ("wedding photographer who also edits video"): the model chooses that field's sites
+//   (setupSites), and everything else stays the field's own;
+// - no field: the model says which fields fit (setupFields) and their setup is used; if none does, it makes the whole
+//   setup from the everyday sites (setupPlan).
+// Never throws: a model that is off, busy, slow or wrong leaves the guess, and report(step,reason) hears why.
 const within=(work,ms)=>{let timer;return Promise.race([Promise.resolve().then(work),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Apple Intelligence took too long.')),Math.max(1,ms));})]).finally(()=>clearTimeout(timer));};
-async function customPlan(text,{ai=null,language='en',region='',timeout=20000}={}){
- const label=tidy(text),read=label?C.read(label):{ids:[],rest:0};let ids=read.ids,guess=planOf(label,ids,language,region);if(!label||!ai||typeof ai!=='object')return guess;
+async function customPlan(text,{ai=null,language='en',region='',timeout=20000,report=null}={}){
+ const label=tidy(text),read=label?C.read(label):{ids:[],rest:0},guess=planOf(label,read.ids,language,region);if(!label||!ai||typeof ai!=='object')return guess;
  const limit=Math.max(1,Number(timeout)||20000),started=Date.now(),left=()=>Math.max(1,limit-(Date.now()-started));
- if(typeof ai.setupFields==='function'&&(!ids.length||(ids.length<2&&read.rest>=3))){
-  try{const raw=await within(()=>ai.setupFields(label,C.fieldLines()),Math.min(8000,limit*.4)),more=[];
-   for(const item of Array.isArray(raw?.fields)?raw.fields.slice(0,6):[]){const id=typeof item==='string'?item.trim().toLowerCase().split(/[^a-z0-9]/)[0]:'';if(C.field(id)&&!ids.includes(id)&&!more.includes(id))more.push(id);}
-   if(more.length){ids=[...ids,...more].slice(0,3);guess=planOf(label,ids,language,region);}}catch{}}
- const pool=poolFor(ids,C.localesOf(language,region,label));
- if(pool){if(typeof ai.setupSites!=='function')return guess;
-  try{const sites=pickedSites(await within(()=>ai.setupSites(label,{fields:pool.fields,sites:pool.sites}),Math.min(12000,left())),pool,guess);return sites&&validatePlan({...guess,sites,source:'ai'})||guess;}catch{return guess;}}
+ const say=(step,why)=>{try{report?.(step,String(why?.message||why||'').slice(0,200));}catch{}};
+ if(read.ids.length){const pool=poolFor(read.ids,C.localesOf(language,region,label));if(read.rest<3||!pool||typeof ai.setupSites!=='function')return guess;
+  try{const sites=pickedSites(await within(()=>ai.setupSites(label,{fields:pool.fields,sites:pool.sites}),Math.min(12000,left())),pool,guess);if(!sites)say('sites','no site from the list in the answer');return sites&&validatePlan({...guess,sites,source:'ai'})||guess;}catch(error){say('sites',error);return guess;}}
+ if(typeof ai.setupFields==='function'){
+  try{const raw=await within(()=>ai.setupFields(label,C.fieldLines()),Math.min(8000,limit*.4)),ids=[];
+   for(const item of Array.isArray(raw?.fields)?raw.fields.slice(0,6):[]){const id=typeof item==='string'?item.trim().toLowerCase().split(/[^a-z0-9]/)[0]:'';if(C.field(id)&&!ids.includes(id)&&ids.length<3)ids.push(id);}
+   if(ids.length)return validatePlan({...planOf(label,ids,language,region),source:'ai'})||guess;}catch(error){say('fields',error);}}
  if(typeof ai.setupPlan!=='function')return guess;let raw=null;
- try{raw=await within(()=>ai.setupPlan(label),left());}catch{return guess;}
- try{return fromModel(raw,guess,language)||guess;}catch{return guess;}}
+ try{raw=await within(()=>ai.setupPlan(label),left());}catch(error){say('setup',error);return guess;}
+ try{const made=fromModel(raw,guess,language);if(!made)say('setup','no usable setup in the answer');return made||guess;}catch(error){say('setup',error);return guess;}}
 // The sites of a plan that the setup pages don't know (they only carry the fifty everyday ones): name, address, colour
 // and a drawn icon where there is one. The page learns them from here; a plan itself only ever holds keys.
 function extrasFor(plan){const out={};let marks=null;for(const key of Array.isArray(plan?.sites)?plan.sites:[]){const s=C.site(key);if(!s||Object.prototype.hasOwnProperty.call(P.SITES,key))continue;
@@ -163,4 +172,4 @@ function applyPlan(plan,{spaces,bookmarks=[],setupSpaces=[],firstRun=false,occup
  return {spaces:list,setupSpaces:list.map(s=>s.id).filter(id=>made.has(id)).slice(0,6),settings,favorites:p.sites.map(key=>{const s=C.site(key);return {key,title:s.title,url:s.url,color:s.color};}).filter(f=>!saved.has(f.url)),accent:p.accent,purpose:p.purpose,label:p.label,
   home:replace?list[0].id:null,replaced:replace};}
 
-module.exports={planFor,heuristicPlan,customPlan,validatePlan,applyPlan,modelInput,sitesInput,fromModel,extrasFor,SETTING_KEYS};
+module.exports={planFor,heuristicPlan,quickPlan,customPlan,validatePlan,applyPlan,modelInput,sitesInput,fromModel,extrasFor,SETTING_KEYS};

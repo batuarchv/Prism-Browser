@@ -129,8 +129,17 @@ const ownWords=()=>customText.replace(/\s+/g,' ').trim();
 async function readyPlan(id){if(!planCache.has(id+':'+state.settings.language))planCache.set(id+':'+state.settings.language,await act('setup-plan',{purpose:id}).catch(()=>null));return planCache.get(id+':'+state.settings.language);}
 function planColor(value,accentName){const dark=document.documentElement.dataset.theme==='dark',of=name=>{const p=prismPresets.find(x=>x.name===name);return p?(dark?p.dark[6]:p.light[6]):'';};
  if(/^#[0-9a-f]{6}$/i.test(value||''))return value;const m=/^preset:(.+)$/.exec(value||'');return (m?of(m[1]):of(accentName))||'';}
-async function askPlan(text){const ticket=++planTicket,here=()=>setup.dataset.step==='purpose'&&purposeId==='custom';planBusy=true;if(here())drawPlan(null,'busy');syncFooter();let plan=null;try{plan=await act('setup-plan',{text});}catch{}
- if(ticket!==planTicket)return;planBusy=false;customPlan=plan&&!plan.error?plan:null;customFor=text;learnSites(customPlan?.extras);if(here())drawPlan(customPlan);syncFooter();}
+// The setup for the person's own words. What Prism reads off them by itself comes back at once: when they name a
+// field it knows, that field's setup shows right away. Apple Intelligence takes several seconds, so it is asked only
+// once the typing has stopped (now: they pressed Return or Continue), and nobody waits for it when there is a setup
+// already: its answer is swapped in only if the person is still looking at this one.
+async function askPlan(text,now=false){const ticket=++planTicket,here=()=>setup.dataset.step==='purpose'&&purposeId==='custom',fresh=()=>ticket===planTicket;planBusy=true;syncFooter();
+ const take=plan=>{planBusy=false;customPlan=plan&&!plan.error?plan:null;customFor=text;learnSites(customPlan?.extras);if(here())drawPlan(customPlan);syncFooter();};
+ const full=async()=>{if(!now)await new Promise(done=>setTimeout(done,550));if(!fresh())return undefined;try{return await act('setup-plan',{text});}catch{return null;}};
+ let quick=null;try{quick=await act('setup-plan',{text,quick:true});}catch{}
+ if(!fresh())return;
+ if(quick&&!quick.error&&quick.known){take(quick);if(quick.more)full().then(plan=>{if(fresh()&&here()&&customFor===text&&plan&&!plan.error&&plan.source==='ai')take(plan);});return;}
+ if(here())drawPlan(null,'busy');const plan=await full();if(fresh())take(plan);}
 function stepPurpose(){return {id:'purpose',morph:true,draw(box){const S=window.PrismSetup,phrases=purposePhrases();
  if(!purposeId)purposeId=S.ORDER.includes(state.settings.setupPurpose)?state.settings.setupPurpose:state.settings.setupPurpose==='custom'&&state.settings.setupLabel?'custom':phrases[cycleIndex]?.id||S.ORDER[0];
  if(purposeId==='custom'&&!customText)customText=state.settings.setupLabel||'';
@@ -153,14 +162,14 @@ function stepPurpose(){return {id:'purpose',morph:true,draw(box){const S=window.
  clearInterval(exampleTimer);exampleTimer=setInterval(()=>{if(!field.isConnected){clearInterval(exampleTimer);return;}if(field.value||document.hidden||reducedMotion())return;
   field.style.width=field.getBoundingClientRect().width+'px';field.classList.add('fr-own-out');
   setTimeout(()=>{if(!field.isConnected)return;example=(example+1)%examples.length;field.placeholder=examples[example];meter.textContent=examples[example];if(field.value)field.style.width='';else field.style.width=Math.ceil(meter.getBoundingClientRect().width)+2+'px';field.classList.remove('fr-own-out');},420);},2800);
- field.oninput=()=>{field.style.width='';customText=field.value;purposeTouched=true;if(purposeId!=='custom')choose('custom');clearTimeout(planTimer);const text=ownWords();if(text!==customFor){planTicket++;planBusy=false;drawPlan(null,'hint');}syncFooter();if(text.length>=3)planTimer=setTimeout(()=>{if(field.isConnected&&ownWords()===text&&text!==customFor)askPlan(text);},900);};
- field.onkeydown=event=>{if(event.key!=='Enter')return;event.preventDefault();event.stopPropagation();clearTimeout(planTimer);const text=ownWords();if(!text)return;if(customPlan&&customFor===text&&!planBusy)$('setup-next').click();else if(!planBusy)askPlan(text);};
+ field.oninput=()=>{field.style.width='';customText=field.value;purposeTouched=true;if(purposeId!=='custom')choose('custom');clearTimeout(planTimer);const text=ownWords();if(text!==customFor){planTicket++;planBusy=false;drawPlan(null,'hint');}syncFooter();if(text.length>=2)planTimer=setTimeout(()=>{if(field.isConnected&&ownWords()===text&&text!==customFor)askPlan(text);},350);};
+ field.onkeydown=event=>{if(event.key!=='Enter')return;event.preventDefault();event.stopPropagation();clearTimeout(planTimer);const text=ownWords();if(!text)return;if(customPlan&&customFor===text&&!planBusy)$('setup-next').click();else if(!planBusy)askPlan(text,true);};
  list.append(ownRow);
  list.onkeydown=event=>{if(!['ArrowDown','ArrowUp'].includes(event.key))return;event.preventDefault();const all=rows(),i=all.findIndex(r=>r.dataset.use===purposeId),next=all[(i+(event.key==='ArrowDown'?1:-1)+all.length)%all.length];if(next.dataset.use==='custom')field.focus();else{next.focus();choose(next.dataset.use);}};
  box.append(ask,list);choose(purposeId,false);},
  // Leaving forward makes the setup real: spaces, accent and a few settings. "Set Up Later" keeps only an explicit choice.
  async leave(skipping){if((skipping||state.settings.onboardingComplete)&&!purposeTouched)return;let plan=null;
-  if(purposeId==='custom'){const text=ownWords();if(!text)return;clearTimeout(planTimer);if(!customPlan||customFor!==text||planBusy)await askPlan(text);plan=customPlan;if(plan)plan={...plan,label:text};}else plan=await readyPlan(purposeId);
+  if(purposeId==='custom'){const text=ownWords();if(!text)return;clearTimeout(planTimer);if(!customPlan||customFor!==text||planBusy)await askPlan(text,true);plan=customPlan;if(plan)plan={...plan,label:text};}else plan=await readyPlan(purposeId);
   if(!plan)return;const result=await act('setup-apply',{plan}).catch(()=>null);if(!result||result.error)return;
   const key=plan.purpose+':'+plan.label;if(setupSitesFor!==key){setupSitesFor=key;setupSites=(result.favorites||[]).map(f=>[f.title,f.url,f.color||'#7a8190']);favoritePicks.clear();for(const [,url] of setupSites.slice(0,8))favoritePicks.add(url);}}};}
 
