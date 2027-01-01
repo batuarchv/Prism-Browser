@@ -5,6 +5,7 @@ import WebKit
 /// overview on top.
 struct BrowserView: View {
     @Environment(BrowserStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var widthClass
     private let ui = BrowserUI.shared
     private let keyboard = PageKeyboard.shared
 
@@ -15,7 +16,7 @@ struct BrowserView: View {
         ZStack {
             // Beam's keyboard moves nothing under Beam: the bar keeps its place, so the field leaves from it and comes back to it.
             // A page's keyboard comes up over the bar. Only the search among the tabs makes room for its own.
-            GeometryReader { geo in layers(geo.size.width, safe: geo.safeAreaInsets) }
+            GeometryReader { geo in layers(geo.size, safe: geo.safeAreaInsets, fold: DuoFold.of(geo)) }
                 .ignoresSafeArea(ui.still || !ui.overview ? .keyboard : [], edges: .bottom)
             if ui.beam { BeamView(newTab: ui.beamNewTab).transition(.identity) }
         }
@@ -31,20 +32,47 @@ struct BrowserView: View {
             }
     }
 
-    private func layers(_ width: CGFloat, safe: EdgeInsets) -> some View {
-        let sidebar = SidebarWidth.of(width)
+    private func layers(_ size: CGSize, safe: EdgeInsets, fold: CGRect?) -> some View {
+        let width = size.width, sidebar = SidebarWidth.of(width)
+        let full = CGSize(width: width + safe.leading + safe.trailing, height: size.height + safe.top + safe.bottom)
+        // Two pages side by side need a regular width: an open iPhone Duo, an iPad, never a closed Duo or an iPhone.
+        let room = widthClass == .regular && full.width >= 600
+        let split = room ? store.splitTabs.map { ($0, SplitLayout(size: full, share: CGFloat(store.activeSpace?.split?.share ?? 0.5), fold: fold)) } : nil
+        let front = split.map { s in s.0.leading.id == store.activeTab?.id ? s.1.leading : s.1.trailing }
+        let _ = {
+            if ui.roomForTwo != room { DispatchQueue.main.async { ui.roomForTwo = room } }
+            ui.pane = front.map { $0.offsetBy(dx: ui.screen.minX, dy: ui.screen.minY) }
+        }()
         return ZStack(alignment: .bottom) {
             store.theme.canvas.ignoresSafeArea()
             MotionProbes()
-            Stage(width: width)
+            if let split {
+                // The pages fill the screen without making the stack that holds the bar any larger.
+                Color.clear.overlay {
+                    SplitStage(leading: split.0.leading, trailing: split.0.trailing, layout: split.1, safe: safe)
+                        .offset(x: min(1, max(0, ui.sidebar)) * sidebar * 0.16)
+                }
+                .ignoresSafeArea()
+            } else {
+                Stage(width: width)
+            }
             // The page runs under the clock and under the bar, as in Safari; Prism's blur softens it at both edges.
             // Every tab lies over the page, the page's picture flies over them, and the bar leaves on top of it all.
             if ui.overviewMounted {
                 TabOverview().accessibilityHidden(!ui.overview).allowsHitTesting(ui.overview).transition(.identity)
             }
             PageFlight()
-            PrismEdgeBlur(top: safe.top, bottom: safe.bottom)
-            bar(width).modifier(LeavesForOverview())
+            if split == nil { PrismEdgeBlur(top: safe.top, bottom: safe.bottom) }
+            if let front {
+                // Only the part of this page clear of the clock, camera and home bar belongs to the bar.
+                let visible = front.offsetBy(dx: -safe.leading, dy: -safe.top).intersection(CGRect(origin: .zero, size: size))
+                bar(visible.width)
+                    .frame(width: visible.width)
+                    .offset(x: visible.midX - width / 2, y: visible.maxY - size.height)
+                    .modifier(LeavesForOverview())
+            } else {
+                bar(width).modifier(LeavesForOverview())
+            }
             covers(sidebar)
         }
         .onChange(of: safe, initial: true) { ui.safe = safe }
@@ -158,7 +186,7 @@ private struct Stage: View {
 /// Prism's blur at the screen's edges, over a page: frosted glass that fades out towards the page, tinted a little with
 /// the site's own colour, behind the clock and behind the bar. The page is never cut off; it only goes soft where
 /// something lies over it. Its size never changes: a blur that resizes while a page scrolls costs frames. Nothing is drawn on the start page, in the overview or while the page moves aside.
-private struct PrismEdgeBlur: View {
+struct PrismEdgeBlur: View {
     @Environment(BrowserStore.self) private var store
     let top: CGFloat
     let bottom: CGFloat
@@ -280,6 +308,7 @@ private struct KeyboardShortcuts: View {
             key("]", [.command, .shift]) { store.selectNeighbourTab(1) }
             key("\\", [.command, .shift]) { ui.overview ? ui.closeOverview() : ui.openOverview() }
             key("s", [.command, .control]) { ui.sidebarMounted ? ui.closeSidebar() : ui.openSidebar() }
+            key("\\", [.command, .option]) { if store.splitTabs != nil { store.closeSplit() } else if ui.roomForTwo { store.openSplit() } }
             key("+") { zoom(1) }
             key("-") { zoom(-1) }
             key("0") { zoom(0) }
@@ -301,4 +330,18 @@ private struct KeyboardShortcuts: View {
 struct IdentifiedURL: Identifiable {
     let url: URL
     var id: String { url.absoluteString }
+}
+
+/// Where an iPhone Duo folds while it is half open (iOS 27.1's division reserved region), in the pages' space. nil
+/// when it lies flat, when it is closed, on every other iPhone and iPad, and in builds made with an Xcode before 27.1.
+enum DuoFold {
+    static func of(_ geo: GeometryProxy) -> CGRect? {
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *), let fold = geo.reservedRegions(kind: .division).first {
+            // The reader starts inside the safe area. The pages start at the window's edge.
+            return fold.frame.offsetBy(dx: geo.safeAreaInsets.leading, dy: geo.safeAreaInsets.top)
+        }
+        #endif
+        return nil
+    }
 }

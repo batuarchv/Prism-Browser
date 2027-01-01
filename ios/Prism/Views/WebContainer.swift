@@ -7,6 +7,9 @@ struct WebContainer: UIViewRepresentable {
     let session: TabSession
     var bottomInset: CGFloat
     var main = false
+    /// One of the two pages in Split View: its insets are its own part of the screen's, and a touch brings it to the front.
+    var pane = false
+    var onTouch: (() -> Void)?
 
     func makeCoordinator() -> PageGestures { PageGestures() }
 
@@ -25,7 +28,10 @@ struct WebContainer: UIViewRepresentable {
             wv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             container.addSubview(wv)
         }
-        if main { context.coordinator.follow(session) }
+        // In Split View the page gestures go with the page in front, without building its view again under the finger.
+        if main { context.coordinator.install(on: container); context.coordinator.follow(session) } else { context.coordinator.uninstall() }
+        container.pane = pane
+        container.onTouch = onTouch
         // From iOS 26 PageHolder sets every inset itself.
         if #unavailable(iOS 26.0), wv.scrollView.contentInset.bottom != bottomInset {
             wv.scrollView.contentInset.bottom = bottomInset
@@ -45,6 +51,21 @@ final class PageHolder: UIView {
     weak var page: WKWebView?
     var bar: CGFloat = 0
     var main = false
+    var pane = false {
+        didSet { if pane, touch.view == nil { addGestureRecognizer(touch) } else if !pane, touch.view != nil { removeGestureRecognizer(touch) } }
+    }
+    var onTouch: (() -> Void)?
+    /// The first touch on the page beside, as on an iPad, whether it taps, scrolls or types. The page still gets it.
+    private lazy var touch: UILongPressGestureRecognizer = {
+        let g = UILongPressGestureRecognizer(target: self, action: #selector(touched))
+        g.minimumPressDuration = 0
+        g.cancelsTouchesInView = false
+        g.delaysTouchesBegan = false
+        g.delegate = self
+        return g
+    }()
+
+    @objc private func touched(_ g: UILongPressGestureRecognizer) { if g.state == .began, !main { onTouch?() } }
 
     override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); tellPage() }
     override func didMoveToWindow() { super.didMoveToWindow(); tellPage() }
@@ -54,7 +75,7 @@ final class PageHolder: UIView {
     func tellPage() {
         guard #available(iOS 26.0, *), let page, page.superview === self, let window else { return }
         // The window's own numbers for the page in front: this view's change on every frame while a gesture shrinks it.
-        let safe = main ? window.safeAreaInsets : safeAreaInsets
+        let safe = pane ? ownPart(of: window) : main ? window.safeAreaInsets : safeAreaInsets
         let covered = UIEdgeInsets(top: safe.top, left: safe.left, bottom: safe.bottom + bar, right: safe.right)
         if page.obscuredContentInsets != covered { page.obscuredContentInsets = covered }
         // The scroll view gets exactly the same insets. Left to itself it took the safe area from SwiftUI, which an edge
@@ -71,6 +92,17 @@ final class PageHolder: UIView {
             if atTop { scroll.contentOffset.y = -covered.top }
         }
     }
+
+    /// What the clock, the camera, the rounded corners and the home bar cover of this side of the screen.
+    private func ownPart(of window: UIWindow) -> UIEdgeInsets {
+        let w = window.safeAreaInsets, f = convert(bounds, to: window), b = window.bounds
+        return UIEdgeInsets(top: max(0, w.top - f.minY), left: max(0, w.left - f.minX),
+                            bottom: max(0, f.maxY - (b.height - w.bottom)), right: max(0, f.maxX - (b.width - w.right)))
+    }
+}
+
+extension PageHolder: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
 
 /// Safari's page gestures, with Prism's added: the left edge goes back, and opens the sidebar when there is nothing to
@@ -96,6 +128,7 @@ final class PageGestures: NSObject, UIGestureRecognizerDelegate {
     private var settings: PrismSettings { BrowserStore.shared.settings }
 
     func install(on view: UIView) {
+        guard container !== view || edge.view == nil else { return }
         container = view
         edge.edges = .left
         spaces.minimumNumberOfTouches = 2
@@ -104,6 +137,13 @@ final class PageGestures: NSObject, UIGestureRecognizerDelegate {
             g.delegate = self
             view.addGestureRecognizer(g)
         }
+    }
+
+    func uninstall() {
+        guard let view = edge.view else { return }
+        for g in [edge, spaces, pinch] as [UIGestureRecognizer] { view.removeGestureRecognizer(g) }
+        scrolling = nil
+        session = nil
     }
 
     func follow(_ session: TabSession) {

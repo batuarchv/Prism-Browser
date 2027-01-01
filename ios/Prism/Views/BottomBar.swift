@@ -109,6 +109,7 @@ struct PageMenu: View {
                     Button { store.selectSpace(priv.id); ui.openBeam(newTab: true) } label: { Label(T("New Private Tab"), systemImage: "eye.slash") }
                 }
                 Button { showOverview() } label: { Label(T("All Tabs"), systemImage: "square.on.square") }
+                splitView
                 if !store.closed.isEmpty {
                     Menu {
                         ForEach(store.closed.prefix(12)) { tab in
@@ -157,6 +158,21 @@ struct PageMenu: View {
     }
 
     private func showOverview() { ui.openOverview() }
+
+    /// Two pages side by side, only where there is room for two: an open iPhone Duo or an iPad.
+    @ViewBuilder
+    private var splitView: some View {
+        if ui.roomForTwo {
+            if store.splitTabs != nil {
+                Menu {
+                    Button { store.swapSplit() } label: { Label(T("Swap Sides"), systemImage: "arrow.left.arrow.right") }
+                    Button { store.closeSplit() } label: { Label(T("Show Only This Page"), systemImage: "rectangle") }
+                } label: { Label(T("Split View"), systemImage: "rectangle.split.2x1") } primaryAction: { store.closeSplit() }
+            } else {
+                Button { withAnimation(PrismMotion.spring(0.4, bounce: 0.1)) { store.openSplit() } } label: { Label(T("Split View"), systemImage: "rectangle.split.2x1") }
+            }
+        }
+    }
 
     /// Where a page can be kept. A private page only goes where it is put by hand.
     private func keep(_ session: TabSession, _ url: URL) -> some View {
@@ -408,7 +424,7 @@ private struct SlidingAddress<Content: View>: View {
 
     var body: some View {
         let step = ui.tabDrag < 0 ? 1 : -1, stride = room + 16
-        let x = ui.tabDrag / (ui.screen.width + BrowserView.tabGap) * stride
+        let x = ui.tabDrag / ((ui.side == .tabs ? ui.home.width : ui.screen.width) + BrowserView.tabGap) * stride
         ZStack {
             content.offset(x: x)
             if ui.tabDrag != 0, let next = ui.beside(step) {

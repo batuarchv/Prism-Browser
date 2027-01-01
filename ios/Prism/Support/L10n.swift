@@ -25,6 +25,11 @@ enum L10n {
 
     static let turkish: [String: String] = [
         "About": "Hakkında",
+        "Brings this page to the front": "Bu sayfayı öne getirir",
+        "Open in Split View": "Split View'da Aç",
+        "Show Only This Page": "Yalnızca Bu Sayfayı Göster",
+        "Split View": "Split View",
+        "Swap Sides": "Tarafları Değiştir",
         "Add to Favorites": "Favorilere Ekle",
         "Added to Favorites": "Favorilere eklendi",
         "Appearance": "Görünüm",

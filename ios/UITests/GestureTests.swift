@@ -90,7 +90,10 @@ final class GestureTests: XCTestCase {
     /// A finger can take hold of a move that is still running, exactly where the thing is on screen.
     func testARunningMoveCanBeCaught() {
         app.launchArguments = ["-PrismScreenshot", "catch", "-PrismSlow", "10", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        // Prism says when it is done. Looking for the report meanwhile would hold up its moves, on the same thread.
+        let done = XCTDarwinNotificationExpectation(notificationName: "local.prism.browser.ios.caught")
         app.launch()
+        wait(for: [done], timeout: slow * 2)
         let report = element("motion-report")
         XCTAssertTrue(report.waitForExistence(timeout: slow * 4))
         print("Caught: \(report.label)")
@@ -125,7 +128,8 @@ final class GestureTests: XCTestCase {
     }
 
     func testLeftEdgeOpensTheSidebarAndASwipeClosesIt() {
-        open("page")
+        // A light page: a real site can hold up a slow simulator for longer than the finger is on the screen.
+        open("light")
         waitForPage()
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.45))
         edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.45)), withVelocity: 900, thenHoldForDuration: 0)
@@ -400,5 +404,53 @@ final class GestureTests: XCTestCase {
         waitForPage()
         app.swipeLeft()
         waitForLabel("address", "apple.com")
+    }
+
+    /// Split View, on a screen wide enough for two pages (an open iPhone Duo, an iPad): a touch on the page beside brings
+    /// it to the front with the bar under it, the divider rests where it is let go, and pushed to the edge it leaves one page.
+    func testSplitViewOnAWideScreen() throws {
+        let device = XCUIDevice.shared
+        var duo = false
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *), let hinge = device.hinge {
+            // Held upright, the Duo opens like a book and its inner display is wide.
+            hinge.angle = .pi
+            duo = true
+        }
+        #endif
+        let wide: UIDeviceOrientation = duo ? .portrait : .landscapeLeft
+        device.orientation = wide
+        // Light pages, so the simulator has time for the fingers: with Apple's page beside Wikipedia's a tap can be lost.
+        open("split-light")
+        guard element("split-divider").waitForExistence(timeout: 20) else {
+            if duo { return XCTFail("Missing divider on the open Duo") }
+            throw XCTSkip("Only one page fits on this screen")
+        }
+        XCTAssertTrue(element("split-caption").exists)
+        waitForLabel("address", "name=page1")
+        picture("split-side-by-side")
+        // The whole bar is on the screen, under its own page.
+        let bar = element("address").frame, screen = app.windows.firstMatch.frame
+        XCTAssertLessThanOrEqual(bar.maxY, screen.maxY)
+        XCTAssertLessThan(bar.maxX, element("split-divider").frame.midX)
+        element("split-caption").tap()
+        waitForLabel("address", "name=page2")
+        let divider = element("split-divider")
+        let middle = divider.frame.midX
+        drag(divider, by: CGVector(dx: -divider.frame.minX * 0.3, dy: 0))
+        XCTAssertTrue(element("split-divider").waitForExistence(timeout: slow))
+        XCTAssertEqual(divider.frame.midX, middle * 2 / 3, accuracy: 4)
+        picture("split-moved")
+        device.orientation = duo ? .landscapeLeft : .portrait
+        XCTAssertTrue(element("split-divider").waitForExistence(timeout: slow))
+        XCTAssertGreaterThan(divider.frame.width, divider.frame.height)
+        picture("split-stacked")
+        device.orientation = wide
+        let edge = element("split-divider")
+        _ = edge.waitForExistence(timeout: slow)
+        drag(edge, by: CGVector(dx: -edge.frame.midX + 6, dy: 0))
+        XCTAssertTrue(element("split-divider").waitForNonExistence(timeout: slow))
+        // The page that was in front, the second, has the screen.
+        waitForLabel("address", "name=page2")
     }
 }

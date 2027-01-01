@@ -203,7 +203,7 @@ enum PageTools {
         let size = page.bounds(for: .mediaBox).size
         guard size.width > 0, size.height > 0 else { return nil }
         let format = UIGraphicsImageRendererFormat()
-        format.scale = min(UIScreen.main.scale, 16000 / size.height, (40_000_000 / (size.width * size.height)).squareRoot())
+        format.scale = min(wv.traitCollection.displayScale, 16000 / size.height, (40_000_000 / (size.width * size.height)).squareRoot())
         format.opaque = true
         format.preferredRange = .standard
         let background = wv.underPageBackgroundColor ?? .white

@@ -36,7 +36,12 @@ final class BrowserUI {
     }
     @ObservationIgnored var seen = Seen()
     /// The whole screen, and what the clock and the home bar cover of it.
-    @ObservationIgnored var screen = CGRect(origin: .zero, size: UIScreen.main.bounds.size)
+    @ObservationIgnored var screen = CGRect(origin: .zero, size: CGSize(width: 393, height: 852))
+    /// Where the page in front lies: the whole screen, or its own side in Split View.
+    @ObservationIgnored var pane: CGRect?
+    var home: CGRect { pane ?? screen }
+    /// The window is wide enough for two pages side by side (an open iPhone Duo, an iPad, Prism's half of a wide Split View).
+    var roomForTwo = false
     @ObservationIgnored var safe = EdgeInsets()
     /// Where the address is, for Beam to grow out of.
     @ObservationIgnored var address = CGRect.zero
@@ -145,6 +150,8 @@ final class BrowserUI {
 
     static let cardCorner: CGFloat = 20
     private static let screenCorner: CGFloat = 46
+    /// The corners of the page where it rests: the screen's, or a side's in Split View.
+    private var homeCorner: CGFloat { pane == nil ? Self.screenCorner : 14 }
 
     /// Where each card's picture is on screen. The one the page flies to can still move, while the grid scrolls to it.
     @ObservationIgnored private var cards: [UUID: CGRect] = [:]
@@ -163,10 +170,10 @@ final class BrowserUI {
             caught = seen.page
             pull = seen.pull
         } else {
-            caught = screen
+            caught = home
             if let tab = store.activeTab {
                 store.activeSession?.pictureNow()
-                corner = Self.screenCorner
+                corner = homeCorner
                 flying = tab.id
             }
         }
@@ -179,30 +186,30 @@ final class BrowserUI {
 
     /// The finger has pulled the page `up` points from the bar and `aside` to a side: it gets smaller under the finger.
     func raise(up: CGFloat, aside: CGFloat) {
-        let up = max(0, up), scale = max(0.4, 1 - up / max(1, screen.height) * 0.85)
-        let w = screen.width * scale, h = screen.height * scale
-        var rect = CGRect(x: screen.midX - w / 2 + aside * 0.7 * min(1, up / 80), y: screen.maxY - up * 0.72 - h, width: w, height: h)
+        let up = max(0, up), scale = max(0.4, 1 - up / max(1, home.height) * 0.85)
+        let w = home.width * scale, h = home.height * scale
+        var rect = CGRect(x: home.midX - w / 2 + aside * 0.7 * min(1, up / 80), y: home.maxY - up * 0.72 - h, width: w, height: h)
         // A page caught halfway comes under the finger over the first stretch, instead of jumping there.
         let left = 1 - min(1, up / 160)
         if left > 0 {
-            rect.origin.x += (caught.minX - screen.minX) * left
-            rect.origin.y += (caught.minY - screen.minY) * left
-            rect.size.width += (caught.width - screen.width) * left
-            rect.size.height += (caught.height - screen.height) * left
+            rect.origin.x += (caught.minX - home.minX) * left
+            rect.origin.y += (caught.minY - home.minY) * left
+            rect.size.width += (caught.width - home.width) * left
+            rect.size.height += (caught.height - home.height) * left
         }
         hold(rect, there: min(1, up / 260) * 0.9)
     }
 
     /// Two fingers hold the page at `scale`, around the point between them.
     func pinch(scale: CGFloat, from start: CGPoint, to now: CGPoint) {
-        let s = min(1, max(0.35, scale)), w = screen.width * s, h = screen.height * s
-        let middle = CGPoint(x: now.x + (screen.midX - start.x) * s, y: now.y + (screen.midY - start.y) * s)
+        let s = min(1, max(0.35, scale)), w = home.width * s, h = home.height * s
+        let middle = CGPoint(x: now.x + (home.midX - start.x) * s, y: now.y + (home.midY - start.y) * s)
         hold(CGRect(x: middle.x - w / 2, y: middle.y - h / 2, width: w, height: h), there: min(1, (1 - s) / 0.5) * 0.9)
     }
 
     private func hold(_ rect: CGRect, there: CGFloat) {
         page = rect
-        corner = Self.screenCorner + (Self.cardCorner - Self.screenCorner) * min(1, max(0, 1 - rect.width / max(1, screen.width)) * 2)
+        corner = homeCorner + (Self.cardCorner - homeCorner) * min(1, max(0, 1 - rect.width / max(1, home.width)) * 2)
         pull = there
     }
 
@@ -243,18 +250,18 @@ final class BrowserUI {
         }
     }
 
-    /// Let go too early: the page falls back to fill the screen.
+    /// Let go too early: the page falls back to fill its place again.
     func drop(velocity: CGFloat = 0) {
         flight += 1
         let mine = flight
-        withAnimation(PrismMotion.fling(from: page.midY, to: screen.midY, velocity: velocity, duration: 0.36, limit: 4)) { fill() } completion: {
+        withAnimation(PrismMotion.fling(from: page.midY, to: home.midY, velocity: velocity, duration: 0.36, limit: 4)) { fill() } completion: {
             if mine == self.flight { self.settled() }
         }
     }
 
     private func fill() {
-        page = screen
-        corner = Self.screenCorner
+        page = home
+        corner = homeCorner
         pull = 0
     }
 
@@ -407,12 +414,14 @@ final class BrowserUI {
         sideBase = nil
         turnCount += 1
         let mine = turnCount, step = tabDrag < 0 ? 1 : -1, towards = CGFloat(-step)
-        guard tabDrag != 0, let next = beside(step), (tabDrag + velocity * 0.22) * towards > screen.width * 0.42 else {
+        // In Split View a tab changes within its own side, a space across the whole screen.
+        let stride = side == .tabs ? home.width : screen.width
+        guard tabDrag != 0, let next = beside(step), (tabDrag + velocity * 0.22) * towards > stride * 0.42 else {
             if side == .spaces, tabDrag != 0, beside(step) == nil { Haptics.soften() }
             withAnimation(PrismMotion.fling(from: tabDrag, to: 0, velocity: velocity, duration: 0.4, bounce: 0.12)) { tabDrag = 0 }
             return
         }
-        let kind = side, end = towards * (screen.width + BrowserView.tabGap)
+        let kind = side, end = towards * (stride + BrowserView.tabGap)
         if kind == .tabs { Haptics.tick() } else { Haptics.tap() }
         turning = Turn(end: end) { [weak self] in self?.arrive(kind, next.tab, next.space) }
         withAnimation(PrismMotion.fling(from: tabDrag, to: end, velocity: velocity, duration: 0.36)) { tabDrag = end } completion: {
