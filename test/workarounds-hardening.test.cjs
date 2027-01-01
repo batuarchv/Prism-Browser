@@ -1,4 +1,5 @@
-// 0.1 Beta: owner check without Touch ID, passkey log, update signature rule, CRX signatures, camera/microphone names.
+// 0.1 Beta: owner check without Touch ID, passkey log, update signature rule, CRX signatures, unpacking an extension,
+// camera/microphone names.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),vm=require('node:vm');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 
@@ -38,6 +39,33 @@ test('extensions: a CRX whose contents were changed after signing is refused',{s
  vm.runInThisContext('(function(require,module,exports,__dirname){'+source+'\nmodule.exports.parseCrx=parseCrx;})')(name=>name==='electron'?{app:{},ipcMain:{},session:{}}:local(name),module,module.exports,path.dirname(library));
  const {parseCrx}=module.exports;assert.match(parseCrx(crx()).extensionId,/^[a-p]{32}$/);
  assert.throws(()=>parseCrx(crx({tamper:true})),/Invalid CRX signature/);assert.throws(()=>parseCrx(crx({version:2})),/Unsupported CRX version/);});
+
+// A minimal zip (stored entries), so that an entry's name can be anything, and be there twice.
+function zipOf(entries){const zlib=require('node:zlib'),locals=[],centrals=[];let offset=0;
+ for(const [name,text] of entries){const n=Buffer.from(name),d=Buffer.from(text),crc=zlib.crc32(d);
+  const l=Buffer.alloc(30);l.writeUInt32LE(0x04034b50,0);l.writeUInt16LE(20,4);l.writeUInt32LE(crc,14);l.writeUInt32LE(d.length,18);l.writeUInt32LE(d.length,22);l.writeUInt16LE(n.length,26);
+  const c=Buffer.alloc(46);c.writeUInt32LE(0x02014b50,0);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt32LE(crc,16);c.writeUInt32LE(d.length,20);c.writeUInt32LE(d.length,24);c.writeUInt16LE(n.length,28);c.writeUInt32LE(offset,42);
+  locals.push(l,n,d);centrals.push(c,n);offset+=30+n.length+d.length;}
+ const directory=Buffer.concat(centrals),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(entries.length,8);end.writeUInt16LE(entries.length,10);end.writeUInt32LE(directory.length,12);end.writeUInt32LE(offset,16);
+ return Buffer.concat([...locals,directory,end]);}
+test('extensions: the unzip library keeps an extension inside its own folder and takes no name twice',{skip:!library&&'dependencies are not installed'},()=>{
+ // The store library unpacks with adm-zip; package.json's overrides keep it on a release that refuses these archives.
+ assert.match(fs.readFileSync(library,'utf8'),/require\("adm-zip"\)[\s\S]*\.extractAllTo\(destPath, true\)/);
+ const Zip=require('node:module').createRequire(library)('adm-zip'),root=fs.mkdtempSync(path.join(os.tmpdir(),'prism-unzip-'));
+ const unpack=(entries,prepare)=>{const dest=fs.mkdtempSync(path.join(root,'extension-'));prepare?.(dest);new Zip(zipOf(entries)).extractAllTo(dest,true);return dest;};
+ try{
+  const fine=unpack([['manifest.json','{"name":"Fine"}'],['scripts/background.js','1'],['_locales/tr/messages.json','{}']]);
+  assert.equal(fs.readFileSync(path.join(fine,'manifest.json'),'utf8'),'{"name":"Fine"}');assert.equal(fs.readFileSync(path.join(fine,'scripts','background.js'),'utf8'),'1');assert.ok(fs.existsSync(path.join(fine,'_locales','tr','messages.json')));
+  if(process.platform!=='win32')assert.equal(fs.statSync(path.join(fine,'manifest.json')).mode&0o002,0,'an unpacked file is not writable by everyone');
+  // One name twice: the store's reviewers and Prism could be shown different files.
+  assert.throws(()=>unpack([['manifest.json','{"name":"Shown"}'],['manifest.json','{"name":"Used"}']]),/Duplicate entry/i);
+  // Names that try to climb out stay in the folder.
+  const outside=path.join(root,'outside');fs.mkdirSync(outside);
+  const climbed=unpack([['manifest.json','{}'],['../outside/planted.txt','x'],['/'+path.relative(path.parse(outside).root,outside).split(path.sep).join('/')+'/planted.txt','x']]);
+  assert.deepEqual(fs.readdirSync(outside),[],'nothing landed outside the extension’s folder');assert.ok(fs.existsSync(path.join(climbed,'manifest.json')));
+  // A link that is already in the folder is not written through.
+  if(process.platform!=='win32'){assert.throws(()=>unpack([['manifest.json','{}'],['link/planted.txt','x']],dest=>fs.symlinkSync(outside,path.join(dest,'link'))));assert.deepEqual(fs.readdirSync(outside),[]);}
+ }finally{fs.rmSync(root,{recursive:true,force:true});}});
 
 test('camera and microphone names stay hidden until the site is allowed',async()=>{
  const code=read('src/page-preload.cjs').match(/executeJavaScript\(`(\(\(states\)=>\{[\s\S]*?\}\)\()\$\{JSON\.stringify\(states\)\}\)`/)[1];
