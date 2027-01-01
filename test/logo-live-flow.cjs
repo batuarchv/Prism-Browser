@@ -7,7 +7,7 @@ exports.run=async({app,win,action})=>{const js=code=>win.webContents.executeJava
   await js('PrismLive.shared.soft=true;PrismLive.shared.failed=false;1');
   await js(`document.querySelector('.welcome-logo')?.getBoundingClientRect().width`);
   const boot=await js(`({gl:!!PrismLive.shared.gl,n:${other}})`);ok('nothing is drawn over a logo at rest',!boot.n,boot);
-  const turn=await js(`(async()=>{const began=prismSpaceLogo.turn(1),img=document.querySelector('.space-logo');await new Promise(r=>setTimeout(r,250));const mid={began,live:!!img.parentElement.querySelector('.prism-live'),hidden:getComputedStyle(img).opacity,yaw:prismSpaceLogo.stats().yaw};
+  const turn=await js(`(async()=>{const began=prismSpaceLogo.turn(1),img=document.querySelector('.space-logo');await PrismLive.warm();await new Promise(r=>setTimeout(r,250));const mid={began,live:!!img.parentElement.querySelector('.prism-live'),hidden:getComputedStyle(img).opacity,yaw:prismSpaceLogo.stats().yaw};
    const t0=performance.now();while(prismSpaceLogo.moving&&performance.now()-t0<9000)await new Promise(r=>setTimeout(r,50));await new Promise(r=>setTimeout(r,400));return {...mid,took:Math.round(performance.now()-t0),after:{live:!!img.parentElement.querySelector('.prism-live'),opacity:getComputedStyle(img).opacity,...prismSpaceLogo.stats()}};})()`);
   ok('the sidebar logo turns in live glass and rests as the still picture',turn.began&&turn.live&&turn.yaw>0&&!turn.after.live&&turn.after.opacity==='1'&&turn.after.yaw===0,turn);
   const swipe=await js(`(async()=>{prismSpaceStrip.track(-130,260);await new Promise(r=>setTimeout(r,500));const y=prismSpaceLogo.stats().yaw;prismSpaceStrip.release();await new Promise(r=>setTimeout(r,2500));return {y,after:prismSpaceLogo.stats().yaw};})()`);

@@ -1583,11 +1583,12 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   if(name==='browser-offer')return smoke?process.env.PRISM_TEST_BROWSER_OFFER||'':browserOffer(app);
   if(name==='make-default-browser')return smoke?{available:false,isDefault:false,message:'Default-browser changes are disabled in tests.'}:requestDefaultBrowser(app);
   if(name==='open-default-settings'){if(!smoke)await shell.openExternal('x-apple.systempreferences:com.apple.Desktop-Settings.extension');return;}
-  if(name==='finish-onboarding'){settings.onboardingComplete=true;if(settings.firstThings.length&&!settings.firstAt)settings.firstAt=Date.now();saveSettings();countDay();welcomeFlow?.finish(windowFrame());emit();return;}
+  if(name==='finish-onboarding'){settings.onboardingComplete=true;if(settings.firstThings.length&&!settings.firstAt)settings.firstAt=Date.now();saveSettings();countDay();welcomeFlow?.finish(windowFrame(),{held:!!value?.grows});emit();return;}
   // The first launch: where the setup page's logo sits (the stage lands there), and a key or click that hurries the stage.
   if(name==='welcome-ready')return welcomeFlow?await welcomeFlow.ready(value):{stage:'none'};
   if(name==='welcome-skip'){welcomeFlow?.skip();return;}
   if(name==='welcome-growth')return welcomeFlow?.growth()||null;
+  if(name==='welcome-grow')return welcomeFlow?.grow(value)||false;
   // What will you use Prism for (setup-plan.cjs): a ready-made setup, or one built from the person's own words by Apple
   // Intelligence on this Mac (a guess from keywords when it is not there). Applying checks the plan again.
   if(name==='setup-plan'){const plans=require('./setup-plan.cjs'),ready=plans.planFor(String(value?.purpose||''),settings.language);if(ready)return ready;

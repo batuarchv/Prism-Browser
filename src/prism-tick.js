@@ -30,6 +30,8 @@
  function ready(){clearTimeout(off);root.prism?.action?.('interface-sounds').then(on=>{allowed=on!==false;}).catch(()=>{});
   if(!wants()||!root.AudioContext)return;try{if(!audio){audio=new AudioContext({latencyHint:'interactive'});takes=Array.from({length:TAKES},(_,i)=>{const d=make(audio.sampleRate,i),b=audio.createBuffer(1,d.length,audio.sampleRate);b.copyToChannel(d,0);return b;});}
    if(audio.state!=='running')audio.resume().catch(()=>{});}catch{audio=null;}sleepLater();}
+ // Opening the sound card stops the page for a moment the first time; done ahead of the first turn, nobody sees it.
+ const warm=()=>{if(!audio)ready();};
  function sleepLater(){clearTimeout(off);off=setTimeout(()=>{if(audio?.state==='running')audio.suspend().catch(()=>{});},LAST);}
  // The tap and the sound are one thing: the tap waits for as long as the speakers are behind, if that is short enough to
  // matter. Wireless headphones are far behind; there the tap does not wait.
@@ -38,6 +40,6 @@
   if(sound){const s=audio.createBufferSource(),g=audio.createGain();let k=turn;turn=(turn+1+Math.floor(Math.random()*(TAKES-2)))%TAKES;s.buffer=takes[k];g.gain.value=level(speed);s.connect(g).connect(audio.destination);s.start();sleepLater();}
   const tap=()=>root.prism?.action?.('haptic').catch?.(()=>{});if(late>3)setTimeout(tap,late);else tap();}
 
- const api={make,level,TAKES,LENGTH,play,ready,stats:()=>({state:audio?.state||'none',takes:takes?.length||0,turn,allowed})};
+ const api={make,level,TAKES,LENGTH,play,ready,warm,stats:()=>({state:audio?.state||'none',takes:takes?.length||0,turn,allowed})};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PrismTick=api;
 })(typeof window!=='undefined'?window:globalThis);

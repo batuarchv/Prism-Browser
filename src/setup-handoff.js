@@ -1,7 +1,8 @@
 // From setup into the browser. The small Prism on setup's page is the browser you were making, so it does not fade away:
 // it grows into the real one. Its frame opens to the window's edges, its sidebar becomes the sidebar and its page the
-// page, and every picture is measured against the window as it is at that moment, so it holds while the window itself is
-// still growing (welcome-flow.cjs) and at any size. Out of the middle of the small page comes the glass prism; it turns
+// page, and every picture is measured against the window as it is at that moment, so it holds at any size and while the
+// window itself grows. This file leads that growth as well: with each picture it asks for the next bit of window
+// (welcome-flow.cjs), so a page that is held up for a moment never stands in a window that has run ahead of it. Out of the middle of the small page comes the glass prism; it turns
 // as it comes nearer and falls into its place on the start page, with the same tick it will have under the hand, and the
 // light goes through it. A key or a click hurries it along. onboarding.js decides when this runs, and not at all with
 // Reduce Motion or when a page is in front.
@@ -13,6 +14,8 @@
  const GROW=8.6,grown=t=>t<=0?0:1-Math.exp(-GROW*t)*(1+GROW*t);
  // The prism's way: out of the page with a small spring, then over to its place while it comes nearer. near is its size
  // (1 in its place), way how far along it is, lift the height of its arc, turns in quarter turns (ends on a rest).
+ // The window is as large as the browser a little before the small Prism is.
+ const WIDE=.46,widened=t=>t>=WIDE?1:ease(t/WIDE);
  const OUT=.07,LEAVE=.25,LAND=1.06,SMALL=.42,TURNS=5;
  function flight(t){const s=t-OUT;if(s<=0)return {near:0,way:0,lift:0,turns:-TURNS,nod:0,done:false};
   const pop=SMALL*(1-Math.exp(-13*s)*Math.cos(15*s)),x=clamp((t-LEAVE)/(LAND-LEAVE)),u=ease(x)*.45+x*.55,way=1-Math.pow(1-u,2.5),arc=Math.sin(Math.PI*way);
@@ -22,6 +25,11 @@
  // stood still on the screen still does.
  const shifted=(r,dx,dy)=>({...r,x:r.x+dx,y:r.y+dy});
 
+ // What is slow the first time, done while nothing moves yet: the glass's shader and the sound card. Resolves when both
+ // are there, or after at most this long; without the live glass its still picture makes the same way.
+ function prepare(most=900){const L=root.PrismLive,quiet=!L||L.still?.();if(!quiet)L.hold(true);
+  return Promise.race([Promise.resolve(quiet||L.warm()).then(()=>new Promise(r=>setTimeout(()=>{root.PrismTick?.warm();r();}))),new Promise(r=>setTimeout(r,most))]).catch(()=>{});}
+ // grow: left and top, and step(part) when the window grows too.
  function run({setup,plan,grow={left:.5,top:.5},start}){
   const $=id=>document.getElementById(id),sidebar=$('sidebar'),main=document.querySelector('main'),welcome=$('welcome'),header=main.querySelector(':scope>header'),shell=setup.querySelector('.setup-shell');
   const at=el=>{const r=el.getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height};},W0=innerWidth,H0=innerHeight;
@@ -38,7 +46,7 @@
   set(mini,{position:'fixed',left:'0',top:'0',margin:'0',width:wide0+'px',height:tall0+'px',transformOrigin:'0 0'});
   set(sidebar,{transformOrigin:'0 0',willChange:'transform,opacity',backgroundColor:'transparent'});set(main,{backgroundColor:'transparent'});
   // ---- The glass
-  const V=300,L=root.PrismLive,view=L&&!L.still?.()?L.view(V,'large',Math.min(2,devicePixelRatio||1)):null;let glass=null;
+  const V=300,L=root.PrismLive,view=L&&!L.still?.()&&L.ready()?L.view(V,'large',Math.min(2,devicePixelRatio||1)):null;let glass=null;
   if(start){if(view&&L.paint(view,0,0,0)){glass=view.canvas;}else{glass=document.createElement('img');glass.src=start.picture();glass.width=glass.height=V;}
    set(glass,{position:'fixed',left:'0',top:'0',transformOrigin:'50% 50%',opacity:'0'});over.append(glass);start.wait();}
   delete document.documentElement.dataset.welcome;setup.dataset.leaving='';
@@ -58,22 +66,24 @@
    if(view)L.paint(view,g.turns*Math.PI/2,g.nod,0);const full=view?V*(1+L.geo.PAD*2):V;
    set(glass,{width:full+'px',height:full+'px',transform:`translate(${mix(mid.x,to.x+to.size/2,g.way)-full/2}px,${mix(mid.y,to.y+to.size/2,g.way)-g.lift*34-full/2}px) scale(${Math.max(.001,size/V)})`,opacity:String(g.near>0?ease((t-OUT)/.05):0)});return g.done;}
 
-  return new Promise(done=>{let t=0,last=performance.now(),rate=1,calm=0,size='',landed=!glass,lighted=!glass,over1=false;const hurry=()=>{rate=5;};
+  return new Promise(done=>{let t=0,last=performance.now(),rate=1,calm=0,size='',landed=!glass,lighted=!glass,over1=false,asked=grow.step?0:1,asking=false;const hurry=()=>{rate=5;};
    for(const type of ['keydown','pointerdown'])addEventListener(type,hurry,true);
-   function finish(){if(over1)return;over1=true;for(const type of ['keydown','pointerdown'])removeEventListener(type,hurry,true);
+   // One step at a time: the next is asked for when the window has taken the last one.
+   function widen(){const g=widened(t);if(asking||g<=asked)return;asked=g;asking=true;Promise.resolve(grow.step(g)).catch(()=>{}).then(()=>{asking=false;});}
+   function finish(){if(over1)return;over1=true;L?.hold?.(false);for(const type of ['keydown','pointerdown'])removeEventListener(type,hurry,true);
     for(const el of [sidebar,main,welcome,header,shell,plan])if(el)for(const k of ['transform','transformOrigin','clipPath','opacity','willChange','backgroundColor','position','left','top','width','height','margin','visibility'])el.style[k]='';
     under.remove();delete setup.dataset.leaving;setup.hidden=true;for(const a of fades)a.cancel();over.remove();done();}
-   function step(now){if(over1)return;t+=Math.min(.05,(now-last)/1000)*rate;last=now;const there=draw(t);
+   function step(now){if(over1)return;t+=Math.min(.05,(now-last)/1000)*rate;last=now;const there=draw(t);widen();
     // The light sets out a moment before the glass has settled, so it reaches the glass just as it is there.
    if(!lighted&&t>LAND-.15){lighted=true;start?.light();}
    if(!landed&&there){landed=true;start.land();root.PrismTick?.play({speed:4});glass.animate([{opacity:1},{opacity:0}],{duration:140,delay:40,easing:'ease-out',fill:'both'});}
     const now2=innerWidth+'x'+innerHeight;calm=now2===size?calm+1:0;size=now2;
     // The window has stopped growing and everything is where the page itself would put it.
-    if(t>(glass?LAND+.2:.9)&&calm>3){finish();return;}requestAnimationFrame(step);}
+    if(t>(glass?LAND+.2:.9)&&calm>3&&asked>=1&&!asking){finish();return;}requestAnimationFrame(step);}
    root.PrismTick?.ready();draw(0);requestAnimationFrame(now=>{last=now;step(now);});
    // A window that is not being drawn (hidden, minimised) must not keep setup on the screen.
    setTimeout(()=>{start?.land();finish();},4000);});}
 
- const api={run,grown,flight,box,LAND};
+ const api={run,prepare,grown,widened,flight,box,LAND};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PrismHandoff=api;
 })(typeof window!=='undefined'?window:globalThis);
