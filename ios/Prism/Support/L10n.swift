@@ -61,6 +61,7 @@ enum L10n {
         "Edit Space…": "Alanı Düzenle…",
         "Favorites": "Favoriler",
         "Find on Page": "Sayfada Bul",
+        "Print": "Yazdır",
         "Forward": "İleri",
         "Frequently Visited": "Sık Ziyaret Edilenler",
         "Glass": "Cam",

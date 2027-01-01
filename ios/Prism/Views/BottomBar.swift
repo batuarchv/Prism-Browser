@@ -123,6 +123,7 @@ struct PageMenu: View {
                     ShareLink(item: url) { Label(T("Share"), systemImage: "square.and.arrow.up") }
                     keep(session, url)
                     Button { UIPasteboard.general.url = url; Toast.show(T("Link copied"), symbol: "link") } label: { Label(T("Copy Link"), systemImage: "link") }
+                    Button { session.printPage() } label: { Label(T("Print"), systemImage: "printer") }
                 }
                 Section {
                     let translated = PageTranslator.shared.isOn(session)
