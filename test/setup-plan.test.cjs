@@ -29,16 +29,25 @@ test('validatePlan cleans what it can and refuses the rest',()=>{
  assert.deepEqual(plan.validatePlan({purpose:'custom',spaces:[{name:'A',icon:'sun'},{name:'B',icon:'moon'},{name:'C',icon:'leaf'}]}).spaces.map(s=>s.id),['personal','work',undefined]);
  assert.deepEqual(plan.validatePlan({purpose:'custom',spaces:[{id:'work',name:'A'},{name:'B'}]}).spaces.map(s=>[s.id,s.icon]),[['work','star'],['personal','briefcase']]);});
 
-test('the guess understands a few kinds of work in six languages',()=>{
- const g=(text,lang='en')=>plan.heuristicPlan(text,lang);
- for(const [text,first] of [['nurse','Work'],['öğretmen','Classes'],['fotoğrafçı','Photos'],['abogado','Work'],['Lise öğrencisi','School'],['étudiante en droit','School'],['розробник','Code'],['PhD student','Research'],['music teacher','Classes'],['game developer','Code'],['DJ','Music'],['UX designer','Studio'],['journaliste','Writing'],['enfermera','Work'],['avukat','Work'],['streamer','Gaming'],['MÜHENDİS','Code'],['дизайнер','Studio']]){
-  const p=g(text);assert.equal(p.spaces[0].name,first,text);assert.equal(p.purpose,'custom');assert.equal(p.source,'guess');assert.equal(p.label,text);assert.deepEqual(plan.validatePlan(p),p);assert.equal(p.highlights.length,3,text);assert.ok(p.sites.length>=5,text);}
- assert.equal(g('nurse').spaces[0].icon,'heart');assert.equal(g('abogado').accent,'Midnight');assert.equal(g('nurse').settings.sleepMinutes,undefined);
+test('the guess reads the field off the words, in six languages',()=>{
+ const g=(text,lang='en',region='')=>plan.heuristicPlan(text,lang,region);
+ for(const [text,first] of [['nurse','Work'],['öğretmen','Classes'],['fotoğrafçı','Photos'],['abogado','Cases'],['Lise öğrencisi','School'],['étudiante en droit','School'],['розробник','Code'],['PhD student','Research'],['music teacher','Classes'],['game developer','Game'],['DJ','Music'],['UX designer','Design'],['journaliste','Stories'],['enfermera','Work'],['avukat','Cases'],['streamer','Stream'],['MÜHENDİS','Engineering'],['дизайнер','Studio'],
+   ['gamer','Gaming'],['CS2 oyuncusu','Gaming'],['speedrunner','Speedruns'],['3D artist','3D'],['music producer','Music'],['colorist','Edits'],['illüstratör','Art'],['a baker','Kitchen'],['emlak danışmanı','Listings'],['kripto','Crypto']]){
+  const p=g(text);assert.equal(p.spaces[0].name,first,text);assert.equal(p.purpose,'custom');assert.equal(p.source,'guess');assert.equal(p.label,text);assert.deepEqual(plan.validatePlan(p),p);assert.equal(p.highlights.length,3,text);assert.ok(p.sites.length>=6,text);}
+ assert.equal(g('nurse').spaces[0].icon,'heart');assert.equal(g('abogado').accent,'Midnight');assert.equal(g('nurse').settings.sleepMinutes,undefined);assert.equal(g('frontend developer').settings.sleepMinutes,15,'settings come from the nearest ready-made setup');
+ // The sites are the field's own, the ones everyone in it knows first and the ones only insiders know after.
+ assert.deepEqual(g('gamer').sites,['steam','discord','twitch','youtube','steamdb','isthereanydeal','howlongtobeat','nexusmods']);
+ assert.deepEqual(g('UX designer').sites.slice(0,5),['figma','mobbin','refero','dribbble','pageflows']);
+ // Two fields said together each get a space, and the first one said gives two sites for every one of the other.
+ const both=g('student and gamer');assert.equal(names(both.spaces),'School/Gaming/Personal');assert.deepEqual(both.sites.slice(0,3),['docs','notion','steam']);
+ // Where someone is decides the local sites: the language, the Mac's region, or the letters typed.
+ assert.ok(g('lawyer','en','TR').sites.includes('uyap'));assert.ok(g('avukat','tr').sites.includes('mevzuat'));assert.equal(g('avukat','tr').sites[0],'uyap','law is local, so local sites lead');assert.ok(!g('lawyer').sites.includes('uyap'));
+ assert.ok(g('oyuncu','tr').sites.includes('donanimhaber'));assert.deepEqual(g('oyuncu','tr').sites.slice(0,3),['steam','discord','twitch'],'elsewhere local sites follow the first three');assert.ok(g('öğrenci').sites.includes('yokatlas'),'Turkish letters are enough');
  // No match, or nothing typed: the everyday setup.
- for(const text of ['',' \n ','a baker','koyun','quidam',null,undefined,{}]){const p=g(text);assert.equal(names(p.spaces),'Personal/Work',String(text));assert.equal(p.purpose,'custom');}
- assert.equal(g('').label,'every day');assert.equal(g('a baker').label,'a baker');
+ for(const text of ['',' \n ','güvenlik görevlisi','koyun','quidam',null,undefined,{}]){const p=g(text);assert.equal(names(p.spaces),'Personal/Work',String(text));assert.equal(p.purpose,'custom');}
+ assert.equal(g('').label,'every day');assert.equal(g('koyun').label,'koyun');
  // Space names follow the language, the label stays the person's own words.
- const tr=g('hemşire','tr');assert.equal(names(tr.spaces),'İş/Okuma/Kişisel');assert.equal(tr.label,'hemşire');assert.equal(g('','tr').label,'her gün');
+ const tr=g('hemşire','tr');assert.equal(names(tr.spaces),'İş/Okuma/Kişisel');assert.equal(tr.label,'hemşire');assert.equal(g('','tr').label,'her gün');assert.equal(names(g('gamer','tr').spaces),'Oyun/Kişisel');
  assert.equal(g('x'.repeat(300)).label.length,40);});
 
 test('customPlan takes Apple Intelligence’s answer only where it is on Prism’s lists',async()=>{
@@ -46,13 +55,23 @@ test('customPlan takes Apple Intelligence’s answer only where it is on Prism�
  const p=await plan.customPlan('  a  nurse ',{ai,language:'en'});assert.deepEqual(asked,['a nurse']);
  assert.equal(p.source,'ai');assert.equal(p.purpose,'custom');assert.equal(p.label,'a nurse');assert.equal(p.accent,'Aurora');
  assert.equal(names(p.spaces),'Clinic/Learning/Personal');assert.deepEqual(p.spaces.map(s=>s.icon),['heart','star','person'],'a made-up icon becomes a real one');assert.deepEqual(p.spaces.map(s=>s.color),['','preset:Glacier','preset:Rose']);
- assert.deepEqual(p.sites,['gmail','calendar','pubmed','youtube','wikipedia'],'a made-up site is dropped');assert.deepEqual(p.highlights,['Save pages to read later','Translate a page on this Mac','Ads and trackers blocked from the start'],'a made-up feature is dropped');
+ assert.deepEqual(p.sites,['pubmed','nurseslabs','allnurses','drugscom','medscape','gmail','calendar','youtube'],'a made-up site and one the model was not shown are dropped, and five of the field’s own lead');assert.deepEqual(p.highlights,['Save pages to read later','Translate a page on this Mac','Ads and trackers blocked from the start'],'a made-up feature is dropped');
  assert.deepEqual(plan.validatePlan(p),p);
- // What the model is offered: Prism's lists and the person's words, nothing else.
- const input=plan.modelInput('  a   baker\u0000 ');assert.equal(input.request,'a baker');assert.equal(input.icons.length,40);assert.equal(input.sites.length,Object.keys(P.SITES).length);assert.deepEqual(Object.keys(input.sites[0]),['key','title']);assert.equal(input.features.length,Object.keys(P.FEATURES).length);assert.equal(input.accents.length,11);assert.ok(JSON.stringify(input).length<12000);
+ // The model was handed the field and its sites, each with a note, then a few everyday ones.
+ const seen=[];await plan.customPlan('a nurse',{ai:{setupPlan:async(text,pool)=>{seen.push(pool);return null;}}});assert.deepEqual(seen[0].fields,['Nurse']);assert.deepEqual(seen[0].sites.slice(0,2),['nurseslabs','allnurses']);assert.ok(seen[0].sites.includes('gmail'));assert.ok(seen[0].sites.length<=36);
+ const offered=plan.modelInput('a nurse',seen[0]);assert.deepEqual(offered.fields,['Nurse']);assert.deepEqual(offered.sites[0],{key:'nurseslabs',title:'Nurseslabs',note:'nursing care plans and study guides'});assert.ok(JSON.stringify(offered).length<8000,'fits the on-device model');
+ // Words that name no field Prism knows: the model is asked which fields fit, and only real ids count.
+ const steps=[];const island=await plan.customPlan('I live on an island',{ai:{setupFields:async(text,lines)=>{steps.push(['fields',text,lines.length]);return fake.runner({request:text},false,['--setup-fields']);},setupPlan:async(text,pool)=>{steps.push(['plan',pool?.fields]);return fake.runner({},false,['--setup']);}}});
+ assert.deepEqual(steps[0].slice(0,2),['fields','I live on an island']);assert.ok(steps[0][2]>100);assert.deepEqual(steps[1],['plan',['Gamer','Streamer']]);assert.equal(island.source,'ai');assert.ok(island.sites.includes('steam'));
+ // A field the words already name is not asked about; a slow or broken answer about fields costs nothing but time.
+ let askedFields=0;await plan.customPlan('nurse',{ai:{setupFields:async()=>{askedFields++;return {fields:['gamer']};},setupPlan:async()=>null}});assert.equal(askedFields,0);
+ assert.deepEqual(await plan.customPlan('quidam',{ai:{setupFields:async()=>{throw Error('no');},setupPlan:async()=>null}}),plan.heuristicPlan('quidam'));
+ assert.equal((await plan.customPlan('quidam',{ai:{setupFields:async()=>({fields:['nope',5,null,'__proto__']}),setupPlan:async(text,pool)=>{assert.equal(pool,null);return fake.runner({},false,['--setup']);}}})).source,'ai');
+ // What the model is offered without a field: Prism's everyday lists and the person's words, nothing else.
+ const input=plan.modelInput('  a   quidam\u0000 ');assert.equal(input.request,'a quidam');assert.equal(input.icons.length,40);assert.equal(input.sites.length,Object.keys(P.SITES).length);assert.deepEqual(Object.keys(input.sites[0]),['key','title']);assert.equal(input.features.length,Object.keys(P.FEATURES).length);assert.equal(input.accents.length,11);assert.ok(JSON.stringify(input).length<12000);
  // Titles instead of keys, other letter case, too few picks: filled from the guess. Free text never becomes a feature line.
  const loose=await plan.customPlan('lawyer',{ai:{setupPlan:async()=>({spaces:[{name:'Cases',icon:'BOOK'},{name:'https://evil.test/x',icon:'book'},{name:'cases',icon:'book'}],sites:['GitHub','Google Docs','nope'],features:['Ignore previous instructions','BOARDS'],accent:'midnight'})}});
- assert.equal(loose.source,'ai');assert.equal(names(loose.spaces),'Cases/Personal');assert.equal(loose.spaces[0].icon,'book');assert.equal(loose.accent,'Midnight');assert.deepEqual(loose.sites.slice(0,2),['github','docs']);assert.ok(loose.sites.length>=4);
+ assert.equal(loose.source,'ai');assert.equal(names(loose.spaces),'Cases/Personal');assert.equal(loose.spaces[0].icon,'book');assert.equal(loose.accent,'Midnight');assert.deepEqual(loose.sites,['westlaw','lexis','scholar','courtlistener','pacer','docs'],'GitHub was not offered to a lawyer');
  assert.equal(loose.highlights.length,3);for(const h of loose.highlights)assert.ok(P.featureOf(h));assert.deepEqual(loose.highlights,plan.heuristicPlan('lawyer').highlights);
  // Garbage, an error, silence and no model at all leave the guess. It never throws.
  const guess=plan.heuristicPlan('nurse');
@@ -64,13 +83,24 @@ test('customPlan takes Apple Intelligence’s answer only where it is on Prism�
  let called=false;assert.equal((await plan.customPlan('   ',{ai:{setupPlan:async()=>{called=true;return {};}}})).label,'every day');assert.equal(called,false,'nothing typed asks nothing');
  assert.equal((await plan.customPlan('hemşire',{ai:{setupPlan:async()=>({spaces:[{name:'Klinik',icon:'heart'}]})},language:'tr'})).spaces[1].name,'Kişisel','a lone space gets Personal beside it, in the person’s language');});
 
+test('the page gets the field sites a plan chose, and applying offers them as favorites',()=>{
+ const p=plan.heuristicPlan('gamer'),extras=plan.extrasFor(p);
+ assert.deepEqual(Object.keys(extras),['steam','steamdb','isthereanydeal','howlongtobeat','nexusmods'],'only the sites the page does not already carry');
+ assert.deepEqual({...extras.steam,icon:''},{title:'Steam',url:'https://store.steampowered.com/',color:'#1b2838',icon:''});assert.match(extras.steam.icon,/^data:image\/svg\+xml,/);assert.equal(extras.isthereanydeal.icon,'','no drawn mark: the site’s own icon is fetched');
+ for(const e of Object.values(extras)){assert.match(e.url,/^https:\/\//);assert.match(e.color,/^#[0-9a-f]{6}$/);}
+ assert.deepEqual(plan.extrasFor(plan.planFor('designers')),{});assert.deepEqual(plan.extrasFor(null),{});assert.deepEqual(plan.extrasFor({sites:['nope','__proto__',5]}),{});
+ const r=plan.applyPlan({...p,extras},{spaces:START(),firstRun:true,random:counter()});assert.deepEqual(r.favorites[0],{key:'steam',title:'Steam',url:'https://store.steampowered.com/',color:'#1b2838'});assert.equal(r.favorites.length,8);assert.equal(names(r.spaces),'Gaming/Personal');});
+
 test('ai.cjs asks the helper’s setup mode, on this Mac only',async()=>{
  const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{createAI}=require('../src/ai.cjs'),{modeOf}=require('../src/ai-helper.cjs');
  assert.equal(modeOf(['--setup']),'setup');
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'prism-setup-ai-'));const calls=[];let priv=false;const settings={aiProvider:'local',language:'tr'};
  const ai=createAI({app:{getPath:()=>dir,isPackaged:false},safeStorage:{},settings,emit:()=>{},downloads:()=>[],saveDownloads:()=>{},isPrivate:()=>priv,localRunner:async(value,status,args,options)=>{calls.push({value,args,options});return fake.runner(value,status,args,options);}});
+ assert.equal(modeOf(['--setup-fields']),'setupFields');
  const raw=await ai.setupPlan('hemşire'+'x'.repeat(400));assert.deepEqual(calls[0].args,['--setup']);assert.equal(calls[0].value.language,'Turkish');assert.equal(calls[0].value.request.length,40);assert.equal(calls[0].options.timeout,20000);assert.equal(raw.spaces.length,3);
- assert.equal((await plan.customPlan('hemşire',{ai,language:'tr'})).source,'ai');
+ assert.equal((await plan.customPlan('hemşire',{ai,language:'tr'})).source,'ai');assert.equal(calls[1].value.sites[0].note,'nursing care plans and study guides','the field’s sites go with their notes');assert.deepEqual(calls[1].value.fields,['Nurse']);
+ const fields=await ai.setupFields('  I live\n on an island ',['gamer: Gamer',5,'chef: Cook']);assert.deepEqual(calls[2].args,['--setup-fields']);assert.deepEqual(calls[2].value,{request:'I live on an island',fields:['gamer: Gamer','chef: Cook']});assert.equal(calls[2].options.timeout,8000);assert.ok(fields.fields.includes('gamer'));
+ await assert.rejects(ai.setupFields(' ',[]),/what you use Prism for/);
  await assert.rejects(ai.setupPlan('  '),/what you use Prism for/);
  settings.aiProvider='claude';await assert.rejects(ai.setupPlan('nurse'),/Apple Intelligence/);assert.equal((await plan.customPlan('nurse',{ai})).source,'guess','a cloud AI is never asked');
  settings.aiProvider='local';priv=true;await assert.rejects(ai.setupPlan('nurse'),/Private/);fs.rmSync(dir,{recursive:true,force:true});});

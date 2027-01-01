@@ -43,7 +43,10 @@ exports.run=async({app,win,snapshot,settings,action,library,tabs,makeTab,selectT
   await next();assert.equal(await js("document.getElementById('setup-title').textContent"),'Prism’i ne için kullanacaksın?');
   // Your own words: the setup comes back for them (the model is a stand-in here) and Continue applies it.
   await js("(()=>{const i=document.getElementById('setup-own');i.value='fotoğrafçı';i.dispatchEvent(new Event('input',{bubbles:true}));})()");
-  for(let i=0;i<40&&!(await js("document.querySelectorAll('#onboarding .fr-plan-space').length"));i++)await delay(150);assert.ok(await js("document.querySelectorAll('#onboarding .fr-plan-space').length")>=2,'a setup for your own words');await shot('tr-2-purpose-own');
+  for(let i=0;i<40&&!(await js("document.querySelectorAll('#onboarding .fr-plan-space').length"));i++)await delay(150);assert.ok(await js("document.querySelectorAll('#onboarding .fr-plan-space').length")>=2,'a setup for your own words');
+  // The words name a field Prism knows, so the small Prism shows that field's own sites, with the icons the setup brought along.
+  const own=await js("[...document.querySelectorAll('#onboarding .fr-plan-sites > *')].map(s=>s.dataset.url||'')");assert.ok(own.some(u=>/lightroom\.adobe/.test(u))&&own.some(u=>/pixieset/.test(u)),'photographers get their own sites: '+own);
+  assert.equal(await js("[...document.querySelectorAll('#onboarding .fr-plan-sites > *')].every(s=>!s.dataset.url||!!s.firstElementChild)"),true,'every site has a picture or its letter');await shot('tr-2-purpose-own');
   await next();assert.equal(await js("document.getElementById('setup-title').textContent"),'Eşyalarını getir');assert.equal(snapshot().settings.setupPurpose,'custom');assert.equal(snapshot().settings.setupLabel,'fotoğrafçı');await shot('tr-3-import');
   // Arc: one button brings every profile over, then the Moving from Arc page opens after setup.
   await js("document.querySelector('#onboarding .fr-arc .primary').click()");for(let i=0;i<40&&!(await js('arcMoved'));i++)await delay(150);assert.equal(await js('arcMoved'),true,'Arc import finished: '+await js("document.querySelector('#onboarding .fr-arc-status').textContent"));

@@ -44,8 +44,8 @@ test('phrases have one changing word and split in any language',()=>{
 
 test('every string a setup can show is translated, and only fills the catalog',()=>{
  const shown=new Set([P.CUSTOM_PHRASE,...Object.values(P.FEATURES).map(f=>f.label)]);for(const p of Object.values(P.PURPOSES)){shown.add(p.phrase);for(const s of p.spaces)shown.add(s.name);for(const h of p.highlights)shown.add(h);}
- // The guess (setup-plan.cjs) has a few more space names.
- for(const [,name] of fs.readFileSync(path.join(__dirname,'../src/setup-plan.cjs'),'utf8').matchAll(/name:'([^']+)',icon:'/g))shown.add(name);
+ // The fields a setup can be made for (setup-catalog.cjs) name their own spaces.
+ for(const f of require('../src/setup-catalog.cjs').FIELDS){shown.add(f.space.name);if(f.second)shown.add(f.second.name);}
  for(const key of shown){assert.ok(catalog[key],'missing: '+key);for(const lang of LANGS){assert.equal(typeof catalog[key][lang],'string',key+':'+lang);assert.ok(catalog[key][lang].trim(),key+':'+lang);}}
  for(const [key,row] of Object.entries(added)){assert.ok(shown.has(key),'unused string: '+key);for(const lang of LANGS){assert.equal(typeof row[lang],'string',key+':'+lang);assert.doesNotMatch(row[lang],/—|\s-\s/,'no dashes: '+row[lang]);}}
  // A translation the main catalog already has wins.
