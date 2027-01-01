@@ -12,7 +12,35 @@ enum PageScripts {
         if(!bg||bg==='rgba(0, 0, 0, 0)')return;const m=document.createElement('meta');m.name='theme-color';m.content=bg;m.dataset.prism='1';document.head&&document.head.appendChild(m);})();
         """, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
         controller.addUserScript(tint)
+        controller.addUserScript(WKUserScript(source: ground, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient))
+        controller.add(GroundMessages(), contentWorld: .defaultClient, name: "prismGround")
     }
+
+    /// Tells Prism what colour the page stands on, so its edges and the clock can take the page's tone: the body's or
+    /// the document's background; else that of whatever fills the screen (sites that colour only a wrapper); else white,
+    /// as the web has it, or dark for a page that only knows dark. A page that follows the phone says nothing.
+    /// It says it again when the page changes its look, and keeps the tint Prism gave a page without a theme colour in step.
+    private static let ground = """
+    (()=>{if(window.__prismGround)return;window.__prismGround=true;let last=null,timer=0,px=null;
+    const rgb=css=>{const m=/^rgba?\\(([^)]+)\\)$/.exec(css||'');
+    if(m){const p=m[1].split(/[\\s,\\/]+/).map(parseFloat);return p.length<4||p[3]>0.9?p.slice(0,3).map(Math.round).join(','):''}
+    if(!css||css==='transparent')return'';
+    if(!px){const c=document.createElement('canvas');c.width=c.height=1;px=c.getContext('2d')}
+    px.clearRect(0,0,1,1);px.fillStyle=css;px.fillRect(0,0,1,1);const d=px.getImageData(0,0,1,1).data;return d[3]>230?d[0]+','+d[1]+','+d[2]:''};
+    const of=e=>e?rgb(getComputedStyle(e).backgroundColor):'';
+    const filling=()=>{for(let e=document.elementFromPoint(innerWidth/2,innerHeight/2);e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){
+    const r=e.getBoundingClientRect();if(r.width>=innerWidth*0.9&&r.height>=innerHeight*0.7){const c=of(e);if(c)return c}}return''};
+    const say=()=>{timer=0;try{let c=of(document.body)||of(document.documentElement)||filling();
+    if(!c){const q=document.querySelector('meta[name="color-scheme"]'),own=e=>e?getComputedStyle(e).colorScheme||'':'';
+    const s=own(document.documentElement)+' '+own(document.body)+' '+(q?q.content:'');c=/dark/.test(s)?(/light/.test(s)?'':'28,28,30'):'255,255,255'}
+    if(c===last)return;last=c;const own=document.querySelector('meta[name="theme-color"][data-prism]');if(own&&c)own.content='rgb('+c+')';
+    webkit.messageHandlers.prismGround.postMessage(c)}catch(e){}};
+    const soon=()=>{if(!timer)timer=setTimeout(say,120)};window.__prismGroundNow=()=>{last=null;say();return true};
+    say();addEventListener('load',soon);addEventListener('pageshow',e=>{if(e.persisted)last=null;soon()});
+    try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',soon)}catch(e){}
+    const watch=new MutationObserver(soon),what={attributes:true,attributeFilter:['class','style','data-theme','data-color-mode','data-bs-theme','theme','dark']};
+    watch.observe(document.documentElement,what);if(document.body)watch.observe(document.body,what);setTimeout(say,1500)})();
+    """
 
     /// The page's best icon: apple-touch-icon first (sharp at tile size), then the largest declared icon, then /favicon.ico.
     static func readFavicon(in webView: WKWebView, done: @escaping (URL?) -> Void) {
@@ -24,6 +52,17 @@ enum PageScripts {
         """
         webView.evaluateJavaScript(js) { value, _ in
             done((value as? String).flatMap(URL.init(string:)))
+        }
+    }
+}
+
+/// Hears a page say what colour it stands on, and tells the tab that shows it.
+final class GroundMessages: NSObject, WKScriptMessageHandler {
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let said = message.body as? String else { return }
+        let wv = message.webView
+        Task { @MainActor in
+            (wv?.navigationDelegate as? TabSession)?.groundSaid(said, by: wv)
         }
     }
 }

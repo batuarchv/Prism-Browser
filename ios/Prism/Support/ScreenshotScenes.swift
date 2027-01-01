@@ -107,7 +107,9 @@ enum ScreenshotScenes {
         let sites = light ? (1...5).map { Self.page("page\($0)", "<p>Page \($0)</p><div style=\"height:3000px\"></div>") } : ["https://www.apple.com/iphone/", "https://en.wikipedia.org/wiki/Prism", "https://github.com/batuarchv/Prism-Browser",
                      "https://www.youtube.com", "https://news.ycombinator.com"]
         let titles = ["iPhone - Apple", "Prism - Wikipedia", "batuarchv/Prism-Browser", "YouTube", "Hacker News"]
-        if scene != "start" && scene != "private" {
+        // The start page with everything on it, and one page of a given tone, have no five sites behind them.
+        let bare = ["start", "private", "start-sites"].contains(scene) || scene.hasPrefix("tone-")
+        if !bare {
             for (i, s) in sites.enumerated().reversed() {
                 if let id = store.newTab(url: URL(string: s), background: true, inSpace: personal),
                    let si = store.spaces.firstIndex(where: { $0.id == personal }),
@@ -123,6 +125,22 @@ enum ScreenshotScenes {
             for (i, s) in sites.enumerated() {
                 store.history.append(HistoryEntry(url: URL(string: s)!, title: titles[i], visits: 8 - i, lastVisit: Date()))
             }
+        }
+        if scene == "start-sites" {
+            for (i, s) in sites.enumerated() {
+                store.history.append(HistoryEntry(url: URL(string: s)!, title: titles[i], visits: 8 - i, lastVisit: Date()))
+            }
+        }
+        // For the tests: a white page, a dark page and a page that sets no colours at all, for Prism's edges and the clock.
+        if scene.hasPrefix("tone-") {
+            let look = ["tone-white": "background:#fff;color:#111;", "tone-dark": "background:#10241c;color:#eee;"][scene] ?? ""
+            let html = "<meta name=viewport content=\"width=device-width\"><body style=\"\(look)margin:0;padding:8px;font:20px system-ui\"><p>Page</p><div style=\"height:3000px\"></div>"
+            if let url = URL(string: "data:text/html;charset=utf-8;name=\(scene);base64," + Data(html.utf8).base64EncodedString()) { store.newTab(url: url) }
+        }
+        // The phone's appearance for a test, whatever the simulator is set to.
+        let arguments = ProcessInfo.processInfo.arguments
+        if let i = arguments.firstIndex(of: "-PrismAppearance"), arguments.indices.contains(i + 1), let appearance = Appearance(rawValue: arguments[i + 1]) {
+            store.settings.appearance = appearance
         }
         // For the tests: a site with its own menu pinned to the bottom of the screen, like Instagram's.
         if scene == "pinned" {

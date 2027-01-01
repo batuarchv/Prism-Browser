@@ -86,7 +86,7 @@ struct PasswordsView: View {
     var body: some View {
         Group {
             if unlocked {
-                List {
+                PrismList {
                     let list = vault.logins.filter { search.isEmpty || $0.host.localizedCaseInsensitiveContains(search) || $0.username.localizedCaseInsensitiveContains(search) }
                         .sorted { $0.host < $1.host }
                     if search.isEmpty {
@@ -142,6 +142,7 @@ struct PasswordsView: View {
                 } actions: {
                     Button(T("Unlock")) { Task { await unlock() } }.buttonStyle(.borderedProminent)
                 }
+                .prismGround()
             }
         }
         .navigationTitle(T("Passwords"))
@@ -164,7 +165,7 @@ private struct AddLogin: View {
     @State private var pass = ""
     var body: some View {
         NavigationStack {
-            Form {
+            PrismForm {
                 TextField(T("Website"), text: $site).textInputAutocapitalization(.never).keyboardType(.URL)
                 TextField(T("User Name"), text: $user).textInputAutocapitalization(.never).textContentType(.username)
                 SecureField(T("Password"), text: $pass)
