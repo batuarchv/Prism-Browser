@@ -62,6 +62,13 @@ width axis of its own, Copyright (c) 2016 The Inter
 Project Authors (https://github.com/rsms/inter), under the SIL Open Font License 1.1. Prism Sans is under the same
 licence; the full text is in src/fonts/OFL.txt. Rebuild it from InterVariable.ttf with scripts/build-prism-font.py.
 
+## Shantell Sans (src/fonts/)
+
+The handwriting in the Prism Handbook and on its easter egg in Settings is Shantell Sans at weight 500,
+Copyright 2022 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans), under the SIL Open
+Font License 1.1. The three ShantellSans-500-*.woff2 files are subsets of it (Latin, Latin Extended, Cyrillic) and
+are under the same licence; the full text is in src/fonts/ShantellSans-OFL.txt.
+
 ## Site icons in setup (src/setup-icons.js, src/setup-marks.cjs)
 
 The marks come from Simple Icons (https://simpleicons.org, versions 16.42.0 and 9.21.0) and gilbarbara/logos

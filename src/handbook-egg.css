@@ -1,0 +1,18 @@
+/* The handbook's easter egg in Settings. Everything is laid over the column, so nothing moves to make room. */
+@font-face{font-family:"Handbook Hand";src:url(fonts/ShantellSans-500-latin.woff2) format("woff2");font-weight:500;font-display:block;unicode-range:U+0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:"Handbook Hand";src:url(fonts/ShantellSans-500-latin-ext.woff2) format("woff2");font-weight:500;font-display:block;unicode-range:U+100-130,U+132-151,U+154-2BA}
+@font-face{font-family:"Handbook Hand";src:url(fonts/ShantellSans-500-cyrillic.woff2) format("woff2");font-weight:500;font-display:block;unicode-range:U+301,U+400-45F,U+490-491,U+4B0-4B1}
+.handbook-egg{--egg-ink:#2b4a78;position:absolute;inset:0;pointer-events:none}
+:root[data-theme=dark] .handbook-egg{--egg-ink:#c7daf3}
+/* The light: one narrow fan out of the pyramid. Its lit stretch is a mask that egg.js slides down. */
+.handbook-egg .egg-light{position:absolute;opacity:0;background:conic-gradient(from calc(180deg - var(--fan)/2) at var(--at) 0,#0000 0,#7a5ac8 calc(var(--fan)*.06),#3a8bd6 calc(var(--fan)*.24),#3fa267 calc(var(--fan)*.42),#e3b21c calc(var(--fan)*.6),#ee8434 calc(var(--fan)*.78),#e0484d calc(var(--fan)*.94),#0000 var(--fan));mix-blend-mode:multiply;-webkit-mask:linear-gradient(#0000,#000a 12%,#000 80%,#0000) 0 0/100% var(--len) no-repeat;mask:linear-gradient(#0000,#000a 12%,#000 80%,#0000) 0 0/100% var(--len) no-repeat}
+:root[data-theme=dark] .handbook-egg .egg-light{mix-blend-mode:screen;filter:brightness(1.5)}
+.handbook-egg button{position:absolute;left:13px;bottom:calc(100% + 2px);display:flex;align-items:center;gap:7px;box-sizing:border-box;max-width:calc(100% - 24px);margin:0;padding:5px 9px 5px 6px;border:0;border-radius:10px;background:none;box-shadow:none;color:var(--egg-ink);font:500 14px/1.12 "Handbook Hand",-apple-system,sans-serif;text-align:left;cursor:default;pointer-events:auto}
+.handbook-egg button[hidden]{display:none}
+.handbook-egg button:focus-visible{outline:2px solid var(--accent,AccentColor);outline-offset:0}
+.handbook-egg svg{flex:none;width:46px;height:43px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;transform-origin:30% 90%;transition:transform .18s ease-out}
+.handbook-egg button:hover svg{transform:rotate(-6deg) translateY(-1px)}.handbook-egg button:active svg{transform:rotate(-2deg)}
+.handbook-egg span{min-width:0;text-wrap:balance}
+/* A short window: the list needs the room above, so the book sits beside the version, without its words. */
+@media(max-height:560px){.handbook-egg button{left:auto;right:8px;bottom:8px;padding:2px}.handbook-egg svg{width:38px;height:35px}.handbook-egg span{display:none}}
+@media(prefers-reduced-motion:reduce){.handbook-egg svg{transition:none}.handbook-egg button:hover svg{transform:none}}

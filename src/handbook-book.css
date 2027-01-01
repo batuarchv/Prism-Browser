@@ -1,0 +1,124 @@
+/* Prism Handbook. 1rem is one tenth of a book unit: book.js sets the root size so the whole book scales as one thing and
+   text stays sharp. A page is 52 x 62.4rem. Printed matter is Prism Sans; what the pyramid wrote is its pen. */
+:root{color-scheme:light dark;font-size:10px;--paper:#faf8f2;--paper2:#f1ede3;--print:#25262b;--soft:#6a6660;--pen:#2b4a78;--rule:#25262b1f;
+ --desk:#e4e8ef;--desk2:#d3dae5;--lamp:#ffffffd9;--glass:#5b85a6;--glass-hi:#ffffffb8;--glass-lo:#2b4a6a66;--shadow:30 42 66;--tab:#ffffff9e;--tab-ink:#3c4657;--focus:#1f6fd6}
+@media(prefers-color-scheme:dark){:root{--paper:#ebe6da;--paper2:#e0dacb;--print:#232429;--soft:#625e57;--desk:#1a1d24;--desk2:#101217;--lamp:#7f97bb2b;--glass:#4d6f8e;--glass-hi:#d6e8ff66;--glass-lo:#0000008c;--shadow:0 0 0;--tab:#ffffff1c;--tab-ink:#cdd5e2;--focus:#6fb0ff}}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:linear-gradient(160deg,var(--desk),var(--desk2));min-height:100%}
+body{min-height:100vh;color:var(--print);font:430 1.86rem/1.48 "Prism Sans",-apple-system,BlinkMacSystemFont,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}ol,dl{list-style:none}
+.hand{font-family:"Handbook Hand","Prism Sans",sans-serif;font-weight:500;color:var(--pen)}
+:focus-visible{outline:.25rem solid var(--focus);outline-offset:.3rem;border-radius:.6rem}
+.live{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* A page */
+.page{position:relative;display:flex;flex-direction:column;width:52rem;height:62.4rem;padding:3.4rem 3.6rem 5rem;background:var(--paper);border-radius:.3rem;overflow:hidden}
+.page.left{background:linear-gradient(270deg,#5a503a2e,#5a503a12 1.6%,#5a503a08 7%,#fff0 16%),var(--paper)}
+.page.right{background:linear-gradient(90deg,#5a503a2e,#5a503a12 1.6%,#5a503a08 7%,#fff0 16%),var(--paper)}
+.display{font-weight:830;font-stretch:112%;font-size:3.1rem;line-height:1.02;letter-spacing:-.012em;text-transform:uppercase;text-wrap:balance}
+.display.mid{font-size:2.7rem}.display.small{font-size:2.3rem}
+.text{margin-top:1.5rem;text-wrap:pretty}
+.doodle{color:var(--pen)}.doodle svg{display:block;width:100%;height:100%}
+.folio{position:absolute;bottom:1.9rem;display:flex;gap:1.1rem;font-size:1.3rem;line-height:1.5;color:var(--soft)}.folio b{font-weight:650;color:var(--print);font-variant-numeric:tabular-nums}
+.left .folio{left:7rem;flex-direction:row-reverse}.right .folio{right:7rem}
+.no{position:relative;width:max-content;font-size:2.1rem;line-height:1.1;margin-bottom:1.5rem}.no svg{position:absolute;left:0;top:2.2rem;width:100%;height:.9rem}
+
+/* A rule: what it is, a sketch of it, a photo of it, and the pen's notes beside the photo on the outer edge */
+.rule header{display:flex;align-items:flex-start;justify-content:space-between;gap:1.6rem;min-height:13.6rem}.rule header>div:first-child{flex:1;min-width:0;padding-top:.6rem}
+.rule .doodle{flex:none;width:15.6rem;height:13.6rem;margin:-.4rem -.8rem 0 0}
+.low{flex:0 1 22.8rem;display:flex;gap:1.8rem;min-height:0;margin-top:auto}.rule .text{padding-bottom:1.6rem}.left .low{flex-direction:row-reverse}
+.photo{position:relative;display:block;flex:none;height:100%;aspect-ratio:3/2;cursor:zoom-in;outline-offset:.4rem;border-radius:.2rem;background:#fff;box-shadow:0 0 0 .5rem #fff,0 .1rem .3rem .5rem rgb(var(--shadow)/.16),0 .8rem 1.6rem -.3rem rgb(var(--shadow)/.26)}
+.photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:left top}
+/* Held in by four little corners of glass: triangles, of course. */
+.photo i,.zoom i{position:absolute;inset:-.9rem;pointer-events:none;--c:#b9cfdfd9,#dcebf5d1 62%,#fff 63%,#fff 70%,#0000 71%;--s:2.9rem 2.9rem no-repeat;filter:drop-shadow(0 .1rem .15rem rgb(30 42 66/.35));
+ background:linear-gradient(135deg,#a9c3d6e0,#dcebf5d6 43%,#fff 44%,#fff 49%,#fff0 50%) 0 0/var(--s),linear-gradient(225deg,#a9c3d6e0,#dcebf5d6 43%,#fff 44%,#fff 49%,#fff0 50%) 100% 0/var(--s),linear-gradient(45deg,#a9c3d6e0,#dcebf5d6 43%,#fff 44%,#fff 49%,#fff0 50%) 0 100%/var(--s),linear-gradient(315deg,#a9c3d6e0,#dcebf5d6 43%,#fff 44%,#fff 49%,#fff0 50%) 100% 100%/var(--s)}
+.aside{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:1rem;min-width:0;min-height:0}.right .aside{padding-left:.3rem}
+kbd{display:inline-block;padding:.35rem .9rem .45rem;border:.18rem solid var(--pen);border-radius:1.1rem .8rem 1.2rem .7rem/.8rem 1.2rem .7rem 1.1rem;box-shadow:0 .22rem 0 -.02rem var(--pen);color:var(--pen);font:560 1.55rem/1.3 "Prism Sans",-apple-system,BlinkMacSystemFont,sans-serif;white-space:nowrap}
+.aside kbd:nth-of-type(2){border-radius:.8rem 1.2rem .7rem 1.1rem/1.1rem .7rem 1.2rem .8rem}
+.where{font-size:1.5rem;line-height:1.35;color:var(--soft)}.note{font-size:1.9rem;line-height:1.16;rotate:-2deg}
+.try{width:max-content;max-width:100%;color:var(--pen);font-size:1.6rem;font-weight:620;text-underline-offset:.35rem;text-decoration-thickness:.16rem;text-decoration-color:color-mix(in srgb,var(--pen) 40%,transparent)}.try:hover{text-decoration-color:currentColor}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:.9rem 1.3rem;margin-bottom:1.8rem}.row+.low{margin-top:auto}.row .where{margin-right:auto}
+.aside .try{margin-top:auto;margin-bottom:-.3rem}.aside .try.long{font-size:1.3rem}.aside .note.tight{font-size:1.5rem}.aside .note{max-width:100%;overflow-wrap:break-word}
+
+/* Front matter */
+.front{align-items:center;text-align:center;justify-content:center}.front .edition{position:absolute;top:4rem;font-size:2rem}.front .doodle{width:27rem;height:22rem;margin-bottom:3.4rem}.front .display{font-size:4.6rem;max-width:44rem}.front .mid{font-size:4rem}.front .small{font-size:3.3rem}.sub{margin-top:1.8rem;font-size:1.9rem;color:var(--soft)}
+.letter{padding-top:5rem}.letter h2{font-size:3rem;line-height:1.1;margin-bottom:2.2rem}.letter p{font-size:2rem;line-height:1.5;text-wrap:pretty}.letter p+p{margin-top:1.3rem}.sign{width:4.4rem;height:4rem;color:var(--pen)}.sign svg{display:block;width:100%;height:100%}.letter .sign{margin-top:1.2rem}.letter .doodle{width:25rem;height:18rem;margin:auto 0 0 auto}
+.zero{padding-top:5rem}.zero .display{font-size:5rem;line-height:.98;margin-top:.4rem}.zero .no{font-size:2.5rem}.zero .no svg{top:2.7rem}.zero .text{font-size:1.95rem;margin-top:2rem}
+.zero .art{position:relative;flex:1;min-height:0;margin-right:-3.6rem}.zero .doodle{position:absolute;left:0;bottom:1rem;height:min(100%,21rem);aspect-ratio:220/172}.ray svg{display:block;width:100%;height:100%;opacity:.92}.zero .ray{position:absolute;left:15.2rem;bottom:1.9rem;width:34rem;height:11.8rem;rotate:4deg}
+.end .display{font-size:3.9rem}.again{display:flex;align-items:baseline;gap:1.2rem;margin-top:2rem;font-size:2.1rem}.again strong{font-weight:760}.end .ray{left:15.6rem;bottom:2.2rem}.end>.try{margin-top:1.2rem;font-size:1.8rem;align-self:flex-start}
+.keys{padding-top:3rem}.keys header{display:flex;align-items:flex-end;justify-content:space-between;gap:2rem;height:11.6rem;margin-bottom:1.6rem}.keys header .display{flex:1;font-size:3.6rem;padding-bottom:.6rem}.keys .doodle{flex:none;width:20rem;height:11.2rem}
+.keys dl{flex:1;display:grid;grid-template-rows:repeat(9,1fr);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);min-height:0;column-gap:3rem}.keys dl>div{display:flex;align-items:center;justify-content:space-between;gap:1rem;border-top:.1rem solid var(--rule);min-width:0}.keys dt{font-size:1.45rem;line-height:1.2;min-width:0}.keys kbd{font-size:1.35rem;padding:.2rem .7rem .3rem}
+.blank{font-size:2.4rem;margin-top:1rem;opacity:.75}.yours{padding-top:5rem}.yours .no{font-size:2.5rem}.yours .no svg{top:2.7rem}.lines{flex:1;margin-top:3rem;background:repeating-linear-gradient(#0000 0 4.1rem,#2b4a7838 4.1rem 4.25rem)}
+
+/* The glass boards */
+.cover,.endpaper,.board{--g:linear-gradient(118deg,#fff0 30%,#ffffff26 30.2%,#ffffff12 43%,#fff0 43.2%,#fff0 47%,#ffffff1c 47.2%,#ffffff0a 52%,#fff0 52.2%)}
+.cover{overflow:visible;padding:4.6rem 4.4rem;color:#fff;background:none}
+.cover:before,.board:before{content:"";position:absolute;inset:-.9rem;border-radius:1.4rem;background:var(--g),linear-gradient(155deg,color-mix(in srgb,var(--glass) 94%,#fff),var(--glass) 40%,color-mix(in srgb,var(--glass) 80%,#0f2b47));box-shadow:inset 0 0 0 .12rem var(--glass-hi),inset .3rem .3rem .8rem #ffffff40,inset -.3rem -.3rem 1rem #16304a40}
+/* The paper shows through it, a little. */
+.cover:after{content:"";position:absolute;inset:.1rem .2rem .1rem 2.4rem;border-radius:.6rem;background:linear-gradient(150deg,#ffffff24,#ffffff0d 70%);box-shadow:0 0 0 .1rem #ffffff1f;filter:blur(.28rem)}
+.cover.right:before{border-radius:.5rem 1.4rem 1.4rem .5rem}.cover.left:before{border-radius:1.4rem .5rem .5rem 1.4rem}
+.cover>*{position:relative;z-index:1}.cover .hand{color:#fff}
+.cover h1{order:-1;font-weight:780;font-stretch:104%;font-size:7rem;line-height:.95;letter-spacing:-.045em;text-shadow:0 .1rem 0 #1d3a5659}.cover .edition{order:-1;margin-top:1.6rem;font-size:2rem}.cover .by{font-size:1.9rem;margin-top:auto}
+.cover .art{position:absolute;inset:25rem -.9rem auto 0;height:28rem}.cover .doodle{position:absolute;left:3.4rem;top:0;width:37rem;height:27rem;color:#fff;filter:drop-shadow(0 .12rem 0 #1d3a5673)}.cover .ray{filter:brightness(1.28) saturate(1.05);position:absolute;left:27.6rem;top:12.9rem;width:25rem;height:8.7rem;rotate:7deg}
+.cover.back{align-items:center;justify-content:center}.cover .sign{color:#ffffffd9}
+.endpaper{background:linear-gradient(200deg,#ffffff66,#fff0 60%),color-mix(in srgb,var(--glass) 34%,var(--paper))!important;padding-top:5rem}.endpaper h2{font-size:3rem;line-height:1.1;margin-bottom:2.4rem}
+.contents a{display:flex;align-items:baseline;justify-content:space-between;gap:2rem;padding:1.25rem 1rem;margin:0 -1rem;border-radius:.8rem;text-decoration:none;font-size:2rem;font-weight:560}.contents b{font-weight:500;font-variant-numeric:tabular-nums;color:var(--pen)}.contents li+li{border-top:.1rem solid #2b4a7829}.contents a:hover{background:#ffffff59}
+.last{align-items:center;justify-content:center;gap:1.4rem;text-align:center;font-size:1.9rem}
+
+/* Without the script: one page after another */
+html:not(.on) .stage{display:flex;flex-direction:column;align-items:center;gap:3rem;padding:3rem 1rem 6rem}html:not(.on) .book{display:grid;gap:3rem}html:not(.on) .tabs{display:flex;flex-wrap:wrap;gap:1.6rem;max-width:52rem;font-size:1.4rem}html:not(.on) :is(#back,#back-inside){display:none}html:not(.on) .page{max-width:calc(100vw - 2rem);height:auto;min-height:40rem}html:not(.on) .page .art{min-height:24rem}html:not(.on) .low{flex-basis:auto;height:21.8rem}html:not(.on) .cover{height:62.4rem}
+
+/* With it: a book on a desk */
+.on,.on body{height:100%;overflow:hidden}.on body{min-height:0;position:relative;user-select:none}
+.on body:before{content:"";position:fixed;inset:-20%;pointer-events:none;background:linear-gradient(112deg,#0000 27%,var(--lamp) 29%,var(--lamp) 45%,#0000 47%,#0000 50%,var(--lamp) 52%,var(--lamp) 60%,#0000 62%);filter:blur(3.4rem);opacity:.8}
+.stage{position:relative}.on .stage{position:absolute;left:50%;top:50%;width:104rem;height:62.4rem;margin:-29.6rem 0 0 -52rem}
+.on .book{position:absolute;inset:0;transition:transform .46s cubic-bezier(.45,.05,.25,1)}html:not(.ready) *{transition:none!important}
+.on .page{position:absolute;top:0;left:52rem;visibility:hidden}.on .page.left{left:0}.on .page.show{visibility:visible}
+.on .book:is([data-at=first],[data-at=last]) .text{user-select:none}.on .page p{user-select:text;cursor:auto}.on .page{cursor:default}
+.board{position:absolute;top:0;width:52rem;height:62.4rem;transition:none}.board.l{left:0}.board.r{left:52rem}.board.l:before{border-radius:1.4rem .3rem .3rem 1.4rem;inset-inline-end:0}.board.r:before{border-radius:.3rem 1.4rem 1.4rem .3rem;inset-inline-start:0}
+.floor{position:absolute;inset:-.9rem;border-radius:1.4rem;box-shadow:0 .2rem .5rem rgb(var(--shadow)/.2),0 2.2rem 4.6rem -1rem rgb(var(--shadow)/.42);transition:none}
+[data-at=first] .floor,[data-from=first] .floor{left:51.1rem}[data-at=last] .floor,[data-from=last] .floor{right:51.1rem}[data-at=first] .board.l,[data-at=last] .board.r,[data-from=first] .board.l,[data-from=last] .board.r{opacity:0}
+[data-at=first] .floor,[data-from=first] .floor{box-shadow:.14rem .18rem 0 -.05rem #f4efe3,.3rem .36rem 0 -.05rem #d8d0bf,.5rem .6rem 0 0 color-mix(in srgb,var(--glass) 72%,#0f2b47),.6rem .8rem 1rem rgb(var(--shadow)/.3),0 2.4rem 4.6rem -1rem rgb(var(--shadow)/.5)}
+.edge{position:absolute;top:.15rem;bottom:.15rem;width:.55rem;background:repeating-linear-gradient(90deg,#fffdf7 0 .09rem,#cfc8b8 .09rem .15rem);transition:width .3s}.edge.l{right:calc(100% - .05rem)}.edge.r{left:calc(100% - .05rem)}[data-at=first] .edge.l,[data-at=last] .edge.r,[data-at=first] .edge.r,[data-at=last] .edge.l,[data-from=first] .edge.l,[data-from=last] .edge.r,[data-from=first] .edge.r,[data-from=last] .edge.l{opacity:0}
+.cast{position:absolute;top:0;width:52rem;height:62.4rem;opacity:0;pointer-events:none;border-radius:.3rem}.cast.l{left:0;background:linear-gradient(270deg,rgb(var(--shadow)/.5),rgb(var(--shadow)/.1) 80%)}.cast.r{left:52rem;background:linear-gradient(90deg,rgb(var(--shadow)/.5),rgb(var(--shadow)/.1) 80%)}
+
+/* No page to shade where the desk is bare. */
+:is([data-at=first],[data-from=first]) .cast.l,:is([data-at=last],[data-from=last]) .cast.r{display:none}
+
+/* A sheet in the air */
+.air{position:absolute;inset:0;perspective:230rem;perspective-origin:50% 30%;pointer-events:none}.air>div{position:absolute;inset:0;transform-style:preserve-3d}
+.leaf,.leaf .strip{position:absolute;top:0;height:62.4rem;transform-style:preserve-3d;transform-origin:0 50%}.leaf{left:52rem;width:52rem}
+.face{position:absolute;inset:0;backface-visibility:hidden;overflow:hidden}.face.b{transform:rotateY(180deg)}.stiff .face{overflow:visible}
+.on .face .page{visibility:visible;top:0}.face .shade{position:absolute;inset:0}.stiff .shade{inset:-.9rem;border-radius:1.4rem}
+.spine{position:absolute;top:-.9rem;bottom:-.9rem;left:50.9rem;width:2.2rem;background:linear-gradient(90deg,#0000,#16304a59 30%,#ffffff40 50%,#16304a59 70%,#0000),var(--glass);box-shadow:inset 0 .12rem var(--glass-hi),inset 0 -.12rem var(--glass-hi);transition:none}[data-at=first] .spine,[data-at=last] .spine,[data-single] .spine,[data-from=first] .spine,[data-from=last] .spine{opacity:0}
+.face .plain{position:absolute;inset:0;background:var(--paper2)}
+
+/* Turning by hand: the outer bottom corner of each page lifts */
+.turn{position:absolute;bottom:0;z-index:3;width:6.4rem;height:6.4rem;border:0;background:none;color:var(--soft);cursor:pointer;-webkit-tap-highlight-color:transparent}.turn.next{right:0}.turn.prev{left:0}.turn[hidden],[data-from=first] .turn.prev,[data-from=last] .turn.next{display:none}
+.turn svg{position:absolute;bottom:2rem;width:1.7rem;height:1.7rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:translate .16s}.turn.next svg{right:2.6rem}.turn.prev svg{left:2.6rem}
+.turn:after{content:"";position:absolute;bottom:0;width:0;height:0;transition:width .16s ease-out,height .16s ease-out;box-shadow:0 0 .8rem rgb(var(--shadow)/.3)}
+.turn.next:after{right:0;background:linear-gradient(135deg,#fff 0,var(--paper2) 46%,#bdb5a3 49.5%,var(--under,#cfc8b8) 50%)}.turn.prev:after{left:0;background:linear-gradient(225deg,#fff 0,var(--paper2) 46%,#bdb5a3 49.5%,var(--under,#cfc8b8) 50%)}
+.turn:is(:hover,:focus-visible):after{width:2.4rem;height:2.4rem}.turn.next:hover svg{translate:-.5rem -.4rem}.turn.prev:hover svg{translate:.5rem -.4rem}.turn:hover{color:var(--print)}
+[data-at=first] .turn,[data-at=last] .turn{color:#fff}[data-at=first] .turn:after,[data-at=last] .turn:after{display:none}[data-at=first] .turn:hover svg{translate:.3rem 0}[data-at=last] .turn:hover svg{translate:-.3rem 0}
+
+/* Chapter tabs: glass slips that stand up behind the pages */
+.on .tabs{position:absolute;left:1.2rem;right:1.2rem;bottom:calc(100% + .9rem);display:flex;gap:.5rem;height:3.5rem;transition:opacity .2s .28s,visibility 0s .28s}
+.on .tabs a{flex:1 1 auto;display:grid;place-items:center;min-width:0;height:2.9rem;margin-top:.6rem;padding:0 1rem;border-radius:.9rem .9rem 0 0;background:var(--tab);box-shadow:inset 0 .1rem 0 var(--glass-hi),inset 0 0 0 .05rem rgb(var(--shadow)/.1);color:var(--tab-ink);font-size:1.35rem;font-weight:520;line-height:1;text-decoration:none;white-space:nowrap;cursor:pointer;transition:height .18s,margin .18s,background-color .18s,color .18s}
+.on .tabs a:hover{height:3.2rem;margin-top:.3rem}.on .tabs a[aria-current]{height:3.5rem;margin-top:0;background:var(--glass);color:#fff;font-weight:640}.tabs a:focus-visible{outline-offset:-.3rem}
+.on[data-shut] .tabs{opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s .12s}
+
+/* One page at a time: bound on the left like a notepad, the tabs down the side */
+.on[data-single] .stage{width:52rem;margin:-31.2rem 0 0 -34.6rem}.on[data-single] .page,.on[data-single] .leaf{left:0}.on[data-single] .board.r{left:0}.on[data-single] .board.r:before{border-radius:.5rem 1.4rem 1.4rem .5rem;inset:-.9rem}.on[data-single] :is(.board.l,.edge.l,.cast.l,.air .b .page){display:none}.on[data-single] .cast.r{left:0}.on[data-single] .floor{inset:-.9rem}
+.on[data-single] .edge.r{opacity:1}.on[data-single] .page.cover:before{border-radius:.5rem 1.4rem 1.4rem .5rem}
+.on[data-single] .left .folio{left:auto;right:7rem;flex-direction:row}.on[data-single] .left .low{flex-direction:row}.on[data-single] .left .aside{padding-left:.3rem}.on[data-single] .page.left{background:linear-gradient(90deg,#5a503a2e,#5a503a12 1.6%,#5a503a08 7%,#fff0 16%),var(--paper)}
+.on[data-single] .turn.prev{left:0}
+.on[data-single] .tabs{left:calc(100% + .9rem);right:auto;top:3rem;bottom:auto;width:17.4rem;height:auto;flex-direction:column;align-items:flex-start;gap:.6rem}
+.on[data-single] .tabs a{flex:none;display:flex;align-items:center;width:max-content;max-width:16rem;height:auto;min-height:3.7rem;margin:0;padding:.5rem 1.3rem;border-radius:0 .9rem .9rem 0;white-space:normal;font-size:1.4rem;line-height:1.15;text-wrap:balance;transition:padding .18s,background-color .18s}.on[data-single] .tabs a:is(:hover,[aria-current]){padding-left:1.8rem}
+
+/* A photo, closer */
+.zoom{position:fixed;inset:0;z-index:10;display:grid;place-items:center;border:0;background:none;width:100%;cursor:zoom-out;outline:none}.zoom:before{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--desk2) 78%,transparent);animation:in .2s both}.zoom.out:before{opacity:0;animation:none;transition:opacity .18s}
+.zoom span{position:relative;display:block;width:min(92vw,86vh*1.5,1500px);aspect-ratio:3/2;background:#fff;box-shadow:0 0 0 .7rem #fff,0 3rem 7rem rgb(var(--shadow)/.45);border-radius:.2rem}.zoom img{display:block;width:100%;height:100%;object-fit:cover;object-position:left top}.zoom i{inset:-1.1rem;--s:4rem 4rem no-repeat}.zoom:focus-visible span{outline:.25rem solid var(--focus);outline-offset:1rem}
+@keyframes in{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.on *,.on *:before,.on *:after{transition:none!important}.fresh{animation:in .18s both}}
+@media(prefers-contrast:more){:root{--soft:#3c3a36;--tab:Canvas;--tab-ink:CanvasText;--rule:#25262b66}}
+@media(forced-colors:active){.on .tabs a[aria-current]{outline:2px solid Highlight}}
