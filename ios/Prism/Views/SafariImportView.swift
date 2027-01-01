@@ -10,7 +10,7 @@ struct SafariImportView: View {
     @State private var files: [URL] = []
 
     var body: some View {
-        Form {
+        PrismForm {
             Section {
                 step(1, T("Open iPhone Settings → Apps → Safari and tap Export, near History and Website Data."))
                 step(2, T("Leave everything on and save the file to Files."))

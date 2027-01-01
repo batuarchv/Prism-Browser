@@ -124,6 +124,11 @@ const catalog={
  "Privacy Report": {"tr": "Gizlilik Raporu", "es": "Informe de privacidad", "pt": "Relatório de privacidade", "fr": "Rapport de confidentialité", "uk": "Звіт про конфіденційність"},
  "Privacy Report reset.": {"tr": "Gizlilik Raporu sıfırlandı.", "es": "Informe de privacidad restablecido.", "pt": "Relatório de privacidade redefinido.", "fr": "Rapport de confidentialité réinitialisé.", "uk": "Звіт про конфіденційність скинуто."},
  "Sleeping": {"tr": "Uyuyor", "es": "En reposo", "pt": "Em repouso", "fr": "En veille", "uk": "Сплить"},
+ "Loading": {"tr": "Yükleniyor", "es": "Cargando", "pt": "A carregar", "fr": "Chargement", "uk": "Завантаження"},
+ "Pinned tab": {"tr": "Sabitlenmiş sekme", "es": "Pestaña fijada", "pt": "Separador fixado", "fr": "Onglet épinglé", "uk": "Закріплена вкладка"},
+ "Preview": {"tr": "Önizleme", "es": "Vista previa", "pt": "Pré-visualização", "fr": "Aperçu", "uk": "Попередній перегляд"},
+ "Results": {"tr": "Sonuçlar", "es": "Resultados", "pt": "Resultados", "fr": "Résultats", "uk": "Результати"},
+ "Usage": {"tr": "Kullanım", "es": "Uso", "pt": "Utilização", "fr": "Utilisation", "uk": "Використання"},
  "Frequently Visited": {"tr": "Sık Ziyaret Edilenler", "es": "Visitados con frecuencia", "pt": "Visitados com frequência", "fr": "Sites fréquemment visités", "uk": "Часто відвідувані"},
  "Also works with": {"tr": "Şunlarla da çalışır", "es": "También funciona con", "pt": "Também funciona com", "fr": "Fonctionne aussi avec", "uk": "Також працює з"},
  "Prism can import from": {"tr": "Prism şunlardan aktarabilir", "es": "Prism puede importar de", "pt": "O Prism pode importar de", "fr": "Prism peut importer depuis", "uk": "Prism може імпортувати з"},
@@ -465,11 +470,11 @@ const catalog={
   "uk": "На бічній панелі"
  },
  "Clear View": {
-  "tr": "Clear view",
-  "es": "Clear view",
-  "pt": "Clear view",
-  "fr": "Clear view",
-  "uk": "Clear view"
+  "tr": "Berrak Görünüm",
+  "es": "Vista clara",
+  "pt": "Vista limpa",
+  "fr": "Vue épurée",
+  "uk": "Чистий вигляд"
  },
  "Press Space for Quick Look": {
   "tr": "Hızlı Bakış için boşluk tuşuna bas",
@@ -7024,18 +7029,18 @@ const catalog={
   "uk": "Введіть адресу або запит. На статті Читач показує лише текст."
  },
  "Site controls and Prism Shield": {
-  "tr": "Site denetimleri ve Prism Shield",
-  "es": "Controles del sitio y Prism Shield",
-  "pt": "Controles do site e Prism Shield",
-  "fr": "Réglages du site et Prism Shield",
-  "uk": "Налаштування сайту та Prism Shield"
+  "tr": "Site denetimleri ve Prism Kalkanı",
+  "es": "Controles del sitio y Escudo de Prism",
+  "pt": "Controles do site e Escudo do Prism",
+  "fr": "Réglages du site et Bouclier Prism",
+  "uk": "Налаштування сайту та Щит Prism"
  },
  "See what Prism Shield blocked on this site, and set its permissions, zoom and more.": {
-  "tr": "Prism Shield'ın bu sitede neyi engellediğini görün; izinleri, yakınlaştırmayı ve fazlasını ayarlayın.",
-  "es": "Mira qué bloqueó Prism Shield en este sitio y ajusta sus permisos, el zoom y más.",
-  "pt": "Veja o que o Prism Shield bloqueou neste site e ajuste permissões, zoom e mais.",
-  "fr": "Voyez ce que Prism Shield a bloqué sur ce site, et réglez ses autorisations, le zoom et plus encore.",
-  "uk": "Перегляньте, що Prism Shield заблокував на цьому сайті, і налаштуйте дозволи, масштаб тощо."
+  "tr": "Prism Kalkanı’nın bu sitede neyi engellediğini görün; izinleri, yakınlaştırmayı ve fazlasını ayarlayın.",
+  "es": "Mira qué bloqueó Escudo de Prism en este sitio y ajusta sus permisos, el zoom y más.",
+  "pt": "Veja o que o Escudo do Prism bloqueou neste site e ajuste permissões, zoom e mais.",
+  "fr": "Voyez ce que le Bouclier Prism a bloqué sur ce site, et réglez ses autorisations, le zoom et plus encore.",
+  "uk": "Перегляньте, що Щит Prism заблокував на цьому сайті, і налаштуйте дозволи, масштаб тощо."
  },
  "Open a page, find any tab, setting or action, or type a sum to get the answer.": {
   "tr": "Bir sayfa açın, herhangi bir sekme, ayar ya da eylemi bulun veya sonucu almak için bir işlem yazın.",

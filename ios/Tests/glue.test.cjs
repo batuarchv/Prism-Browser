@@ -4,7 +4,8 @@ const test = require('node:test'), assert = require('node:assert'), vm = require
 const root = path.join(__dirname, '../..'), read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
 function phone(files = {}) {
   const events = [], context = vm.createContext({
-    __source: name => { try { return read('src', name); } catch { return null; } },
+    // The app's bundle is flat: the Mac's files from src and the phone's own (Support) sit side by side.
+    __source: name => { for (const dir of ['src', 'ios/Prism/Support']) try { return read(dir, name); } catch {} return null; },
     __parseURL: s => { try { const u = new URL(s); return JSON.stringify({href: u.href, protocol: u.protocol, hostname: u.hostname}); } catch { return null; } },
     __sha256: text => crypto.createHash('sha256').update(text).digest('base64url'),
     __setTimeout: () => 1, __clearTimeout: () => {}, __load: name => files[name] ?? null, __save: (name, text) => { files[name] = text; }, __event: (name, text) => events.push([name, text]),
@@ -116,6 +117,40 @@ test('Cards and contacts: the Mac\'s form code runs in the phone\'s engine', () 
   const context = phone().load('Model/day.js'), script = payload => vm.runInContext(`require('autofill-fields.cjs').fillScript(${JSON.stringify(payload)})`, context);
   for (const payload of [{probe: true}, {kind: 'card', allowNumber: true, data: {number: '4111111111111111'}}, {kind: 'contact', data: {name: 'Ada'}}]) assert.doesNotThrow(() => new vm.Script(script(payload)));
 });
+test('Passwords: a site is told apart the way the Mac does it, with the Public Suffix List', () => {
+  const context = phone().load('Model/day.js'), site = host => vm.runInContext(`require('site-key.cjs').siteKey(${JSON.stringify(host)})`, context);
+  assert.equal(vm.runInContext("require('site-key.cjs').listed", context), true, 'the list is in the app');
+  for (const [host, is] of [['www.apple.com', 'apple.com'], ['appleid.apple.com', 'apple.com'], ['ada.github.io', 'ada.github.io'], ['bob.github.io', 'bob.github.io'], ['shop.example.com.tr', 'example.com.tr'], ['www.bbc.co.uk', 'bbc.co.uk'],
+    ['a.pythonanywhere.com', 'a.pythonanywhere.com'], ['b.pythonanywhere.com', 'b.pythonanywhere.com'], ['one.pages.dev', 'one.pages.dev'], ['two.web.app', 'two.web.app'], ['localhost', 'localhost'], ['192.168.1.1', '192.168.1.1'], ['Login.Example.COM', 'example.com']]) assert.equal(site(host), is, host);
+  // The phone asks this file for every host; Passwords.swift no longer has a rule of its own.
+  const swift = read('ios/Prism/Model/Passwords.swift'); assert.match(swift, /require\('site-key\.cjs'\)\.siteKey/); assert.doesNotMatch(swift, /parts\.suffix\(2\)/);
+  assert.match(read('ios/project.yml'), /src\/site-key\.cjs/);
+  // Passkeys ask the same file whether a name is one that other people register under.
+  const shared = host => vm.runInContext(`require('site-key.cjs').publicSuffix(${JSON.stringify(host)})`, context);
+  for (const host of ['co.uk', 'github.io', 'com']) assert.equal(shared(host), true, host);
+  for (const host of ['bbc.co.uk', 'ada.github.io', 'apple.com']) assert.equal(shared(host), false, host);
+  assert.match(read('ios/Prism/Model/Passkeys.swift'), /host\.hasSuffix\("\." \+ rpId\) && !PasswordVault\.publicSuffix\(rpId\)/);
+});
+test('Passwords: a login is only put into a secure page of the site it was asked for', () => {
+  const swift = read('ios/Prism/Model/Passwords.swift'), script = /static let script = """\n([^]*?)\n    """/.exec(swift)[1];
+  const page = (protocol, hostname) => { const field = {type: 'password', offsetParent: {}, form: null, events: 0, dispatchEvent() { this.events++; }}; let value = '';
+    class HTMLInputElement {} Object.defineProperty(HTMLInputElement.prototype, 'value', {set(v) { value = v; }, get() { return value; }, configurable: true});
+    const context = vm.createContext({location: {protocol, hostname}, HTMLInputElement, Event: class {}, Node: {DOCUMENT_POSITION_FOLLOWING: 4}, document: {addEventListener() {}, querySelectorAll: q => q === 'input[type=password]' ? [field] : [], activeElement: null}});
+    vm.runInContext('var window=globalThis;' + script, context); return {fill: (...a) => vm.runInContext(`__prismFill(${a.map(x => JSON.stringify(x)).join(',')})`, context), value: () => value}; };
+  let p = page('https:', 'login.example.com'); p.fill('ada', 'secret', 'login.example.com'); assert.equal(p.value(), 'secret');
+  p = page('https:', 'other.example.net'); p.fill('ada', 'secret', 'login.example.com'); assert.equal(p.value(), '', 'the frame has moved on');
+  p = page('http:', 'login.example.com'); p.fill('ada', 'secret', 'login.example.com'); assert.equal(p.value(), '', 'not a secure page');
+  // The site a message is about comes from WebKit's frame, and a page that is not https gets no offer.
+  assert.match(swift, /frame\.securityOrigin/); assert.match(swift, /origin\.protocol == "https"/); assert.doesNotMatch(swift, /m\["host"\]/);
+  assert.match(swift, /evaluateJavaScript\([^\n]*in: frame, in: Self\.world\)/);
+});
+test('Your Mac: a page can\'t offer a Mac to sync with, and a linked Mac stays until it is disconnected', () => {
+  assert.match(read('ios/Prism/Web/TabSession.swift'), /handleOpenURL\(url, fromPage: true\)/);
+  assert.match(read('ios/Prism/Model/BrowserStore.swift'), /case "link": if !fromPage \{/);
+  const offer = /func offer\(_ url: URL\) async \{([^]*?)\n    \}/.exec(read('ios/Prism/Continuity/MacSync.swift'))[1];
+  assert.ok(offer.indexOf('saved.link, problem != .unknownLink') > 0 && offer.indexOf('saved.link, problem != .unknownLink') < offer.indexOf('Dialogs.confirm'), 'checked before anything is asked');
+});
+
 test('Sign-ins: the phone names sites the way the Mac does', () => {
   const swift = read('ios/Prism/Continuity/SignIns.swift'), list = JSON.parse('[' + /\[("com"[^\]]+)\]/.exec(swift)[1] + ']');
   const {site} = require('../../src/direct-sync.cjs');

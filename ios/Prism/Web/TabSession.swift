@@ -20,6 +20,11 @@ final class TabSession: NSObject {
     var canGoForward = false
     var isSecure = true
     var themeColor: UIColor?
+    /// The theme colour the page itself names, and nothing when it names none.
+    var siteColor: UIColor?
+    /// The colour the page shows behind its content and past its ends, when it has one of its own. Prism's edges and the
+    /// clock take their tone from it.
+    var pageColor: UIColor?
     var desktopMode = false
     var readerAvailable = false
     var shieldOn = true
@@ -68,7 +73,7 @@ final class TabSession: NSObject {
         wv.isFindInteractionEnabled = true
         wv.scrollView.keyboardDismissMode = .interactive
         wv.isOpaque = false
-        wv.backgroundColor = .systemBackground
+        wv.backgroundColor = pageColor ?? .systemBackground
         #if DEBUG
         if #available(iOS 16.4, *) { wv.isInspectable = true }
         #endif
@@ -121,6 +126,8 @@ final class TabSession: NSObject {
         c.defaultWebpagePreferences.allowsContentJavaScript = true
         c.preferences.isFraudulentWebsiteWarningEnabled = true
         c.preferences.javaScriptCanOpenWindowsAutomatically = false
+        // A page's own full-screen button (a player's, a game's, a slide show's) fills the screen.
+        c.preferences.isElementFullscreenEnabled = true
         c.applicationNameForUserAgent = "Version/26.0 Mobile/15E148 Safari/604.1"
         PageScripts.install(in: c.userContentController, session: self)
         PasswordVault.shared.install(in: c.userContentController, handler: PasswordMessages(session: self))
@@ -156,9 +163,27 @@ final class TabSession: NSObject {
                 MainActor.assumeIsolated { self?.isSecure = wv.hasOnlySecureContent }
             },
             wv.observe(\.themeColor, options: [.new]) { [weak self] wv, _ in
-                MainActor.assumeIsolated { self?.themeColor = wv.themeColor ?? wv.underPageBackgroundColor }
+                MainActor.assumeIsolated {
+                    self?.themeColor = wv.themeColor ?? wv.underPageBackgroundColor
+                    self?.siteColor = wv.themeColor
+                }
             },
         ]
+    }
+
+    /// The page has said what colour it stands on: "red,green,blue", or nothing when it takes the phone's own ground.
+    /// Past the page's ends the web view then shows that colour and not the phone's: a white page on a dark phone had a
+    /// black strip above it, behind the clock.
+    func groundSaid(_ said: String, by wv: WKWebView?) {
+        guard let wv, wv === webView else { return }
+        let parts = said.split(separator: ",").compactMap { Double($0) }
+        ground(parts.count == 3 ? UIColor(red: parts[0] / 255, green: parts[1] / 255, blue: parts[2] / 255, alpha: 1) : nil, in: wv)
+    }
+
+    private func ground(_ color: UIColor?, in wv: WKWebView) {
+        if pageColor != color { pageColor = color }
+        let ground = color ?? .systemBackground
+        if wv.backgroundColor != ground { wv.backgroundColor = ground }
     }
 
     private func titleChanged(_ t: String) {
@@ -294,7 +319,7 @@ extension TabSession: WKNavigationDelegate {
             return (.allow, preferences)
         }
         // mailto:, tel:, maps, App Store and other apps' links open outside.
-        if scheme == "prism" { store?.handleOpenURL(url); return (.cancel, preferences) }
+        if scheme == "prism" { store?.handleOpenURL(url, fromPage: true); return (.cancel, preferences) }
         if navigationAction.navigationType == .linkActivated || navigationAction.targetFrame?.isMainFrame == true {
             await UIApplication.shared.open(url)
         }
@@ -329,6 +354,13 @@ extension TabSession: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         isWaking = false
+        // The whole page is there: it says its colour once more. A file that is no page (a PDF, a picture) can't answer,
+        // and the colour of the page before it goes.
+        webView.evaluateJavaScript("window.__prismGroundNow ? window.__prismGroundNow() : false", in: nil, in: .defaultClient) { [weak self, weak webView] result in
+            guard let self, let webView else { return }
+            if case .success(let answer) = result, answer as? Bool == true { return }
+            self.ground(nil, in: webView)
+        }
         webView.scrollView.refreshControl?.endRefreshing()
         store?.pageFinished(self)
         Task { [weak self] in
@@ -356,6 +388,11 @@ extension TabSession: WKNavigationDelegate {
         guard e.code != NSURLErrorCancelled, e.domain != "WebKitErrorDomain" || e.code != 102 else { return }
         let failed = (e.userInfo[NSURLErrorFailingURLErrorKey] as? URL) ?? url
         webView.loadHTMLString(ErrorPage.html(for: e, url: failed), baseURL: failed)
+    }
+
+    /// A server asks for a name and password: the sign-in box, for a page the person can see. See SignIn.
+    func webView(_ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        await SignIn.answer(challenge, visible: webView.window != nil)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

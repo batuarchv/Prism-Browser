@@ -6,7 +6,7 @@ struct CardsView: View {
     @State private var editing: PayCard?
 
     var body: some View {
-        List {
+        PrismList {
             Section {
                 ForEach(wallet.cards) { card in
                     Button { editing = card } label: {
@@ -47,7 +47,7 @@ private struct CardEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PrismForm {
                 Section {
                     TextField(T("Card Number"), text: $number).keyboardType(.numberPad).textContentType(.creditCardNumber).monospacedDigit().accessibilityIdentifier("card-number")
                     TextField(T("Name on Card"), text: $card.name).textContentType(.creditCardName).autocorrectionDisabled().accessibilityIdentifier("card-name")
@@ -83,7 +83,7 @@ struct ContactsView: View {
     @State private var editing: ContactCard?
 
     var body: some View {
-        List {
+        PrismList {
             Section {
                 ForEach(wallet.contacts) { contact in
                     Button { editing = contact } label: {
@@ -112,7 +112,7 @@ private struct ContactEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PrismForm {
                 Section {
                     TextField(T("Full Name"), text: $contact.name).textContentType(.name)
                     TextField(T("Company"), text: $contact.organization).textContentType(.organizationName)
@@ -152,7 +152,7 @@ struct PasskeysView: View {
 
     var body: some View {
         let list = passkeys.all.sorted { $0.rpId < $1.rpId }
-        List {
+        PrismList {
             Section {
                 ForEach(list) { key in
                     VStack(alignment: .leading, spacing: 2) {

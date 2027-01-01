@@ -70,7 +70,7 @@ struct PasswordCheckupView: View {
     private let vault = PasswordVault.shared
 
     var body: some View {
-        List {
+        PrismList {
             if let findings = checkup.findings {
                 Section {
                     if findings.isEmpty {

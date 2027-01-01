@@ -4,8 +4,8 @@
 (() => {
  const pane=document.querySelector('section[data-pane="blocking"]');if(!pane)return;
  let language='en',span=7,view='sites',timer=null,last=null;
- const TR={'Privacy Report':'Gizlilik Raporu','Last 7 days':'Son 7 gün','Last 30 days':'Son 30 gün','In the last {d} days, Prism Shield prevented {n} trackers from profiling you.':'Son {d} günde Prism Shield, {n} izleyicinin seni profillemesini engelledi.','In the last {d} days, Prism Shield prevented 1 tracker from profiling you.':'Son {d} günde Prism Shield, 1 izleyicinin seni profillemesini engelledi.','of websites you visited contacted trackers':'ziyaret ettiğin sitenin izleyicilere bağlandı','requests stopped':'istek durduruldu','Most contacted tracker':'En çok bağlanılan izleyici','seen on {n} websites':'{n} sitede görüldü','seen on 1 website':'1 sitede görüldü','Websites':'Siteler','Trackers':'İzleyiciler','{n} trackers':'{n} izleyici','1 tracker':'1 izleyici','{n} websites':'{n} site','1 website':'1 site','Show all':'Tümünü göster','Show less':'Daha az göster','Reset report':'Raporu sıfırla','Browse for a while with Shield on and your report fills in here.':'Shield açıkken biraz gezin, raporun burada dolacak.','Kept on this Mac. Only site names are counted, never pages, and nothing from Private.':'Bu Mac’te tutulur. Yalnızca site adları sayılır, sayfalar asla; Gizli’den hiçbir şey alınmaz.','Shield is off, so nothing is being blocked.':'Shield kapalı, şu an hiçbir şey engellenmiyor.','Blocked per day':'Günlük engellenen'};
- const t=k=>{const shared=window.prismLocale?.t?.(k);if(shared&&shared!==k)return shared;return language==='tr'&&TR[k]||k;};
+ // Every string here is in the catalog (locales.js, catchup-locales.js) for all five languages.
+ const t=k=>window.prismLocale?.t?.(k)||k;
  const fmt=n=>Number(n||0).toLocaleString(language);
  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
  const card=el('div','privacy-report');card.id='privacy-report';card.setAttribute('aria-labelledby','privacy-report-title');

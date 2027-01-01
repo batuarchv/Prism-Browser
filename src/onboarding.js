@@ -127,7 +127,7 @@ function stepPurpose(){return {id:'purpose',morph:true,draw(box){const S=window.
  const ask=kinetic(frT('What will you use Prism for?'));ask.classList.add('fr-ask');
  const list=frEl('div',{className:'fr-uses'});list.setAttribute('role','radiogroup');list.setAttribute('aria-labelledby','setup-title');
  const rows=()=>[...list.querySelectorAll('.fr-use')];
- const choose=async(id,touched=true)=>{purposeId=id;if(touched)purposeTouched=true;for(const b of rows()){const on=b.dataset.use===id;b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1;}
+ const choose=async(id,touched=true)=>{purposeId=id;if(touched)purposeTouched=true;for(const b of rows()){const on=b.dataset.use===id;b.setAttribute('aria-checked',String(on));b.tabIndex=on&&b.dataset.use!=='custom'?0:-1;}const own=list.querySelector('#setup-own');if(own)own.tabIndex=id==='custom'?0:-1;
   const lit=S.PURPOSES[id]?.accent||customPlan?.accent;lightLens(list,rows().find(b=>b.dataset.use===id),planColor('',lit)||'var(--accent)');
   if(id==='custom'){const text=ownWords();drawPlan(customPlan&&customFor===text?customPlan:null,planBusy?'busy':'hint');}else{const plan=await readyPlan(id);if(purposeId===id&&list.isConnected)drawPlan(plan);}syncFooter();};
  for(const p of phrases){const text=frEl('span',{className:'fr-use-text'},frEl('span',{className:'fr-for-rest',textContent:p.before}),frEl('span',{textContent:p.word}),frEl('span',{className:'fr-for-rest',textContent:p.after}));
@@ -139,7 +139,7 @@ function stepPurpose(){return {id:'purpose',morph:true,draw(box){const S=window.
  field.oninput=()=>{customText=field.value;purposeTouched=true;if(purposeId!=='custom')choose('custom');clearTimeout(planTimer);const text=ownWords();if(text!==customFor){planTicket++;planBusy=false;drawPlan(null,'hint');}syncFooter();if(text.length>=3)planTimer=setTimeout(()=>{if(field.isConnected&&ownWords()===text&&text!==customFor)askPlan(text);},900);};
  field.onkeydown=event=>{if(event.key!=='Enter')return;event.preventDefault();event.stopPropagation();clearTimeout(planTimer);const text=ownWords();if(!text)return;if(customPlan&&customFor===text&&!planBusy)$('setup-next').click();else if(!planBusy)askPlan(text);};
  list.append(ownRow);
- list.onkeydown=event=>{if(event.target===field||!['ArrowDown','ArrowUp'].includes(event.key))return;event.preventDefault();const all=rows(),i=all.findIndex(r=>r.dataset.use===purposeId),next=all[(i+(event.key==='ArrowDown'?1:-1)+all.length)%all.length];if(next.dataset.use==='custom')field.focus();else{next.focus();choose(next.dataset.use);}};
+ list.onkeydown=event=>{if(!['ArrowDown','ArrowUp'].includes(event.key))return;event.preventDefault();const all=rows(),i=all.findIndex(r=>r.dataset.use===purposeId),next=all[(i+(event.key==='ArrowDown'?1:-1)+all.length)%all.length];if(next.dataset.use==='custom')field.focus();else{next.focus();choose(next.dataset.use);}};
  box.append(ask,list);choose(purposeId,false);},
  // Leaving forward makes the setup real: spaces, accent and a few settings. "Set Up Later" keeps only an explicit choice.
  async leave(skipping){if((skipping||state.settings.onboardingComplete)&&!purposeTouched)return;let plan=null;
@@ -286,7 +286,7 @@ setup.addEventListener('keydown',event=>{const field=event.target.closest?.('sel
  if(!field&&(event.key==='ArrowRight'||event.key==='ArrowLeft')&&!event.target.closest?.('.fr-modes,.fr-colors')){event.preventDefault();if(event.key==='ArrowRight'){if(setupPage<setupSteps.length-1&&!$('setup-next').disabled)swipeSetup(1);}else swipeSetup(-1);return;}
  if(event.key==='Tab'){const elements=[...setup.querySelectorAll('button,select,input,a[href]')].filter(el=>!el.hidden&&!el.disabled&&el.tabIndex>=0&&el.getClientRects().length);const first=elements[0],last=elements.at(-1);if(event.shiftKey&&(document.activeElement===first||document.activeElement===$('setup-title'))){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
 $('reopen-setup').onclick=showSetup;if($('show-tour'))$('show-tour').onclick=()=>act('tour');
-window.prism.onState(next=>{$('setup-language').value=next.settings.language;if(!setupShown&&!next.settings.onboardingComplete)showSetup();if(onboardingOpen){updateSetupProgress(next);syncLook();
+window.prism.onState(next=>{$('setup-language').value=next.settings.language;$('setup-language').setAttribute('aria-label',globalThis.PrismLanguages?.translate(next.settings.language,'Language')||'Language');if(!setupShown&&!next.settings.onboardingComplete)showSetup();if(onboardingOpen){updateSetupProgress(next);syncLook();
  // A new language redraws the step, so the words follow at once.
  if(setupLanguage!==next.settings.language){setupLanguage=next.settings.language;planCache.clear();setTimeout(()=>{if(onboardingOpen&&setupIntro!=='wait')drawSetup();});}}else setupLanguage=next.settings.language;});
 act('state');

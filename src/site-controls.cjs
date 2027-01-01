@@ -43,10 +43,13 @@ function createSiteControls({permissions,devices=null,privateKeep=null,activeTab
  function reapply(site=null){for(const wc of pages())if(!wc.isDestroyed()&&(!site||origin(wc.getURL())===site))apply(wc).catch(()=>{});}
  // In Private (0.63) the popover has one choice: stay signed in to this site (private-keep.cjs).
  function privateInfo(site){if(!site||!privateKeep||!/^https?:/.test(site))return {site:null,private:true};const host=new URL(site).host;return {site,host,private:true,secure:site.startsWith('https:'),keep:privateKeep.keeps(site),keepSite:require('./private-keep.cjs').base(host)};}
+ // Cookies from other sites (0.70, web-privacy.cjs): shown only while they're blocked; a site can be let off.
+ function othersCookies(site){if(settings.blockThirdPartyCookies===false||!/^https?:/.test(site))return {};const base=require('./web-privacy.cjs').siteOf(new URL(site).hostname);return {othersCookies:{site:base,allowed:(settings.cookieSites||[]).includes(base)}};}
  async function info(){const t=activeTab(),site=siteOf(t);if(t?.space==='private')return privateInfo(site);if(!site)return {site:null};const wc=t.view.webContents;
-  return {site,host:new URL(site).host,secure:site.startsWith('https:'),permissions:permissions.forSite(site),cookies:(await cookies(wc,site)).length,zoom:Math.round(wc.getZoomFactor()*100),hidden:(hidden[site]||[]).length,devices:devices?.forSite(site)||[],look:settings.siteLook?.[site]||{}};}
+  return {site,host:new URL(site).host,secure:site.startsWith('https:'),permissions:permissions.forSite(site),cookies:(await cookies(wc,site)).length,zoom:Math.round(wc.getZoomFactor()*100),hidden:(hidden[site]||[]).length,devices:devices?.forSite(site)||[],look:settings.siteLook?.[site]||{},...othersCookies(site)};}
  async function handle(name,value){const t=activeTab(),site=siteOf(t);if(t?.space==='private'&&name==='site-private-keep'&&site&&privateKeep){privateKeep.set(site,!!value?.on);return privateInfo(site);}
   if(!site||t.space==='private')return {error:'Site settings are unavailable here.'};const wc=t.view.webContents;
+  if(name==='site-others-cookies'){const base=require('./web-privacy.cjs').siteOf(new URL(site).hostname),list=(settings.cookieSites||[]).filter(d=>d!==base);if(value?.allow)list.push(base);settings.cookieSites=list.slice(-100);saveSettings();return {...await info(),reload:true};}
   if(name==='site-permission'){permissions.set(site,value?.permission,value?.decision);return info();}
   if(name==='site-permissions-reset'){permissions.resetSite(site);return info();}
   if(name==='site-data-clear'){if(!await confirm(translate('Clear cookies and data for {site}?').replace('{site}',new URL(site).host)))return info();

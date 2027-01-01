@@ -28,7 +28,7 @@ struct AppearanceSettings: View {
 
     var body: some View {
         @Bindable var store = store
-        Form {
+        PrismForm {
             Section { GlassPreview().listRowInsets(EdgeInsets()) }
 
             Section(T("Appearance")) {
@@ -205,7 +205,7 @@ struct TabsSettings: View {
 
     var body: some View {
         @Bindable var store = store
-        Form {
+        PrismForm {
             Section {
                 Picker(T("Close Tabs"), selection: $store.settings.closeTabs) {
                     ForEach(AutoClose.allCases) { Text($0.label).tag($0) }
@@ -236,12 +236,10 @@ struct StartPageSettings: View {
 
     var body: some View {
         @Bindable var store = store
-        Form {
+        PrismForm {
             Section {
                 Toggle(T("Favorites"), isOn: $store.settings.startFavorites)
                 Toggle(T("Frequently Visited"), isOn: $store.settings.startFrequent)
-            } footer: {
-                Text(T("The glass pyramid and the search field are always there."))
             }
         }
         .navigationTitle(T("Start Page"))
@@ -256,7 +254,7 @@ struct ShieldSettings: View {
 
     var body: some View {
         @Bindable var store = store
-        Form {
+        PrismForm {
             Section {
                 Toggle(T("Prism Shield"), isOn: $store.settings.shield)
             } footer: {
@@ -280,7 +278,7 @@ struct SiteSettings: View {
 
     var body: some View {
         let sites = store.settings.zoom.keys.sorted()
-        Form {
+        PrismForm {
             Section {
                 if sites.isEmpty { Text(T("None")).foregroundStyle(.secondary) }
                 ForEach(sites, id: \.self) { host in
@@ -305,7 +303,7 @@ struct PrivacySettings: View {
     @State private var confirmClear = false
 
     var body: some View {
-        Form {
+        PrismForm {
             Section {
                 Button(T("Clear History…"), role: .destructive) { confirmClear = true }
                 Button(T("Clear Website Data"), role: .destructive) {
@@ -332,7 +330,7 @@ struct AccessibilitySettings: View {
 
     var body: some View {
         @Bindable var store = store
-        Form {
+        PrismForm {
             Section {
                 Picker(T("Motion"), selection: $store.settings.motion) {
                     ForEach(MotionLevel.allCases) { Text($0.label).tag($0) }

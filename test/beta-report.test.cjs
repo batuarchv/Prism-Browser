@@ -15,9 +15,16 @@ test('a normal quit is not reported; a missing quit is offered once',async()=>{
  f.app.emit('render-process-gone',{}, {}, {reason:'crashed',exitCode:11});
  fs.writeFileSync(path.join(f.dumps,'a.dmp'),'x');
  const g=fakes();fs.writeFileSync(path.join(g.dumps,'b.dmp'),'x');r=createBetaReport({app:g.app,dir,pkg,electron:g.electron,platformVersion:()=>'macOS 27.0'});r.start();
- const seen=await r.offerAfterCrash({});assert.strictEqual(seen.version,'0.70.0');assert.strictEqual(g.opened.length,1);assert.strictEqual(g.shown.length,1);
+ const seen=await r.offerAfterCrash({});assert.strictEqual(seen.version,'0.70.0');assert.strictEqual(g.opened.length,1);assert.strictEqual(g.shown.length,0,'reporting does not bring the crash file up');
  const u=new URL(g.opened[0]);assert.strictEqual(u.searchParams.get('os'),'macOS 27.0 · '+os.arch());assert.match(u.searchParams.get('extra'),/Page process gone: crashed \(exit 11\)/);assert.doesNotMatch(g.opened[0],/bank/);
- assert.strictEqual(await r.offerAfterCrash({}),false);});
+ // The crash file is a piece of memory and an issue is public: the report says one exists and never asks for it.
+ assert.match(u.searchParams.get('extra'),/crash file was kept on the Mac\. It is not attached/);assert.doesNotMatch(u.searchParams.get('extra'),/drag|attach it|upload/i);
+ assert.strictEqual(await r.offerAfterCrash({}),false);
+ // Show Crash File only shows it in Finder.
+ const h=fakes();fs.writeFileSync(path.join(h.dumps,'c.dmp'),'x');r=createBetaReport({app:h.app,dir,pkg,electron:h.electron,platformVersion:()=>'macOS 27.0'});r.start();
+ const again=createBetaReport({app:Object.assign(fakes().app,{getPath:()=>h.dumps}),dir,pkg,electron:h.electron,platformVersion:()=>'macOS 27.0'});again.start();h.setAnswer(1);
+ assert.ok(await again.offerAfterCrash({}));assert.strictEqual(h.opened.length,0);assert.strictEqual(h.shown.length,1);
+ assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'../.github/ISSUE_TEMPLATE/bug_report.yml'),'utf8'),/DiagnosticReports|crash reports from/);});
 test('Report a Problem opens GitHub only after Continue',async()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'beta-'));const f=fakes();const r=createBetaReport({app:f.app,dir,pkg,electron:f.electron,platformVersion:()=>'macOS 27.0'});f.setAnswer(1);await r.reportProblem({});assert.strictEqual(f.opened.length,0);f.setAnswer(0);await r.reportProblem({});assert.match(f.opened[0],/^https:\/\/github\.com\/batuarchv\/Prism-Browser\/issues\/new\?template=bug_report\.yml/);});
 
 test('an update ends with app.exit(0): not reported as a crash, and What\'s New does not wait',async()=>{

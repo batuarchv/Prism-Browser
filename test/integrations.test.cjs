@@ -59,3 +59,6 @@ test('signing check reads codesign output',async()=>{
  assert.equal((await signing.createSigningStatus({platform:'linux',env:{}}).check()).signed,false);
  assert.equal((await signing.createSigningStatus({env:{PRISM_TEST_SIGNED:'T1'}}).check()).team,'T1');
  const s=signing.createSigningStatus({platform:'darwin',exe:'/Applications/Prism.app/Contents/MacOS/Prism',env:{},run:(_c,_a,_o,cb)=>cb(null,'','Authority=Developer ID Application: X (T2)\nTeamIdentifier=T2\n')});assert.equal((await s.check()).team,'T2');});
+test('scripts never get the tabs of a locked space',()=>{const fs=require('node:fs'),path=require('node:path');
+ // apple-script.cjs leaves out Private itself; the tabs it is handed already leave out spaces that are locked.
+ assert.match(fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8'),/createAppleScript\(\{tabs:\(\)=>tabs\.filter\(t=>!spaceLocked\(t\.space\)\)/);});

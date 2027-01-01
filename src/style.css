@@ -25,11 +25,11 @@ kbd{font:11px -apple-system,sans-serif;color:var(--muted);white-space:nowrap}
 .bookmark,summary{width:100%;display:flex;align-items:center;gap:9px;min-height:var(--row);padding:7px 9px;text-align:left;border-radius:8px;font-size:calc(12rem / 13)}
 .bookmark-title,.tab-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bookmark-icon,.tab-icon{display:grid;place-items:center;width:20px;height:20px;flex-shrink:0;color:var(--muted)}
 .site-icon{width:100%;height:100%;object-fit:contain;border-radius:5px}.monogram{font-size:12px;font-weight:600}
-summary{list-style:none;cursor:default;color:var(--ink);padding-left:6px}summary::-webkit-details-marker{display:none}summary:before{content:'›';display:block;width:8px;color:var(--muted);font-size:15px;transition:transform .12s}details[open]>summary:before{transform:rotate(90deg)}summary .folder-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}summary .icon{width:17px;height:17px;color:var(--muted)}summary:hover{background:var(--hover)}details>.bookmark{padding-left:34px}
+summary{list-style:none;cursor:default;color:var(--ink);padding-left:6px}summary::-webkit-details-marker{display:none}summary:before{content:'›' / '';display:block;width:8px;color:var(--muted);font-size:15px;transition:transform .12s}details[open]>summary:before{transform:rotate(90deg)}summary .folder-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}summary .icon{width:17px;height:17px;color:var(--muted)}summary:hover{background:var(--hover)}details>.bookmark{padding-left:34px}
 .empty-bookmarks{font-size:calc(10rem / 13);color:var(--muted);padding:0 9px;line-height:1.6}
 .tab{display:flex;align-items:center;min-height:var(--row);margin:2px 0;border-radius:8px;border:1px solid transparent}.tab:hover{background:var(--hover)}.tab.selected{background:var(--selected);border-color:var(--line)}
 .tab-main{display:flex;align-items:center;gap:9px;min-width:0;flex:1;min-height:var(--row);padding:7px 9px;text-align:left;font-size:calc(12rem / 13);background:transparent}.tab-main:hover{background:transparent}
-.tab-close{display:grid;place-items:center;width:25px;height:25px;margin-right:5px;flex-shrink:0;opacity:0;color:var(--muted)}.tab-close .icon{width:13px;height:13px}.tab-awake{display:inline-grid;place-items:center;flex-shrink:0;margin-left:auto;padding-left:4px;color:var(--accent);opacity:.8}.tab-awake .icon{width:11px;height:11px}.tab:hover .tab-close,.tab:focus-within .tab-close,.tab.selected .tab-close{opacity:1}.tab.sleeping .tab-icon{opacity:.6}.tab.pinned .tab-title:before{content:'• ';color:var(--accent)}
+.tab-close{display:grid;place-items:center;width:25px;height:25px;margin-right:5px;flex-shrink:0;opacity:0;color:var(--muted)}.tab-close .icon{width:13px;height:13px}.tab-awake{display:inline-grid;place-items:center;flex-shrink:0;margin-left:auto;padding-left:4px;color:var(--accent);opacity:.8}.tab-awake .icon{width:11px;height:11px}.tab:hover .tab-close,.tab:focus-within .tab-close,.tab.selected .tab-close{opacity:1}.tab.sleeping .tab-icon{opacity:.6}.tab.pinned .tab-title:before{content:'• ' / '';color:var(--accent)}
 .sidebar-bottom{flex-shrink:0;padding-top:7px}.memory,.sleep,.footnote,.profile,#theme,#import-arc{display:none}.utilities{display:flex;align-items:center;gap:4px;padding:0 2px 0 4px}.utilities button{display:grid;place-items:center;width:32px;height:32px;color:var(--muted)}.utilities #downloads{margin-left:auto}
 #sidebar-resize{position:absolute;left:calc(min(var(--sidebar-width),calc(100vw - 400px)) - 3px);top:52px;bottom:0;width:6px;z-index:20;cursor:col-resize;touch-action:none}#sidebar-resize:hover,#sidebar-resize:focus-visible{background:color-mix(in srgb,var(--accent) 35%,transparent)}.resizing,.resizing *{cursor:col-resize!important;user-select:none!important}
 main{position:absolute;inset:0 0 0 min(var(--sidebar-width),calc(100vw - 400px));background:var(--chrome);min-width:0}
@@ -169,6 +169,10 @@ header{gap:3px;padding-left:8px}
 #preferences[data-mode=extensions],#preferences[data-mode=downloads]{inset:48px 10px auto auto;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 66px)}
 #preferences[data-mode=downloads]{inset:auto auto 48px 12px}
 #preferences:not([data-mode=settings]) #prefs-nav,#preferences:not([data-mode=settings]) .prefs-footer,#preferences:not([data-mode=settings]) .section-toolbar,#preferences:not([data-mode=settings]) [data-pane=downloads]>.settings-group{display:none}
+/* A popover shows its list and nothing else. Settings builds its own headings, cards and notes into the same panes
+   (Experimental under Downloads, Agents under Extensions); in the Downloads and Extensions popovers those stay out, so
+   the popover never scrolls into Settings. */
+#preferences:not([data-mode=settings]) :is([data-pane=downloads],[data-pane=extensions])>:is(h3,.settings-group,.section-description){display:none}
 #preferences:not([data-mode=settings]) #prefs-content{padding:10px 14px;max-height:calc(100vh - 180px)}
 #preferences[data-mode=extensions] .manager-actions,#preferences[data-mode=extensions] .manager-card>p{display:none}
 #preferences[data-mode=extensions] .manager-card{padding:10px;margin:0 0 7px;border-radius:9px}
@@ -545,6 +549,10 @@ header{gap:3px;padding-left:8px}
 #preferences #prefs-content .extension-panel-button .icon{width:22px;height:22px;color:var(--muted)}
 /* Theme-aware favorite icons (toneOf in renderer.js) */
 :root[data-theme=dark] img.site-icon[data-tone=dark-mono],:root[data-theme=light] img.site-icon[data-tone=light-mono]{filter:invert(1) hue-rotate(180deg)}
+/* Prism's own pages (own-pages.js): the pyramid is shown as drawn, never flipped like a one-colour site icon. In the address
+   field it stands at full strength, though the button has nothing to open there. */
+:root[data-theme] img.site-icon[data-tone][src*="prism-glass"]{filter:none}
+#protocol[data-own]:disabled{opacity:1}#protocol[data-own]>img{display:block;width:16px;height:16px;object-fit:contain}
 
 /* 0.25 — Native-feeling micro-interactions.
    Shared tokens: every hover, press, drag and toggle uses the same short timings; Reduce Motion turns them off
@@ -1096,7 +1104,7 @@ img.glass-fallback{visibility:hidden!important}
 .bookmark-row:hover .tab-close,.bookmark-row:focus-within .tab-close,.bookmark-row.selected .tab-close{opacity:1}
 #bookmarks summary{margin:2px 0;border:1px solid transparent;padding:7px 9px;gap:9px}
 #bookmarks summary:before{display:none}
-#bookmarks summary:after{content:'›';margin-left:auto;padding-right:4px;color:var(--muted);font-size:15px;line-height:1;transition:transform .12s;opacity:.7}
+#bookmarks summary:after{content:'›' / '';margin-left:auto;padding-right:4px;color:var(--muted);font-size:15px;line-height:1;transition:transform .12s;opacity:.7}
 #bookmarks details[open]>summary:after{transform:rotate(90deg)}
 #bookmarks .folder-icon{display:grid;place-items:center;width:20px;height:20px;flex-shrink:0;color:var(--muted)}
 #bookmarks .folder-icon .icon{width:17px;height:17px}
@@ -1316,7 +1324,7 @@ input,textarea,[contenteditable]:not([contenteditable=false]),#pa-result,.select
 :root #preferences[data-mode=settings] #prefs-content input[role=switch]::before{left:2px;top:2px;width:22px;height:18px;border-radius:9px;background:#fff;box-shadow:0 1px 2px color-mix(in srgb,#000 22%,transparent),0 0 0 .5px color-mix(in srgb,#000 6%,transparent)}
 :root #preferences[data-mode=settings] #prefs-content input[role=switch]:checked{background:var(--accent)}
 :root #preferences[data-mode=settings] #prefs-content input[role=switch]:checked::before{transform:translateX(12px)}
-:root #preferences[data-mode=settings] #prefs-content input[role=switch]:focus-visible{outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}
+:root #preferences[data-mode=settings] #prefs-content input[role=switch]:focus-visible{outline-offset:1px}
 .search-flash{animation:prefs-flash 1.4s ease-out}
 @keyframes prefs-flash{0%,35%{background:color-mix(in srgb,var(--accent) 18%,transparent)}100%{background:transparent}}
 /* Search results */

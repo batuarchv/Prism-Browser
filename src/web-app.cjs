@@ -15,6 +15,14 @@ const base=host=>String(host||'').replace(/^www\./,'').split('.').slice(-2).join
 function sameSite(a,b){try{return base(new URL(a).hostname)===base(new URL(b).hostname);}catch{return false;}}
 const SIGN_IN=/(^|\.)(accounts|login|signin|auth|sso|id|oauth|appleid)\.|(^|\.)(okta|auth0|microsoftonline|onelogin)\.|\/(oauth2?|signin|login|sso|authorize)\b/i;
 function signIn(url){try{const u=new URL(url);return SIGN_IN.test(u.hostname+u.pathname);}catch{return false;}}
+// What a page in the app's window may use. The app's own site is the one the person put in the Dock; a sign-in page
+// or a frame from somewhere else is a guest in its window and gets none of what the app was trusted with.
+// Answers 'yes', 'no', the question to ask once, or null for what is asked of anyone every time (camera, location).
+const FREE=new Set(['mediaKeySystem','clipboard-sanitized-write','fullscreen','pointerLock','keyboardLock']);
+const ASKED={'clipboard-read':'see what you copied','idle-detection':'know when you are away from your Mac','window-management':'place its windows on your displays'};
+function ownSite(url,appURL){try{const {siteKey}=require('./site-key.cjs'),a=new URL(url),b=new URL(appURL);return (a.protocol==='https:'||a.protocol==='http:'&&b.protocol==='http:')&&siteKey(a.hostname)===siteKey(b.hostname);}catch{return false;}}
+function permissionRule(permission,url,appURL){if(FREE.has(permission))return 'yes';if(permission!=='notifications'&&!ASKED[permission])return null;
+ return !ownSite(url,appURL)?'no':permission==='notifications'?'yes':ASKED[permission];}
 function run(info){const {app,BaseWindow,WebContentsView,Menu,dialog,shell,session,nativeTheme,systemPreferences,ipcMain}=require('electron');
  const {execFile}=require('node:child_process');
  app.setName(info.name);
@@ -26,12 +34,22 @@ function run(info){const {app,BaseWindow,WebContentsView,Menu,dialog,shell,sessi
  // Links that leave the app open in Prism (in development, Prism is Electron.app and simply gets the link).
  function openInPrism(url){if(!/^https?:\/\//i.test(url))return;if(info.host&&fs.existsSync(info.host))execFile('open',['-a',info.host,url],error=>{if(error)shell.openExternal(url);});else shell.openExternal(url);}
  function permissions(ses){
-  const ask=async(origin,what)=>{const {response}=await dialog.showMessageBox({type:'question',buttons:['Allow','Don’t Allow'],defaultId:0,cancelId:1,message:`Allow ${origin} to use your ${what}?`});return response===0;};
-  ses.setPermissionRequestHandler(async(wc,permission,done,details)=>{let origin='';try{origin=new URL(details.requestingUrl||wc.getURL()).host;}catch{}
-   if(['mediaKeySystem','notifications','clipboard-sanitized-write','clipboard-read','fullscreen','pointerLock','keyboardLock','idle-detection','window-management'].includes(permission))return done(true);
-   if(permission==='media'){const kinds=details.mediaTypes||[];const what=kinds.includes('video')&&kinds.includes('audio')?'camera and microphone':kinds.includes('video')?'camera':'microphone';if(!await ask(origin,what))return done(false);
+  const ask=async(origin,what)=>{const {response}=await dialog.showMessageBox({type:'question',buttons:['Allow','Don’t Allow'],defaultId:0,cancelId:1,message:`Allow ${origin} to ${what}?`});return response===0;};
+  // One question per site and kind while the app is open; `said` is the answer once it is in.
+  const asking=new Map(),said=new Map(),host=url=>{try{return new URL(url).host;}catch{return '';}};
+  const once=(origin,permission,what)=>{const key=permission+' '+origin;if(!asking.has(key))asking.set(key,ask(origin,what).catch(()=>false).then(yes=>{said.set(key,yes);return yes;}));return asking.get(key);};
+  ses.setPermissionRequestHandler(async(wc,permission,done,details)=>{const url=details.requestingUrl||wc.getURL(),origin=host(url),rule=permissionRule(permission,url,info.url);
+   if(rule==='yes'||rule==='no')return done(rule==='yes');
+   if(rule)return done(!!origin&&await once(origin,permission,rule));
+   if(permission==='media'){const kinds=details.mediaTypes||[];const what=kinds.includes('video')&&kinds.includes('audio')?'camera and microphone':kinds.includes('video')?'camera':'microphone';if(!await ask(origin,'use your '+what))return done(false);
     for(const kind of kinds){if(kind==='video'||kind==='audio'){try{if(!await systemPreferences.askForMediaAccess(kind==='video'?'camera':'microphone'))return done(false);}catch{}}}return done(true);}
-   if(permission==='geolocation')return done(await ask(origin,'location'));done(false);});}
+   if(permission==='geolocation')return done(await ask(origin,'use your location'));done(false);});
+  // What a page is told it already has. Without this every page is told "granted" for everything. The kinds above
+  // follow the same rule; the rest stay as they were. Knowing when the person is away needs their yes first; the
+  // others say yes to the app's own site until it was refused, so that the page goes on to ask.
+  ses.setPermissionCheckHandler((_wc,permission,requestingOrigin,details)=>{const url=requestingOrigin||details?.requestingUrl||'',rule=permissionRule(permission,url,info.url);
+   if(rule===null||rule==='yes')return true;if(rule==='no')return false;
+   const answer=said.get(permission+' '+host(url));return permission==='idle-detection'?answer===true:answer!==false;});}
  function savedBounds(){try{const b=JSON.parse(fs.readFileSync(boundsFile,'utf8'));if([b.x,b.y,b.width,b.height].every(Number.isFinite))return b;}catch{}return {width:1200,height:820};}
  function newWindow(url=info.url,{child=false,features=null,opened=null}={}){
   const win=new BaseWindow({...(child?{width:features?.width||520,height:features?.height||680}:savedBounds()),minWidth:420,minHeight:300,titleBarStyle:'hiddenInset',trafficLightPosition:{x:14,y:13},show:false,title:info.name,backgroundColor:nativeTheme.shouldUseDarkColors?'#1e1e20':'#f6f6f7'});
@@ -79,4 +97,4 @@ function run(info){const {app,BaseWindow,WebContentsView,Menu,dialog,shell,sessi
  app.whenReady().then(async()=>{permissions(session.defaultSession);menu();await require('./widevine.cjs').ready(2500);newWindow();report({ready:true});
   if(status&&process.env.PRISM_WEB_APP_QUIT_AFTER)setTimeout(()=>app.quit(),+process.env.PRISM_WEB_APP_QUIT_AFTER||3000);});
  nativeTheme.on('updated',()=>{for(const w of windows)w._prism.bar.webContents.send('web-app-state',{dark:nativeTheme.shouldUseDarkColors});});}
-module.exports={fromBundle,run,sameSite,signIn};
+module.exports={fromBundle,run,sameSite,signIn,ownSite,permissionRule};

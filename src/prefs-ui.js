@@ -13,7 +13,7 @@
 
  const categories=[
   {id:'look',name:'Look',icon:'brush',tabs:[['appearance','Theme'],['design','Colors']]},
-  {id:'general',name:'General',icon:'tune',tabs:[['general','General'],['keyboard','Keyboard'],['downloads','Downloads'],['history','History'],['imports','Imports']]},
+  {id:'general',name:'General',icon:'tune',tabs:[['general','General'],['keyboard','Keyboard'],['downloads','Downloads'],['bookmarks','Bookmarks'],['history','History'],['imports','Imports']]},
   {id:'tabs',name:'Tabs',icon:'split',tabs:[['workspace','Tabs']]},
   {id:'privacy',name:'Privacy',icon:'shield',tabs:[['blocking','Shield'],['permissions','Site permissions'],['private','Private network']]},
   {id:'passwords',name:'Passwords',icon:'key',tabs:[['passwords','Passwords'],['autofill','AutoFill']]},
@@ -61,7 +61,7 @@
  // A short list of choices as a segmented control. The select stays (hidden) and keeps the value, so everything that
  // reads or sets it still works.
  const segments=[];
- function segmented(select){if(!select)return;const box=make('span',{className:'segmented'});box.setAttribute('role','radiogroup');box.setAttribute('aria-label',select.closest('.setting-row')?.firstElementChild?.firstChild?.nodeValue?.trim()||'');const lens=make('span',{className:'segment-lens'});lens.setAttribute('aria-hidden','true');box.append(lens);
+ function segmented(select){if(!select)return;const box=make('span',{className:'segmented'});box.setAttribute('role','radiogroup');{const row=select.closest('.setting-row'),named=select.getAttribute('aria-labelledby');if(named){box.setAttribute('aria-labelledby',named);box.setAttribute('aria-describedby',select.getAttribute('aria-describedby')||'');}else box.setAttribute('aria-label',(row?.querySelector('.info-name')?.textContent||row?.firstElementChild?.firstChild?.nodeValue||'').trim());}const lens=make('span',{className:'segment-lens'});lens.setAttribute('aria-hidden','true');box.append(lens);
   const buttons=[...select.options].filter(o=>!o.hidden).map(o=>{const b=make('button',{type:'button',textContent:o.textContent});b.setAttribute('role','radio');b.dataset.value=o.value;const pick=()=>{if(select.value===o.value)return;select.value=o.value;select.dispatchEvent(new Event('change',{bubbles:true}));sync();};b.addEventListener('pointerdown',e=>{if(e.button===0)pick();});b.addEventListener('click',e=>{e.preventDefault();pick();});return b;});
   box.append(...buttons);select.classList.add('segmented-source');select.tabIndex=-1;select.setAttribute('aria-hidden','true');select.after(box);const row=select.closest('label.setting-row');if(row)row.addEventListener('click',e=>{if(!e.target.closest('.info-button'))e.preventDefault();});
   box.addEventListener('keydown',e=>{const step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!step)return;e.preventDefault();const i=buttons.findIndex(b=>b.dataset.value===select.value),n=buttons[(i+step+buttons.length)%buttons.length];n.click();n.focus();});
@@ -120,8 +120,13 @@
  const me=make('button',{type:'button',className:'prefs-me'},make('span',{className:'prefs-avatar'}),make('span',{},make('strong',{textContent:'Profile'})));me.dataset.cat='profile';press(me,()=>go('profile'));list.append(me);
  for(const c of categories){const b=make('button',{type:'button',className:'prefs-cat'},icon(c.icon),make('span',{textContent:c.name}));b.dataset.cat=c.id;press(b,()=>go(c.tabs[0][0]));list.append(b);}
  nav.append(list);nav.dataset.cats='';
+ // In a short window the places scroll between the search field and the version (prefs.css). An end of the list fades
+ // only while something is hidden past it, and the place you are in is always brought into view.
+ const ends=()=>{list.toggleAttribute('data-above',list.scrollTop>1);list.toggleAttribute('data-below',list.scrollHeight-list.clientHeight-list.scrollTop>1);};
+ list.addEventListener('scroll',ends,{passive:true});new ResizeObserver(ends).observe(list);
+ new MutationObserver(()=>{list.querySelector('[aria-current=page]')?.scrollIntoView({block:'nearest'});ends();}).observe(list,{attributes:true,attributeFilter:['aria-current'],subtree:true});
  list.addEventListener('keydown',e=>{const step={ArrowDown:1,ArrowUp:-1}[e.key];if(!step)return;e.preventDefault();const all=[...list.querySelectorAll('button')],n=all[all.indexOf(document.activeElement)+step];n?.focus();n?.click();});
- const title=make('h2',{className:'prefs-title-text'}),top=make('div',{className:'prefs-top'},title),tabs=make('div',{className:'prefs-tabs segmented'}),tabLens=make('span',{className:'segment-lens'});tabs.setAttribute('role','tablist');
+ const title=make('h2',{className:'prefs-title-text'}),top=make('div',{className:'prefs-top'},title),tabs=make('div',{className:'prefs-tabs segmented'}),tabLens=make('span',{className:'segment-lens'});tabs.setAttribute('role','tablist');title.id='prefs-title-text';tabs.setAttribute('aria-labelledby',title.id);
  content.prepend(top,tabs);let shown='',category=null;
  // The scroll edge under the tabs shows only while something is under them.
  const edge=()=>content.toggleAttribute('data-scrolled',content.scrollTop>6);content.addEventListener('scroll',edge,{passive:true});

@@ -7,9 +7,11 @@
 // pages only ever see public keys and signatures. Passkeys saved by 0.28–0.60 (Chromium's PKCS#8 format) keep working.
 const crypto=require('node:crypto');
 
-// The relying party must be the page's host or a parent domain of it (as WebAuthn itself requires).
+const {publicSuffix}=require('./site-key.cjs');
+// The relying party must be the page's host or a parent domain of it that is a site of its own: never a name other
+// people register under, like co.uk or github.io (as WebAuthn itself requires).
 function validRp(rpId,url){try{const u=new URL(url),host=u.hostname;if(u.protocol!=='https:'&&!(u.protocol==='http:'&&host==='localhost'))return false;
- return typeof rpId==='string'&&rpId.length>0&&rpId.length<=253&&(host===rpId||host.endsWith('.'+rpId))&&rpId.includes('.')===host.includes('.');}catch{return false;}}
+ return typeof rpId==='string'&&rpId.length>0&&rpId.length<=253&&(host===rpId||host.endsWith('.'+rpId)&&!publicSuffix(rpId))&&rpId.includes('.')===host.includes('.');}catch{return false;}}
 // A stored passkey (private key PKCS#8, ids base64), plus when it was created.
 function clean(c){if(!c||typeof c.credentialId!=='string'||typeof c.rpId!=='string'||typeof c.privateKey!=='string')return null;
  return {credentialId:c.credentialId,rpId:c.rpId,privateKey:c.privateKey,userHandle:typeof c.userHandle==='string'?c.userHandle:undefined,userName:String(c.userName||'').slice(0,256),

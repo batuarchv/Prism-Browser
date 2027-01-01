@@ -200,7 +200,7 @@ struct BoardsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PrismList {
                 ForEach(boards.all) { board in
                     NavigationLink(value: board.id) {
                         HStack(spacing: 14) {

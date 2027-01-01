@@ -3,7 +3,7 @@ const engines=require('./search-engines.cjs');
 function webURL(value){try{const u=new URL(value);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
 // board (0.70, moodboard.cjs; 0.71 boards as collections): {boards:[{id,name,last}], save(id|'new'|'library'), link(url,title), note(text)}:
 // one Save Image to Board submenu (the board being collected for first), Add Link/Text to Board. Not in Private.
-function pageMenu({wc,params:p,searchEngine,song,tempo,pageTools,clipboard,openTab,bookmark,readLater,inspect,pip,translate,translatePage,peek,passwords,autofill,
+function pageMenu({wc,params:p,searchEngine,song,tempo,pageTools,clipboard,openTab,bookmark,readLater,inspect,viewSource,pip,translate,translatePage,peek,passwords,autofill,
 board,extensions=[],design=null,videoFrame=null,watch=null}){
  const items=[],flags=p.editFlags||{},alive=fn=>()=>{if(!wc.isDestroyed())fn();};
  const addGroup=rows=>{if(!rows.length)return;if(items.length)items.push({type:'separator'});items.push(...rows);};
@@ -20,7 +20,8 @@ board,extensions=[],design=null,videoFrame=null,watch=null}){
  if(['video','audio'].includes(p.mediaType)&&image)addGroup([{label:'Open Media in New Tab',click:()=>openTab(image)},{label:'Save Media As…',click:saveAs(image)},{label:'Copy Media Address',click:()=>clipboard.writeText(image)}]);
  if(p.isEditable){
   const suggestions=p.inputFieldType==='password'?[]:(p.dictionarySuggestions||[]).slice(0,5);
-  if(p.misspelledWord&&suggestions.length)addGroup(suggestions.map(word=>({label:word,click:alive(()=>wc.replaceMisspelling(word))})));
+  // A word the dictionary doesn't know can be taught to it (0.1 Beta), with or without suggestions above.
+  if(p.misspelledWord&&p.inputFieldType!=='password')addGroup([...suggestions.map(word=>({label:word,raw:true,click:alive(()=>wc.replaceMisspelling(word))})),{label:'Add to Dictionary',click:alive(()=>wc.session.addWordToSpellCheckerDictionary(p.misspelledWord))}]);
   // 0.56: one AutoFill submenu, like Safari's: Passwords (0.50's Fill Password), Credit Cards and Contact. Menus only
   // ever show names, nicknames and the last four digits; main.cjs reads the card itself after Touch ID.
   const field=p.inputFieldType==='password'||/^(input-(text|email|password|search|telephone|number|url)?|text-area|select-one)$/.test(String(p.formControlType||''))||p.formControlType==='input-email';
@@ -50,7 +51,7 @@ board,extensions=[],design=null,videoFrame=null,watch=null}){
  // 0.71 (video-frame.cjs): the video's picture right now. On YouTube the player covers the video, so its whole page has these rows.
  if(videoFrame&&(p.mediaType==='video'||videoFrame.page&&!p.isEditable&&!selected))addGroup([{label:'Copy Video Frame',click:videoFrame.copy},{label:'Save Video Frame',click:videoFrame.save},...(videoFrame.board?[{label:'Save Frame to Board',submenu:boardRows(board,videoFrame.board)}]:[])]);
  // 0.70: one Design Tools ▸ row for the color picker, fonts, all images, mockup overlay and device preview.
- addGroup([...(design?.tools&&!p.isEditable?[design.tools]:[]),...(inspect?[{label:'Inspect Element',click:inspect}]:[])]);
+ addGroup([...(design?.tools&&!p.isEditable?[design.tools]:[]),...(viewSource&&!p.isEditable&&!p.selectionText&&!p.linkURL&&!p.srcURL?[{label:'View Page Source',click:viewSource}]:[]),...(inspect?[{label:'Inspect Element',click:inspect}]:[])]);
  // Translate this page (0.70): the page in your language, or back to the original. The label comes localized.
  if(!selected&&!p.isEditable&&translatePage)addGroup([{label:translatePage.label,raw:true,click:translatePage.click}]);
  addGroup(extensions);return items;

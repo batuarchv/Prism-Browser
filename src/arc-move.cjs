@@ -1,6 +1,6 @@
 // Moving from Arc (0.50): one page that brings an Arc user over (import, Google sign-in, default browser) and shows
 // where Arc's features live in Prism. Served at prism-notes://arc beside the release notes; its buttons are
-// prism-notes://do/<command> links, which Prism runs and answers with 204, so the page stays put.
+// prism-notes://do/<command> links, which Prism runs when the page follows them (release-notes.cjs), so the page stays put.
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const COMMANDS=['import-arc','google-signin','default-browser','tour'];
 const MAP=[['Command bar','Beam','⌘T'],['Peek','Lens','⇧-click or force click a link'],['Little Arc','Lens window','⌥⌘N'],['Spaces','Spaces','⌃1 – ⌃9'],['Pinned tabs and Favorites','Pinned and Favorites','drag a tab up'],['Split View','Split view','drag a tab onto the page'],['Auto-archive','Tidy and Archive','⌥⌘K'],['Boosts (hide parts of a site)','Erase elements','site controls, lock icon'],['Media controls','Sidebar miniplayer','plays when you leave the tab'],['Arc Max','Ask in Beam','Claude or Apple Intelligence'],['Arc ad blocking','Prism Shield','on by default']];

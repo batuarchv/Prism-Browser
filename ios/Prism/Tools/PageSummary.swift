@@ -161,6 +161,7 @@ struct SummaryView: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .prismSheet()
         .task {
             guard let wv = session.webView else { problem = T("There isn't enough text on this page."); return }
             do { summary = try await PageSummary.summarize(wv, with: kind) } catch is CancellationError {} catch { problem = PageSummary.words(for: error, kind: kind) }

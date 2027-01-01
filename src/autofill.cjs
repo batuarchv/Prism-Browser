@@ -1,17 +1,11 @@
 const path=require('node:path'),{createHash,randomUUID}=require('node:crypto');const {probe,loginProbe}=require('./autofill-scripts.cjs');const {probeScript}=require('./autofill-fields.cjs');const {cardLabel}=require('./wallet.cjs');const {fillScript}=require('./login-scripts.cjs');const {strongFillScript}=require('./autofill-scripts.cjs');const {translate}=require('./locales.js');
-// 0.72: the site a host belongs to (its registrable domain), so a password saved on login.example.com is offered on
-// www.example.com too. Two-part country suffixes (co.uk, com.tr) and hosting domains where every subdomain belongs to
-// someone else (github.io, vercel.app…) keep one more label. IP addresses and single labels match only themselves.
-const SHARED=new Set(['github.io','gitlab.io','vercel.app','netlify.app','pages.dev','workers.dev','herokuapp.com','web.app','firebaseapp.com','appspot.com','blogspot.com','azurewebsites.net','cloudfront.net','amazonaws.com','glitch.me','onrender.com','fly.dev','wixsite.com','myshopify.com','ngrok.io','ngrok-free.app','surge.sh','neocities.org','wordpress.com','substack.com','notion.site','webflow.io','framer.app','framer.website','carrd.co','translate.goog','replit.app','repl.co','deno.dev','railway.app','bitbucket.io','readthedocs.io','sharepoint.com','my.salesforce.com','zendesk.com','atlassian.net','herokuapp.com','tumblr.com','weebly.com','squarespace.com','duckdns.org','dyndns.org','no-ip.org','ddns.net']);
-// The Public Suffix List (tldts, part of the ad blocker) knows many more of both; the narrower answer counts.
-const suffixes=(()=>{try{return require('tldts-experimental');}catch{return null;}})();
-function siteKey(host){host=String(host||'').toLowerCase().replace(/\.$/,'');if(!host||/^[\d.]+$/.test(host)||host.includes(':')||!host.includes('.'))return host;const parts=host.split('.');
- let keep=2;const two=parts.slice(-2).join('.'),three=parts.slice(-3).join('.');
- if(SHARED.has(two)||SHARED.has(three)&&parts.length>3)keep=SHARED.has(three)?4:3;else if(parts.at(-1).length===2&&/^(co|com|net|org|gov|edu|ac|gen|biz|info|k12|ltd|plc|me|nhs|web|bel|av|tv|nom|or|ne|go|mil|sch|police|tel|pol|dr|bbs)$/.test(parts.at(-2)))keep=3;
- const own=parts.slice(-keep).join('.');let listed=null;try{listed=suffixes?.getDomain(host,{allowPrivateDomains:true});}catch{}return listed&&listed.length>own.length?listed:own;}
+// The site a host belongs to (its registrable domain) is worked out in site-key.cjs, shared with the iPhone.
+const {siteKey}=require('./site-key.cjs');
 const hostOf=origin=>{try{return new URL(origin).hostname;}catch{return '';}};
 const digest=entry=>createHash('sha256').update(JSON.stringify(entry)).digest('hex');
-function createAutofill({WebContentsView,ipcMain,window,activeTab,readVault,wallet,settings,nativeTheme,isOverlay,fillCard,fillContact,strongPassword,useStrongPassword}){
+// `paused(tab)`: nothing is offered or filled in this tab for now. An agent is using it (agent-access.cjs), and its
+// clicks and key presses look like the person's.
+function createAutofill({WebContentsView,ipcMain,window,activeTab,readVault,wallet,settings,nativeTheme,isOverlay,fillCard,fillContact,strongPassword,useStrongPassword,paused=()=>false}){
  const t=key=>translate(settings.language,key);
  let view=null,loading=null,current=null,generation=0,idleTimer,expireTimer;const autoShown=new Set();
  const page=path.join(__dirname,'autofill.html');
@@ -19,8 +13,8 @@ function createAutofill({WebContentsView,ipcMain,window,activeTab,readVault,wall
  function dismiss(){generation++;clearTimeout(expireTimer);const old=current;current=null;if(old&&!old.wc.isDestroyed())old.wc.send('prism-autofill-visibility',false);if(view)view.setVisible(false);clearTimeout(idleTimer);idleTimer=setTimeout(destroy,15000);idleTimer.unref?.();}
  function destroy(){clearTimeout(idleTimer);clearTimeout(expireTimer);if(view){try{window()?.contentView.removeChildView(view);view.webContents.close();}catch{}view=null;loading=null;}}
  async function ensure(){if(!view){view=new WebContentsView({webPreferences:{preload:path.join(__dirname,'autofill-preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});view.setBackgroundColor('#00000000');view.setBorderRadius(require('./corners.cjs').corners.window);view.setVisible(false);window().contentView.addChildView(view);view.webContents.setWindowOpenHandler(()=>({action:'deny'}));view.webContents.on('will-navigate',e=>e.preventDefault());loading=require('./load-ready.cjs').whenUsable(view.webContents,()=>view.webContents.loadFile(page));}await loading;}
- function valid(c){const t=activeTab();return !!c&&t===c.tab&&(t.space!=='private'||settings.privatePasswords)&&settings.autofillSuggestions&&!isOverlay()&&t.view?.webContents===c.wc&&!c.wc.isDestroyed()&&t.navigationVersion===c.version&&c.wc.getURL()===c.url&&Date.now()<c.expires;}
- async function focus(event,auto=false){const tab=activeTab();if(!tab||tab.space==='private'&&!settings.privatePasswords||!settings.autofillSuggestions||isOverlay()||event.sender!==tab.view?.webContents||event.senderFrame!==event.sender.mainFrame)return;// 0.60: auto (a sign-in form came on screen) shows the picker once per page and never over one already showing.
+ function valid(c){const t=activeTab();return !!c&&t===c.tab&&!paused(t)&&(t.space!=='private'||settings.privatePasswords)&&settings.autofillSuggestions&&!isOverlay()&&t.view?.webContents===c.wc&&!c.wc.isDestroyed()&&t.navigationVersion===c.version&&c.wc.getURL()===c.url&&Date.now()<c.expires;}
+ async function focus(event,auto=false){const tab=activeTab();if(tab&&paused(tab)){if(current?.tab===tab)dismiss();return;}if(!tab||tab.space==='private'&&!settings.privatePasswords||!settings.autofillSuggestions||isOverlay()||event.sender!==tab.view?.webContents||event.senderFrame!==event.sender.mainFrame)return;// 0.60: auto (a sign-in form came on screen) shows the picker once per page and never over one already showing.
  if(auto&&current)return;const wc=event.sender,url=wc.getURL(),version=tab.navigationVersion,once=wc.id+':'+version+':'+url;if(auto&&autoShown.has(once))return;
  dismiss();const gen=generation;if(!url.startsWith('https://'))return;let field=await wc.executeJavaScriptInIsolatedWorld(999,[{code:auto?loginProbe:probe}]);
  if(auto){if(!field||field.filled)return;autoShown.add(once);if(autoShown.size>300)autoShown.delete(autoShown.values().next().value);}

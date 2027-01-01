@@ -5,10 +5,13 @@ name: iOS
 on:
   push:
     branches: [main]
-    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'src/image-pick.cjs', 'src/color-tools.cjs', 'src/spectrum.cjs', 'src/focus.cjs', 'src/icloud-sync.cjs', 'src/phone-link.cjs', 'src/integrations.cjs', 'src/direct-sync.cjs', 'src/direct-stores.cjs', 'src/autofill-fields.cjs', 'src/page-preload.cjs', 'src/moodboard.cjs', 'test/direct-mac.cjs', 'src/locales.js', 'src/page-translate.cjs', 'src/password-health.cjs', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'src/image-pick.cjs', 'src/color-tools.cjs', 'src/spectrum.cjs', 'src/focus.cjs', 'src/icloud-sync.cjs', 'src/phone-link.cjs', 'src/integrations.cjs', 'src/direct-sync.cjs', 'src/direct-stores.cjs', 'src/autofill-fields.cjs', 'src/page-preload.cjs', 'src/moodboard.cjs', 'test/direct-mac.cjs', 'src/locales.js', 'src/page-translate.cjs', 'src/password-health.cjs', 'src/site-key.cjs', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
   pull_request:
-    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'src/image-pick.cjs', 'src/color-tools.cjs', 'src/spectrum.cjs', 'src/focus.cjs', 'src/icloud-sync.cjs', 'src/phone-link.cjs', 'src/integrations.cjs', 'src/direct-sync.cjs', 'src/direct-stores.cjs', 'src/autofill-fields.cjs', 'src/page-preload.cjs', 'src/moodboard.cjs', 'test/direct-mac.cjs', 'src/locales.js', 'src/page-translate.cjs', 'src/password-health.cjs', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'src/convert.cjs', 'src/theme-presets.js', 'src/reader-extract.js', 'src/image-pick.cjs', 'src/color-tools.cjs', 'src/spectrum.cjs', 'src/focus.cjs', 'src/icloud-sync.cjs', 'src/phone-link.cjs', 'src/integrations.cjs', 'src/direct-sync.cjs', 'src/direct-stores.cjs', 'src/autofill-fields.cjs', 'src/page-preload.cjs', 'src/moodboard.cjs', 'test/direct-mac.cjs', 'src/locales.js', 'src/page-translate.cjs', 'src/password-health.cjs', 'src/site-key.cjs', 'assets/blocker/**', 'scripts/ios-content-rules.cjs', '.github/workflows/ios.yml']
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -151,8 +154,9 @@ jobs:
               -derivedDataPath build/sim -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -resultBundlePath gestures.xcresult 2>&1 | tee test.log | grep --line-buffered -E "Test Case .*(started|passed|failed)"
             # Each test shows as it ends, so a run that is cut off still says how far it came.
             R=${PIPESTATUS[0]}; set -e
-            # Once more only when the simulator stopped the test runner before any test began.
-            grep -q "never finished bootstrapping" test.log && ! grep -q "Test Case .* started" test.log || break
+            # Once more only when the simulator stopped the test runner before any test began: it never came up, or the
+            # simulator's accessibility was not there yet when the runner asked for it.
+            grep -qE "never finished bootstrapping|failed to initialize for UI testing" test.log && ! grep -q "Test Case .* started" test.log || break
             echo "The test runner never started (try $try)"
           done
           grep -E "Test Case .*(passed|failed)|error:" test.log | sort -u | head -60 || tail -40 test.log
@@ -186,11 +190,16 @@ jobs:
             sleep 30; t 90 xcrun simctl io "$PAD" screenshot "screens/ipad-$appearance-split.png" || true
           done
           set +e
-          rm -rf split.xcresult
-          xcodebuild test-without-building -only-testing:PrismUITests/GestureTests/testSplitViewOnAWideScreen -project Prism.xcodeproj -scheme Prism -sdk iphonesimulator \
-            -destination "id=$PAD" ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) -derivedDataPath build/sim -retry-tests-on-failure -test-iterations 2 \
-            -resultBundlePath split.xcresult 2>&1 | tee split.log | grep --line-buffered -E "Test Case .*(started|passed|failed|skipped)"
-          R=${PIPESTATUS[0]}
+          for try in 1 2; do
+            rm -rf split.xcresult
+            xcodebuild test-without-building -only-testing:PrismUITests/GestureTests/testSplitViewOnAWideScreen -project Prism.xcodeproj -scheme Prism -sdk iphonesimulator \
+              -destination "id=$PAD" ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) -derivedDataPath build/sim -retry-tests-on-failure -test-iterations 2 \
+              -resultBundlePath split.xcresult 2>&1 | tee split.log | grep --line-buffered -E "Test Case .*(started|passed|failed|skipped)"
+            R=${PIPESTATUS[0]}
+            # Once more only when this second simulator stopped the test runner before the test began, as with the phone.
+            grep -qE "never finished bootstrapping|failed to initialize for UI testing" split.log && ! grep -q "Test Case .* started" split.log || break
+            echo "The test runner never started (try $try)"
+          done
           grep -E "Test Case .*(passed|failed|skipped)|error:" split.log | sort -u | head -20; cp split.log screens/split.txt
           xcrun xcresulttool export attachments --path split.xcresult --output-path screens/split || true
           xcrun simctl shutdown "$PAD" || true

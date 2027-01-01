@@ -69,7 +69,7 @@
 #onboarding.first-run button:disabled{opacity:.5}
 #onboarding.first-run .fr-arc .primary.done{opacity:1;background:color-mix(in srgb,#34c759 85%,#000);box-shadow:none}
 [data-theme=dark] #onboarding.first-run .setup-footer .primary,[data-theme=dark] #onboarding.first-run .fr-body .primary:not(.done){background:linear-gradient(color-mix(in oklab,var(--plan) 66%,#000),color-mix(in oklab,var(--plan) 54%,#000));box-shadow:inset 0 .5px 0 rgb(255 255 255/.32),0 8px 20px -10px color-mix(in oklab,var(--plan) 60%,#000)}
-#onboarding.first-run button:focus-visible,#onboarding.first-run select:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px}
+#onboarding.first-run button:focus-visible,#onboarding.first-run select:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:2px}
 
 /* 1 · prism. The glass logo, the wordmark in Prism Sans, and under it the line that keeps changing. */
 #onboarding.first-run[data-step=hello] #setup-content{text-align:center}
@@ -210,7 +210,7 @@
 #onboarding.first-run .fr-color:hover .fr-swatch{transform:scale(1.07)}
 #onboarding.first-run .fr-color[aria-checked=true]{color:var(--ink);font-weight:600}
 #onboarding.first-run .fr-color[aria-checked=true] .fr-swatch{transform:scale(1.1);box-shadow:inset 0 0 0 .5px rgb(255 255 255/.6),inset 0 -3px 7px rgb(0 0 0/.18),0 0 0 2.5px var(--pz-lens),0 0 0 4px color-mix(in oklab,var(--b) 70%,var(--a)),0 0 18px 2px color-mix(in oklab,var(--b) 60%,transparent)}
-#onboarding.first-run .fr-color:focus-visible .fr-swatch{outline:3px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:5px}
+#onboarding.first-run .fr-color:focus-visible .fr-swatch{outline:2px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:5px}
 #onboarding.first-run .fr-glass-row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;font-size:12px;color:var(--fr-quiet)}
 #onboarding.first-run .fr-glass{width:100%;margin:0;accent-color:var(--plan)}
 

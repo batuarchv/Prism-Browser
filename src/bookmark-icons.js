@@ -66,7 +66,7 @@
   const current=b.icon||'',classic=!!state.settings?.classicIcons,pick=icon=>act('bookmark-icon',{id,icon});
   const panel=document.createElement('div');panel.className='bookmark-icon-picker';panel.setAttribute('role','listbox');panel.setAttribute('aria-label',t('Bookmark icon')+' · '+b.title);
   const head=document.createElement('div');head.className='bip-title';head.textContent=t('Icon for')+' '+b.title;panel.append(head);
-  const siteData=window.prismSiteImage?.(b.url)||{};const own=siteData.icon?img(siteData.icon):(()=>{const m=document.createElement('span');m.className='monogram';m.textContent=(host(b.url)[0]||'P').toUpperCase();return m;})();
+  const siteData=window.prismSiteImage?.(b.url)||{};const own=siteData.icon?img(siteData.icon):(()=>{const m=document.createElement('span');m.className='monogram';m.setAttribute('aria-hidden','true');m.textContent=(host(b.url)[0]||'P').toUpperCase();return m;})();
   const mine=forSite(b.url);
   section(panel,'This site',[option(t('Site icon'),own,current==='site'||current===''&&!(classic&&mine.length),()=>pick(classic?'site':'')),...mine.map(c=>option(t(c.name),img(svgURL(c.id)),current==='alt:'+c.id||current===''&&classic&&mine[0]===c,()=>pick('alt:'+c.id)))]);
   section(panel,'Classic icons',CLASSIC.filter(c=>!mine.includes(c)).map(c=>option(t(c.name),img(svgURL(c.id)),current==='alt:'+c.id,()=>pick('alt:'+c.id))));

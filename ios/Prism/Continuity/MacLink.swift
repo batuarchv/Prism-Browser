@@ -23,7 +23,7 @@ struct MacLink: Codable, Equatable {
         case broken
     }
 
-    /// Reads prism://link?h=…&p=…&a=…&i=…&k=…&n=…. Any page can open such an address, so it may only point at the home network.
+    /// Reads prism://link?h=…&p=…&a=…&i=…&k=…&n=…. Another app can open such an address, so it may only point at the home network.
     init?(code url: URL) {
         guard url.scheme == "prism", url.host() == "link", let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return nil }
         // The Mac writes spaces as +.

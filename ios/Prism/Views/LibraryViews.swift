@@ -27,7 +27,7 @@ struct LibraryView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PrismList {
                 switch part {
                 case .bookmarks: bookmarks
                 case .reading: reading
@@ -239,6 +239,7 @@ struct NoteView: View {
         }
         .presentationDetents([.medium, .large])
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        .prismSheet()
         .onAppear {
             text = Library.shared.note(for: url)?.text ?? ""
             writing = true
@@ -261,7 +262,7 @@ struct DownloadsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PrismList {
                 ForEach(files) { file in
                     Button { open = file.url } label: {
                         HStack(spacing: 12) {

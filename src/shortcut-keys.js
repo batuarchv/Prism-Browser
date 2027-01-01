@@ -11,8 +11,11 @@ const COMMANDS=[
  // [id, label (as in the menu), menu, default accelerator]
  ['new-tab','New Tab','File','CmdOrCtrl+K'],
  ['private-tab','New Private Tab','File','CmdOrCtrl+Shift+N'],
+ // 0.1 Beta: a page or a PDF on this Mac (local-files.cjs).
+ ['open-file','Open File…','File','CmdOrCtrl+O'],
  ['beam','Beam','View','CmdOrCtrl+T'],
- ['lens-window','New Lens Window','File','CmdOrCtrl+Alt+N'],
+ // New Window (0.1 Beta): Prism's second windows are Lens windows, which can now zoom and go full screen.
+ ['lens-window','New Window','File','CmdOrCtrl+Alt+N'],
  // Works from any app (0.71): registered with the system, so it opens a Lens window while another app is in front.
  ['lens-anywhere','Lens from Any App','File','CmdOrCtrl+Control+Alt+N'],
  ['board','Open Board','File','CmdOrCtrl+Alt+B'],
@@ -29,6 +32,7 @@ const COMMANDS=[
  ['print','Print…','File','CmdOrCtrl+P'],
  ['copy-link','Copy Page Link','Edit','Control+Shift+C'],
  ['bookmark','Bookmark This Page','Bookmarks','CmdOrCtrl+D'],
+ ['bookmarks','Show All Bookmarks','Bookmarks',''],
  ['address','Address Bar','View','CmdOrCtrl+L'],
  ['find','Find in Page','View','CmdOrCtrl+F'],
  ['reload','Reload Page','View','CmdOrCtrl+R'],
@@ -38,6 +42,7 @@ const COMMANDS=[
  ['web-panel','Show or Hide Web Panel','View',''],
  ['focus','Focus','View','CmdOrCtrl+Alt+F'],
  ['tempo','Find Tempo and Key','View',''],
+ ['view-source','View Page Source','View','CmdOrCtrl+Alt+U'],
  ['inspect','Inspect Page','View','CmdOrCtrl+Alt+I'],
  // Design tools (0.70, design-tools.cjs): ⌃⌘C, ⌃⌘T and ⌥⇧⌘I by default.
  ['pick-color','Pick Color','View','CmdOrCtrl+Control+C'],
@@ -49,6 +54,7 @@ const COMMANDS=[
  ['back','Back','History','CmdOrCtrl+['],
  ['forward','Forward','History','CmdOrCtrl+]'],
  ['history','Show All History','History','CmdOrCtrl+Y'],
+ ['clear-data','Clear Browsing Data…','History','CmdOrCtrl+Shift+Backspace'],
  ['next-tab','Next Tab','Window','Control+Tab'],
  ['previous-tab','Previous Tab','Window','Control+Shift+Tab'],
  ['downloads','Show Downloads','Downloads','CmdOrCtrl+Alt+L'],
@@ -60,6 +66,8 @@ const TAB_ALIASES=['CmdOrCtrl+Shift+]','CmdOrCtrl+Shift+['];
 // Keys Prism reserves and a person can't take: quitting, hiding, closing the window, the spaces (⌃1…⌃9), the tabs (⌘1…⌘9
 // as in Safari and Chrome, ⌘9 being the last), undo and the editing keys every text field needs.
 const RESERVED=['CmdOrCtrl+Q','CmdOrCtrl+H','CmdOrCtrl+Alt+H','CmdOrCtrl+M','CmdOrCtrl+Shift+W','CmdOrCtrl+Z','CmdOrCtrl+Shift+Z','CmdOrCtrl+X','CmdOrCtrl+C','CmdOrCtrl+V','CmdOrCtrl+A','CmdOrCtrl+Alt+Shift+V','CmdOrCtrl+Plus','CmdOrCtrl+=','CmdOrCtrl+-','CmdOrCtrl+0','Control+Z',...Array.from({length:9},(_,i)=>'Control+'+(i+1)),...Array.from({length:9},(_,i)=>'CmdOrCtrl+'+(i+1)),...TAB_ALIASES];
+// F6 and ⇧F6 move the keyboard between the page and Prism's controls (main.cjs), as in Chrome and Firefox.
+RESERVED.push('F6','Shift+F6');
 // KeyboardEvent.code → the key's name in an accelerator. code is the key's place on the keyboard, so ⌥ (which turns R into
 // ®) and other layouts still give the right letter.
 const CODES={BracketLeft:'[',BracketRight:']',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",Backquote:'`',Minus:'-',Equal:'=',Backslash:'\\',Space:'Space',Enter:'Return',Tab:'Tab',Backspace:'Backspace',Delete:'Delete',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Home:'Home',End:'End',PageUp:'PageUp',PageDown:'PageDown'};

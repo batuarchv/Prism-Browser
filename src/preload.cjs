@@ -3,6 +3,8 @@ const {contextBridge, ipcRenderer} = require('electron');
 ipcRenderer.setMaxListeners(32);
 contextBridge.exposeInMainWorld('prism', {
   action: (name, value) => ipcRenderer.invoke('action', name, value),
+  // The place on this Mac of a file dropped on the window (0.1 Beta, essentials-ui.js).
+  filePath: file => {try{return require('electron').webUtils.getPathForFile(file)||'';}catch{return '';}},
   onGmail: fn => ipcRenderer.on('gmail-preview',(_e,data)=>fn(data)),
   onGlance: fn => ipcRenderer.on('glance-preview',(_e,data)=>fn(data)),
   onPanelHidden: fn => ipcRenderer.on('panel-hidden',()=>fn()),
