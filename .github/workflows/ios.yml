@@ -152,7 +152,7 @@ jobs:
             # Each test shows as it ends, so a run that is cut off still says how far it came.
             R=${PIPESTATUS[0]}; set -e
             # Once more only when the simulator stopped the test runner before any test began.
-            grep -q "never finished bootstrapping" test.log && ! grep -q "Test Case .* started" test.log || break
+            grep -qE "never finished bootstrapping|failed to initialize for UI testing" test.log && ! grep -q "Test Case .* started" test.log || break
             echo "The test runner never started (try $try)"
           done
           grep -E "Test Case .*(passed|failed)|error:" test.log | sort -u | head -60 || tail -40 test.log
