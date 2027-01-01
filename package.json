@@ -9,6 +9,7 @@
     "start": "electron .",
     "test": "node --test test/*.test.cjs",
     "smoke": "electron . --smoke-test",
+    "engine:check": "node scripts/engine-check.cjs",
     "package": "node scripts/package.cjs",
     "build:native": "node scripts/build-native.cjs",
     "build:preload": "node scripts/build-preload.cjs",

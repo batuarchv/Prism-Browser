@@ -1,0 +1,24 @@
+name: Engine
+
+# Prism's engine is castLabs' build of Electron (the one that plays Netflix, Spotify and the like). castLabs publishes
+# some time after Electron itself, so Prism can only move when it has. This looks once a day for a newer build of the
+# line Prism is on and fails when there is one, so the update is not missed. It reads two public lists and changes
+# nothing. By hand: npm run engine:check.
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Is there a newer castLabs build?
+        run: node scripts/engine-check.cjs
