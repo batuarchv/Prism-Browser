@@ -120,6 +120,11 @@
  const me=make('button',{type:'button',className:'prefs-me'},make('span',{className:'prefs-avatar'}),make('span',{},make('strong',{textContent:'Profile'})));me.dataset.cat='profile';press(me,()=>go('profile'));list.append(me);
  for(const c of categories){const b=make('button',{type:'button',className:'prefs-cat'},icon(c.icon),make('span',{textContent:c.name}));b.dataset.cat=c.id;press(b,()=>go(c.tabs[0][0]));list.append(b);}
  nav.append(list);nav.dataset.cats='';
+ // In a short window the places scroll between the search field and the version (prefs.css). An end of the list fades
+ // only while something is hidden past it, and the place you are in is always brought into view.
+ const ends=()=>{list.toggleAttribute('data-above',list.scrollTop>1);list.toggleAttribute('data-below',list.scrollHeight-list.clientHeight-list.scrollTop>1);};
+ list.addEventListener('scroll',ends,{passive:true});new ResizeObserver(ends).observe(list);
+ new MutationObserver(()=>{list.querySelector('[aria-current=page]')?.scrollIntoView({block:'nearest'});ends();}).observe(list,{attributes:true,attributeFilter:['aria-current'],subtree:true});
  list.addEventListener('keydown',e=>{const step={ArrowDown:1,ArrowUp:-1}[e.key];if(!step)return;e.preventDefault();const all=[...list.querySelectorAll('button')],n=all[all.indexOf(document.activeElement)+step];n?.focus();n?.click();});
  const title=make('h2',{className:'prefs-title-text'}),top=make('div',{className:'prefs-top'},title),tabs=make('div',{className:'prefs-tabs segmented'}),tabLens=make('span',{className:'segment-lens'});tabs.setAttribute('role','tablist');title.id='prefs-title-text';tabs.setAttribute('aria-labelledby',title.id);
  content.prepend(top,tabs);let shown='',category=null;

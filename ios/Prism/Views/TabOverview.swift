@@ -30,7 +30,8 @@ struct TabOverview: View {
                         ContentUnavailableView(search.isEmpty ? T("No tabs yet") : T("Nothing found"), systemImage: "square.on.square").padding(.top, 120)
                     }
                     if search.isEmpty, space?.isPrivate == false { elsewhere }
-                    Color.clear.frame(height: 150)
+                    // Room for the bar, so the last row of cards comes to rest above it.
+                    Color.clear.frame(height: 170)
                 }
                 .scrollDismissesKeyboard(.immediately)
                 .onAppear { if let id = space?.activeTab { reader.scrollTo(id, anchor: .center) } }
@@ -88,10 +89,19 @@ struct TabOverview: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 14)
+        .padding(.top, 42)
         .padding(.bottom, 4)
         .background {
-            LinearGradient(colors: [store.theme.canvas.opacity(0), store.theme.canvas], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.45)).ignoresSafeArea()
+            // Solid ground under the spaces box and the buttons, so no card shows through their glass; the cards fade
+            // into it above the box. A finger on the fade still reaches the cards.
+            VStack(spacing: 0) {
+                LinearGradient(stops: [.init(color: store.theme.canvas.opacity(0), location: 0), .init(color: store.theme.canvas.opacity(0.6), location: 0.5),
+                                       .init(color: store.theme.canvas, location: 1)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 30)
+                store.theme.canvas
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
         }
     }
 

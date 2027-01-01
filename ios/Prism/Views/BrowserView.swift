@@ -5,6 +5,7 @@ import WebKit
 /// overview on top.
 struct BrowserView: View {
     @Environment(BrowserStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var widthClass
     private let ui = BrowserUI.shared
     private let keyboard = PageKeyboard.shared
 
@@ -15,7 +16,7 @@ struct BrowserView: View {
         ZStack {
             // Beam's keyboard moves nothing under Beam: the bar keeps its place, so the field leaves from it and comes back to it.
             // A page's keyboard comes up over the bar. Only the search among the tabs makes room for its own.
-            GeometryReader { geo in layers(geo.size.width, safe: geo.safeAreaInsets) }
+            GeometryReader { geo in layers(geo.size, safe: geo.safeAreaInsets, fold: DuoFold.of(geo)) }
                 .ignoresSafeArea(ui.still || !ui.overview ? .keyboard : [], edges: .bottom)
             if ui.beam { BeamView(newTab: ui.beamNewTab).transition(.identity) }
         }
@@ -31,20 +32,48 @@ struct BrowserView: View {
             }
     }
 
-    private func layers(_ width: CGFloat, safe: EdgeInsets) -> some View {
-        let sidebar = SidebarWidth.of(width)
+    private func layers(_ size: CGSize, safe: EdgeInsets, fold: CGRect?) -> some View {
+        let width = size.width, sidebar = SidebarWidth.of(width)
+        let full = CGSize(width: width + safe.leading + safe.trailing, height: size.height + safe.top + safe.bottom)
+        // Two pages side by side need a regular width: an open iPhone Duo, an iPad, never a closed Duo or an iPhone.
+        let room = widthClass == .regular && full.width >= 600
+        let split = room ? store.splitTabs.map { ($0, SplitLayout(size: full, share: CGFloat(store.activeSpace?.split?.share ?? 0.5), fold: fold)) } : nil
+        let front = split.map { s in s.0.leading.id == store.activeTab?.id ? s.1.leading : s.1.trailing }
+        let _ = {
+            if ui.roomForTwo != room { DispatchQueue.main.async { ui.roomForTwo = room } }
+            ui.pane = front.map { $0.offsetBy(dx: ui.screen.minX, dy: ui.screen.minY) }
+        }()
         return ZStack(alignment: .bottom) {
             store.theme.canvas.ignoresSafeArea()
             MotionProbes()
-            Stage(width: width)
+            ClockFollowsPage(split: split != nil)
+            if let split {
+                // The pages fill the screen without making the stack that holds the bar any larger.
+                Color.clear.overlay {
+                    SplitStage(leading: split.0.leading, trailing: split.0.trailing, layout: split.1, safe: safe)
+                        .offset(x: min(1, max(0, ui.sidebar)) * sidebar * 0.16)
+                }
+                .ignoresSafeArea()
+            } else {
+                Stage(width: width)
+            }
             // The page runs under the clock and under the bar, as in Safari; Prism's blur softens it at both edges.
             // Every tab lies over the page, the page's picture flies over them, and the bar leaves on top of it all.
             if ui.overviewMounted {
                 TabOverview().accessibilityHidden(!ui.overview).allowsHitTesting(ui.overview).transition(.identity)
             }
             PageFlight()
-            PrismEdgeBlur(top: safe.top, bottom: safe.bottom)
-            bar(width).modifier(LeavesForOverview())
+            if split == nil { PrismEdgeBlur(top: safe.top, bottom: safe.bottom) }
+            if let front {
+                // Only the part of this page clear of the clock, camera and home bar belongs to the bar.
+                let visible = front.offsetBy(dx: -safe.leading, dy: -safe.top).intersection(CGRect(origin: .zero, size: size))
+                bar(visible.width)
+                    .frame(width: visible.width)
+                    .offset(x: visible.midX - width / 2, y: visible.maxY - size.height)
+                    .modifier(LeavesForOverview())
+            } else {
+                bar(width).modifier(LeavesForOverview())
+            }
             covers(sidebar)
         }
         .onChange(of: safe, initial: true) { ui.safe = safe }
@@ -54,7 +83,7 @@ struct BrowserView: View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 10) {
                 if keyboard.cover == nil { notices }
-                if let tool = store.pageTool { PageToolPanel(state: tool) } else { BottomBar(width: width) }
+                if let tool = store.pageTool { PageToolPanel(state: tool) } else { BottomBar(width: width).modifier(BarTone()) }
             }
             .opacity(keyboard.cover == nil ? 1 : 0)
             .accessibilityHidden(keyboard.cover != nil)
@@ -90,14 +119,13 @@ struct BrowserView: View {
 /// beside it. A view of its own, so a moving finger redraws this and nothing else.
 private struct Stage: View {
     @Environment(BrowserStore.self) private var store
-    @Environment(\.colorScheme) private var scheme
     let width: CGFloat
     private let ui = BrowserUI.shared
 
     var body: some View {
         ZStack {
             ZStack(alignment: .top) {
-                (top ?? store.theme.canvas).ignoresSafeArea()
+                store.theme.canvas.ignoresSafeArea()
                 page
             }
             .offset(x: ui.tabDrag)
@@ -121,15 +149,6 @@ private struct Stage: View {
 
     /// How far the sidebar is out, 0 to 1.
     private var open: CGFloat { min(1, max(0, ui.sidebar)) }
-
-    /// The site's own colour runs up behind the clock, as in Safari, while the clock stays readable on it.
-    private var top: Color? {
-        guard let color = store.activeSession?.themeColor, store.activeSession?.url != nil else { return nil }
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        guard color.getRed(&r, green: &g, blue: &b, alpha: &a), a > 0.9 else { return nil }
-        let light = 0.299 * r + 0.587 * g + 0.114 * b
-        return scheme == .dark ? (light < 0.45 ? Color(color) : nil) : (light > 0.6 ? Color(color) : nil)
-    }
 
     @ViewBuilder
     private var page: some View {
@@ -155,24 +174,38 @@ private struct Stage: View {
     }
 }
 
-/// Prism's blur at the screen's edges, over a page: frosted glass that fades out towards the page, tinted a little with
-/// the site's own colour, behind the clock and behind the bar. The page is never cut off; it only goes soft where
-/// something lies over it. Its size never changes: a blur that resizes while a page scrolls costs frames. Nothing is drawn on the start page, in the overview or while the page moves aside.
-private struct PrismEdgeBlur: View {
+/// Prism's edges over a page, behind the clock and behind the bar. They take the page's own tone, not the phone's: a
+/// white page on a dark phone keeps a white top with a dark clock and light glass under the bar, as in Safari, and a
+/// dark page on a light phone the other way round. Under the clock it is the page's colour, whole as far as the clock
+/// goes and then gone within a few points. Under the bar it is frosted glass that fades out towards the page, tinted
+/// with the page's colour. The page is never cut off. Their size never changes: a blur that resizes while a page
+/// scrolls costs frames. Nothing is drawn on the start page, in the overview or while the page moves aside.
+struct PrismEdgeBlur: View {
     @Environment(BrowserStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
     let top: CGFloat
     let bottom: CGFloat
     private let ui = BrowserUI.shared
+    private let clock = ClockTone.shared
 
     var body: some View {
         let session = store.activeSession, onPage = session?.url != nil
-        let tint = session?.themeColor.map { Color($0) } ?? store.theme.canvas
+        let above = session?.topColor, ground = session?.pageColor
+        // The page's colour goes under the clock when the clock can be read on it: it has the phone's tone, or the clock
+        // has taken the page's. Otherwise Prism's own colour stays there.
+        let tone = above?.tone
+        let readable = tone == nil || tone == scheme || (clock.follows && clock.asked == tone)
         ZStack {
             if onPage {
                 VStack(spacing: 0) {
-                    edge(height: top + 14, tint: tint, fadeTo: .bottom)
+                    if top > 0 {
+                        topEdge(readable ? Color(uiColor: above ?? .systemBackground) : store.theme.canvas, clock: top)
+                            .animation(.easeOut(duration: 0.2), value: above)
+                            .animation(.easeOut(duration: 0.2), value: readable)
+                    }
                     Spacer(minLength: 0)
-                    edge(height: bottom + BrowserView.barHeight + 26, tint: tint, fadeTo: .top)
+                    bottomEdge(height: bottom + BrowserView.barHeight + 26, tint: Color(uiColor: ground ?? .systemBackground))
+                        .environment(\.colorScheme, ground?.tone ?? scheme)
                 }
                 .ignoresSafeArea()
                 .opacity(1 - min(1, max(ui.sidebar, ui.pull * 2)))
@@ -184,15 +217,60 @@ private struct PrismEdgeBlur: View {
         .accessibilityHidden(true)
     }
 
-    /// One edge: the blur strongest at the screen's edge, gone where the page is clear.
-    private func edge(height: CGFloat, tint: Color, fadeTo: UnitPoint) -> some View {
-        let from: UnitPoint = fadeTo == .bottom ? .top : .bottom
-        return Rectangle()
+    /// Under the clock: the colour, whole down to the clock's lower end, then gone, so the page begins without a line.
+    private func topEdge(_ color: Color, clock: CGFloat) -> some View {
+        let height = clock + 14
+        return LinearGradient(stops: [.init(color: color, location: 0), .init(color: color, location: clock / height), .init(color: color.opacity(0), location: 1)],
+                              startPoint: .top, endPoint: .bottom)
+            .frame(height: height)
+    }
+
+    /// Under the bar: the blur strongest at the screen's edge, gone where the page is clear.
+    private func bottomEdge(height: CGFloat, tint: Color) -> some View {
+        Rectangle()
             .fill(.ultraThinMaterial)
-            .overlay(tint.opacity(0.28))
+            .overlay(tint.opacity(0.4))
             .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.85), location: 0.45), .init(color: .clear, location: 1)],
-                                 startPoint: from, endPoint: fadeTo))
+                                 startPoint: .bottom, endPoint: .top))
             .frame(height: max(0, height))
+    }
+}
+
+/// The bar over a page takes that page's tone, so its glass and its signs can be read on a white page on a dark phone
+/// and on a dark page on a light one.
+private struct BarTone: ViewModifier {
+    @Environment(BrowserStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
+    private let ui = BrowserUI.shared
+
+    func body(content: Content) -> some View {
+        let session = store.activeSession
+        let tone: ColorScheme? = session?.url == nil || ui.beam ? nil : session?.pageColor?.tone
+        content
+            .environment(\.colorScheme, tone ?? scheme)
+            .animation(.easeOut(duration: 0.2), value: tone)
+    }
+}
+
+/// Tells the clock which tone to take: the page's, while a page lies open under it, and the system's own as soon as
+/// something of Prism's covers the page. A view of its own, so nothing else is drawn again for it.
+private struct ClockFollowsPage: View {
+    @Environment(BrowserStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
+    /// Two pages side by side share one clock: it stays the system's.
+    let split: Bool
+    private let ui = BrowserUI.shared
+
+    var body: some View {
+        ClockAnchor(tone: tone).frame(width: 0, height: 0).accessibilityHidden(true)
+    }
+
+    private var tone: ColorScheme? {
+        guard !split, let session = store.activeSession, session.url != nil, let tone = session.topColor?.tone, tone != scheme else { return nil }
+        let moving = ui.beam || ui.overviewMounted || ui.sidebar >= 0.5
+        let sheet = ui.settings || ui.spectrumCard || ui.downloads || ui.library || ui.boards || ui.note
+        let over = store.lensURL != nil || store.readerSession != nil || store.summarySession != nil || store.sharedFile != nil
+        return moving || sheet || over ? nil : tone
     }
 }
 
@@ -280,6 +358,7 @@ private struct KeyboardShortcuts: View {
             key("]", [.command, .shift]) { store.selectNeighbourTab(1) }
             key("\\", [.command, .shift]) { ui.overview ? ui.closeOverview() : ui.openOverview() }
             key("s", [.command, .control]) { ui.sidebarMounted ? ui.closeSidebar() : ui.openSidebar() }
+            key("\\", [.command, .option]) { if store.splitTabs != nil { store.closeSplit() } else if ui.roomForTwo { store.openSplit() } }
             key("+") { zoom(1) }
             key("-") { zoom(-1) }
             key("0") { zoom(0) }
@@ -301,4 +380,18 @@ private struct KeyboardShortcuts: View {
 struct IdentifiedURL: Identifiable {
     let url: URL
     var id: String { url.absoluteString }
+}
+
+/// Where an iPhone Duo folds while it is half open (iOS 27.1's division reserved region), in the pages' space. nil
+/// when it lies flat, when it is closed, on every other iPhone and iPad, and in builds made with an Xcode before 27.1.
+enum DuoFold {
+    static func of(_ geo: GeometryProxy) -> CGRect? {
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *), let fold = geo.reservedRegions(kind: .division).first {
+            // The reader starts inside the safe area. The pages start at the window's edge.
+            return fold.frame.offsetBy(dx: geo.safeAreaInsets.leading, dy: geo.safeAreaInsets.top)
+        }
+        #endif
+        return nil
+    }
 }

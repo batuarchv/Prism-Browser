@@ -357,6 +357,9 @@ struct TabMenu: View {
         }
         Button { withAnimation { store.togglePin(tabID: tab.id) } } label: { Label(tab.pinned ? T("Unpin") : T("Pin"), systemImage: tab.pinned ? "pin.slash" : "pin") }
         Button { store.duplicate(tabID: tab.id) } label: { Label(T("Duplicate"), systemImage: "plus.square.on.square") }
+        if BrowserUI.shared.roomForTwo, space.id == store.activeSpaceID, tab.id != space.activeTab, space.split?.contains(tab.id) != true {
+            Button { withAnimation(PrismMotion.spring(0.4, bounce: 0.1)) { store.openSplit(with: tab.id) } } label: { Label(T("Open in Split View"), systemImage: "rectangle.split.2x1") }
+        }
         let others = store.spaces.filter { $0.id != space.id && !$0.isPrivate }
         if !others.isEmpty {
             Menu {

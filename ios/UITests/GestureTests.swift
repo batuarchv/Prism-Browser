@@ -8,6 +8,9 @@ final class GestureTests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = false
+        // Every test begins with the phone upright, whatever the one before left. The Split View test turns it on its
+        // side and is skipped there on a phone, and on its side a swipe of 230 points is short of the next tab.
+        XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
     }
 
@@ -40,6 +43,31 @@ final class GestureTests: XCTestCase {
         let ready = expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: element(id))
         wait(for: [ready], timeout: slow)
     }
+
+    /// Opens Prism on one scene with the phone's appearance set for it, whatever the simulator's own is.
+    private func open(_ scene: String, appearance: String) {
+        app.terminate()
+        app.launchArguments = ["-PrismScreenshot", scene, "-PrismAppearance", appearance, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(element("address").waitForExistence(timeout: slow))
+    }
+
+    /// The colour of one point of the screen, each part from 0 to 1. The point is given as on the screen, from its top left.
+    private func colour(x: CGFloat, y: CGFloat) -> (red: CGFloat, green: CGFloat, blue: CGFloat) {
+        let screen = app.windows.firstMatch.frame.size
+        guard let picture = app.screenshot().image.cgImage, screen.width > 0, screen.height > 0,
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let one = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return (-1, -1, -1) }
+        let w = CGFloat(picture.width), h = CGFloat(picture.height)
+        let px = min(w - 1, max(0, (x / screen.width * w).rounded(.down))), py = min(h - 1, max(0, (y / screen.height * h).rounded(.down)))
+        // Drawn so that the wanted point lands on the one pixel there is. Core Graphics counts rows from the bottom.
+        one.draw(picture, in: CGRect(x: -px, y: -(h - 1 - py), width: w, height: h))
+        guard let bytes = one.data else { return (-1, -1, -1) }
+        let part = { (i: Int) in CGFloat(bytes.load(fromByteOffset: i, as: UInt8.self)) / 255 }
+        return (part(0), part(1), part(2))
+    }
+
+    private func light(_ c: (red: CGFloat, green: CGFloat, blue: CGFloat)) -> CGFloat { (c.red + c.green + c.blue) / 3 }
 
     func testSwipeTheAddressForTheNextTabAndBack() {
         open("page")
@@ -90,7 +118,10 @@ final class GestureTests: XCTestCase {
     /// A finger can take hold of a move that is still running, exactly where the thing is on screen.
     func testARunningMoveCanBeCaught() {
         app.launchArguments = ["-PrismScreenshot", "catch", "-PrismSlow", "10", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        // Prism says when it is done. Looking for the report meanwhile would hold up its moves, on the same thread.
+        let done = XCTDarwinNotificationExpectation(notificationName: "local.prism.browser.ios.caught")
         app.launch()
+        wait(for: [done], timeout: slow * 2)
         let report = element("motion-report")
         XCTAssertTrue(report.waitForExistence(timeout: slow * 4))
         print("Caught: \(report.label)")
@@ -125,7 +156,8 @@ final class GestureTests: XCTestCase {
     }
 
     func testLeftEdgeOpensTheSidebarAndASwipeClosesIt() {
-        open("page")
+        // A light page: a real site can hold up a slow simulator for longer than the finger is on the screen.
+        open("light")
         waitForPage()
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.45))
         edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.45)), withVelocity: 900, thenHoldForDuration: 0)
@@ -244,6 +276,102 @@ final class GestureTests: XCTestCase {
         middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 90, dy: 0)), withVelocity: 900, thenHoldForDuration: 0)
         picture("logo-spinning")
         XCTAssertTrue(logo.exists)
+    }
+
+    /// On its side the phone is short: the sites stand beside the pyramid, and nothing slides under the bar. Upright it
+    /// is one column again. The start page has no search field of its own, only the bar's.
+    func testTheStartPageOnItsSideStaysAboveTheBar() {
+        let device = XCUIDevice.shared
+        device.orientation = .landscapeLeft
+        open("start-sites")
+        let logo = element("logo"), bar = element("address")
+        let favorite = app.buttons.matching(NSPredicate(format: "label CONTAINS 'GitHub'")).firstMatch
+        let visited = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Hacker News'")).firstMatch
+        // Nothing is judged before the phone is upright again, so a failure never leaves it on its side.
+        let there = logo.waitForExistence(timeout: slow) && favorite.waitForExistence(timeout: slow) && visited.waitForExistence(timeout: slow)
+        for _ in 0..<30 where app.windows.firstMatch.frame.width < app.windows.firstMatch.frame.height { sleep(1) }
+        sleep(3)
+        picture("start-on-its-side")
+        // The app's own picture comes out cut off on a phone on its side in the simulator, so the whole screen's is kept too.
+        let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screen.name = "start-on-its-side-screen"
+        screen.lifetime = .keepAlways
+        add(screen)
+        let onItsSide = app.windows.firstMatch.frame
+        let besideEachOther = there && logo.frame.maxX < favorite.frame.minX
+        let clearOfTheBar = there && logo.frame.maxY < bar.frame.minY && favorite.frame.maxY < bar.frame.minY && visited.frame.maxY < bar.frame.minY
+        // The bar's own field answers to the same words, and to the tests it is a button too: it does not count.
+        let fields = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Search or enter address' AND NOT (identifier IN {'address', 'small-address'})")).allElementsBoundByIndex
+        let ownField = fields.filter { !bar.frame.insetBy(dx: -8, dy: -8).contains($0.frame) }.count
+        device.orientation = .portrait
+        for _ in 0..<30 where app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height { sleep(1) }
+        sleep(3)
+        picture("start-upright")
+        XCTAssertTrue(there, "The pyramid, a favorite and a visited site are on the start page")
+        XCTAssertGreaterThan(onItsSide.width, onItsSide.height)
+        XCTAssertTrue(besideEachOther, "On its side the sites stand beside the pyramid")
+        XCTAssertTrue(clearOfTheBar, "On its side nothing lies under the bar")
+        XCTAssertEqual(ownField, 0, "The only search field is the bar's")
+        XCTAssertLessThan(logo.frame.maxY, favorite.frame.minY)
+        XCTAssertLessThan(visited.frame.maxY, bar.frame.minY)
+    }
+
+    /// Over a page, the strip under the clock and the glass under the bar take the page's tone and not the phone's: a
+    /// white page on a dark phone has no grey band, a dark page on a light phone no pale one. A page that sets no
+    /// colours at all is white, as the web has it.
+    func testTheEdgesTakeThePagesTone() {
+        for (scene, phone) in [("tone-white", "dark"), ("tone-dark", "light"), ("tone-plain", "dark")] {
+            open(scene, appearance: phone)
+            waitForPage()
+            sleep(5)
+            picture("\(scene)-page-on-a-\(phone)-phone")
+            let screen = app.windows.firstMatch.frame.size
+            // Left of the clock and low in its strip; and the corner under the bar.
+            let top = light(colour(x: 6, y: 50)), bottom = light(colour(x: 6, y: screen.height - 6))
+            if scene == "tone-dark" {
+                XCTAssertLessThan(top, 0.3, "Under the clock: \(scene) on a \(phone) phone")
+                XCTAssertLessThan(bottom, 0.4, "Under the bar: \(scene) on a \(phone) phone")
+            } else {
+                XCTAssertGreaterThan(top, 0.9, "Under the clock: \(scene) on a \(phone) phone")
+                XCTAssertGreaterThan(bottom, 0.8, "Under the bar: \(scene) on a \(phone) phone")
+            }
+        }
+    }
+
+    /// In the dark, Settings and its pages stand on Prism's own colour, not the system's grey. And among all tabs the
+    /// last row of cards comes to rest above the spaces box.
+    func testSettingsAndAllTabsInTheDark() {
+        open("settings", appearance: "dark")
+        let row = app.staticTexts["Appearance"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: slow))
+        sleep(3)
+        picture("settings-in-the-dark")
+        let screen = app.windows.firstMatch.frame.size
+        // The ground beside the rows. Prism's is blue in the dark, the system's is grey.
+        var ground = colour(x: 5, y: screen.height * 0.6)
+        XCTAssertGreaterThan(ground.blue - ground.red, 0.03, "Settings stand on Prism's colour")
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Accent Colour"].firstMatch.waitForExistence(timeout: slow))
+        sleep(3)
+        picture("appearance-in-the-dark")
+        ground = colour(x: 5, y: screen.height * 0.6)
+        XCTAssertGreaterThan(ground.blue - ground.red, 0.03, "A page of Settings stands on Prism's colour")
+
+        open("light", appearance: "dark")
+        drag(element("address"), by: CGVector(dx: 0, dy: -260))
+        let add = element("overview-plus")
+        XCTAssertTrue(add.waitForExistence(timeout: slow))
+        sleep(3)
+        picture("all-tabs-in-the-dark")
+        app.swipeUp()
+        sleep(3)
+        picture("all-tabs-at-the-end")
+        let titles = ["iPhone - Apple", "Prism - Wikipedia", "batuarchv/Prism-Browser", "YouTube", "Hacker News"]
+        let cards = titles.map { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", $0)).firstMatch }.filter(\.exists)
+        XCTAssertFalse(cards.isEmpty)
+        let last = cards.map(\.frame.maxY).max() ?? 0
+        // The spaces box lies above the + button, with the room the cards fade out in above it.
+        XCTAssertLessThan(last, add.frame.minY - 90, "The last row rests above the spaces box")
     }
 
     /// Needs a Mac to talk to: ios/Tests/link-mac.cjs, whose code the workflow hands over.
@@ -400,5 +528,53 @@ final class GestureTests: XCTestCase {
         waitForPage()
         app.swipeLeft()
         waitForLabel("address", "apple.com")
+    }
+
+    /// Split View, on a screen wide enough for two pages (an open iPhone Duo, an iPad): a touch on the page beside brings
+    /// it to the front with the bar under it, the divider rests where it is let go, and pushed to the edge it leaves one page.
+    func testSplitViewOnAWideScreen() throws {
+        let device = XCUIDevice.shared
+        var duo = false
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *), let hinge = device.hinge {
+            // Held upright, the Duo opens like a book and its inner display is wide.
+            hinge.angle = .pi
+            duo = true
+        }
+        #endif
+        let wide: UIDeviceOrientation = duo ? .portrait : .landscapeLeft
+        device.orientation = wide
+        // Light pages, so the simulator has time for the fingers: with Apple's page beside Wikipedia's a tap can be lost.
+        open("split-light")
+        guard element("split-divider").waitForExistence(timeout: 20) else {
+            if duo { return XCTFail("Missing divider on the open Duo") }
+            throw XCTSkip("Only one page fits on this screen")
+        }
+        XCTAssertTrue(element("split-caption").exists)
+        waitForLabel("address", "name=page1")
+        picture("split-side-by-side")
+        // The whole bar is on the screen, under its own page.
+        let bar = element("address").frame, screen = app.windows.firstMatch.frame
+        XCTAssertLessThanOrEqual(bar.maxY, screen.maxY)
+        XCTAssertLessThan(bar.maxX, element("split-divider").frame.midX)
+        element("split-caption").tap()
+        waitForLabel("address", "name=page2")
+        let divider = element("split-divider")
+        let middle = divider.frame.midX
+        drag(divider, by: CGVector(dx: -divider.frame.minX * 0.3, dy: 0))
+        XCTAssertTrue(element("split-divider").waitForExistence(timeout: slow))
+        XCTAssertEqual(divider.frame.midX, middle * 2 / 3, accuracy: 4)
+        picture("split-moved")
+        device.orientation = duo ? .landscapeLeft : .portrait
+        XCTAssertTrue(element("split-divider").waitForExistence(timeout: slow))
+        XCTAssertGreaterThan(divider.frame.width, divider.frame.height)
+        picture("split-stacked")
+        device.orientation = wide
+        let edge = element("split-divider")
+        _ = edge.waitForExistence(timeout: slow)
+        drag(edge, by: CGVector(dx: -edge.frame.midX + 6, dy: 0))
+        XCTAssertTrue(element("split-divider").waitForNonExistence(timeout: slow))
+        // The page that was in front, the second, has the screen.
+        waitForLabel("address", "name=page2")
     }
 }

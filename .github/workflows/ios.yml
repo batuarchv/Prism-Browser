@@ -151,8 +151,9 @@ jobs:
               -derivedDataPath build/sim -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -resultBundlePath gestures.xcresult 2>&1 | tee test.log | grep --line-buffered -E "Test Case .*(started|passed|failed)"
             # Each test shows as it ends, so a run that is cut off still says how far it came.
             R=${PIPESTATUS[0]}; set -e
-            # Once more only when the simulator stopped the test runner before any test began.
-            grep -q "never finished bootstrapping" test.log && ! grep -q "Test Case .* started" test.log || break
+            # Once more only when the simulator stopped the test runner before any test began: it never came up, or the
+            # simulator's accessibility was not there yet when the runner asked for it.
+            grep -qE "never finished bootstrapping|failed to initialize for UI testing" test.log && ! grep -q "Test Case .* started" test.log || break
             echo "The test runner never started (try $try)"
           done
           grep -E "Test Case .*(passed|failed)|error:" test.log | sort -u | head -60 || tail -40 test.log
@@ -165,6 +166,41 @@ jobs:
           echo "The Mac got: $(cat link/got.txt 2>/dev/null || echo nothing)" | tee screens/link.txt; cat link.log
           case "${ONLY[*]}" in ''|*LinksWithAMac*) [ -s link/result.txt ] || R=1;; esac
           xcrun xcresulttool export attachments --path gestures.xcresult --output-path screens/gestures || true
+          exit $R
+
+      - name: Split View on an iPad
+        # A wide screen like an open iPhone Duo's: Xcode 26 has no iPhone Duo simulator, an iPad has the same regular width.
+        if: always() && env.DEVICE != '' && (env.ONLY == '' || contains(env.ONLY, 'Split'))
+        timeout-minutes: 40
+        run: |
+          t() { local s=$1; shift; "$@" & local p=$!; ( sleep $s; kill $p 2>/dev/null && echo "timed out: $*" ) & local w=$!; wait $p; local r=$?; kill $w 2>/dev/null; return $r; }
+          mkdir -p screens
+          xcrun simctl shutdown "$DEVICE" || true
+          PAD=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPad Air')] or [x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPad')];print(l[-1]['udid'] if l else '')")
+          [ -n "$PAD" ] || { echo "No iPad simulator here"; exit 0; }
+          xcrun simctl boot "$PAD"; t 400 xcrun simctl bootstatus "$PAD" -b || true
+          sleep 20; t 600 xcrun simctl install "$PAD" build/sim/Build/Products/Debug-iphonesimulator/Prism.app
+          for appearance in light dark; do
+            xcrun simctl ui "$PAD" appearance $appearance
+            xcrun simctl terminate "$PAD" local.prism.browser.ios 2>/dev/null || true
+            t 90 xcrun simctl launch "$PAD" local.prism.browser.ios -PrismScreenshot split -AppleLanguages "(tr)" -AppleLocale tr_TR || true
+            sleep 30; t 90 xcrun simctl io "$PAD" screenshot "screens/ipad-$appearance-split.png" || true
+          done
+          set +e
+          for try in 1 2; do
+            rm -rf split.xcresult
+            xcodebuild test-without-building -only-testing:PrismUITests/GestureTests/testSplitViewOnAWideScreen -project Prism.xcodeproj -scheme Prism -sdk iphonesimulator \
+              -destination "id=$PAD" ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) -derivedDataPath build/sim -retry-tests-on-failure -test-iterations 2 \
+              -resultBundlePath split.xcresult 2>&1 | tee split.log | grep --line-buffered -E "Test Case .*(started|passed|failed|skipped)"
+            R=${PIPESTATUS[0]}
+            # Once more only when this second simulator stopped the test runner before the test began, as with the phone.
+            grep -qE "never finished bootstrapping|failed to initialize for UI testing" split.log && ! grep -q "Test Case .* started" split.log || break
+            echo "The test runner never started (try $try)"
+          done
+          grep -E "Test Case .*(passed|failed|skipped)|error:" split.log | sort -u | head -20; cp split.log screens/split.txt
+          xcrun xcresulttool export attachments --path split.xcresult --output-path screens/split || true
+          xcrun simctl shutdown "$PAD" || true
+          xcrun simctl boot "$DEVICE" || true; t 400 xcrun simctl bootstatus "$DEVICE" -b || true
           exit $R
 
       - name: Take screenshots

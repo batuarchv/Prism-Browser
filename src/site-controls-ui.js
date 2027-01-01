@@ -5,9 +5,11 @@
  if(!tool){
   // The site icon: a lock on HTTPS pages, the search glyph elsewhere; it opens the popover for web pages only.
   const button=$('protocol');if(!button)return;let key='';
-  window.prism.onState(s=>{const active=s.tabs.find(x=>x.id===s.activeId),url=active?.url||'',web=/^https?:/.test(url),failed=!!active?.failed,next=[web,url.startsWith('https:'),failed,s.settings.language].join('|');if(next===key)return;key=next;
+  // On one of Prism's own pages the icon is the Prism pyramid: the page is the browser's, and there is nothing to set.
+  const ownMark=()=>{const img=document.createElement('img');img.alt='';img.draggable=false;img.dataset.glassLogo='';img.src=window.prismGlassLogo.src();return img;};
+  window.prism.onState(s=>{const active=s.tabs.find(x=>x.id===s.activeId),url=active?.url||'',web=/^https?:/.test(url),own=PrismUI.ownPage(url),failed=!!active?.failed,next=[web,own,url.startsWith('https:'),failed,s.settings.language].join('|');if(next===key)return;key=next;
    // A page that couldn't be reached shows a globe, not the lock: nothing secure was loaded.
-   button.disabled=!web;button.replaceChildren(web&&failed?icon('globe'):web&&url.startsWith('https:')?icon('lock'):icon('search'));button.title=web?t('Site settings'):'';button.setAttribute('aria-label',t('Site settings'));});
+   button.disabled=!web;button.toggleAttribute('data-own',own);button.replaceChildren(own?ownMark():web&&failed?icon('globe'):web&&url.startsWith('https:')?icon('lock'):icon('search'));button.title=web?t('Site settings'):'';button.setAttribute('aria-label',own?'Prism':t('Site settings'));});
   button.onclick=()=>{if(!button.disabled)openPanel('quick-site');};
   return;}
  const pane=document.querySelector('[data-pane=site]');if(!pane)return;

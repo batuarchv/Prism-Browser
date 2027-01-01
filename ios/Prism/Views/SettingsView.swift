@@ -8,7 +8,7 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var store = store
         NavigationStack {
-            Form {
+            PrismForm {
                 // Laid out like Prism for Mac's Settings: one row per pane, each with its coloured badge.
                 Section {
                     NavigationLink { AppearanceSettings() } label: { SettingsBadge(title: T("Appearance"), symbol: "paintbrush.pointed.fill", color: .indigo) }
@@ -68,7 +68,7 @@ struct GesturesView: View {
 
     var body: some View {
         @Bindable var store = store
-        Form {
+        PrismForm {
             Section(T("Hand")) {
                 Picker(T("Hand"), selection: $store.settings.leftHanded) {
                     Text(T("Left")).tag(true)
@@ -126,7 +126,7 @@ struct SpaceEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PrismForm {
                 Section {
                     TextField(T("Name"), text: $space.name)
                 }

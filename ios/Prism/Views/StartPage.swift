@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The start page: the "prism." wordmark, a search capsule, favorites and the sites you visit most.
+/// The start page: the glass pyramid over the "prism." wordmark, then favorites and the sites you visit most. It has no
+/// search field of its own: the bar's, under the thumb, is the one.
 struct StartPage: View {
     @Environment(BrowserStore.self) private var store
     /// The space it belongs to, when that isn't the one in front.
@@ -15,64 +16,25 @@ struct StartPage: View {
     @State private var dragged: CGFloat = 0
     private static var entered = false
     private let ui = BrowserUI.shared
+    /// What the bar and the air above it take of the page's bottom.
+    private static let underBar: CGFloat = BrowserView.barHeight + 28
 
     var body: some View {
         let isPrivate = (space ?? store.activeSpace)?.isPrivate == true
-        ScrollView {
-            VStack(spacing: 28) {
-                Spacer(minLength: 70)
-                VStack(spacing: 10) {
-                    if isPrivate {
-                        Image(systemName: "eye.slash.circle")
-                            .font(.system(size: 54, weight: .light))
-                            .foregroundStyle(store.theme.secondary)
-                    } else {
-                        mark
-                    }
-                    wordmark
-                    if isPrivate {
-                        Text(T("Private tabs keep no history and are erased when closed."))
-                            .font(.footnote)
-                            .foregroundStyle(store.theme.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 40)
-                    }
-                }
-
-                Button {
-                    ui.openBeam()
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass")
-                        Text(T("Search or enter address"))
-                        Spacer()
-                    }
-                    .font(.system(size: 16))
-                    .foregroundStyle(store.theme.secondary)
-                    .padding(.horizontal, 18)
-                    .frame(height: 50)
-                    .prismGlass(in: Capsule(), style: store.settings.glass, interactive: true)
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 24)
-
-                if store.settings.startFavorites, !store.favorites.isEmpty, !isPrivate {
-                    section(T("Favorites")) {
-                        grid(store.favorites.map { ($0.url, $0.title) }, open: store.openOrSwitch)
-                    }
-                }
-                let frequent = isPrivate || !store.settings.startFrequent ? [] : Array(store.history.filter { $0.url.path.count <= 1 }.sorted { $0.visits > $1.visits }.prefix(8))
-                if !frequent.isEmpty {
-                    section(T("Frequently Visited")) {
-                        grid(frequent.map { ($0.url, $0.title) }) { store.open($0) }
-                    }
-                }
-                Spacer(minLength: 120)
+        let favorites: [(URL, String)] = isPrivate || !store.settings.startFavorites ? [] : store.favorites.map { ($0.url, $0.title) }
+        let frequent: [(URL, String)] = isPrivate || !store.settings.startFrequent ? [] : mostVisited
+        GeometryReader { geo in
+            // A phone on its side is short and wide: the sites stand beside the pyramid there, so nothing slides under the bar.
+            let short = geo.size.height < 500
+            let beside = short && geo.size.width >= 560 && !(favorites.isEmpty && frequent.isEmpty)
+            ScrollView {
+                layout(isPrivate: isPrivate, favorites: favorites, frequent: frequent, short: short, beside: beside)
+                    .padding(.top, 12)
+                    .padding(.bottom, Self.underBar)
+                    .frame(maxWidth: .infinity, minHeight: geo.size.height)
             }
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .scrollBounceBehavior(.basedOnSize)
         // The left edge pulls the sidebar, as it does over a page; two fingers aren't needed here, a plain swipe changes the space.
         .simultaneousGesture(
             DragGesture(minimumDistance: 12, coordinateSpace: .global)
@@ -83,14 +45,14 @@ struct StartPage: View {
                         way = logo.contains(v.startLocation) || !across ? .scroll : v.startLocation.x < 26 && v.translation.width > 0 ? .sidebar : .spaces
                     }
                     switch way {
-                    case .sidebar: ui.dragSidebar(by: v.translation.width / SidebarWidth.of(UIScreen.main.bounds.width))
+                    case .sidebar: ui.dragSidebar(by: v.translation.width / SidebarWidth.of(ui.screen.width))
                     case .spaces: ui.dragSide(.spaces, by: v.translation.width, catches: false)
                     default: break
                     }
                 }
                 .onEnded { v in
                     way = nil
-                    ui.releaseSidebar(velocity: v.velocity.width / SidebarWidth.of(UIScreen.main.bounds.width))
+                    ui.releaseSidebar(velocity: v.velocity.width / SidebarWidth.of(ui.screen.width))
                     ui.releaseSide(velocity: v.velocity.width)
                 }
         )
@@ -107,11 +69,73 @@ struct StartPage: View {
         }
     }
 
+    /// The sites of this space that were opened most, the front pages only.
+    private var mostVisited: [(URL, String)] {
+        store.history.filter { $0.url.path.count <= 1 }.sorted { $0.visits > $1.visits }.prefix(8).map { ($0.url, $0.title) }
+    }
+
+    /// Upright, everything is one column a little above the middle: the free room is shared two parts above, three below.
+    /// On its side, the pyramid stands left of the sites, both in the middle of what the bar leaves free.
+    @ViewBuilder
+    private func layout(isPrivate: Bool, favorites: [(URL, String)], frequent: [(URL, String)], short: Bool, beside: Bool) -> some View {
+        if beside {
+            HStack(alignment: .center, spacing: 40) {
+                brand(isPrivate: isPrivate, small: true).frame(width: 200)
+                sites(favorites, Array(frequent.prefix(4)), gap: 20).frame(maxWidth: 440)
+            }
+            .padding(.horizontal, 24)
+        } else {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                Spacer(minLength: 0)
+                brand(isPrivate: isPrivate, small: short)
+                if !(favorites.isEmpty && frequent.isEmpty) {
+                    sites(favorites, frequent, gap: short ? 20 : 28).padding(.top, short ? 20 : 36)
+                }
+                Spacer(minLength: 0)
+                Spacer(minLength: 0)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: 560)
+        }
+    }
+
+    private func brand(isPrivate: Bool, small: Bool) -> some View {
+        VStack(spacing: small ? 8 : 10) {
+            if isPrivate {
+                Image(systemName: "eye.slash.circle")
+                    .font(.system(size: small ? 42 : 54, weight: .light))
+                    .foregroundStyle(store.theme.secondary)
+            } else {
+                mark(small ? 120 : 168, height: small ? 72 : 100)
+            }
+            wordmark(small ? 34 : 44)
+            if isPrivate {
+                Text(T("Private tabs keep no history and are erased when closed."))
+                    .font(.footnote)
+                    .foregroundStyle(store.theme.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 320)
+                    .padding(.horizontal, 24)
+            }
+        }
+    }
+
+    private func sites(_ favorites: [(URL, String)], _ frequent: [(URL, String)], gap: CGFloat) -> some View {
+        VStack(spacing: gap) {
+            if !favorites.isEmpty {
+                section(T("Favorites")) { grid(favorites, open: store.openOrSwitch) }
+            }
+            if !frequent.isEmpty {
+                section(T("Frequently Visited")) { grid(frequent) { store.open($0) } }
+            }
+        }
+    }
+
     /// The glass pyramid with its light: a finger spins it, a tap switches the light, as on the Mac's start page.
-    private var mark: some View {
-        let size: CGFloat = 168
-        return PrismLogo(size: size, frame: .large, spin: spin)
-            .frame(width: size, height: 100)
+    private func mark(_ size: CGFloat, height: CGFloat) -> some View {
+        PrismLogo(size: size, frame: .large, spin: spin)
+            .frame(width: size, height: height)
             .contentShape(Rectangle())
             .onTapGesture { Haptics.tick(); spin.toggleLight() }
             .gesture(
@@ -136,12 +160,12 @@ struct StartPage: View {
             .accessibilityIdentifier("logo")
     }
 
-    private var wordmark: some View {
+    private func wordmark(_ size: CGFloat) -> some View {
         HStack(alignment: .lastTextBaseline, spacing: 0) {
             Text("prism").foregroundStyle(store.theme.text)
             Text(".").foregroundStyle(store.theme.accent)
         }
-        .font(.system(size: 44, weight: .semibold, design: .rounded))
+        .font(.system(size: size, weight: .semibold, design: .rounded))
         .tracking(-1)
     }
 

@@ -9,7 +9,7 @@ function page(){
   closest:()=>$('address-form'),querySelectorAll:()=>[]};nodes.push(node);return node;}
  const $=id=>ids[id]??=Object.assign(el(),{id}),document={addEventListener(){},createElement:el,getElementById:$,querySelector:$,documentElement:el(),body:el()};
  const ctx=vm.createContext({...el(),$,document,nodes,timers,icon:el,symbol:el,makeButton:(text,onclick)=>({text,onclick,dataset:{},setAttribute(){}}),
-  toolMode:false,prism:{onState:f=>states.push(f),action:async()=>null},emit(s){ctx.state=s;for(const f of states)f(s);},requestAnimationFrame(){},getComputedStyle:()=>({}),innerWidth:900,innerHeight:700,
+  toolMode:false,PrismUI:require('../src/ui-logic.js'),prism:{onState:f=>states.push(f),action:async()=>null},emit(s){ctx.state=s;for(const f of states)f(s);},requestAnimationFrame(){},getComputedStyle:()=>({}),innerWidth:900,innerHeight:700,
   setTimeout:f=>{timers.add(f);return f;},clearTimeout:f=>timers.delete(f),run:(name,code=source(name))=>vm.runInContext(code,ctx,{filename:name})});
  ctx.window=ctx;return ctx;
 }
@@ -51,6 +51,18 @@ test('focus restores the deep URL before suggestions, then expansion follows tab
  input.fire('input');p.run('suggestions','acceptSuggestion()');assert.equal(calls[0][1],url);
  show('work',1,url,'expanding');input.focus();assert.equal(area.value,url);show('work',2,'','expanding');assert.equal(area.value,'');assert.equal(p.suggestionsOpen,false);
  show('private',2,'https://other.test/','expanding');area.blur();for(const f of p.timers)f();assert.equal(input.value,'https://other.test/');
+});
+test('on Prism’s own pages the field reads Prism, empties for typing and takes the name back',()=>{
+ const p=page(),input=p.$('address'),area=p.$('address-expanded'),settle=()=>{for(const f of [...p.timers]){p.timers.delete(f);f();}};
+ Object.assign(p,{URL,overlay(){},panel:null,suggestionsOpen:false,act(){},prismGlassLogo:{src:()=>'../assets/prism-glass-64.png'},prismOwnIcon:url=>url==='https://drawn.test/'?'drawn.png':''});
+ p.$('settings').parentElement=p.icon();p.run('suggestions');p.run('address-dock');p.run('address-expand');p.run('own-pages');
+ const show=(id,url,addressBar)=>p.emit({space:'work',activeId:id,tabs:[{id,url}],settings:{addressBar},bookmarks:[]});
+ show(1,'prism-notes://discover','top');assert.equal(input.value,'Prism');assert.equal(input.title,'','the raw address is not in the tooltip either');
+ input.focus();assert.equal(input.value,'','empty, so the placeholder invites a search');assert.equal(p.suggestionsOpen,false);input.blur();settle();assert.equal(input.value,'Prism');
+ input.focus();input.value='cats';input.blur();settle();assert.equal(input.value,'Prism','an abandoned search does not stay in the field');
+ show(2,'https://host.test/a','top');assert.equal(input.value,'host.test');input.focus();assert.equal(input.value,'https://host.test/a','a site still gets its whole address');input.blur();settle();
+ show(3,'prism-notes://release','expanding');assert.equal(input.value,'Prism');input.focus();assert.equal(area.value,'','the expanding field opens empty too');
+ assert.match(p.prismOwnIcon('prism-notes://arc'),/prism-glass/);assert.equal(p.prismOwnIcon('https://drawn.test/'),'drawn.png');assert.equal(p.prismOwnIcon('https://other.test/'),'');
 });
 test('Beam reset cancels queued suggestions and invalidates pending results',async()=>{
  const p=page(),calls=[];p.Image=class {};p.surface={on:f=>p.receive=f,ask:async name=>{calls.push(name);return [];}};

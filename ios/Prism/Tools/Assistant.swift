@@ -91,7 +91,7 @@ struct AssistantView: View {
     var body: some View {
         @Bindable var store = store
         let kind = store.settings.assistant
-        Form {
+        PrismForm {
             Section {
                 Picker(T("Assistant"), selection: $store.settings.assistant) {
                     ForEach(AssistantKind.allCases) { Text($0.name).tag($0) }

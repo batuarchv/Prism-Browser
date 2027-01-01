@@ -55,10 +55,10 @@
  // The narrow field shows the site; the full address comes back while you edit it. With Simple addresses (0.35,
  // Settings → Appearance) the field shows only the site's name, above the page too.
  const simple=()=>state?.settings?.simpleAddress!==false;
- function host(url,bare=simple()){try{const u=new URL(url);return /^https?:$/.test(u.protocol)?u.hostname.replace(/^www\./,'')+(!bare&&u.pathname.length>1?u.pathname:''):url;}catch{return url||'';}}
+ function host(url,bare=simple()){if(PrismUI.ownPage(url))return PrismUI.addressText(url);try{const u=new URL(url);return /^https?:$/.test(u.protocol)?u.hostname.replace(/^www\./,'')+(!bare&&u.pathname.length>1?u.pathname:''):url;}catch{return url||'';}}
  const activeURL=()=>state?.tabs.find(t=>t.id===state.activeId)?.url||'';
- function show(){const input=$('address');if(!(placed||simple())||document.activeElement===input)return;input.value=host(activeURL());input.title=activeURL();}
- $('address').addEventListener('focus',()=>{const url=activeURL();if((placed||simple())&&url&&$('address').value===host(url)){$('address').value=url;requestAnimationFrame(()=>$('address').select());}},true);
+ function show(){const input=$('address');if(!(placed||simple())||document.activeElement===input)return;input.value=host(activeURL());input.title=PrismUI.ownPage(activeURL())?'':activeURL();}
+ $('address').addEventListener('focus',()=>{const url=activeURL();if((placed||simple())&&url&&!PrismUI.ownPage(url)&&$('address').value===host(url)){$('address').value=url;requestAnimationFrame(()=>$('address').select());}},true);
  $('address').addEventListener('blur',()=>setTimeout(show,0));
  // Right-click in the address field (0.37): Paste and Go first, then the usual editing commands.
  $('address').addEventListener('contextmenu',e=>{e.preventDefault();$('address').focus();act('address-menu');});
