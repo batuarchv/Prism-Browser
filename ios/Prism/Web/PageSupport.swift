@@ -20,8 +20,11 @@ enum PageScripts {
     /// the document's background; else that of whatever fills the screen (sites that colour only a wrapper); else white,
     /// as the web has it, or dark for a page that only knows dark. A page that follows the phone says nothing.
     /// It says it again when the page changes its look, and keeps the tint Prism gave a page without a theme colour in step.
+    /// A page that rewrites its own style all the time (one that moves with the scroll) is looked at ever more rarely,
+    /// down to once in three seconds: looking costs the page a little each time. A page that was quiet is looked at
+    /// a quarter of a second after it changes.
     private static let ground = """
-    (()=>{if(window.__prismGround)return;window.__prismGround=true;let last=null,timer=0,px=null;
+    (()=>{if(window.__prismGround)return;window.__prismGround=true;let last=null,timer=0,px=null,wait=250,looked=0;
     const rgb=css=>{const m=/^rgba?\\(([^)]+)\\)$/.exec(css||'');
     if(m){const p=m[1].split(/[\\s,\\/]+/).map(parseFloat);return p.length<4||p[3]>0.9?p.slice(0,3).map(Math.round).join(','):''}
     if(!css||css==='transparent')return'';
@@ -35,10 +38,12 @@ enum PageScripts {
     const s=own(document.documentElement)+' '+own(document.body)+' '+(q?q.content:'');c=/dark/.test(s)?(/light/.test(s)?'':'28,28,30'):'255,255,255'}
     if(c===last)return;last=c;const own=document.querySelector('meta[name="theme-color"][data-prism]');if(own&&c)own.content='rgb('+c+')';
     webkit.messageHandlers.prismGround.postMessage(c)}catch(e){}};
-    const soon=()=>{if(!timer)timer=setTimeout(say,120)};window.__prismGroundNow=()=>{last=null;say();return true};
+    const soon=()=>{clearTimeout(timer);timer=setTimeout(say,120)};
+    const busy=()=>{if(timer)return;wait=Date.now()-looked>4000?250:Math.min(wait*2,3000);timer=setTimeout(()=>{looked=Date.now();say()},wait)};
+    window.__prismGroundNow=()=>{last=null;say();return true};
     say();addEventListener('load',soon);addEventListener('pageshow',e=>{if(e.persisted)last=null;soon()});
     try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',soon)}catch(e){}
-    const watch=new MutationObserver(soon),what={attributes:true,attributeFilter:['class','style','data-theme','data-color-mode','data-bs-theme','theme','dark']};
+    const watch=new MutationObserver(busy),what={attributes:true,attributeFilter:['class','style','data-theme','data-color-mode','data-bs-theme','theme','dark']};
     watch.observe(document.documentElement,what);if(document.body)watch.observe(document.body,what);setTimeout(say,1500)})();
     """
 

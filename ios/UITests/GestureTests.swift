@@ -8,6 +8,9 @@ final class GestureTests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = false
+        // Every test begins with the phone upright, whatever the one before left. The Split View test turns it on its
+        // side and is skipped there on a phone, and on its side a swipe of 230 points is short of the next tab.
+        XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
     }
 
