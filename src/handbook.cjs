@@ -9,7 +9,8 @@ let css='';const sheet=()=>css||(css=fs.readFileSync(path.join(__dirname,'handbo
 const esc=s=>String(s??'').replace(/(\p{L})'(?=\p{L})/gu,'$1\u2019').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // A title with a very long word is set a little smaller, so the word never has to break.
 const size=s=>{const w=Math.max(...String(s).split(/\s+/).map(x=>x.length)),n=String(s).length;return w>12||n>38?' small':w>9||n>27?' mid':'';};
-// The column beside a photo is narrow: a note or a button with a long word in it is set smaller, so the word fits.
+// The column beside a photo is narrow: a button with a long word is set smaller and a long place moves above the photo.
+// (The handwriting is fitted by the page's script, which can measure it.)
 const longest=s=>Math.max(0,...String(s||'').split(/\s+/).map(x=>x.length));
 const doodle=id=>`<div class="doodle d-${esc(id)}">${doodles[id]||''}</div>`;
 function fonts(assetURL){
@@ -35,7 +36,7 @@ function render(data){
  page('preface','letter',t('Preface'),`<h2 class="hand">${esc(t('Preface'))}</h2>${(book.preface||[]).map(p=>`<p>${esc(p)}</p>`).join('')}<div class="sign">${marks.sign}</div>${doodle('preface')}`);
  page('rule0','zero',book.rule0.title,`<p class="no hand">${esc(t('Rule'))} 0${marks.under}</p><h2 class="display">${esc(book.rule0.title)}</h2><p class="text">${esc(book.rule0.text)}</p><div class="art"><div class="ray">${marks.ray}</div>${doodle('rule0')}</div>`);
  for(const r of rules){
-  const ks=(r.keys||[]).filter(Boolean),keysHTML=ks.map(kbd).join(''),whereHTML=r.where?`<p class="where">${esc(r.where).replace(/\s+→/g,'\u00a0→')}</p>`:'',noteHTML=r.note?`<p class="note hand${longest(r.note)>12?' tight':''}">${esc(r.note)}</p>`:'',tryHTML=r.try?`<a class="try${t('Try it').length>8?' long':''}" href="${esc(tryURL(r.try))}">${esc(t('Try it'))}</a>`:'';
+  const ks=(r.keys||[]).filter(Boolean),keysHTML=ks.map(kbd).join(''),whereHTML=r.where?`<p class="where">${esc(r.where).replace(/\s+→/g,'\u00a0→')}</p>`:'',noteHTML=r.note?`<p class="note hand">${esc(r.note)}</p>`:'',tryHTML=r.try?`<a class="try${t('Try it').length>8?' long':''}" href="${esc(tryURL(r.try))}">${esc(t('Try it'))}</a>`:'';
   // Notes live beside the photo. When there are too many for that column, all but the handwritten one move to a line above it.
   // A long word ("Téléchargements", "Налаштування", or a key spelled out as on Windows) does not fit the column either.
   const many=ks.some(k=>k.length>6)||longest(r.where)>10||ks.length*1.05+(r.where?r.where.length/8*.56+.3:0)+(r.note?r.note.length/7*.64+.3:0)+(r.try?.9:0)>5.6,row=many?`<div class="row">${keysHTML}${whereHTML}${tryHTML}</div>`:'',aside=many?noteHTML:keysHTML+whereHTML+noteHTML+tryHTML;

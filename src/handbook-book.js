@@ -71,7 +71,13 @@ function start(){
  // ---- size: two pages when there is room, one when there is not
  function fit(){const W=innerWidth,H=innerHeight,m=W<1000?16:28,two=Math.min((W-m)/106.2,(H-m)/68.2),one=Math.min((W-m)/71.6,(H-m)/64.6),was=single;const mid=pageAt();
   single=!(two>=7.9&&two>=one*.8);u=Math.min(17,Math.max(5.5,single?one:two));root.style.fontSize=u+'px';
-  if(was!==single){drop();at=Math.max(0,Math.min(last(),placeOf(mid)));}else if(sheets.length)drop();settle();dress();ready();}
+  if(was!==single){drop();at=Math.max(0,Math.min(last(),placeOf(mid)));pen();}else if(sheets.length)drop();settle();dress();ready();}
+
+ // ---- handwriting beside a photo. The column is narrow: when a word does not fit it, the photo first gives up a
+ // little room, and then the note is written smaller until the word fits. Sizes are in rem, so they hold at any window.
+ function pen(){for(const p of pages){const n=p.querySelector('.aside .note'),low=p.querySelector('.low');if(!n||!low)continue;const wide=()=>n.scrollWidth>n.clientWidth+1;
+  n.style.fontSize='';n.classList.remove('split');low.classList.remove('roomy');if(!wide())continue;low.classList.add('roomy');
+  for(let s=1.8;wide()&&s>=1.35;s-=.09)n.style.fontSize=s.toFixed(2)+'rem';if(wide())n.classList.add('split');}}
 
  // ---- a photo, closer
  let zoom=null,from=null;
@@ -99,7 +105,7 @@ function start(){
  addEventListener('hashchange',()=>{const n=byHash();if(n>=0&&n!==at)go(n);});
  let soon=0;addEventListener('resize',()=>{cancelAnimationFrame(soon);soon=requestAnimationFrame(fit);});
 
- fit();const n=byHash();if(n>0){go(n,{still:true,quiet:true});}scrollTo(0,0);requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.add('ready')));
+ fit();pen();document.fonts?.ready.then(pen);const n=byHash();if(n>0){go(n,{still:true,quiet:true});}scrollTo(0,0);requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.add('ready')));
 }
 document.readyState==='loading'?addEventListener('DOMContentLoaded',start):start();
 })();

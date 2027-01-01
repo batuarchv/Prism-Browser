@@ -38,7 +38,9 @@ kbd{display:inline-block;padding:.35rem .9rem .45rem;border:.18rem solid var(--p
 .where{font-size:1.5rem;line-height:1.35;color:var(--soft)}.note{font-size:1.9rem;line-height:1.16;rotate:-2deg}
 .try{width:max-content;max-width:100%;color:var(--pen);font-size:1.6rem;font-weight:620;text-underline-offset:.35rem;text-decoration-thickness:.16rem;text-decoration-color:color-mix(in srgb,var(--pen) 40%,transparent)}.try:hover{text-decoration-color:currentColor}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:.9rem 1.3rem;margin-bottom:1.8rem}.row+.low{margin-top:auto}.row .where{margin-right:auto}
-.aside .try{margin-top:auto;margin-bottom:-.3rem}.aside .try.long{font-size:1.3rem}.aside .note.tight{font-size:1.5rem}.aside .note{max-width:100%;overflow-wrap:break-word}
+.aside .try{margin-top:auto;margin-bottom:-.3rem}.aside .try.long{font-size:1.3rem}
+/* Handwriting with a word too long for the column: the photo gives up some room, then book.js writes it smaller. */
+.aside .note{max-width:100%}.aside .note.split{overflow-wrap:anywhere}.low.roomy .photo{height:86%;align-self:flex-end}
 
 /* Front matter */
 .front{align-items:center;text-align:center;justify-content:center}.front .edition{position:absolute;top:4rem;font-size:2rem}.front .doodle{width:27rem;height:22rem;margin-bottom:3.4rem}.front .display{font-size:4.6rem;max-width:44rem}.front .mid{font-size:4rem}.front .small{font-size:3.3rem}.sub{margin-top:1.8rem;font-size:1.9rem;color:var(--soft)}
