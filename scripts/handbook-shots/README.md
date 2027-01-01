@@ -114,7 +114,7 @@ one cannot be trusted it is the fallback.
 | 18 | `capture` | A page note being written | yes | |
 | 19 | `reader` | The Reader book in Lens | yes | `reader-alt`: the article with the Reader button |
 | 20 | `downloads` | The downloads list with four files | yes | |
-| 21 | `bookmarks` | Settings → General → Bookmarks | yes | |
+| 21 | `bookmarks` | Settings → General, on the page that lists the bookmarks (its tab is Bookmarks, or Favorites once the Settings rename lands) | yes | |
 | 22 | `boards` | A board with five pictures, a palette, a colour and a note | yes | |
 | 23 | `color-fonts` | The Pick Color loupe on a picture | yes | `color-fonts-alt`: Inspect Fonts on a headline |
 | 24 | `preview` | Device Preview: phone, tablet and desktop | yes | |
