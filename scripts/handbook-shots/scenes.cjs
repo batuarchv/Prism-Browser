@@ -89,16 +89,21 @@ module.exports=function(env){
   return p;}
  scenes.sleep=async()=>{await show(/harbor\.example\/$/);for(const n of ['morning','tapes','kettle','tides'])await action('tab-sleep',G.t[n].id).catch(e=>log('sleep',n,e.message));await wait(900);
   const sb=await K.SIDEBAR(),rows=await box('#tabs');await snap('sleep-alt',frame(R(0,rows?rows.y-60:300,(sb?.w||260)+300,(rows?.h||300)+120),0,[560,420]),{alt:'the sidebar with four tabs asleep'});
-  await prefs('performance');try{await snap('sleep',frame(ofPanel(),14));}finally{ctx.toolWindows.closeAll();for(const n of ['morning','tapes','kettle','tides']){ctx.selectTab(G.t[n].id);await until(()=>tabWC(G.t[n])&&!tabWC(G.t[n]).isLoading(),8000);}ctx.selectTab(G.t.harbor.id);await wait(400);}};
+  const p=await prefs('performance');
+  // What shows tabs asleep is the live count; where that is folded away (Advanced), the fold is opened.
+  await js(`(()=>{const fold=document.querySelector('#prefs-content [data-pane=performance] details.prefs-advanced');if(fold)fold.open=true;return 1})()`,p).catch(()=>{});await wait(900);
+  try{await snap('sleep',frame(ofPanel(),14));}finally{ctx.toolWindows.closeAll();for(const n of ['morning','tapes','kettle','tides']){ctx.selectTab(G.t[n].id);await until(()=>tabWC(G.t[n])&&!tabWC(G.t[n]).isLoading(),8000);}ctx.selectTab(G.t.harbor.id);await wait(400);}};
  // Spectrum with a made-up week: the band at the foot of the sidebar and its panel.
  function seedSpectrum(){if(G.seeded)return;const sp=ctx.spectrum,realNow=Date.now.bind(Date),today=new Date();today.setHours(18,42,0,0);
   const at=(d,h,m)=>{const x=new Date(today);x.setDate(x.getDate()-d);x.setHours(h,m,0,0);return x.getTime();};
   const plan=[[9,5,10,30,'swatch.example','Swatch & Serif · Colour and type studio','work'],[10,40,11,50,'swatch.example','Grotesk Soft · Swatch & Serif','work'],[12,10,12,50,'grove.example','Grove Market · This week’s basket','personal'],[13,10,14,40,'tapes.example','Underwater light, part two · Tapes','personal'],[15,0,16,30,'lantern.example','How the lens works · Lantern Notes','personal'],[17,0,18,20,'harbor.example','Harbor & Pine · A journal of slow places','personal']];
-  // Today's part ends a little before now whatever the hour of the run (it is moved earlier, and what would fall
-  // before midnight is left out), so the day never claims time that has not happened yet.
-  const early=Math.max(0,at(0,18,30)-realNow()),midnight=at(0,0,5);
-  const rec=(d,rows,shift=0)=>{for(const [h1,m1,h2,m2,host,title,S] of rows){const from=at(d,h1,m1)-shift,to=at(d,h2,m2)-shift;if(shift&&from<midnight)continue;Date.now=()=>from;sp.focus(true,'https://'+host+'/',S,title);sp.moment([{url:'https://'+host+'/',title,space:S}]);Date.now=()=>to;sp.focus(false,'',S);}};
-  try{for(let d=6;d>=1;d--)rec(d,plan.filter((_,i)=>(i+d)%4!==0));rec(0,plan,early);}catch(e){log('spectrum seed',e.message);}finally{Date.now=realNow;}G.seeded=true;}
+  // Today's part ends a little before now whatever the hour of the run, so the day never claims time that has not
+  // happened yet: it is moved earlier, and in the small hours, when the whole day would not fit after midnight, it is
+  // squeezed into the time there is. In the first half hour of a day there is no room for a day at all.
+  const first=at(0,9,5),last=at(0,18,30),midnight=at(0,0,5),room=realNow()-midnight-10*60000,k=Math.min(1,room/(last-first)),early=Math.max(0,last-realNow());
+  const same=t=>t,today_=t=>k<1?midnight+(t-first)*k:t-early;
+  const rec=(d,rows,when=same)=>{for(const [h1,m1,h2,m2,host,title,S] of rows){const from=when(at(d,h1,m1)),to=when(at(d,h2,m2));Date.now=()=>from;sp.focus(true,'https://'+host+'/',S,title);sp.moment([{url:'https://'+host+'/',title,space:S}]);Date.now=()=>to;sp.focus(false,'',S);}};
+  try{for(let d=6;d>=1;d--)rec(d,plan.filter((_,i)=>(i+d)%4!==0));if(room>=20*60000)rec(0,plan,today_);else log('spectrum: the day has only just begun, so today is left empty (run it again after 00:35)');}catch(e){log('spectrum seed',e.message);}finally{Date.now=realNow;}G.seeded=true;}
  scenes.spectrum=async()=>{seedSpectrum();await show(/harbor\.example\/$/);const b=await until(()=>box('#spectrum .sp-strip'),6000);if(!b)throw Error('no Spectrum band');
   await click(win.webContents,{x:Math.round(b.x+b.w*.8),y:Math.round(b.y+b.h/2)},{hold:110});await until(()=>ctx.toolWindows.visible());await wait(2000);
   await snap('spectrum',frame(union(ofPanel(),b),24,[560,520]));ctx.toolWindows.closeAll();};
@@ -143,16 +148,22 @@ module.exports=function(env){
    const r=await action('reader-toggle');if(r?.error)throw Error(r.error);const page=await until(()=>electron.webContents.getAllWebContents().find(w=>!w.isDestroyed()&&/reader\.html/.test(w.getURL())),5000);
    const filled=page&&await until(()=>js(`(document.getElementById('reader-body')?.innerText||'').length>200`,page).catch(()=>false),8000);
    if(!filled)throw Error('the Reader book stayed empty (its page did not load)');
-   // On a Mac with Apple Intelligence the book is tidied first: wait for that line to go, so the picture is the book at rest.
-   await until(()=>js(`!document.getElementById('reader-ai')?.classList.contains('working')`,page).catch(()=>true),25000);await wait(1500);const lens=windowOf(/peek\.html/);
-   await snap('reader',lens?frame(ofWindow(lens),16,[760,520]):[0,0,W,H]);}
+   // On a Mac with Apple Intelligence the book is tidied once it is open: "Tidying…" comes a moment after the first
+   // page and stays for some seconds. It is given time to start, then waited out, so the picture is the book at rest.
+   const busy=()=>js(`!!(window.PrismBook&&window.PrismBook.state().working)`,page).catch(()=>false);
+   await until(busy,4000);const still=await until(async()=>!(await busy()),60000)?'':'Reader was still tidying after a minute';await wait(1500);const lens=windowOf(/peek\.html/);
+   await snap('reader',lens?frame(ofWindow(lens),16,[760,520]):[0,0,W,H],still?{note:still}:{});}
   finally{if(ctx.reader?.isOn?.(t.id))await action('reader-toggle').catch(()=>{});try{ctx.peek().closeAll();}catch{}await action('close',t.id).catch(()=>{});await wait(400);}};
  scenes.downloads=async()=>{downloadsHome();const t=await show(/grove\.example\/$/,{space:'work'}),wc=tabWC(t);
   const files=[['Grove Market receipt (March).pdf',182],['north-coast-map.png',2400],['Low Tide (live at the boathouse).mp3',7300],['Swatch & Serif brand sheet.zip',12800]];
   if(!G.downloaded){for(const [name,kb] of files){wc.downloadURL(U('grove','/files/'+encodeURIComponent(name)+'?kb='+kb));await wait(900);}G.downloaded=true;await wait(2500);}
   const b=await until(()=>box('#downloads'),5000);if(!b)throw Error('no downloads button');await click(win.webContents,center(b),{hold:110});const p=await until(()=>ctx.toolWindows.visible()&&/downloads/.test(ctx.toolWindows.section()||'')&&panel(),6000);if(!p)throw Error('the downloads list did not open');await wait(1600);
   await snap('downloads',frame(ofPanel(),26,[620,440]));ctx.toolWindows.closeAll();};
- scenes.bookmarks=async()=>{await show(/harbor\.example\/$/);await prefs('bookmarks');await snap('bookmarks',frame(ofPanel(),14));};
+ scenes.bookmarks=async()=>{await show(/harbor\.example\/$/);const p=await prefs('bookmarks');
+  // The list can lie under other groups of its page (how favorites look comes first once the tab is Favorites): then
+  // its search field goes to the top, so the picture is of the bookmarks themselves.
+  await js(`(()=>{const bar=document.getElementById('bookmarks-search')?.closest('.credential-toolbar');if(bar&&bar.getBoundingClientRect().top-document.getElementById('prefs-content').getBoundingClientRect().top>200){bar.style.scrollMarginTop='10px';bar.scrollIntoView({block:'start'});}return 1})()`,p).catch(()=>{});await wait(700);
+  await snap('bookmarks',frame(ofPanel(),14));};
 
  // ---- make · For makers
  // Pictures for the board: the demo sites' own drawings, turned into PNG files by a demo page.

@@ -100,8 +100,8 @@ one cannot be trusted it is the fallback.
 | 4 | `spaces` | The spaces menu | yes | |
 | 5 | `lens` | A link open in Lens over the page | yes | |
 | 6 | `split` | Three pages side by side | yes | |
-| 7 | `sleep` | Settings → System with memory per tab, four tabs asleep behind it | yes | `sleep-alt`: the sidebar with the sleeping tabs |
-| 8 | `spectrum` | The Spectrum panel with a made-up week | yes | |
+| 7 | `sleep` | Settings → System with memory per tab (the Advanced fold is opened where the numbers are inside it), four tabs asleep behind it | yes | `sleep-alt`: the sidebar with the sleeping tabs |
+| 8 | `spectrum` | The Spectrum panel with a made-up week. Today ends a little before now, so a run in the small hours shows a short day: the fullest picture comes from a run after about 10 in the morning | yes | |
 | 9 | `focus` | Focus running: 50 minutes left, in the Spectrum panel | yes | |
 | 10 | `themes` | Settings → Look, the themes | yes | |
 | 11 | `glass` | Settings → Look at Window material and the Liquid Glass slider | **Mac only** (those rows do not exist elsewhere; the draft shows the rows below the themes) | |
@@ -162,9 +162,10 @@ finished after two minutes is given up as FAILED. The whole run stops itself aft
 
 ## Reader
 
-The Reader book is tidied by Apple Intelligence on a Mac that has it. The scene waits until that line has gone (up to
-25 seconds), so the picture is the book at rest. It also checks that the book has text and fails otherwise, so an
-empty book never becomes a picture.
+The Reader book is tidied by Apple Intelligence on a Mac that has it. "Tidying…" comes a moment after the first page,
+so the scene gives it four seconds to start and then waits until it has gone (up to a minute), and the picture is the
+book at rest. If the line is still there after that, `shots.json` says so in the shot's note. It also checks that the
+book has text and fails otherwise, so an empty book never becomes a picture.
 
 ## Adding a scene
 
