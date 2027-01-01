@@ -46,7 +46,7 @@ const {bookmarkFile}=require('./browser-import.cjs');const migrate=require('./br
 const {randomUUID}=require('node:crypto');
 const {commitWithUndo,restoreCheckpoint}=require('./import-checkpoint.cjs');
 const {defaults:defaultTheme,validateTheme}=require('./theme-tokens.cjs');
-const {defaultBrowserStatus,requestDefaultBrowser,externalURL}=require('./default-browser.cjs');
+const {browserOffer,defaultBrowserStatus,requestDefaultBrowser,externalURL}=require('./default-browser.cjs');
 const {createUpdater}=require('./updater.cjs');
 const {translate}=require('./locales.js');require('./checkup-locales.js');require('./basics-locales.js');require('./board-locales.js');require('./extras-locales.js');require('./agent-locales.js');
 const {createInstagramApp,isInstagramURL}=require('./site-apps.cjs');
@@ -242,7 +242,7 @@ function spectrumInsights(view){
 }
 function spectrumAction(name,value){
  if(space==='private')return null;
- if(name==='spectrum-view'){const on=settings.spectrumInsights!==false;const view=spectrum.view({usual:on,space:value?.all?'':quiet(space),openHosts:tabs.filter(t=>inSpace(t,space)).map(t=>hostOf(t.url))});if(on&&value?.insights)spectrumInsights(view);return view;}
+ if(name==='spectrum-view'){if(value?.insights)usedFeature('spectrum');const on=settings.spectrumInsights!==false;const view=spectrum.view({usual:on,space:value?.all?'':quiet(space),openHosts:tabs.filter(t=>inSpace(t,space)).map(t=>hostOf(t.url))});if(on&&value?.insights)spectrumInsights(view);return view;}
  if(name==='spectrum-open'&&typeof value?.url==='string'&&/^https:\/\/[a-z0-9.-]+\/$/i.test(value.url)){makeTab(value.url,true,space);persist();return;}
  const time=Number(value?.time);if(!Number.isFinite(time))return null;const moment=spectrum.at(time,value?.all?'':space);
  if(name==='spectrum-at')return moment;
@@ -385,7 +385,7 @@ function applyAppearance(){
   for(const [host,again] of glassHosts)if(host.isDestroyed())glassHosts.delete(host);else again();
   moodboard?.restyle();
 }
-// Private protections everywhere (0.35, Settings → Prism Shield): ordinary spaces keep no history and no Spectrum, hide
+// Leave fewer traces (0.35, Settings → Prism Shield): ordinary spaces keep no history and no Spectrum, hide
 // this Mac's local network address from WebRTC and look names up over encrypted DNS. Cookies and sign-ins stay.
 function quiet(tabSpace){return settings.privacyEverywhere?'private':tabSpace;}
 function applyPrivacyEverywhere(){const on=!!settings.privacyEverywhere;syncDns();
@@ -740,7 +740,7 @@ function attach(t) {
     if(f6(input)){event.preventDefault();focusChrome(input.shift);return;}
     if(!settings.shortcuts?.['copy-link']&&input.type==='keyDown'&&(input.meta||input.control)&&input.shift&&input.key.toLowerCase()==='c'){event.preventDefault();action('copy-page-url');return;}
     if(!isPrivate&&extensionShortcut(input)){event.preventDefault();return;}
-    if(input.type==='keyDown'&&(input.meta||input.control)){const hit=shortcutKeys.match(settings.shortcuts,input,Object.keys(PAGE_KEYS),isMac);if(hit){event.preventDefault();PAGE_KEYS[hit]();}else if(tabKey(input))event.preventDefault();}
+    if(input.type==='keyDown'&&(input.meta||input.control)){const hit=shortcutKeys.match(settings.shortcuts,input,Object.keys(PAGE_KEYS),isMac);if(hit){event.preventDefault();usedCommand(hit);PAGE_KEYS[hit]();}else if(tabKey(input))event.preventDefault();}
   });
   if(isPrivate){const network=privateNetwork;(kept?keptReady():network.ensureStarted()).then(()=>{if(t.view!==view||wc.isDestroyed())return;const post=t.pendingPost;delete t.pendingPost;return post?wc.loadURL(post.url,{postData:[{type:'rawData',bytes:post.body}],extraHeaders:'Content-Type: '+post.type}):wc.loadURL(t.url);}).catch(error=>{if(t.view===view&&!netError(error)){t.error=error.message;emit();}});}else loadNormal(t,view);
 }
@@ -908,7 +908,13 @@ function boardMenu(t,wc,params){const point={x:params.x,y:params.y},page=wc.getU
 // Command bar (0.32, command-bar.cjs, ⌘K; Beam): what it can find and do. Private shows only its own tabs and actions.
 // Runs a feature by its menu item id (so it does exactly what the menu does) or else by its Beam action id. Used by
 // Discover Prism's Try buttons and by tips. Only ids listed in discover.cjs / TIP_COMMANDS get here.
-const TIP_COMMANDS=['beam','lens-window','board','save-media','reader','tidy','tempo','pick-color','focus','privacy-report'];
+const TIP_COMMANDS=['make-default','move-app','beam','lens-window','board','save-media','reader','tidy','tempo','pick-color','focus','privacy-report'];
+// The three things setup promised (first-things.js): ticked when one is really used, whichever way it was started.
+const firstThings=require('./first-things.js');
+function usedFeature(key){if(!key||space==='private'||!settings.onboardingComplete||!settings.firstThings.includes(key)||settings.firstDone.includes(key))return;settings.firstDone=[...settings.firstDone,key];saveSettings();emit();}
+function usedCommand(id){usedFeature(firstThings.featureFor(id));}
+// The days Prism was used on, up to the third: asking to be the default browser waits for it (tips.js).
+function countDay(){const d=new Date(),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');if(!settings.onboardingComplete||settings.usedDays.length>=3||settings.usedDays.includes(day))return;settings.usedDays=[...settings.usedDays,day];saveSettings();emit();}
 function runFeature(id){const item=Menu.getApplicationMenu()?.getMenuItemById(id);if(item&&item.enabled!==false&&typeof item.click==='function'){item.click();return true;}const a=commandActions().find(a=>a.id==='action:'+id);if(a){a.go();return true;}return false;}
 function commandActions(){
  const panel=section=>()=>win.webContents.send('open-panel',section),set=(key,value)=>action('set-setting',{key,value}),page=!!tabs.find(t=>t.id===activeId)?.view;
@@ -1017,7 +1023,7 @@ async function searchSuggestions(query){const q=String(query||'').trim();
 // What you pick after typing something, in Beam or on the start page, comes first the next time.
 function beamPicks(){return space==='private'||settings.privacyEverywhere||settings.memoryLearn===false?null:library.beamPicks||null;}
 function beamPicked(query,key){if(space==='private'||settings.privacyEverywhere||settings.memoryLearn===false)return;library.beamPicks=require('./command-bar.cjs').remember(library.beamPicks,query,key);saveLibrary();}
-function commandRun(id,{query,alt}){
+function commandRun(id,{query,alt}){usedFeature('beam');
  const [kind,rest]=[id.split(':')[0],id.slice(id.indexOf(':')+1)];
  if(kind==='convert'){const row=conversions(query)[Number(rest)];if(row){clipboard.writeText(row.copy);feedback('copied');}return;}
  if(kind==='focus'){if(space!=='private')focusAction('focus-start',{minutes:Number(rest)||50});return;}
@@ -1032,7 +1038,7 @@ function commandRun(id,{query,alt}){
  if(kind==='bookmark')return action('open-bookmark',rest);
  if(kind==='archive')return archiveAction('archive-restore',rest);
  if(kind==='history'&&/^https?:\/\//.test(rest)){openPage(rest);return;}
- if(kind==='action')return commandActions().find(a=>a.id===id)?.go();
+ if(kind==='action'){usedCommand(rest);return commandActions().find(a=>a.id===id)?.go();}
 }
 // Over the awake limit, ordinary tabs go to sleep before pinned tabs, favorites and tabs you return to often.
 async function enforceAwakeBudget(){if(!settings.maxAwakeTabs)return;const kept=t=>t.pinned||t.favoriteId||returnsOften(t)?1:0;for(const t of budgetCandidates(tabs,activeId).sort((a,b)=>kept(a)-kept(b))){if(quitting||tabs.filter(t=>t.view).length<=settings.maxAwakeTabs)break;await sleepTab(t,true);}}
@@ -1512,7 +1518,7 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
     if(field==='password'){clearTimeout(clipboardWipe);clipboardWipe=setTimeout(async()=>{if(await readClipboardText()===text)clipboard.writeText('');},60000);clipboardWipe.unref?.();}feedback(field==='password'?'password-copied':'username-copied');return;}
    // Password Checkup (0.70): open the site's change-password page (/.well-known/change-password when it answers, else the site).
    if(name==='password-change-site'){const row=passwords.list().entries.find(e=>e.id===value);if(!row)return;const {changePasswordURL}=require('./password-health.cjs');let url=row.origin;try{const probe=changePasswordURL(row.origin),res=probe&&await require('electron').net.fetch(probe,{method:'GET',credentials:'omit',signal:AbortSignal.timeout(4000)});if(res?.ok)url=probe;}catch{}selectTab(makeTab(url,false,space).id);win?.focus();return;}
-   const methods={'password-health':'healthSummary','password-checkup':'healthCheck','password-list':'list','password-begin-edit':'beginEdit','password-reveal':'reveal','password-update':'update','password-delete':'remove','password-pick':'resolvePicker','password-close-edit':'closeEdit','password-close-manager':'closeManager'};if(methods[name])return savedTo(vaultFile,await passwords[methods[name]](value));}
+   const methods={'password-health':'healthSummary','password-checkup':'healthCheck','password-list':'list','password-begin-edit':'beginEdit','password-reveal':'reveal','password-update':'update','password-delete':'remove','password-pick':'resolvePicker','password-close-edit':'closeEdit','password-close-manager':'closeManager'};if(name==='password-checkup')usedFeature('passwords');if(methods[name])return savedTo(vaultFile,await passwords[methods[name]](value));}
   if(name==='reopen'){const saved=recentlyClosed.pop(space,typeof value?.url==='string'?value.url:undefined);if(!saved)return {message:'No closed tabs in this space.'};feedback('reopened');const existing=saved.favoriteId&&tabs.find(x=>x.space===space&&x.favoriteId===saved.favoriteId);if(existing){selectTab(existing.id);return;}const {index,...fields}=saved;const tab=makeTab(saved.url,false,space);Object.assign(tab,fields);if(tab.pinned){tab.parked=false;tab.home=tab.home||tab.url;}if(Number.isInteger(index)){tabs.splice(tabs.indexOf(tab),1);tabs.splice(Math.max(0,Math.min(index,tabs.length)),0,tab);}if(!library.bookmarks.some(b=>b.id===tab.favoriteId))delete tab.favoriteId;selectTab(tab.id);return;}
   if(name==='find-close'){closeFind(value!==false);return;}
   if(name==='find'&&t?.view){const query=String(value?.query||'').slice(0,500);if(!query){t.view.webContents.stopFindInPage('clearSelection');find.query='';find.matches=0;find.active=0;findWindow?.update(find);emit();return;}find.open=true;const next=query===find.query&&!!value?.next;find.query=query;find.requestId=t.view.webContents.findInPage(query,{forward:value?.forward!==false,findNext:!next});layout();emit();return;}
@@ -1574,12 +1580,14 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   if(name==='apply-design-preset'){saveDesign(value,true);return;}
   if(name==='restore-custom-theme'){saveDesign(customTheme);return;}
   if(name==='default-browser-status')return defaultBrowserStatus(app);
+  if(name==='browser-offer')return smoke?process.env.PRISM_TEST_BROWSER_OFFER||'':browserOffer(app);
   if(name==='make-default-browser')return smoke?{available:false,isDefault:false,message:'Default-browser changes are disabled in tests.'}:requestDefaultBrowser(app);
   if(name==='open-default-settings'){if(!smoke)await shell.openExternal('x-apple.systempreferences:com.apple.Desktop-Settings.extension');return;}
-  if(name==='finish-onboarding'){settings.onboardingComplete=true;saveSettings();welcomeFlow?.finish(windowFrame());emit();return;}
+  if(name==='finish-onboarding'){settings.onboardingComplete=true;if(settings.firstThings.length&&!settings.firstAt)settings.firstAt=Date.now();saveSettings();countDay();welcomeFlow?.finish(windowFrame());emit();return;}
   // The first launch: where the setup page's logo sits (the stage lands there), and a key or click that hurries the stage.
   if(name==='welcome-ready')return welcomeFlow?await welcomeFlow.ready(value):{stage:'none'};
   if(name==='welcome-skip'){welcomeFlow?.skip();return;}
+  if(name==='welcome-growth')return welcomeFlow?.growth()||null;
   // What will you use Prism for (setup-plan.cjs): a ready-made setup, or one built from the person's own words by Apple
   // Intelligence on this Mac (a guess from keywords when it is not there). Applying checks the plan again.
   if(name==='setup-plan'){const plans=require('./setup-plan.cjs'),ready=plans.planFor(String(value?.purpose||''),settings.language);if(ready)return ready;
@@ -1595,6 +1603,7 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
    const r=plans.applyPlan(value?.plan,{spaces:settings.spaces,bookmarks:library.bookmarks,setupSpaces:settings.setupSpaces,firstRun:!settings.onboardingComplete,occupied:[...new Set(tabs.filter(t=>t.space!=='private').map(t=>t.space||'personal'))],settingsNow:settings});
    if(!r)return {error:'Invalid setup.'};const gone=settings.spaces.filter(s=>!r.spaces.some(x=>x.id===s.id));
    settings.spaces=profilesLib.cleanSpaces(r.spaces,settings.profiles);Object.assign(settings,r.settings);settings.setupPurpose=r.purpose;settings.setupLabel=r.label;settings.setupSpaces=r.setupSpaces;
+   {const P=require('./setup-presets.js');settings.firstThings=(Array.isArray(value.plan?.highlights)?value.plan.highlights:[]).map(l=>P.featureOf(l)?.key).filter(Boolean).slice(0,3);settings.firstDone=[];settings.firstAt=0;}
    for(const s of gone){delete selectedInSpace[s.id];integrations?.forget('spaces',[{id:s.id}]);}saveSettings();setupMenu();
    if(r.home&&validSpace(settings.spaces,r.home)&&space!==r.home)await action('space',r.home);else if(!validSpace(settings.spaces,space))await action('space',homeSpace());
    const {prismPresets,presetTheme}=require('./theme-presets.js'),preset=prismPresets.find(p=>p.name===r.accent);if(preset)saveDesign({...presetTheme(preset),radius:designTheme.radius,rowHeight:designTheme.rowHeight},true);
@@ -1689,7 +1698,7 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   if(name==='side-panel-close'){if(sidePanels?.snapshot())sidePanels.close();else webPanels?.close();return;}
   if(name==='side-panel-resize'&&typeof value==='number'){if(sidePanels?.snapshot())sidePanels.resize(value);else webPanels?.resize(value);return;}
   if(name==='side-panel-finish-resize'){if(sidePanels?.snapshot())sidePanels.finishResize();else webPanels?.finishResize();return;}
-  if(name==='web-panel'&&value&&typeof value==='object'){if(space==='private'||!webPanels)return;return webPanelAction(value);}
+  if(name==='web-panel'&&value&&typeof value==='object'){if(space==='private'||!webPanels)return;usedFeature('web-panels');return webPanelAction(value);}
   if(name==='screenshot'){return takeScreenshot(value?.full!==false);}
   if(name==='screenshot-show'&&typeof value==='string'){const dir=settings.downloadDirectory||app.getPath('downloads');if(path.dirname(value)===dir&&path.basename(value).startsWith('Prism Screenshot')&&fs.existsSync(value))shell.showItemInFolder(value);return;}
   if(name==='page-note-open'){const t=tabs.find(x=>x.id===activeId),T=text=>translate(settings.language,text);if(space==='private')return {error:T('Notes are off in Private.')};if(!pageTools.noteKey(t?.url||''))return {error:T('Notes can be added to web pages.')};win.webContents.send('open-panel','quick-note');return;}
@@ -1814,7 +1823,13 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   if(name==='moving-from-arc'){const url=require('./arc-move.cjs').URL,target=space==='private'?homeSpace():space,open=tabs.find(t=>t.space===target&&t.url===url);if(open)selectTab(open.id);else{const t=makeTab(url,true,target);t.title=translate(settings.language,'Moving from Arc');}return;}
   if(name==='discover'){const url=require('./discover.cjs').URL,target=space==='private'?homeSpace():space,open=tabs.find(t=>t.space===target&&t.url===url);if(open)selectTab(open.id);else{const t=makeTab(url,true,target);t.title=translate(settings.language,'Discover Prism');}return;}
   // Tips (tips.js): Try runs the feature; a tip seen is never shown again, and the next one waits a while.
-  if(name==='feature-run'){if(!TIP_COMMANDS.includes(value))throw Error('Unknown feature');return {ok:runFeature(value)};}
+  if(name==='feature-run'){if(!TIP_COMMANDS.includes(value))throw Error('Unknown feature');if(value==='make-default')return action('make-default-browser');if(value==='move-app'){try{return {ok:!smoke&&app.moveToApplicationsFolder()};}catch(error){return {error:String(error?.message||error)};}}return {ok:runFeature(value)};}
+  if(name==='first-thing-used'){usedFeature(String(value||''));return;}
+  if(name==='first-thing-run'){const key=String(value||'');if(space==='private'||!settings.firstThings.includes(key))return;
+   if(key==='translate'||key==='reading-list'){const r=await action(key==='translate'?'translate-toggle':'reading-add');if(r?.error)feedback('note',{message:r.error});else usedFeature(key);return;}
+   // What can't run here (no page, no song) is explained instead: Discover Prism shows every feature with its key.
+   const run=Object.hasOwn(firstThings.RUN,key)?firstThings.RUN[key]:'';if(!run||!runFeature(run))return action('discover');usedCommand(run);return;}
+  if(name==='first-things-end'){settings.firstThings=[];settings.firstDone=[];settings.firstAt=0;saveSettings();emit();return;}
   if(name==='tip-seen'){const id=String(value||'');if(!/^[a-z-]{1,24}$/.test(id))throw Error('Invalid tip');settings.tipsSeen=[...new Set([...(settings.tipsSeen||[]),id])].slice(-40);settings.tipsAt=Date.now();saveSettings();emit();return;}
   if(name==='release-notes'){const url=require('./release-notes.cjs').URL,target=space==='private'?homeSpace():space,open=tabs.find(t=>t.space===target&&t.url===url);if(open)selectTab(open.id);else{const t=makeTab(url,true,target);t.title=translate(settings.language,'Release notes');}return;}
   // Pointing at a sleeping tab starts waking it (0.33.2), so it is usually ready by the time the click lands; never in
@@ -1827,6 +1842,8 @@ if(name==='tabs-cleanup'){return await suggestCleanup();}
   if(name==='tab-preview'){if(!value){tabPictures?.hidePreview();return;}if(value.id===undefined){const front=tabs.find(x=>x.id===activeId);if(front&&!power.saving)tabPictures?.take(front).catch(()=>{});return;}
    const target=tabs.find(x=>x.id===value.id&&inSpace(x,space));if(!target||target.id===activeId||toolWindows?.visible())return;tabPictures?.preview(target,value.anchor);return;}
   if(name==='haptic'){haptic();return;}
+  // The prism's tick (prism-tick.js) is an interface sound: it stays quiet when macOS's own are off.
+  if(name==='interface-sounds'){try{return !isMac||systemPreferences.getUserDefault('com.apple.sound.uiaudio.enabled','string')!=='0';}catch{return true;}}
   if(name==='tab-carry'){const target=value&&tabs.find(x=>x.id===value.id&&inSpace(x,space));if(target&&/^https?:/i.test(target.url||''))tabPictures?.carry(target,()=>screen.getCursorScreenPoint());else tabPictures?.drop();return;}
   if(name==='tab-to-lens'&&value){const target=tabs.find(x=>x.id===value.id&&inSpace(x,space));if(!target)return;if(!/^https?:/i.test(target.url||''))return {error:'Open a page first.'};await tabToLens(target);return;}
   // A link or picture dragged from a page (or another app) onto the tabs: it opens there, behind the page you are on.
@@ -1890,7 +1907,10 @@ async function importSources(){
  if(space==='private')return [];
  const sources=migrate.detect({home:importHome(),...(smoke?{applications:[]}:{})});
  await Promise.all(sources.map(async source=>{source.icon=await browserIcon(source.id,source.app);}));
- return sources.map(({app:_,...source})=>({...source,historyOff:!!settings.privacyEverywhere}));
+ // The browser links open in today is the one a person most likely comes from: it stands first, and setup lights its button.
+ let mine='';if(isMac&&!smoke)try{mine=(await app.getApplicationInfoForProtocol('https://')).path||'';}catch{}
+ const own=sources.findIndex(s=>s.app&&mine&&path.basename(s.app)===path.basename(mine));if(own>0)sources.unshift(...sources.splice(own,1));
+ return sources.map(({app:_,...source},i)=>({...source,lead:i===0,historyOff:!!settings.privacyEverywhere}));
 }
 async function importBrowser(value={}){
  if(space==='private')return {error:'Import in Personal or Work.'};if(importing)return {error:'An import is already running.'};
@@ -2122,7 +2142,7 @@ function setupMenu() {
    C=id=>({label:shortcutKeys.COMMANDS.find(c=>c.id===id).label,...K(id)});registerLensAnywhere(keys['lens-anywhere']);
   // An item with a name is translated from the catalog; one that only has a macOS role (Cut, Minimize…) takes its name from menu-roles.cjs.
   require('./catchup-locales.js');const roleName=require('./menu-roles.cjs').name;
-  const localize=items=>items.map(item=>({...item,...(item.label?{label:translate(settings.language,item.label)}:roleName(item.role,settings.language)),...(item.submenu?{submenu:localize(item.submenu)}:{})}));
+  const localize=items=>items.map(item=>({...item,...(item.id&&item.click?{click:(...args)=>{usedCommand(item.id);return item.click(...args);}}:{}),...(item.label?{label:translate(settings.language,item.label)}:roleName(item.role,settings.language)),...(item.submenu?{submenu:localize(item.submenu)}:{})}));
   Menu.setApplicationMenu(Menu.buildFromTemplate(localize([
     {label:'Prism',submenu:[{role:'about'},{label:'Check for Updates…',click:()=>{win.webContents.send('open-panel','updates');updater.check();}},{label:translate(settings.language,'What’s New'),click:()=>showWhatsNew()},{label:'Release Notes',click:()=>action('release-notes')},{...C('settings'),click:()=>togglePanel('appearance',settingsPane)},{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},
     {label:'File',submenu:[{...C('new-tab'),click:()=>command('k')},...(Object.values(keys).includes('CmdOrCtrl+N')?[]:[{label:'New Tab',accelerator:'CmdOrCtrl+N',visible:false,acceleratorWorksWhenHidden:true,click:()=>command('k')}]),{...C('private-tab'),click:()=>privateTab()},{...C('open-file'),click:()=>action('open-file').then(r=>{const m=r?.error||r?.message;if(m)feedback('note',{message:m});})},{...C('lens-window'),click:()=>action('lens-window')},{...C('lens-anywhere'),click:()=>lensAnywhere()},{...C('board'),click:()=>toggleBoard()},{type:'separator'},{...C('close-tab'),click:()=>{if(moodboard?.owns(BrowserWindow.getFocusedWindow()))moodboard.window().close();else command('w');}},{label:'Close Window',id:'close-window',accelerator:'CmdOrCtrl+Shift+W',click:()=>action('close-window')},{...C('reopen-tab'),click:()=>command('reopen')},{...C('tidy'),click:()=>action('tidy').then(r=>{if(r?.message)feedback('note',{message:r.message});})},{...C('keep-awake'),click:()=>action('protect')},{type:'separator'},{...C('save-page'),click:()=>action('save-page')},{...C('screenshot-full'),click:()=>action('screenshot',{full:true})},{...C('screenshot-visible'),click:()=>action('screenshot',{full:false})},{...C('page-note'),click:()=>togglePageNote()},{type:'separator'},{...C('save-media'),click:()=>downloadMedia()},{...C('save-image'),click:()=>pickImage()},{...C('print'),click:()=>action('print')},{type:'separator'},{label:'Import From',submenu:[{label:'Another Browser…',click:()=>action('open-tool',{section:'imports'})},{type:'separator'},{label:'Bookmarks File…',click:()=>action('import-bookmark-file').then(r=>{if(r?.error||r?.message)feedback('note',{message:r.error||r.message});},e=>feedback('note',{message:e.message}))},{label:'Google Sign-In…',click:()=>offerGoogleSignin(tabs.find(x=>x.id===activeId),true)},{label:'Apple Sign-In from Safari…',visible:isMac,click:()=>offerAppleSignin(tabs.find(x=>x.id===activeId),true)},{label:'Passwords File…',click:()=>action('import-passwords').then(r=>{if(r?.error||r?.message)feedback('note',{message:r.error||r.message});},e=>feedback('note',{message:e.message}))}]},{label:'Add to Dock…',visible:isMac,click:()=>action('add-to-dock').then(r=>{if(r?.error)feedback('note',{message:r.error});})}]},
@@ -2158,7 +2178,7 @@ app.on('login',(event,wc,details,authInfo,callback)=>{event.preventDefault();if(
 let welcomeFlow=null;
 app.whenReady().then(async()=>{bootMark('ready');
   if(!settings.onboardingComplete&&rawSettings.language===undefined)try{settings.language=require('./welcome-flow.cjs').pickLanguage(smoke?(process.env.PRISM_TEST_LANGUAGES||'en').split(','):app.getPreferredSystemLanguages(),['en','tr','es','pt','fr','uk']);}catch{}
-  try{welcomeFlow=require('./welcome-flow.cjs').createWelcome({BrowserWindow,screen,nativeTheme,ipcMain,app,settings:()=>settings,accent:()=>accent(),dark:()=>settings.theme==='dark'||settings.theme!=='light'&&nativeTheme.shouldUseDarkColors,first:()=>!settings.onboardingComplete,landed:()=>{feedback('welcome-landed');emit();}});welcomeFlow.start();}catch(error){console.error('Welcome: '+error.message);welcomeFlow=null;}
+  try{welcomeFlow=require('./welcome-flow.cjs').createWelcome({BrowserWindow,screen,nativeTheme,ipcMain,app,settings:()=>settings,accent:()=>accent(),dark:()=>settings.theme==='dark'||settings.theme!=='light'&&nativeTheme.shouldUseDarkColors,usual:()=>windowFrame(),first:()=>!settings.onboardingComplete,landed:()=>{feedback('welcome-landed');emit();}});welcomeFlow.start();}catch(error){console.error('Welcome: '+error.message);welcomeFlow=null;}
   const widevine=require('./widevine.cjs');widevine.start();for(const file of [vaultFile,walletFile,addressFile,passkeyFile])secureFile(file).load().catch(error=>console.error('Prism could not unlock '+path.basename(file)+': '+error.message));
   app.setAboutPanelOptions({applicationName:'Prism',applicationVersion:require('./beta-report.cjs').displayVersion(require('../package.json')),version:'Build '+require('../package.json').version,iconPath:path.join(__dirname,'..','assets','prism-current-mark.png')});
   if(!smoke){localUpdater=require('./local-updater.cjs').createLocalUpdater({app,config:require('./local-update-config.json'),onChange:()=>{if(win)emit();}});if(settings.automaticUpdates&&await localUpdater.startup()){app.exit(0);return;}}
@@ -2400,7 +2420,7 @@ app.whenReady().then(async()=>{bootMark('ready');
    fillContact:(tab,frame,id)=>fillContact(tab,frame,id).then(notifyFill).catch(()=>{}),strongPassword:()=>require('./page-menu.cjs').strongPassword(),
    useStrongPassword:(tab,value)=>tab.space==='private'?null:passwords.saveGenerated(value).then(notifyFill).catch(()=>{})});
   win.on('blur',()=>autofill.dismiss());
-  const front=()=>tabs.find(t=>t.id===activeId);win.on('blur',()=>spectrum.focus(false,'',quiet(space)));win.on('focus',()=>{spectrum.focus(true,front()?.url,quiet(space));beamPrewarm();});
+  const front=()=>tabs.find(t=>t.id===activeId);win.on('blur',()=>spectrum.focus(false,'',quiet(space)));win.on('focus',()=>{countDay();spectrum.focus(true,front()?.url,quiet(space));beamPrewarm();});
   updater=localUpdater?.snapshot().configured?localUpdater:createUpdater({autoUpdater,app,config:require('./update-config.json'),onChange:emit});updater.schedule(settings.automaticUpdates);if(settings.automaticUpdates&&localUpdater?.snapshot().configured){localUpdater.watchFeed();app.on('did-become-active',()=>localUpdater.resumed());}checkWhatsNew();
   {const mm=require('./memory-manager.cjs');memoryManager=mm.createMemoryManager({app,session:ses,settings,tabs:()=>tabs,activeId:()=>activeId,sleepTab,systemPressure:process.platform==='darwin'?()=>mm.readSystemPressure():undefined});}
   inspector=require('./inspector.cjs').createInspector({WebContentsView,parent:()=>win,changed:()=>{layout();emit();}});
@@ -2425,7 +2445,7 @@ app.whenReady().then(async()=>{bootMark('ready');
    attachBack:(t,show)=>{if(!win||win.isDestroyed()||!t.view)return;win.contentView.addChildView(t.view);t.view._prismVisible=null;t.view._prismBounds=null;t.view._prismRadius=null;if(show&&tabs.includes(t))selectTab(t.id);else layout();}});
   findWindow=require('./find-window.cjs').createFindWindow({BrowserWindow,surfaces,parent:()=>win,area:()=>{const t=tabs.find(t=>t.id===activeId);return split?.ids.includes(activeId)&&t?.view?t.view.getBounds():pageArea;},glass:host=>{surfaceGlass(host,corners.window);},reduceMotion:()=>!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion,look:()=>({dark:nativeTheme.shouldUseDarkColors,language:settings.language}),keys:recordShortcuts,find:value=>action('find',value),closed:()=>closeFind()});
   messageWindow=require('./message-window.cjs').createMessageWindow({BrowserWindow,surfaces,parent:()=>win,area:()=>pageArea,glass:host=>{surfaceGlass(host,corners.window);},reduceMotion:()=>!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion,dark:()=>nativeTheme.shouldUseDarkColors,pressed:()=>feedback('message-pressed')});
-  peek=require('./peek.cjs').createPeek({pageColor:blankPage,BrowserWindow,WebContentsView,parent:()=>win,pageArea:()=>pageArea,webPreferences:tabSpace=>pageWebPreferences(tabSpace==='private',false,tabSpace),surfaces,openTab:(url,tabSpace)=>{makeTab(url,true,tabSpace);if(win&&!win.isDestroyed()){win.show();win.focus();}},screen,normalize:normalizeAddress,cleanLink:url=>require('./blocker.cjs').cleanLink(url),copy:text=>{clipboard.writeText(text);feedback('link-copied');},
+  peek=require('./peek.cjs').createPeek({opened:()=>usedFeature('lens'),pageColor:blankPage,BrowserWindow,WebContentsView,parent:()=>win,pageArea:()=>pageArea,webPreferences:tabSpace=>pageWebPreferences(tabSpace==='private',false,tabSpace),surfaces,openTab:(url,tabSpace)=>{makeTab(url,true,tabSpace);if(win&&!win.isDestroyed()){win.show();win.focus();}},screen,normalize:normalizeAddress,cleanLink:url=>require('./blocker.cjs').cleanLink(url),copy:text=>{clipboard.writeText(text);feedback('link-copied');},
    glass:host=>{surfaceGlass(host,corners.window);},
    savedBounds:()=>{try{return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'),'lens-window.json'),'utf8'));}catch{return null;}},saveBounds:b=>{try{fs.writeFileSync(path.join(app.getPath('userData'),'lens-window.json'),JSON.stringify(b));}catch{}},
    configure:(wc,tabSpace)=>{const isPrivate=tabSpace==='private';blocker?.attach(wc,isPrivate);wc.setZoomFactor(settings.pageZoom);applyPinch(wc);if(isPrivate)wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');},

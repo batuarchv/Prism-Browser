@@ -20,6 +20,8 @@ exports.run=async({app,win,action,toolWindows,snapshot})=>{
   await press('.prefs-cats [data-cat=general]');await wait(400);const swipe=async dx=>{for(let i=0;i<6;i++){await js(`document.querySelector('#prefs-content').dispatchEvent(new WheelEvent('wheel',{deltaX:${dx},deltaY:0,bubbles:true,cancelable:true}))`);}await wait(700);};
   await swipe(30);const s1=await where();ok('a sideways swipe opens the next tab',s1.tab==='keyboard',s1);await swipe(-30);const s2=await where();ok('and back again',s2.tab==='general',s2);
   await swipe(-30);const s3=await where();ok('the first tab only gives',s3.tab==='general'&&await js(`document.querySelector('[data-pane=general]').style.transform===''`),s3);
+  // General is short since everything about favorites moved to its own page, so the long page here is Keyboard.
+  await press('.prefs-tabs [data-target=keyboard]');await wait(400);
   const edge=async y=>{await js(`document.querySelector('#prefs-content').scrollTop=${y}`);for(let i=0;i<20;i++){await wait(100);if(await js(`document.querySelector('#prefs-content').hasAttribute('data-scrolled')`)===(y>0))return y>0;}return y===0;};
   const down=await edge(300),up=await edge(0);ok('the scroll edge shows only while something is under it',down&&!up,{down,up});
   // Look: pictures, swatches, segments and sliders change the real settings.

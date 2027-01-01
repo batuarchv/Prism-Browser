@@ -52,7 +52,7 @@
  menu.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeMenu();return;}if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
   const rows=[...menu.querySelectorAll('button:not(:disabled)')].filter(b=>b.getClientRects().length),i=rows.indexOf(document.activeElement);e.preventDefault();rows[(i+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length]?.focus();});
  window.addEventListener('blur',()=>closeMenu(false));
- // The narrow field shows the site; the full address comes back while you edit it. With Simple addresses (0.35,
+ // The narrow field shows the site; the full address comes back while you edit it. With Site name only (0.35,
  // Settings → Appearance) the field shows only the site's name, above the page too.
  const simple=()=>state?.settings?.simpleAddress!==false;
  function host(url,bare=simple()){if(PrismUI.ownPage(url))return PrismUI.addressText(url);try{const u=new URL(url);return /^https?:$/.test(u.protocol)?u.hostname.replace(/^www\./,'')+(!bare&&u.pathname.length>1?u.pathname:''):url;}catch{return url||'';}}

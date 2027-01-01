@@ -13,7 +13,7 @@
 
  const categories=[
   {id:'look',name:'Look',icon:'brush',tabs:[['appearance','Theme'],['design','Colors']]},
-  {id:'general',name:'General',icon:'tune',tabs:[['general','General'],['keyboard','Keyboard'],['downloads','Downloads'],['bookmarks','Bookmarks'],['history','History'],['imports','Imports']]},
+  {id:'general',name:'General',icon:'tune',tabs:[['general','General'],['keyboard','Keyboard'],['downloads','Downloads'],['bookmarks','Favorites'],['history','History'],['imports','Imports']]},
   {id:'tabs',name:'Tabs',icon:'split',tabs:[['workspace','Tabs']]},
   {id:'privacy',name:'Privacy',icon:'shield',tabs:[['blocking','Shield'],['permissions','Site permissions'],['private','Private network']]},
   {id:'passwords',name:'Passwords',icon:'key',tabs:[['passwords','Passwords'],['autofill','AutoFill']]},
@@ -37,8 +37,15 @@
  const clearImages=look.querySelector('[data-command=clear-previews]')?.closest('.setting-row'),icons=look.querySelector('.bookmark-icons-row'),sleepNow=content.querySelector('[data-command=sleep]')?.closest('.setting-row');
  const gmailButton=[...look.querySelectorAll(':scope>button')].find(b=>/Gmail/.test(b.textContent)),gmailRow=gmailButton&&make('div',{className:'setting-row'},make('span',{textContent:'Gmail in Favorites'}),gmailButton);if(gmailButton){gmailButton.replaceChildren('Add');gmailButton.setAttribute('aria-label','Add Gmail to Favorites');}
  for(const box of content.querySelectorAll('.setting-row>input[type=checkbox]:not([role])'))box.setAttribute('role','switch');
- general.append(...group('',rowOf('language')),...group('Address bar & search',rowOf('searchEngine'),rowOf('addressBar'),rowOf('simpleAddress'),rowOf('searchSuggestions')),...group('Start page & icons',rowOf('favoriteStyle'),rowOf('classicIcons'),icons,clearImages),...group('Favorites',...['#gmail-enabled','#gmail-keep-unread','#glance-enabled'].map(id=>document.querySelector(id)?.closest('.setting-row')),gmailRow),...group('Help',rowOf('tips')));
+ general.append(...group('',rowOf('language')),...group('Address bar & search',rowOf('searchEngine'),rowOf('addressBar'),rowOf('simpleAddress'),rowOf('searchSuggestions')),...group('Help',rowOf('tips')));
  look.after(general);
+ // Everything about favorites is on one page (Favorites, once Bookmarks): how they look, what they show on hover, and the
+ // list itself under them (essentials-ui.js adds it after this).
+ const kept=paneOf('bookmarks');kept?.prepend(...group('Start page & icons',rowOf('favoriteStyle'),rowOf('classicIcons'),icons,clearImages),...group('Previews',...['#gmail-enabled','#gmail-keep-unread','#glance-enabled'].map(id=>document.querySelector(id)?.closest('.setting-row')),gmailRow));
+ const keptButton=make('button',{type:'button',textContent:'Favorites',onclick:()=>openPanel('bookmarks')});keptButton.dataset.section='bookmarks';keptButton.prepend(icon('star'));nav.append(keptButton);
+ // What few people need is folded away, in two places only; search opens the fold.
+ const advanced=(...nodes)=>{const box=make('details',{className:'prefs-advanced'},make('summary',{textContent:'Advanced'}),...nodes.filter(Boolean));return box;};
+ window.prismPrefsAdvanced=advanced;
  const splitHeading=[...tabsPane.children].find(n=>n.tagName==='H2'&&!n.classList.contains('pane-hero-title'));
  const tabGroups=[...group('Idle tabs',rowOf('sleepMinutes'),rowOf('archiveAfter'),sleepNow),...group('Links & video',rowOf('linksInLens'),rowOf('forceClickLens'),rowOf('autoPip')),...group('Window',rowOf('compactMode'),rowOf('trackpadGestures'))];
  (tabsPane.querySelector(':scope>.pane-hero')||tabsPane.firstChild).before(...tabGroups);
@@ -48,8 +55,8 @@
  // History: the search field and its button share a line.
  const past=paneOf('history'),pastSearch=past?.querySelector('#history-search');if(pastSearch){const clear=pastSearch.nextElementSibling;pastSearch.type='search';const bar=make('div',{className:'credential-toolbar history-toolbar'});pastSearch.before(bar);bar.append(pastSearch,clear);}
  // Memory: the switch, the balance and the GPU as rows of one card; what Prism uses right now in the next one.
- const speed=paneOf('performance'),live=speed.querySelector('.resource-card'),budget=live?.querySelector('.memory-budget');if(budget){const [balance]=live.querySelectorAll('h3');const gpu=rowOf('hardwareAcceleration').parentElement;const about=balance.nextElementSibling;const row=make('div',{className:'setting-row'},make('span',{},'Memory balance',make('small',{textContent:about.textContent})),budget);balance.remove();about.remove();const [,box]=group('Memory',live.querySelector(':scope>.setting-row'),row);box.append(...gpu.children);gpu.remove();live.before(box);const heading=live.querySelector('h3');live.before(heading);
-  const free=[...live.children].find(n=>n.tagName==='BUTTON');if(free)live.after(make('div',{className:'manager-actions'},free));}
+ const speed=paneOf('performance'),live=speed.querySelector('.resource-card'),budget=live?.querySelector('.memory-budget');if(budget){const [balance]=live.querySelectorAll('h3');const gpu=rowOf('hardwareAcceleration').parentElement;const about=balance.nextElementSibling;const row=make('div',{className:'setting-row'},make('span',{},'Memory balance',make('small',{textContent:about.textContent})),budget);balance.remove();about.remove();const [,box]=group('Memory',live.querySelector(':scope>.setting-row'),row);const [,hardware]=group('Memory');hardware.append(...gpu.children);gpu.remove();live.before(box);const heading=live.querySelector('h3');const fold=advanced(hardware,heading);live.before(fold);fold.append(live);
+  const free=[...live.children].find(n=>n.tagName==='BUTTON');if(free)box.after(make('div',{className:'manager-actions'},free));}
 
  // ---- Settings bound here (the ones made in this file; renderer.js binds and refreshes all others)
  function bind(input){input.addEventListener(input.type==='range'?'input':'change',()=>{const value=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;if(input.type==='range')fill(input);

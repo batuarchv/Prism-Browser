@@ -1,5 +1,5 @@
 // First run (PRISM_TEST_FLOW=first-run-flow.cjs): prism. → What will you use Prism for → Bring your things (Arc card on
-// a synthetic home) → Make it yours → Pick your favorites → You're all set. Screenshots of every step in light and dark go to reports/.
+// a synthetic home) → Make it yours → Pick your favorites → prism. and the Prism you made. Screenshots of every step in light and dark go to reports/.
 // Never reads the real browsers or Keychain.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');const {dialog}=require('electron');
 const migrate=require('../src/browser-migrate.cjs');const {fixture}=require('./import-fixture.cjs');const delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -30,14 +30,13 @@ exports.run=async({app,win,snapshot,settings,action,library,tabs,makeTab,selectT
     await js("document.getElementById('setup-back').click()");for(let i=0;i<60&&await step()!=='favorites';i++)await delay(100);await delay(500);assert.equal(await step(),'favorites');await next();
     assert.equal(library().bookmarks.filter(b=>b.favorite).length,2,'going back and forward adds nothing twice');}
    else await next();
-   assert.equal(await step(),'basics');assert.equal(await js("document.querySelector('#onboarding .fr-engine[aria-checked=true]').dataset.engine"),'google');await shot(theme+'-6-basics');await next();assert.equal(await step(),'done');assert.equal(await js("document.getElementById('setup-skip').hidden"),true);assert.equal(await js("document.getElementById('setup-tour').hidden"),false);await shot(theme+'-7-done');
+   assert.equal(await step(),'done');assert.equal(await js("document.getElementById('setup-skip').hidden&&document.getElementById('setup-back').hidden"),true);assert.equal(await js("document.querySelectorAll('#onboarding .setup-footer button').length-document.querySelectorAll('#onboarding .setup-footer button[hidden]').length"),1,'one button on the last page');assert.equal(await js("document.querySelector('#setup-content .fr-word').textContent"),'prism.');await shot(theme+'-6-done');
    if(theme==='light'){const seen=await js("(()=>{const had=state.images,G='data:image/png;base64,iVBORw0KGgo=';state.images={...had,'https://www.google.com':{icon:G},'https://www.youtube.com':{icon:G}};const src=u=>symbol(u,'').src;const r=[src('https://www.google.com/maps'),src('https://www.google.com/'),src('https://www.youtube.com/'),PrismSetupIcons.src('maps'),PrismSetupIcons.src('google'),G];state.images=had;return r;})()");
     assert.equal(seen[0],seen[3],"Maps keeps its own icon when Google's has come");assert.equal(seen[1],seen[4]);assert.equal(seen[2],seen[5],"other sites show the site's own icon");}
-   if(theme==='light'){await js("document.getElementById('setup-next').click()");await delay(500);assert.equal(snapshot().settings.onboardingComplete,true);assert.equal(await js('onboardingOpen'),false);assert.equal(await js('window.prismTour.isOpen()'),false,'tour is opt-in');}
-   else{await js("document.getElementById('setup-tour').click()");for(let i=0;i<40&&!(await js('window.prismTour.isOpen()'));i++)await delay(100);assert.equal(await js('window.prismTour.isOpen()'),true,'Show Me Around starts the tour');await js("document.getElementById('tour').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");}
+   {await js("document.getElementById('setup-next').click()");for(let i=0;i<50&&await js('onboardingOpen');i++)await delay(100);assert.equal(snapshot().settings.onboardingComplete,true);assert.equal(await js('onboardingOpen'),false);assert.equal(await js('window.prismTour.isOpen()'),false,'tour is opt-in');}
   }
   // With favorites already there (an import brought some), the favorites step is left out.
-  await js('showSetup()');await delay(300);const ids=await js('setupSteps.map(s=>s.id).join()');assert.equal(ids,'hello,purpose,import,look,basics,done');
+  await js('showSetup()');await delay(300);const ids=await js('setupSteps.map(s=>s.id).join()');assert.equal(ids,'hello,purpose,import,look,done');
   // Turkish: the wordmark stays, the line under it and the screens are translated.
   await action('set-setting',{key:'language',value:'tr'});await delay(400);await js('showSetup()');await delay(400);assert.equal(await js("document.querySelector('#onboarding .fr-word').textContent"),'prism.');assert.match(await js("document.querySelector('#onboarding .fr-for').textContent"),/ için$/);await shot('tr-1-hello');
   await next();assert.equal(await js("document.getElementById('setup-title').textContent"),'Prism’i ne için kullanacaksın?');

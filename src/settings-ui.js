@@ -15,9 +15,10 @@
  const searchIcon=document.createElement('span');searchIcon.setAttribute('aria-hidden','true');searchIcon.append(icon('search'));nav.querySelector('.prefs-search').replaceChildren(searchIcon,search);
 
  // Hidden panes have no layout, so innerText collapses labels and option lists together; read text nodes individually instead.
- function textParts(root){const parts=[],walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);for(let node;(node=walker.nextNode());){const text=node.nodeValue.replace(/\s+/g,' ').trim(),parent=node.parentElement;if(!text||parent.closest('script,style,textarea,.pane-hero'))continue;parts.push({text,option:!!parent.closest('select,option'),small:!!parent.closest('small')});}return parts;}
+ function textParts(root){const parts=[],walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);for(let node;(node=walker.nextNode());){const text=node.nodeValue.replace(/\s+/g,' ').trim(),parent=node.parentElement;if(!text||parent.closest('script,style,textarea,.pane-hero'))continue;parts.push({text,option:!!parent.closest('select,option'),small:!!parent.closest('small,.gloss')});}return parts;}
  const t=key=>(window.prismLocale?.t||(k=>k))(key);
- const fold=text=>String(text||'').replace(/[İI]/g,'i').replace(/ı/g,'i').toLocaleLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+ // Other names for a setting, and how a typed word matches (settings-words.js).
+ const words=window.PrismSettingsWords,fold=words.fold;
  const navButton=pane=>nav.querySelector(`button[data-section="${pane}"]`);
  const paneLabel=pane=>navButton(pane.dataset.pane)?.textContent.trim()||pane.querySelector('h2')?.textContent.trim()||pane.dataset.pane;
 
@@ -45,7 +46,7 @@
   return [...pane.querySelectorAll('.setting-row,.info-card,.manager-card,h2:not(.moved-to-hero):not(.pane-hero-title),h3,[data-settings-search]')].map(target=>{const parts=textParts(target),label=parts.find(w=>!w.option&&!w.small)?.text||'',detail=parts.find(w=>w.small)?.text||'';
    return {pane:pane.dataset.pane,target,paneName,title:label,detail,text:parts.map(w=>w.text).join(' ')};}).filter(x=>x.text.length>1&&x.title);
  });}
- function mark(el,text,tokens){const f=fold(text);let ranges=[];for(const k of tokens){let i=f.indexOf(k);if(i>=0)ranges.push([i,i+k.length]);}ranges.sort((a,b)=>a[0]-b[0]);let at=0;
+ function mark(el,text,tokens){const f=fold(text);let ranges=[];for(const k of tokens){let i=f.indexOf(k);if(k.length<=3)while(i>0&&/[\p{L}\p{N}]/u.test(f[i-1]))i=f.indexOf(k,i+1);if(i>=0)ranges.push([i,i+k.length]);}ranges.sort((a,b)=>a[0]-b[0]);let at=0;
   for(const [x,y] of ranges){if(x<at)continue;el.append(document.createTextNode(text.slice(at,x)));const m=document.createElement('mark');m.textContent=text.slice(x,y);el.append(m);at=y;}el.append(document.createTextNode(text.slice(at)));}
  const clear=document.createElement('button');clear.type='button';clear.className='prefs-search-clear';clear.setAttribute('aria-label',t('Clear search'));clear.tabIndex=-1;clear.hidden=true;clear.append(icon('close'));
  clear.addEventListener('mousedown',event=>event.preventDefault());clear.onclick=()=>{search.value='';updateSearch();search.focus();};nav.querySelector('.prefs-search').append(clear);
@@ -56,9 +57,9 @@
   results.replaceChildren();results.hidden=!query;
   if(!query)return;content.scrollTop=0;
   // A setting matches on its own words; a pane whose name matches appears once, as the pane, not as every row in it.
-  const score=item=>{const title=fold(item.title),own=fold(item.text);if(!tokens.every(k=>own.includes(k)))return 0;
-   return (title.startsWith(query)?60:title.split(/[\s&·,/-]+/).some(w=>w.startsWith(tokens[0]))?45:tokens.every(k=>title.includes(k))?35:10)+(item.title.length<=60?2:0);};
-  const panes=[...content.querySelectorAll(':scope>section[data-pane]')].filter(pane=>navButton(pane.dataset.pane)&&tokens.every(k=>fold(paneLabel(pane)).includes(k))).map((pane,index)=>({pane:pane.dataset.pane,target:pane,paneName:paneLabel(pane),title:paneLabel(pane),detail:pane.querySelector('.pane-hero p')?.textContent||'',index:-1-index,score:fold(paneLabel(pane)).startsWith(query)?70:55,whole:true}));
+  const score=item=>{const title=fold(item.title);if(!tokens.every(k=>words.has(item.text,k)))return words.target(item.target,tokens)?42:0;
+   return (title.startsWith(query)?60:title.split(/[\s&·,/-]+/).some(w=>w.startsWith(tokens[0]))?45:tokens.every(k=>words.has(title,k))?35:10)+(item.title.length<=60?2:0);};
+  const panes=[...content.querySelectorAll(':scope>section[data-pane]')].filter(pane=>navButton(pane.dataset.pane)&&(tokens.every(k=>words.has(paneLabel(pane),k))||words.pane(pane.dataset.pane,tokens))).map((pane,index)=>({pane:pane.dataset.pane,target:pane,paneName:paneLabel(pane),title:paneLabel(pane),detail:pane.querySelector('.pane-hero p')?.textContent||'',index:-1-index,score:fold(paneLabel(pane)).startsWith(query)?70:tokens.every(k=>words.has(paneLabel(pane),k))?55:40,whole:true}));
   const matches=[...panes,...settingTargets().map((item,index)=>({...item,index,score:score(item)})).filter(x=>x.score>0)].sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,50);
   if(!matches.length){const empty=document.createElement('div');empty.className='settings-search-empty';const glyph=icon('search');const strong=document.createElement('strong');strong.textContent=t('No Results');const small=document.createElement('p');small.textContent=`${t('No matching settings')} · “${raw}”`;empty.append(glyph,strong,small);results.append(empty);return;}
   // Group by pane, panes in order of their best result.
@@ -70,7 +71,7 @@
     const row=document.createElement('button');row.type='button';row.className='settings-search-result';const text=document.createElement('span');const title=document.createElement('strong');const words=match.title.split(' ');mark(title,words.length>14?words.slice(0,14).join(' ')+'…':match.title,tokens);text.append(title);
     if(match.detail&&match.detail!==match.title){const small=document.createElement('small');mark(small,match.detail.length>140?match.detail.slice(0,140)+'…':match.detail,tokens);text.append(small);}
     const chevron=document.createElement('span');chevron.className='settings-search-chevron';chevron.setAttribute('aria-hidden','true');chevron.append(icon('forward'));row.append(text,chevron);
-    row.onclick=()=>{const target=match.target;search.value='';updateSearch();openPanel(match.pane);if(match.whole)return;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!target.isConnected)return;target.scrollIntoView({block:'center',behavior:state?.settings?.reduceMotion?'auto':'smooth'});target.classList.remove('search-flash');void target.offsetWidth;target.classList.add('search-flash');(target.matches('input,select,textarea')?target:target.querySelector('.segmented [aria-checked=true],input:not([type=hidden]):not([aria-hidden=true]),select:not([aria-hidden=true]),textarea,button:not(.info-button)'))?.focus({preventScroll:true});setTimeout(()=>target.classList.remove('search-flash'),1600);}));};
+    row.onclick=()=>{const target=match.target;search.value='';updateSearch();openPanel(match.pane);if(match.whole)return;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!target.isConnected)return;const fold=target.closest('details.prefs-advanced');if(fold)fold.open=true;target.scrollIntoView({block:'center',behavior:state?.settings?.reduceMotion?'auto':'smooth'});target.classList.remove('search-flash');void target.offsetWidth;target.classList.add('search-flash');(target.matches('input,select,textarea')?target:target.querySelector('.segmented [aria-checked=true],input:not([type=hidden]):not([aria-hidden=true]),select:not([aria-hidden=true]),textarea,button:not(.info-button)'))?.focus({preventScroll:true});setTimeout(()=>target.classList.remove('search-flash'),1600);}));};
     row.addEventListener('keydown',event=>{if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();move(row,event.key==='ArrowDown'?1:-1);}else if(event.key==='Escape'){event.stopPropagation();search.value='';updateSearch();search.focus();}});
     card.append(row);}
    group.append(card);results.append(group);}

@@ -16,7 +16,7 @@ const validRect=r=>!!r&&[r.x,r.y,r.size].every(Number.isFinite)&&r.size>=16&&r.s
 function pickLanguage(preferred,supported,fallback='en'){for(const tag of Array.isArray(preferred)?preferred:[]){const code=String(tag).toLowerCase().split(/[-_]/)[0];if(supported.includes(code))return code;}return fallback;}
 const WAIT={report:7000};
 
-function createWelcome({BrowserWindow,screen,nativeTheme,ipcMain,app,settings,accent,dark,first,landed=()=>{},stageFactory=null,log=null}){
+function createWelcome({BrowserWindow,screen,nativeTheme,ipcMain,app,settings,accent,dark,first,landed=()=>{},usual=()=>null,stageFactory=null,log=null}){
  const stage=(stageFactory||require('./welcome-stage.cjs').createWelcomeStage)({BrowserWindow,screen,nativeTheme,ipcMain,app,settings,accent,dark,log});
  // phase: none (no stage), pending (the stage is playing and waits for the window), landed.
  let compact=false,phase='none',win=null,landing=false,watchdog=null,fade=null;
@@ -39,9 +39,12 @@ function createWelcome({BrowserWindow,screen,nativeTheme,ipcMain,app,settings,ac
   if(!validRect(rect)){settle(false);return {stage:phase};}landing=true;clearTimeout(watchdog);const b=win.getContentBounds();let ok=false;
   try{ok=await stage.land({x:b.x+rect.x,y:b.y+rect.y,size:rect.size,dark:!!dark()},{onReveal:reveal});}catch{}settle(ok);return {stage:phase};}
  function skip(){try{stage.hurry?.();}catch{}}
+ // How much of the growth goes to the left and to the top: what the page wants to keep in place on the screen has to move
+ // by that much inside the window (setup-handoff.js).
+ function growth(){if(!compact||!alive())return null;try{const b=win.getBounds(),g=grownFrame(usual()||b,screen.getDisplayMatching(b).workArea),w=g.width-b.width,h=g.height-b.height;return {left:w?(b.x-g.x)/w:.5,top:h?(b.y-g.y)/h:.5};}catch{return null;}}
  // Setup is over: the small window grows into the browser.
  function finish(usual){if(!compact)return false;compact=false;if(phase==='pending')settle(false);if(!alive())return false;
   for(const set of ['setResizable','setMaximizable','setFullScreenable'])try{win[set](true);}catch{}
   let work=null;try{work=screen.getDisplayMatching(win.getBounds()).workArea;}catch{}try{win.setBounds(grownFrame(usual,work||area()),true);}catch{}return true;}
- return {start,frame,attach,show,ready,skip,finish,state:()=>({compact,stage:phase}),holding:()=>phase==='pending'&&!win,stage};}
+ return {start,frame,attach,show,ready,skip,growth,finish,state:()=>({compact,stage:phase}),holding:()=>phase==='pending'&&!win,stage};}
 module.exports={createWelcome,pickLanguage,compactFrame,grownFrame,validRect,SIZE};

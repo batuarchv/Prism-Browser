@@ -192,6 +192,6 @@
   logos.add(ctl);if(intro){yaw=-Math.PI*.75;vel=1;requestAnimationFrame(()=>{if(!go()){yaw=vel=0;}});}
   return ctl;}
 
- const api={attach,logos,shared:glass,release,paint,glsl:{VERT,HEAD,room,CORE,HUE,BEAM,MAIN},geo:{HEIGHT,REST,FRAMES,RAY,FAN,PAD,outline,crossing,sway,camera},view:(size,frame,dpr=1)=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=Math.round(size*(1+PAD*2)*dpr);return {canvas,ctx:canvas.getContext('2d'),box:size,frame,dpr};}};
+ const api={attach,logos,shared:glass,release,paint,still,rest:restLater,glsl:{VERT,HEAD,room,CORE,HUE,BEAM,MAIN},geo:{HEIGHT,REST,FRAMES,RAY,FAN,PAD,outline,crossing,sway,camera},view:(size,frame,dpr=1)=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=Math.round(size*(1+PAD*2)*dpr);return {canvas,ctx:canvas.getContext('2d'),box:size,frame,dpr};}};
  if(typeof module!=='undefined'&&module.exports)module.exports={project,spin,outline,crossing,sway,REST,RAY,FAN};else root.PrismLive=api;
 })(typeof window!=='undefined'?window:globalThis);

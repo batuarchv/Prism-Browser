@@ -16,8 +16,8 @@
 :root[data-welcome=window] #onboarding.first-run .setup-shell{width:100vw;height:100vh;box-shadow:none;background:none;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}
 :root[data-welcome=window][data-prizma]:not([data-material=solid]):not([data-contrast=high]) #onboarding.first-run{background:var(--chrome)}
 :root:is([data-material=solid],[data-contrast=high]) #onboarding.first-run .setup-shell{background:var(--surface)}
-/* On the way out only the words and the small Prism are left, over the browser coming in under them. */
-#onboarding.first-run[data-leaving],#onboarding.first-run[data-leaving] .setup-shell{background:none!important;box-shadow:none;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* On the way out the small Prism grows into the browser (below); the card itself is gone. */
+#onboarding.first-run[data-leaving=""],#onboarding.first-run[data-leaving=""] .setup-shell{background:none!important;box-shadow:none;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 /* Prism itself waits behind this window; under glass it must not show through. */
 :root[data-welcome=window] body>*:not(#onboarding),:root[data-welcome=window] body>*:not(#onboarding) *{visibility:hidden!important}
 /* The light of the choice falls into the window from the corner of the small Prism. */
@@ -48,8 +48,8 @@
 /* What is chosen lies under a glass lens with the light of the spaces box (liquid.css .space-frame) running round it. */
 #onboarding.first-run .fr-lens{inset:auto;z-index:0;border-radius:12px;background:var(--pz-lens);box-shadow:var(--fr-edge),0 1px 2px var(--pz-sh),0 10px 22px -12px var(--pz-sh)}
 #onboarding.first-run .fr-lens .frame-base{border-color:transparent;background:none}
-#onboarding.first-run :is(.fr-uses,.fr-modes,.fr-engines,.fr-tries,.fr-plan-spaces,.fr-plan-tries){position:relative}
-#onboarding.first-run :is(.fr-uses,.fr-modes,.fr-engines,.fr-tries,.fr-plan-spaces,.fr-plan-tries)>:not(.fr-lens){position:relative;z-index:1}
+#onboarding.first-run :is(.fr-uses,.fr-modes,.fr-plan-spaces,.fr-plan-tries){position:relative}
+#onboarding.first-run :is(.fr-uses,.fr-modes,.fr-plan-spaces,.fr-plan-tries)>:not(.fr-lens){position:relative;z-index:1}
 /* Footer: Back on the left, page dots in the middle, Continue on the right. */
 #onboarding.first-run .setup-footer{display:grid;flex:none;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin:0 auto;padding:10px 0 0;width:100%;border:0}
 #onboarding.first-run .setup-footer #setup-back{justify-self:start;margin:0}
@@ -123,19 +123,24 @@
 /* The Prism being made: a small window of the same glass. Its spaces carry the light, its page plays the scenes. */
 #onboarding.first-run .fr-plan{position:relative;display:grid;grid-template-columns:138px minmax(0,1fr);width:396px;height:404px;margin-bottom:10px;border-radius:18px;overflow:hidden;background:color-mix(in srgb,var(--pz-veil) 44%,transparent);box-shadow:var(--fr-edge),0 0 0 .5px var(--pz-lo),0 30px 60px -30px var(--pz-sh),0 8px 20px -12px var(--pz-sh)}
 #onboarding.first-run .fr-plan:before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(90% 60% at 0% 0%,color-mix(in oklab,var(--plan) 30%,transparent),transparent 72%)}
-#onboarding.first-run .fr-plan-side{position:relative;display:flex;flex-direction:column;gap:16px;padding:13px 4px 12px 12px;min-width:0}
-#onboarding.first-run .fr-plan-lights{display:flex;gap:6px}
+#onboarding.first-run .fr-plan-side{position:relative;display:flex;flex-direction:column;gap:9px;padding:13px 4px 12px 12px;min-width:0}
+/* The address and the open tab, as plain shapes: they say where things are, not what they say. */
+#onboarding.first-run :is(.fr-plan-field,.fr-plan-tab){display:block;flex:none;height:22px;margin-right:4px;border-radius:8px;background:var(--pz-hv)}
+#onboarding.first-run .fr-plan-tab{height:25px;margin-top:5px;background:var(--pz-lens);box-shadow:var(--fr-edge)}
+#onboarding.first-run .fr-plan-lights{display:flex;gap:6px;margin-bottom:3px}
 #onboarding.first-run .fr-plan-lights i{width:9px;height:9px;border-radius:50%;background:#ff5f57;box-shadow:inset 0 0 0 .5px rgb(0 0 0/.14)}
 #onboarding.first-run .fr-plan-lights i:nth-child(2){background:#febc2e}
 #onboarding.first-run .fr-plan-lights i:nth-child(3){background:#28c840}
-#onboarding.first-run .fr-plan-sites{display:grid;grid-template-columns:repeat(4,1fr);gap:7px 6px;margin-top:auto;padding:0 2px 2px 0}
+#onboarding.first-run .fr-plan-sites{display:grid;grid-template-columns:repeat(4,1fr);gap:7px 6px;padding:0 4px 0 0}
 #onboarding.first-run .fr-plan-slot{display:block;aspect-ratio:1;border-radius:7px;background:var(--pz-hv);box-shadow:inset 0 0 0 .5px var(--pz-lo)}
 #onboarding.first-run :is(.fr-plan-site,.fr-site-icon,.fr-fly){display:grid;place-items:center;overflow:hidden;color:#fff;font-weight:700;border-radius:25%;box-shadow:0 0 0 .5px rgb(0 0 0/.16),0 3px 7px -3px rgb(0 0 0/.4)}
 #onboarding.first-run .fr-plan-site{width:100%;height:100%;font-size:12px}
 #onboarding.first-run :is(.fr-plan-site,.fr-site-icon,.fr-fly) img{display:block;width:100%;height:100%;border-radius:inherit}
-#onboarding.first-run .fr-plan-spaces{display:grid;gap:3px;margin-right:4px}
-#onboarding.first-run .fr-plan-space{display:flex;align-items:center;gap:8px;height:33px;padding:0 9px;border-radius:12px;font-size:12.5px;font-weight:500;color:var(--fr-quiet);white-space:nowrap;overflow:hidden;transition:color .25s}
-#onboarding.first-run .fr-plan-space.on{color:var(--ink)}
+#onboarding.first-run .fr-plan-spaces{display:flex;gap:2px;height:27px;margin-right:4px}
+#onboarding.first-run .fr-plan-space{display:flex;align-items:center;gap:6px;flex:none;box-sizing:border-box;height:27px;padding:0 6px;border-radius:10px;font-size:11.5px;font-weight:500;color:var(--fr-quiet);white-space:nowrap;overflow:hidden;transition:color .25s}
+/* As in the real row, the space you are in says its name and the others wait as their icons. */
+#onboarding.first-run .fr-plan-space.on{flex:1 1 auto;min-width:0;padding:0 8px;color:var(--ink)}
+#onboarding.first-run .fr-plan-space:not(.on)>span:last-child{display:none}
 #onboarding.first-run .fr-plan-space>span:last-child{overflow:hidden;text-overflow:ellipsis}
 #onboarding.first-run .fr-plan-space-icon{display:grid;place-items:center;flex:none;width:16px;height:16px;color:color-mix(in oklab,var(--c) 82%,var(--ink))}
 #onboarding.first-run .fr-plan-space-icon .icon{width:15px;height:15px}
@@ -149,7 +154,7 @@
 #onboarding.first-run .fr-plan:is([data-mode=hint],[data-mode=busy]) .fr-plan-hint{margin:0 22px;font-size:14px;line-height:1.5}
 #onboarding.first-run .fr-plan:is([data-mode=hint],[data-mode=busy]) .fr-scene{display:none}
 #onboarding.first-run .fr-plan[data-mode=page] .fr-scene{zoom:.94}
-#onboarding.first-run .fr-plan-ghost{display:block;flex:none;height:33px;border-radius:12px;background:var(--pz-hv)}
+#onboarding.first-run .fr-plan-ghost{display:block;flex:none;width:28px;height:27px;border-radius:10px;background:var(--pz-hv)}#onboarding.first-run .fr-plan-ghost:first-child{flex:1}
 /* While Apple Intelligence works, light passes over the small window. */
 #onboarding.first-run .fr-plan[data-mode=busy]:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 34%,color-mix(in srgb,#fff 34%,transparent) 50%,transparent 66%) 0 0/260% 100%;animation:fr-sweep 1500ms linear infinite}
 @keyframes fr-sweep{0%{background-position:130% 0}100%{background-position:-60% 0}}
@@ -172,7 +177,11 @@
 #onboarding.first-run .fr-imports.without-arc .import-source[data-browser=arc]{display:none}
 #onboarding.first-run .fr-imports .import-list{border:0;border-radius:16px;background:var(--fr-cap);box-shadow:var(--fr-float)}
 #onboarding.first-run .fr-imports .import-source+.import-source{border-color:var(--pz-hv)}
-#onboarding.first-run .fr-imports .import-go{border-radius:999px}
+/* One button in colour: the browser the person comes from. Arc's card has its own. */
+#onboarding.first-run .fr-imports .import-source .import-go{border-radius:999px;color:var(--ink);background:var(--fr-cap);box-shadow:var(--fr-glass)}
+#onboarding.first-run .fr-imports .import-source .import-go:hover{background:var(--pz-hv)}
+#onboarding.first-run .fr-imports:not(.without-arc) .import-source[data-lead] .import-go{color:#fff;background:linear-gradient(color-mix(in oklab,var(--plan) 88%,#fff),var(--plan));box-shadow:inset 0 .5px 0 rgb(255 255 255/.5),0 6px 14px -8px var(--plan)}
+[data-theme=dark] #onboarding.first-run .fr-imports:not(.without-arc) .import-source[data-lead] .import-go{background:linear-gradient(color-mix(in oklab,var(--plan) 66%,#000),color-mix(in oklab,var(--plan) 54%,#000))}
 /* Less to read here: the cards note and the Apple Passwords note repeat what the links below the list offer. */
 #onboarding.first-run .fr-imports .import-note:not(:has(.import-link)),#onboarding.first-run .fr-imports .import-note:has(.import-link+.import-link){display:none}
 #onboarding.first-run .fr-imports .import-profile{max-width:96px}
@@ -229,31 +238,30 @@
 #onboarding.first-run .fr-site[aria-pressed=true]{color:var(--ink);background:var(--pz-lens);box-shadow:var(--fr-edge),0 1px 2px var(--pz-sh)}
 #onboarding.first-run .fr-site[aria-pressed=true] .fr-site-check{opacity:1;transform:none}
 
-/* 5 · a few basics */
-#onboarding.first-run .fr-engines{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin:0 -8px 20px}
-#onboarding.first-run .fr-engine{display:grid;justify-items:center;gap:7px;min-width:0;padding:10px 2px 8px;border:0;border-radius:12px;background:none;font-size:11px;color:var(--fr-quiet);transition:color .2s}
-#onboarding.first-run .fr-engine img{width:34px;height:34px;border-radius:9px;box-shadow:0 0 0 .5px rgb(0 0 0/.16),0 3px 7px -3px rgb(0 0 0/.4)}
-#onboarding.first-run .fr-engine[aria-checked=true]{color:var(--ink)}
-#onboarding.first-run .fr-rows{display:grid;gap:8px}
-#onboarding.first-run .fr-row{display:grid;grid-template-columns:34px 1fr auto;gap:2px 12px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--fr-cap);box-shadow:var(--fr-glass)}
-#onboarding.first-run .fr-on{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;background:#2fb457}
-#onboarding.first-run .fr-on .icon{width:13px;height:13px}
-#onboarding.first-run .fr-row-icon{display:grid;place-items:center;width:34px;height:34px;color:var(--plan)}
-#onboarding.first-run .fr-row-icon .icon{width:22px;height:22px}
-#onboarding.first-run .fr-row>div{display:grid;gap:2px}
-#onboarding.first-run .fr-row strong{font-size:13px;line-height:1.35}
-#onboarding.first-run .fr-row div>span{font-size:12px;line-height:1.4;color:var(--muted)}
-#onboarding.first-run #setup-make-default{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 14px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--ink);background:var(--pz-lens);box-shadow:var(--fr-glass);border:0}
-#onboarding.first-run #setup-make-default .icon{width:13px;height:13px}
-#onboarding.first-run .fr-row-status{grid-column:2/4;margin:2px 0 0;font-size:12px;color:var(--muted)}
-#onboarding.first-run .fr-row-status:empty{display:none}
+/* 5 · the last page: the first one again, with the person's own line and the Prism they made. */
+#onboarding.first-run[data-step=done] .fr-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:0 0 4px}
+#onboarding.first-run[data-step=done] .fr-left{flex:none;align-self:center;padding:0}
+#onboarding.first-run[data-step=done] #setup-content{flex:none;padding-bottom:0;text-align:center;overflow:visible}
+#onboarding.first-run[data-step=done] .fr-body{margin:0}
+#onboarding.first-run[data-step=done] .fr-word{margin:0 auto 2px;font-size:60px}
+#onboarding.first-run[data-step=done] .fr-for{font-size:22px;line-height:30px}
+#onboarding.first-run[data-step=done] .fr-stage>.fr-plan{flex:none;zoom:.8;margin:0}
+#onboarding.first-run .fr-plan[data-mode=calm] .fr-scene{display:none}
+/* Its page is a start page with nobody on it yet: only the light it stands in. */
+#onboarding.first-run .fr-plan[data-mode=calm] .fr-plan-page{background:radial-gradient(70% 46% at 50% 46%,color-mix(in oklab,var(--plan) 26%,transparent),transparent 74%),color-mix(in srgb,var(--raised) 74%,transparent)}
 
-/* 6 · all set: three things to try, with their keys */
-#onboarding.first-run .fr-tries{display:grid;gap:4px;margin:0 -14px}
-#onboarding.first-run .fr-try{display:flex;align-items:center;gap:5px;min-height:58px;padding:8px 14px;border:0;border-radius:12px;background:none;text-align:left;font-size:15px;font-weight:500;line-height:1.3;color:var(--fr-quiet);transition:color .25s}
-#onboarding.first-run .fr-try>span{flex:1;padding-right:8px;text-wrap:pretty}
-#onboarding.first-run .fr-try.on{color:var(--ink)}
-#onboarding.first-run .fr-try kbd{display:grid;place-items:center;flex:none;box-sizing:border-box;min-width:27px;height:27px;padding:0 7px;border-radius:8px;font:inherit;font-size:13px;color:var(--ink);background:var(--fr-cap);box-shadow:var(--fr-glass)}
+/* ---- From setup into the browser (setup-handoff.js) ----
+   Under the real sidebar and page: the window's glass, and the small Prism's frame on its way to the window's edges.
+   Over them: the small Prism's own drawing as it gives way, and the glass. */
+.handoff-under{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.handoff-under[data-glass]{background:var(--chrome)}
+/* The colour the card stood in goes out over the whole window, not with the card. */
+.handoff-glow{position:absolute;inset:0;background:radial-gradient(70% 90% at 100% 0%,color-mix(in oklab,var(--plan) 34%,transparent),transparent 70%),radial-gradient(60% 60% at 0% 108%,color-mix(in oklab,var(--plan) 22%,transparent),transparent 72%);opacity:.55}
+.handoff-under:not([data-glass]) .handoff-glow{display:none}
+#onboarding.first-run[data-leaving=""] .setup-shell:before{display:none}
+.handoff-frame{position:absolute;box-sizing:border-box;background:radial-gradient(90% 60% at 0% 0%,color-mix(in oklab,var(--plan) 30%,transparent),transparent 72%),color-mix(in srgb,var(--pz-veil) 44%,transparent);box-shadow:inset 0 .5px 0 var(--pz-hi),0 0 0 .5px var(--pz-lo),0 30px 60px -30px var(--pz-sh),0 8px 20px -12px var(--pz-sh)}
+#onboarding.first-run .handoff-over{position:fixed;inset:0;pointer-events:none}
+#onboarding.first-run .handoff-over .fr-plan{background:none;box-shadow:none;zoom:1}#onboarding.first-run .handoff-over .fr-plan:before{display:none}
 
 /* The scenes (setup-scenes.js): plain shapes on a 264 x 200 stage. */
 .sc-stage{position:absolute;inset:0;font-style:normal;color:var(--ink);--line-c:color-mix(in srgb,var(--ink) 20%,transparent)}

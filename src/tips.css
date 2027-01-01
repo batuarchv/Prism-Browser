@@ -19,3 +19,16 @@ body>.tip-card{position:fixed;left:12px;right:auto;bottom:12px;width:280px}
 .tip-close{position:relative;display:grid;place-items:center;width:20px;height:20px;margin-top:-2px;padding:0;border:0;border-radius:10px;background:none;color:var(--muted)}
 .tip-close:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
 .tip-close svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.tip-card[data-asks] .tip-more{display:none}.tip-card[data-asks] .tip-try{margin-left:0}
+/* The next of setup's three things (first-things.js): one line of text and a ring, in the sidebar's own row height. */
+.first-thing{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .32s var(--ease-out,ease),opacity .2s ease}
+.first-thing.on{grid-template-rows:1fr;opacity:1}.first-thing[hidden],.first-thing.away{display:none}
+.first-thing>div{position:relative;min-height:0;overflow:hidden;border-radius:12px}
+.first-go{display:grid;grid-template-columns:18px 1fr;align-items:center;gap:9px;width:100%;min-height:34px;margin:0 0 4px;padding:6px 26px 6px 9px;border:0;border-radius:12px;background:none;box-shadow:none;color:var(--pz-k2,var(--muted));font:inherit;font-size:12px;line-height:1.3;text-align:left}
+.first-thing>div:is(:hover,:focus-within) .first-go{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.first-go svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.first-go circle:first-child{opacity:.22}
+.first-go circle:last-child{transition:stroke-dasharray .5s var(--ease-out,ease)}
+.first-close{position:absolute;right:5px;top:50%;display:grid;place-items:center;width:20px;height:20px;margin-top:-12px;padding:0;border:0;border-radius:10px;background:none;box-shadow:none;color:var(--muted);opacity:0}
+.first-thing>div:hover .first-close,.first-close:focus-visible{opacity:1}.first-close:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.first-close svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+[data-motion=reduced] .first-thing,[data-motion=reduced] .first-go circle{transition:none}@media(prefers-reduced-motion:reduce){.first-thing,.first-go circle:last-child{transition:none}}

@@ -1,0 +1,25 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const things=require('../src/first-things.js'),tips=require('../src/tips.js'),setup=require('../src/setup-presets.js'),{normalizeSettings}=require('../src/settings.cjs'),{browserOffer}=require('../src/default-browser.cjs');
+const DAY=864e5,now=Date.UTC(2027,0,10);
+test('the ring starts a quarter full and moves on with each thing really used',()=>{const s={firstThings:['shield','beam','lens'],firstDone:[],firstAt:now-DAY};
+ assert.deepEqual(things.next(s,now),{key:'shield',part:.25});
+ assert.deepEqual(things.next({...s,firstDone:['shield']},now),{key:'beam',part:.5});
+ assert.deepEqual(things.next({...s,firstDone:['beam']},now),{key:'shield',part:.5},'in any order');
+ assert.deepEqual(things.next({...s,firstDone:['lens','shield','beam']},now),{key:'',part:1});});
+test('the row leaves after a week and is never there without a setup',()=>{const s={firstThings:['beam'],firstDone:[],firstAt:now-8*DAY};assert.equal(things.next(s,now),null);assert.equal(things.next({},now),null);assert.equal(things.next({firstThings:[]},now),null);
+ assert.ok(things.next({...s,firstAt:now-6*DAY},now));});
+test('what a feature leaves in the window counts as using it, and nothing counts in Private',()=>{const tabs=[{id:1,reader:true,translation:{state:'on'}},{id:2,sleeping:true,keepAwake:true}],s={space:'personal',activeId:1,tabs,blocking:{blocked:4},reading:{total:1},focus:{from:1},tempo:{phase:'done'}};
+ assert.deepEqual(things.seenIn(s,'personal').sort(),['focus','never-sleep','reader','reading-list','shield','sleeping','tempo','translate']);
+ assert.ok(things.seenIn({...s,space:'work'},'personal').includes('spaces'));assert.ok(!things.seenIn(s,'private').includes('spaces'),'leaving Private is not switching spaces');
+ assert.deepEqual(things.seenIn({...s,space:'private'},'personal'),[]);assert.deepEqual(things.seenIn({space:'personal',tabs:[],activeId:1},''),[]);});
+test('every feature setup can name has a way to be ticked and a place to go',()=>{const own=['translate','reading-list','spectrum','spaces'],seen=['shield','sleeping','never-sleep','reader','translate','reading-list','focus','tempo','spaces'],main=['beam','lens','passwords','web-panels','spectrum'];
+ for(const key of Object.keys(setup.FEATURES)){assert.ok(Object.values(things.COMMANDS).includes(key)||seen.includes(key)||main.includes(key),key+' can be ticked');assert.ok(Object.hasOwn(things.RUN,key)||own.includes(key),key+' can be run');}
+ assert.equal(things.featureFor('board'),'boards');assert.equal(things.featureFor('constructor'),'');});
+test('settings keep only clean lists',()=>{const s=normalizeSettings({firstThings:['beam','beam','<b>','lens','shield','tidy'],firstDone:'x',firstAt:-4,usedDays:['2027-01-01','soon','2027-01-01','2027-01-03']});
+ assert.deepEqual(s.firstThings,['beam','lens','shield']);assert.deepEqual(s.firstDone,[]);assert.equal(s.firstAt,0);assert.deepEqual(s.usedDays,['2027-01-01','2027-01-03']);});
+test('being the default browser is asked once, on the third day, and waits for an answer',()=>{const base={on:true,now,start:now-9*DAY,seen:[],url:'https://news.site/',days:3,browser:'default',pages:0,tabCount:1};
+ const tip=tips.pick(base);assert.equal(tip.id,'default-browser');assert.equal(tip.button,'Make Default');
+ assert.notEqual(tips.pick({...base,days:2})?.id,'default-browser');assert.notEqual(tips.pick({...base,browser:''})?.id,'default-browser');assert.notEqual(tips.pick({...base,seen:['default-browser']})?.id,'default-browser');
+ assert.equal(tips.pick({...base,browser:'move'}).id,'move-app');assert.equal(tips.pick({...base,on:false}),null);});
+test('outside Applications the offer is to move there first',()=>{const app=(o={})=>({isPackaged:true,isDefaultProtocolClient:()=>false,isInApplicationsFolder:()=>true,...o}),mac={platform:'darwin'};
+ assert.equal(browserOffer(app(),mac),'default');assert.equal(browserOffer(app({isInApplicationsFolder:()=>false}),mac),'move');assert.equal(browserOffer(app({isDefaultProtocolClient:()=>true,isInApplicationsFolder:()=>false}),mac),'');assert.equal(browserOffer(app({isPackaged:false}),mac),'');});

@@ -25,6 +25,10 @@ test('only a sane logo box is accepted from the page',()=>{
 test('after setup has been done once nothing changes: the usual frame and a plain show',()=>{
  const stage=fakeStage(),flow=make(stage,false),win=fakeWindow({x:0,y:25,width:1200,height:800});assert.equal(flow.start(),false);assert.equal(flow.frame(),null);flow.attach(win);flow.show(win);
  assert.equal(win.isResizable(),true);assert.equal(win.getOpacity(),1);assert.deepEqual(flow.state(),{compact:false,stage:'none'});assert.deepEqual(stage.seen,[]);assert.equal(flow.finish({width:1,height:1}),false);});
+test('the page is told how much of the growth goes to the left and to the top',()=>{let usual={x:180,y:140,width:1240,height:700};const flow=createWelcome({screen,settings:()=>({}),accent:()=>'#4f7cff',dark:()=>false,first:()=>true,landed(){},usual:()=>usual,stageFactory:()=>fakeStage({supported:false})});
+ assert.equal(flow.growth(),null,'not before there is a window');flow.start();const frame=flow.frame();flow.attach(fakeWindow(frame));const g=flow.growth();
+ assert.ok(Math.abs(frame.x-g.left*(1240-frame.width)-180)<1e-6&&Math.abs(frame.y-g.top*(700-frame.height)-140)<1e-6,JSON.stringify(g));
+ usual={...frame};assert.deepEqual(flow.growth(),{left:.5,top:.5},'a window that does not grow has no side');flow.finish({width:1200,height:800});assert.equal(flow.growth(),null,'and nothing is left to say once it has grown');});
 test('a first launch waits clear for the stage, lands the logo where the page says, then grows',async()=>{
  const stage=fakeStage();let landed=0;const flow=make(stage,true,()=>landed++);assert.equal(flow.start(),true);await tick();assert.deepEqual(stage.seen,['open']);
  const frame=flow.frame();assert.deepEqual(frame,compactFrame(area));const win=fakeWindow(frame);assert.equal(flow.holding(),true,'the app stays open while only the stage shows');flow.attach(win);assert.equal(win.isResizable(),false);

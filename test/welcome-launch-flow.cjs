@@ -31,7 +31,7 @@ exports.run=async({app,win,snapshot,settings,library})=>{const js=code=>win.webC
   assert.deepEqual(state.settings.spaces.map(s=>s.name),tr?['Stüdyo','İlham','Kişisel']:['Studio','Inspiration','Personal']);assert.equal(state.settings.setupPurpose,'designers');await shot('3-import');
   await next();assert.equal(await step(),'look');await next();assert.equal(await step(),'favorites');
   assert.equal(await js("document.querySelectorAll('#onboarding .fr-site.on, #onboarding .fr-site[aria-checked=true], #onboarding .fr-site[aria-pressed=true]').length")>0,true,'the setup ticks its favorites');await shot('4-favorites');
-  await next();assert.equal(await step(),'basics');assert.equal(await js("document.querySelector('#onboarding .fr-engine[aria-checked=true]').dataset.engine"),'google');await shot('5-basics');await next();assert.equal(await step(),'done');await shot('6-done');
+  await next();assert.equal(await step(),'done');await shot('5-done');
   // Start Browsing: the small window grows into the browser.
   await js("document.getElementById('setup-next').click()");await until(()=>snapshot().settings.onboardingComplete===true,3000,'setup finishes');
   await until(()=>{const now=win.getBounds();return now.width>b.width&&now.height>b.height;},4000,'the window grows');assert.equal(win.isResizable(),true);assert.equal(snapshot().welcome.compact,false);
