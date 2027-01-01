@@ -44,6 +44,76 @@
 "fr": "pour {…}",
 "uk": "для {…}"
 },
+"for {gamers}": {
+"tr": "{oyuncular} için",
+"es": "para {gamers}",
+"pt": "para {gamers}",
+"fr": "pour {les joueurs}",
+"uk": "для {геймерів}"
+},
+"for {photographers}": {
+"tr": "{fotoğrafçılar} için",
+"es": "para {fotógrafos}",
+"pt": "para {fotógrafos}",
+"fr": "pour {les photographes}",
+"uk": "для {фотографів}"
+},
+"for {music producers}": {
+"tr": "{müzik prodüktörleri} için",
+"es": "para {productores musicales}",
+"pt": "para {produtores musicais}",
+"fr": "pour {les beatmakers}",
+"uk": "для {музичних продюсерів}"
+},
+"for {illustrators}": {
+"tr": "{illüstratörler} için",
+"es": "para {ilustradores}",
+"pt": "para {ilustradores}",
+"fr": "pour {les illustrateurs}",
+"uk": "для {ілюстраторів}"
+},
+"for {streamers}": {
+"tr": "{yayıncılar} için",
+"es": "para {streamers}",
+"pt": "para {streamers}",
+"fr": "pour {les streamers}",
+"uk": "для {стрімерів}"
+},
+"for {architects}": {
+"tr": "{mimarlar} için",
+"es": "para {arquitectos}",
+"pt": "para {arquitetos}",
+"fr": "pour {les architectes}",
+"uk": "для {архітекторів}"
+},
+"for {filmmakers}": {
+"tr": "{film yapımcıları} için",
+"es": "para {cineastas}",
+"pt": "para {cineastas}",
+"fr": "pour {les cinéastes}",
+"uk": "для {режисерів}"
+},
+"for {3D artists}": {
+"tr": "{3D sanatçılar} için",
+"es": "para {artistas 3D}",
+"pt": "para {artistas 3D}",
+"fr": "pour {les artistes 3D}",
+"uk": "для {3D-художників}"
+},
+"for {lawyers}": {
+"tr": "{avukatlar} için",
+"es": "para {abogados}",
+"pt": "para {advogados}",
+"fr": "pour {les avocats}",
+"uk": "для {юристів}"
+},
+"for {chefs}": {
+"tr": "{aşçılar} için",
+"es": "para {cocineros}",
+"pt": "para {cozinheiros}",
+"fr": "pour {les cuisiniers}",
+"uk": "для {кухарів}"
+},
 "Personal": {
 "tr": "Kişisel",
 "es": "Personal",

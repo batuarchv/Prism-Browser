@@ -123,7 +123,7 @@ async function showLive(step){if(step.id==='hello'){livePlayer?.stop();livePlaye
 // ---- What will you use Prism for?
 // purposeId: a ready-made setup's id or 'custom'. purposeTouched: the person chose here (a later visit from Settings
 // applies only an explicit choice). customPlan: the plan made for customFor, the words it was made from.
-let purposeId='',purposeTouched=false,customText='',customPlan=null,customFor='',planTicket=0,planBusy=false,planTimer=0;
+let purposeId='',purposeTouched=false,customText='',customPlan=null,customFor='',planTicket=0,planBusy=false,planTimer=0,exampleTimer=0;
 const planCache=new Map();
 const ownWords=()=>customText.replace(/\s+/g,' ').trim();
 async function readyPlan(id){if(!planCache.has(id+':'+state.settings.language))planCache.set(id+':'+state.settings.language,await act('setup-plan',{purpose:id}).catch(()=>null));return planCache.get(id+':'+state.settings.language);}
@@ -146,7 +146,14 @@ function stepPurpose(){return {id:'purpose',morph:true,draw(box){const S=window.
  const own=S.split(frT(S.CUSTOM_PHRASE)),field=frEl('input',{type:'text',id:'setup-own',className:'fr-own',maxLength:40,value:customText,placeholder:frT('something else'),autocomplete:'off',spellcheck:false});field.setAttribute('aria-label',frT('Something else'));
  const ownRow=frEl('label',{className:'fr-use fr-use-own'},frEl('span',{className:'fr-use-text'},frEl('span',{className:'fr-for-rest',textContent:own.before}),field,frEl('span',{className:'fr-for-rest',textContent:own.after})));ownRow.dataset.use='custom';ownRow.setAttribute('role','radio');if(purposeId==='custom')ownRow.querySelector('.fr-use-text').dataset.frShared='phrase';else ownRow.dataset.frIn='';
  field.onfocus=()=>{if(purposeId!=='custom')choose('custom');};
- field.oninput=()=>{customText=field.value;purposeTouched=true;if(purposeId!=='custom')choose('custom');clearTimeout(planTimer);const text=ownWords();if(text!==customFor){planTicket++;planBusy=false;drawPlan(null,'hint');}syncFooter();if(text.length>=3)planTimer=setTimeout(()=>{if(field.isConnected&&ownWords()===text&&text!==customFor)askPlan(text);},900);};
+ // While the field is empty it says what could go there: "something else", then a few of the roles Prism knows, each
+ // fading out for the next while the line under it glides to the new length. Typing stops it; with Reduce Motion the
+ // first one stays. The width is set only for the glide, so a typed word sizes the field by itself again.
+ const examples=[frT('something else'),...S.EXAMPLES.map(p=>S.split(frT(p)).word)],meter=frEl('span',{className:'fr-own-meter',ariaHidden:'true'});let example=0;ownRow.firstChild.append(meter);
+ clearInterval(exampleTimer);exampleTimer=setInterval(()=>{if(!field.isConnected){clearInterval(exampleTimer);return;}if(field.value||document.hidden||reducedMotion())return;
+  field.style.width=field.getBoundingClientRect().width+'px';field.classList.add('fr-own-out');
+  setTimeout(()=>{if(!field.isConnected)return;example=(example+1)%examples.length;field.placeholder=examples[example];meter.textContent=examples[example];if(field.value)field.style.width='';else field.style.width=Math.ceil(meter.getBoundingClientRect().width)+2+'px';field.classList.remove('fr-own-out');},420);},2800);
+ field.oninput=()=>{field.style.width='';customText=field.value;purposeTouched=true;if(purposeId!=='custom')choose('custom');clearTimeout(planTimer);const text=ownWords();if(text!==customFor){planTicket++;planBusy=false;drawPlan(null,'hint');}syncFooter();if(text.length>=3)planTimer=setTimeout(()=>{if(field.isConnected&&ownWords()===text&&text!==customFor)askPlan(text);},900);};
  field.onkeydown=event=>{if(event.key!=='Enter')return;event.preventDefault();event.stopPropagation();clearTimeout(planTimer);const text=ownWords();if(!text)return;if(customPlan&&customFor===text&&!planBusy)$('setup-next').click();else if(!planBusy)askPlan(text);};
  list.append(ownRow);
  list.onkeydown=event=>{if(!['ArrowDown','ArrowUp'].includes(event.key))return;event.preventDefault();const all=rows(),i=all.findIndex(r=>r.dataset.use===purposeId),next=all[(i+(event.key==='ArrowDown'?1:-1)+all.length)%all.length];if(next.dataset.use==='custom')field.focus();else{next.focus();choose(next.dataset.use);}};

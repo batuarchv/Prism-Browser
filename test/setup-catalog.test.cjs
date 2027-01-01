@@ -49,6 +49,9 @@ test('the words someone types find their field',()=>{
  for(const text of ['','   ','koyun','quidam','güvenlik görevlisi','security guard','I like it','bi şeyler','j’ai faim','intern'])is(text);is('evde spor','sports');
  is('aircraft engineer','engineer');is('tipografi öğrencisi','student','graphic');is('it guy','itadmin');
  assert.deepEqual(C.match('x '.repeat(500)),[],'long nonsense is cut, not chewed');assert.deepEqual(C.match(null),[]);assert.deepEqual(C.match({}),[]);
+ // The examples the empty field shows in turn are roles Prism really knows, in every language it speaks.
+ require('../src/setup-locales.js');const {translate}=require('../src/locales.js'),fields=['gamer','photographer','producer','illustrator','streamer','architect','filmmaker','artist3d','lawyer','chef'];assert.equal(P.EXAMPLES.length,fields.length);
+ for(const lang of ['en',...LANGS])P.EXAMPLES.forEach((phrase,i)=>{const {word}=P.split(translate(lang,phrase));assert.ok(word&&word.length<=24,lang+': '+word);is(word,fields[i]);});
  // What is left over tells setup-plan.cjs when to ask the model as well.
  assert.equal(C.read('gamer').rest,0);assert.ok(C.read('I build mobile games and stream on weekends').rest>=3);});
 

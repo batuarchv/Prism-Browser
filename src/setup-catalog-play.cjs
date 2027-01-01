@@ -431,7 +431,7 @@ exports.fields=[
   words:'fifa ea_fc eafc fc24 fc25 fc26 ultimate_team fut',
   sites:'futbin futgg eafcwebapp sofifa youtube twitch x reddit'},
  {id:'streamer',name:'Streamer',hint:'live streams on Twitch, Kick or YouTube',like:'everyday',accent:'Dusk',space:['Stream','film'],features:'never-sleep web-panels spaces',
-  words:'streamer streaming yayinci canli_yayin twitch kick livestream live_stream стрімер emisor directo',
+  words:'streamer streaming yayinci canli_yayin twitch kick livestream live_stream стрімер стример emisor directo',
   sites:'twitchdash streamelements streamlabs youtubestudio discord kick sullygnome twitchtracker obs seventv streamscharts nightbot streamerbot vdoninja streambeats streamladder restream throne x tiktok betterttv nerdordie'},
  {id:'vtuber',name:'VTuber',hint:'virtual streamer with an avatar',like:'everyday',accent:'Rose',space:['Stream','film'],features:'never-sleep web-panels boards',
   words:'vtuber pngtuber',
