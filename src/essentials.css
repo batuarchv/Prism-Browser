@@ -1,0 +1,35 @@
+/* Browser basics (0.1 Beta, essentials-ui.js). */
+
+/* A tab that plays sound: the speaker sits between the name and the close button. It is quiet at rest and full on the
+   row's hover or focus; a muted tab keeps its crossed speaker a little stronger, so it can be found again. */
+.tab-sound{display:grid;place-items:center;width:25px;height:25px;flex-shrink:0;padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted);opacity:.6;transition:opacity 150ms ease,background-color 150ms ease}
+.tab-sound .icon{width:13px;height:13px}
+.tab-sound[data-state=muted]{opacity:.8}
+.tab:hover>.tab-sound,.tab:focus-within>.tab-sound,.tab-sound:focus-visible{opacity:1}
+.tab-sound:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+/* On a favorite's tile it is a sign, not a button. */
+.favorite:has(>.favorite-sound){position:relative}
+.favorite-sound{position:absolute;right:3px;bottom:3px;display:grid;place-items:center;width:14px;height:14px;border-radius:50%;background:var(--raised);color:var(--muted);box-shadow:0 0 0 .5px var(--line);pointer-events:none}
+.favorite-sound .icon{width:9px;height:9px}
+@media (prefers-reduced-motion:reduce){.tab-sound{transition:none}}
+html[data-motion=reduced] .tab-sound{transition:none}
+
+/* Settings → General → Bookmarks: one card per group, rows like History's. Edit and Remove appear on the row's hover or
+   focus; their place is always kept, so nothing moves. */
+.bookmarks-pane .bookmark-group{padding:0;overflow:hidden}
+.bookmarks-pane .bookmark-item{grid-template-columns:26px minmax(0,1fr) auto;background:transparent;border-radius:0;cursor:default}
+.bookmarks-pane .bookmark-item+.bookmark-item,.bookmarks-pane .bookmark-item+.bookmark-edit,.bookmarks-pane .bookmark-edit+.bookmark-item{border-top:1px solid var(--line)}
+.bookmarks-pane .bookmark-item:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.bookmarks-pane .bookmark-mark{width:26px;height:26px;border-radius:7px;background:transparent;overflow:hidden}
+.bookmarks-pane .bookmark-mark>*{width:20px;height:20px}
+.bookmarks-pane .bookmark-mark img{width:20px;height:20px;border-radius:5px;object-fit:contain}
+.bookmarks-pane .bookmark-tools{display:flex;gap:2px;opacity:0;transition:opacity 120ms ease}
+.bookmarks-pane .bookmark-item:hover .bookmark-tools,.bookmarks-pane .bookmark-item:focus-within .bookmark-tools{opacity:1}
+.bookmarks-pane .bookmark-tool:not(#_):not(#_){display:grid;place-items:center;width:26px;min-width:26px;height:26px;padding:0;border:0;border-radius:13px;background:transparent;color:var(--muted);box-shadow:none}
+.bookmarks-pane .bookmark-tool:not(#_):not(#_):hover{background:var(--ctl-hover,color-mix(in srgb,var(--ink) 9%,transparent));color:var(--ink)}
+.bookmarks-pane .bookmark-tool .icon{width:14px;height:14px}
+.bookmarks-pane .bookmark-edit{display:block;margin:0}
+.bookmarks-pane .bookmark-edit input,.bookmarks-pane .bookmark-edit select{width:min(340px,60%)}
+.bookmarks-pane .bookmark-edit-actions{justify-content:flex-end}
+.bookmarks-pane #bookmarks-search{flex:1;min-width:0}
+.bookmarks-pane .empty-state>button{margin-top:10px}

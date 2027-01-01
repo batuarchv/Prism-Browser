@@ -1,0 +1,47 @@
+// 0.1 Beta strings for the browser basics (essentials.cjs, essentials-ui.js): pop-ups, sound, windows, files, bookmarks
+// and page source. Like polish-locales.js it only fills in missing keys, in the window (after locales.js) and in
+// main.cjs (required once).
+(function(){const add={
+"Open File…":{"tr":"Dosya Aç…","es":"Abrir archivo…","pt":"Abrir arquivo…","fr":"Ouvrir un fichier…","uk":"Відкрити файл…"},
+"New Window":{"tr":"Yeni Pencere","es":"Nueva ventana","pt":"Nova janela","fr":"Nouvelle fenêtre","uk":"Нове вікно"},
+"Close Window":{"tr":"Pencereyi Kapat","es":"Cerrar ventana","pt":"Fechar janela","fr":"Fermer la fenêtre","uk":"Закрити вікно"},
+"Show All Bookmarks":{"tr":"Tüm Yer İmlerini Göster","es":"Mostrar todos los marcadores","pt":"Mostrar todos os marcadores","fr":"Afficher tous les signets","uk":"Показати всі закладки"},
+"Export Bookmarks…":{"tr":"Yer İmlerini Dışa Aktar…","es":"Exportar marcadores…","pt":"Exportar marcadores…","fr":"Exporter les signets…","uk":"Експортувати закладки…"},
+"View Page Source":{"tr":"Sayfa Kaynağını Göster","es":"Ver código fuente de la página","pt":"Ver código-fonte da página","fr":"Afficher le code source de la page","uk":"Показати код сторінки"},
+"Mute Tab":{"tr":"Sekmenin Sesini Kapat","es":"Silenciar pestaña","pt":"Silenciar aba","fr":"Couper le son de l’onglet","uk":"Вимкнути звук вкладки"},
+"Unmute Tab":{"tr":"Sekmenin Sesini Aç","es":"Activar sonido de la pestaña","pt":"Ativar som da aba","fr":"Réactiver le son de l’onglet","uk":"Увімкнути звук вкладки"},
+"Add to Dictionary":{"tr":"Sözlüğe Ekle","es":"Añadir al diccionario","pt":"Adicionar ao dicionário","fr":"Ajouter au dictionnaire","uk":"Додати до словника"},
+"Pop-up blocked":{"tr":"Açılır pencere engellendi","es":"Ventana emergente bloqueada","pt":"Pop-up bloqueado","fr":"Fenêtre pop-up bloquée","uk":"Спливне вікно заблоковано"},
+"Open a web page to see its source.":{"tr":"Kaynağını görmek için bir web sayfası aç.","es":"Abre una página web para ver su código fuente.","pt":"Abra uma página da web para ver o código-fonte.","fr":"Ouvrez une page web pour voir son code source.","uk":"Відкрийте вебсторінку, щоб побачити її код."},
+"This file can’t be opened in Prism.":{"tr":"Bu dosya Prism’de açılamıyor.","es":"Este archivo no se puede abrir en Prism.","pt":"Este arquivo não pode ser aberto no Prism.","fr":"Ce fichier ne peut pas être ouvert dans Prism.","uk":"Цей файл не можна відкрити в Prism."},
+"This file can’t be found.":{"tr":"Bu dosya bulunamıyor.","es":"No se encuentra este archivo.","pt":"Não foi possível encontrar este arquivo.","fr":"Ce fichier est introuvable.","uk":"Не вдається знайти цей файл."},
+"There are no bookmarks to export.":{"tr":"Dışa aktarılacak yer imi yok.","es":"No hay marcadores para exportar.","pt":"Não há marcadores para exportar.","fr":"Il n’y a aucun signet à exporter.","uk":"Немає закладок для експорту."},
+"The bookmarks could not be saved there.":{"tr":"Yer imleri oraya kaydedilemedi.","es":"No se pudieron guardar los marcadores ahí.","pt":"Não foi possível salvar os marcadores aí.","fr":"Les signets n’ont pas pu être enregistrés à cet endroit.","uk":"Не вдалося зберегти закладки туди."},
+"Bookmarks exported.":{"tr":"Yer imleri dışa aktarıldı.","es":"Marcadores exportados.","pt":"Marcadores exportados.","fr":"Signets exportés.","uk":"Закладки експортовано."},
+"Pages and documents":{"tr":"Sayfalar ve belgeler","es":"Páginas y documentos","pt":"Páginas e documentos","fr":"Pages et documents","uk":"Сторінки й документи"},
+"Not secure":{"tr":"Güvenli değil","es":"No es seguro","pt":"Não seguro","fr":"Non sécurisé","uk":"Не захищено"},
+"Blank page":{"tr":"Boş sayfa","es":"Página en blanco","pt":"Página em branco","fr":"Page vierge","uk":"Порожня сторінка"},
+"Pop-ups":{"tr":"Açılır pencereler","es":"Ventanas emergentes","pt":"Pop-ups","fr":"Fenêtres pop-up","uk":"Спливні вікна"},
+"Auto-play sound":{"tr":"Kendiliğinden başlayan ses","es":"Sonido automático","pt":"Som automático","fr":"Son en lecture automatique","uk":"Автоматичний звук"},
+"Connection isn’t secure":{"tr":"Bağlantı güvenli değil","es":"La conexión no es segura","pt":"A conexão não é segura","fr":"La connexion n’est pas sécurisée","uk":"З’єднання не захищене"},
+"Connection isn’t verified":{"tr":"Bağlantı doğrulanmadı","es":"La conexión no está verificada","pt":"A conexão não foi verificada","fr":"La connexion n’est pas vérifiée","uk":"З’єднання не перевірене"},
+"Mute tab":{"tr":"Sekmenin sesini kapat","es":"Silenciar pestaña","pt":"Silenciar aba","fr":"Couper le son de l’onglet","uk":"Вимкнути звук вкладки"},
+"Unmute tab":{"tr":"Sekmenin sesini aç","es":"Activar sonido de la pestaña","pt":"Ativar som da aba","fr":"Réactiver le son de l’onglet","uk":"Увімкнути звук вкладки"},
+"Playing sound":{"tr":"Ses çalıyor","es":"Reproduciendo sonido","pt":"Reproduzindo som","fr":"Lecture du son","uk":"Відтворюється звук"},
+"Muted":{"tr":"Sesi kapalı","es":"Silenciada","pt":"Silenciada","fr":"Son coupé","uk":"Без звуку"},
+"Block pop-ups":{"tr":"Açılır pencereleri engelle","es":"Bloquear ventanas emergentes","pt":"Bloquear pop-ups","fr":"Bloquer les fenêtres pop-up","uk":"Блокувати спливні вікна"},
+"Stops windows that open without a click. You can allow a site from its site settings.":{"tr":"Tıklamadan açılan pencereleri durdurur. Bir siteye kendi site ayarlarından izin verebilirsin.","es":"Detiene las ventanas que se abren sin un clic. Puedes permitir un sitio desde sus ajustes.","pt":"Impede janelas que abrem sem um clique. Você pode permitir um site nos ajustes dele.","fr":"Arrête les fenêtres qui s’ouvrent sans clic. Vous pouvez autoriser un site depuis ses réglages.","uk":"Зупиняє вікна, що відкриваються без клацання. Сайт можна дозволити в його параметрах."},
+"Block auto-play sound":{"tr":"Kendiliğinden başlayan sesi engelle","es":"Bloquear el sonido automático","pt":"Bloquear som automático","fr":"Bloquer le son en lecture automatique","uk":"Блокувати автоматичний звук"},
+"Videos can play silently until you click. Video sites such as YouTube are allowed.":{"tr":"Videolar sen tıklayana kadar sessiz oynayabilir. YouTube gibi video sitelerine izin verilir.","es":"Los vídeos pueden reproducirse en silencio hasta que hagas clic. Los sitios de vídeo como YouTube están permitidos.","pt":"Os vídeos podem tocar sem som até você clicar. Sites de vídeo como o YouTube são permitidos.","fr":"Les vidéos peuvent être lues sans le son jusqu’à ce que vous cliquiez. Les sites de vidéo comme YouTube sont autorisés.","uk":"Відео може відтворюватися без звуку, доки ви не клацнете. Відеосайти, як-от YouTube, дозволено."},
+"Search bookmarks":{"tr":"Yer imlerinde ara","es":"Buscar en marcadores","pt":"Buscar nos marcadores","fr":"Rechercher dans les signets","uk":"Шукати в закладках"},
+"Export…":{"tr":"Dışa aktar…","es":"Exportar…","pt":"Exportar…","fr":"Exporter…","uk":"Експортувати…"},
+"Import…":{"tr":"İçe aktar…","es":"Importar…","pt":"Importar…","fr":"Importer…","uk":"Імпортувати…"},
+"Edit bookmark":{"tr":"Yer imini düzenle","es":"Editar marcador","pt":"Editar marcador","fr":"Modifier le signet","uk":"Редагувати закладку"},
+"Remove bookmark":{"tr":"Yer imini kaldır","es":"Eliminar marcador","pt":"Remover marcador","fr":"Supprimer le signet","uk":"Вилучити закладку"},
+"No bookmarks yet":{"tr":"Henüz yer imi yok","es":"Aún no hay marcadores","pt":"Ainda não há marcadores","fr":"Aucun signet pour l’instant","uk":"Закладок поки немає"},
+"Private does not show bookmarks":{"tr":"Özel’de yer imleri gösterilmez","es":"Privado no muestra marcadores","pt":"O modo Privado não mostra marcadores","fr":"Le mode Privé n’affiche pas les signets","uk":"У приватному режимі закладки не показуються"},
+"Source of {page}":{"tr":"{page} kaynağı","es":"Código fuente de {page}","pt":"Código-fonte de {page}","fr":"Code source de {page}","uk":"Код сторінки {page}"},
+"Page on this Mac":{"tr":"Bu Mac’teki sayfa","es":"Página en este Mac","pt":"Página neste Mac","fr":"Page sur ce Mac","uk":"Сторінка на цьому Mac"}
+};
+const catalog=globalThis.PrismLanguages?.catalog||(typeof module!=='undefined'&&typeof require==='function'?require('./locales.js').catalog:null);if(!catalog)return;for(const [key,value] of Object.entries(add))if(!catalog[key])catalog[key]=value;
+if(typeof module!=='undefined'&&module.exports)module.exports=add;})();

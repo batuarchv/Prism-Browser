@@ -1,0 +1,10 @@
+/* The bar of a window a page opened for itself (peek.cjs openPopup): Close, then where the window is. The address is
+   centred, the site in full ink and the rest in grey; it can be selected, and there is nothing to type into. */
+body[data-kind=popup] .peek-field{justify-content:center;cursor:default;background:var(--hover);box-shadow:inset 0 0 0 .5px var(--line);margin-right:34px}
+body[data-kind=popup] .peek-field:hover{background:var(--hover)}
+#peek-where{display:flex;min-width:0;align-items:baseline;font-size:13px;white-space:nowrap;user-select:text;-webkit-user-select:text;cursor:text}
+#peek-where[hidden]{display:none}
+#peek-where-note{flex-shrink:0;color:var(--muted)}
+#peek-where-note:not(:empty){margin-right:7px}
+#peek-where-host{flex-shrink:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+#peek-where-path{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}

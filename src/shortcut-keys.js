@@ -11,8 +11,11 @@ const COMMANDS=[
  // [id, label (as in the menu), menu, default accelerator]
  ['new-tab','New Tab','File','CmdOrCtrl+K'],
  ['private-tab','New Private Tab','File','CmdOrCtrl+Shift+N'],
+ // 0.1 Beta: a page or a PDF on this Mac (local-files.cjs).
+ ['open-file','Open File…','File','CmdOrCtrl+O'],
  ['beam','Beam','View','CmdOrCtrl+T'],
- ['lens-window','New Lens Window','File','CmdOrCtrl+Alt+N'],
+ // New Window (0.1 Beta): Prism's second windows are Lens windows, which can now zoom and go full screen.
+ ['lens-window','New Window','File','CmdOrCtrl+Alt+N'],
  // Works from any app (0.71): registered with the system, so it opens a Lens window while another app is in front.
  ['lens-anywhere','Lens from Any App','File','CmdOrCtrl+Control+Alt+N'],
  ['board','Open Board','File','CmdOrCtrl+Alt+B'],
@@ -29,6 +32,7 @@ const COMMANDS=[
  ['print','Print…','File','CmdOrCtrl+P'],
  ['copy-link','Copy Page Link','Edit','Control+Shift+C'],
  ['bookmark','Bookmark This Page','Bookmarks','CmdOrCtrl+D'],
+ ['bookmarks','Show All Bookmarks','Bookmarks',''],
  ['address','Address Bar','View','CmdOrCtrl+L'],
  ['find','Find in Page','View','CmdOrCtrl+F'],
  ['reload','Reload Page','View','CmdOrCtrl+R'],
@@ -38,6 +42,7 @@ const COMMANDS=[
  ['web-panel','Show or Hide Web Panel','View',''],
  ['focus','Focus','View','CmdOrCtrl+Alt+F'],
  ['tempo','Find Tempo and Key','View',''],
+ ['view-source','View Page Source','View','CmdOrCtrl+Alt+U'],
  ['inspect','Inspect Page','View','CmdOrCtrl+Alt+I'],
  // Design tools (0.70, design-tools.cjs): ⌃⌘C, ⌃⌘T and ⌥⇧⌘I by default.
  ['pick-color','Pick Color','View','CmdOrCtrl+Control+C'],

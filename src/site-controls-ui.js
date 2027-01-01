@@ -13,8 +13,8 @@
  const pane=document.querySelector('[data-pane=site]');if(!pane)return;
  // 0.69.2, in the language of the spaces menu: the site itself is the lit row at the top, then one line per setting with a
  // round badge. A permission's badge shows its state: filled when allowed, tinted when it asks, grey when blocked.
- const NAMES={camera:'Camera',microphone:'Microphone',geolocation:'Location',pip:'Picture in Picture',notifications:'Notifications',clipboard:'Clipboard',midi:'MIDI devices'};
- const TILES={camera:['camera','#34c759'],microphone:['mic','#ff9500'],geolocation:['location','#007aff'],pip:['pip','#5856d6'],notifications:['bell','#ff3b30'],clipboard:['clipboard','#8e8e93'],midi:['music','#af52de'],
+ const NAMES={camera:'Camera',microphone:'Microphone',geolocation:'Location',pip:'Picture in Picture',notifications:'Notifications',clipboard:'Clipboard',midi:'MIDI devices',popups:'Pop-ups',autoplay:'Auto-play sound'};
+ const TILES={camera:['camera','#34c759'],microphone:['mic','#ff9500'],geolocation:['location','#007aff'],pip:['pip','#5856d6'],notifications:['bell','#ff3b30'],clipboard:['clipboard','#8e8e93'],midi:['music','#af52de'],popups:['popup','#5e5ce6'],autoplay:['speaker','#32ade6'],file:['file','#8e8e93'],finder:['folder','#8e8e93'],
   hid:['keyboard','#30b0c7'],usb:['usb','#30b0c7'],serial:['chip','#30b0c7'],bluetooth:['bluetooth','#0a84ff'],zoom:['zoom','#8e8e93'],cookies:['cookie','#a2845e'],cache:['archive','#8e8e93'],erase:['eraser','#ff2d55'],keep:['key','#9275b5'],reload:['reload','#007aff'],dark:['moon','#3a3a3c'],font:['edit','#ff9f0a'],tint:['brush','#bf5af2'],css:['command','#636366']};
  const DEVICE_KIND={hid:'Input device',usb:'USB device',serial:'Serial port',bluetooth:'Bluetooth device'};
  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
@@ -28,12 +28,16 @@
  function header(info){if(info.icon!==undefined||siteIcon.site!==info.site)siteIcon={site:info.site,src:info.icon||''};
   const box=el('header','site-hero'),badge=el('span','site-tile'),text=el('span','site-label'),fallback=()=>badge.replaceChildren(icon(info.private?'lock':'globe'));
   if(siteIcon.src&&!info.private){const img=el('img');img.alt='';img.draggable=false;img.onerror=fallback;img.src=siteIcon.src;badge.append(img);}else fallback();
-  const line=el('small','site-detail');if(!info.private&&info.secure)line.append(icon('lock'));line.append(t(info.private?'Private':info.secure?'Connection is secure':'Local page'));const name=el('strong','site-name',info.host||'');name.title=info.host||'';text.append(name,line);box.append(badge,text);return box;}
+  const line=el('small','site-detail'),said=info.private?'':window.prismConnection?.(info)||'';if(!info.private&&info.secure&&!said)line.append(icon('lock'));line.append(t(info.private?'Private':said||(info.secure?'Connection is secure':'Local page')));const name=el('strong','site-name',info.host||'');name.title=info.host||'';text.append(name,line);box.append(badge,text);return box;}
  // After a permission changes, a Reload row appears: pages such as Google Meet only read camera access once.
  let changed=null;
  async function run(name,value){if(name==='site-permission'||name==='site-permissions-reset')changed=value?.permission||'all';const info=await act(name,value);if(info&&info.site!==undefined)render(info);else refresh();}
  function render(info){clearTimeout(timer);cssArea=null;
   const h1=document.querySelector('.prefs-heading h1');if(h1)h1.textContent=info.host||'';
+  // A page on this Mac (0.1 Beta): its name, then zoom and where it is. No permissions, cookies or look.
+  if(info.file){const box=el('header','site-hero'),badge=tile('file'),text=el('span','site-label'),name=el('strong','site-name',info.file.name);name.title=info.file.path;text.append(name,el('small','site-detail',t('Local page')));box.append(badge,text);
+   const zoom=el('div','site-segmented'),pct=button(info.zoom+'%',()=>run('site-zoom',{direction:0}),'site-zoom-value'),out=button('',()=>run('site-zoom',{direction:-1})),inn=button('',()=>run('site-zoom',{direction:1}));pct.title=t('Reset zoom');out.append(icon('minus'));out.setAttribute('aria-label',t('Zoom out'));inn.append(icon('plus'));inn.setAttribute('aria-label',t('Zoom in'));zoom.append(out,pct,inn);
+   const show=actionRow('finder',t('Show in Finder'),'',()=>{act('file-show');act('close-tool');});show.append(icon('chevron'));pane.replaceChildren(box,group(t('This site'),[row('zoom',t('Zoom'),'',zoom),show]));fit();return;}
   if(!info.site){pane.replaceChildren(el('p','site-empty',t('Site settings are unavailable here.')));fit();return;}
   // Private (0.63): only "Stay signed in", so a site such as Discord stops asking for the password every time.
   if(info.private){const sw=el('input');sw.type='checkbox';sw.setAttribute('role','switch');sw.checked=!!info.keep;sw.setAttribute('aria-label',t('Stay signed in'));sw.onchange=()=>run('site-private-keep',{on:sw.checked});
@@ -42,9 +46,12 @@
   const parts=[];
   parts.push(header(info));
   if(info.permissions.length)parts.push(group(t('Permissions'),info.permissions.map(p=>{const select=el('select','site-popup');select.setAttribute('aria-label',t(NAMES[p.permission]||p.permission));
-    // Picture in Picture has no prompt: it is either allowed or blocked.
-    for(const d of p.permission==='pip'?['allow','block']:['allow','ask','block']){const o=el('option',null,t(d==='allow'?'Allow':d==='ask'?'Ask':'Block'));o.value=d;o.selected=p.decision===d||(p.permission==='pip'&&d==='allow'&&p.decision==='ask');select.append(o);}
-    select.dataset.decision=select.value;select.onchange=()=>run('site-permission',{permission:p.permission,decision:select.value});const r=row(p.permission,t(NAMES[p.permission]||p.permission),'',select);r.dataset.decision=select.value;return r;}).concat(changed?[(()=>{const r=row('reload',t('Reload the page to use the new setting.'),'',button(t('Reload'),()=>{changed=null;act('reload');act('close-tool');}));r.classList.add('site-reload');return r;})()]:[])));
+    // Picture in Picture has no prompt: it is either allowed or blocked. Pop-ups and sound that starts by itself are
+    // blocked unless allowed (0.1 Beta); with no choice made, the switch in Settings decides.
+    const two=p.permission==='pip'?'allow':['popups','autoplay'].includes(p.permission)?'block':'';
+    for(const d of two==='allow'?['allow','block']:two?['block','allow']:['allow','ask','block']){const o=el('option',null,t(d==='allow'?'Allow':d==='ask'?'Ask':'Block'));o.value=d;o.selected=p.decision===d||(d===two&&p.decision==='ask');select.append(o);}
+    // Blocked is the ordinary state of those two, so it is drawn plainly; only Allow stands out.
+    const look=two==='block'&&select.value==='block'?'ask':select.value;select.dataset.decision=look;select.onchange=()=>run('site-permission',{permission:p.permission,decision:select.value});const r=row(p.permission,t(NAMES[p.permission]||p.permission),'',select);r.dataset.decision=look;return r;}).concat(changed?[(()=>{const r=row('reload',t('Reload the page to use the new setting.'),'',button(t('Reload'),()=>{changed=null;act('reload');act('close-tool');}));r.classList.add('site-reload');return r;})()]:[])));
   if(info.devices?.length)parts.push(group(t('Devices'),info.devices.map(d=>{const remove=button('',()=>run('device-remove',{origin:info.site,key:d.key}),'site-remove');remove.append(icon('close'));remove.title=t('Remove');remove.setAttribute('aria-label',t('Remove')+' · '+d.name);return row(d.type,d.name,t(DEVICE_KIND[d.type]||'Device'),remove);})));
   const zoom=el('div','site-segmented');const pct=button(info.zoom+'%',()=>run('site-zoom',{direction:0}),'site-zoom-value');pct.title=t('Reset zoom');
   const out=button('',()=>run('site-zoom',{direction:-1}));out.append(icon('minus'));out.setAttribute('aria-label',t('Zoom out'));const inn=button('',()=>run('site-zoom',{direction:1}));inn.append(icon('plus'));inn.setAttribute('aria-label',t('Zoom in'));zoom.append(out,pct,inn);

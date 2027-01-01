@@ -3,6 +3,8 @@ const enums={searchEngine:require('./search-engines.cjs').IDS,aiProvider:['local
 const ranges={tipsAt:[0,8.64e15],tabCleanupOfferedAt:[0,8.64e15],tipsStart:[0,8.64e15],liquidGlass:[0,1],pageLight:[0,1],sidebarWidth:[220,420],textScale:[1,1.4],pageZoom:[0.75,1.5],sleepMinutes:[1,60]};
 // Removed from Settings in 0.23: saved values fall back to these defaults and can no longer be changed.
 const retired=['glassOpacity','radius'];
+// 0.1 Beta (essentials.cjs): pop-ups nobody clicked for are blocked, and sound waits for a click. Both can be turned off.
+Object.assign(defaults,{blockPopups:true,blockAutoplay:true});
 // The awake-tab limit is chosen through Memory balance: Low memory (4) or Balanced (8). Older custom limits become Balanced.
 const awakeTabs=value=>typeof value==='number'&&Number.isFinite(value)?(value>=1&&value<=4?4:8):undefined;
 // Sites the person said Never to on the save-password panel (0.50): HTTPS origins, at most 500.
