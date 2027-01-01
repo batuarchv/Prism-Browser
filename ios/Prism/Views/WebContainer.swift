@@ -22,7 +22,10 @@ struct WebContainer: UIViewRepresentable {
 
     func updateUIView(_ container: PageHolder, context: Context) {
         let wv = session.wake()
-        if wv.superview !== container {
+        // While a page's own full screen is up, WebKit holds the web view in a window of its own and puts it back here
+        // when the person leaves. Taking it back early would leave the full screen empty.
+        let away = wv.fullscreenState != .notInFullscreen
+        if wv.superview !== container, !away {
             container.subviews.forEach { $0.removeFromSuperview() }
             wv.frame = container.bounds
             wv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -33,7 +36,7 @@ struct WebContainer: UIViewRepresentable {
         container.pane = pane
         container.onTouch = onTouch
         // From iOS 26 PageHolder sets every inset itself.
-        if #unavailable(iOS 26.0), wv.scrollView.contentInset.bottom != bottomInset {
+        if #unavailable(iOS 26.0), !away, wv.scrollView.contentInset.bottom != bottomInset {
             wv.scrollView.contentInset.bottom = bottomInset
             wv.scrollView.verticalScrollIndicatorInsets.bottom = bottomInset
         }

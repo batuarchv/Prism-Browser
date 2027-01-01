@@ -13,7 +13,7 @@
 
  const categories=[
   {id:'look',name:'Look',icon:'brush',tabs:[['appearance','Theme'],['design','Colors']]},
-  {id:'general',name:'General',icon:'tune',tabs:[['general','General'],['keyboard','Keyboard'],['downloads','Downloads'],['history','History'],['imports','Imports']]},
+  {id:'general',name:'General',icon:'tune',tabs:[['general','General'],['keyboard','Keyboard'],['downloads','Downloads'],['bookmarks','Bookmarks'],['history','History'],['imports','Imports']]},
   {id:'tabs',name:'Tabs',icon:'split',tabs:[['workspace','Tabs']]},
   {id:'privacy',name:'Privacy',icon:'shield',tabs:[['blocking','Shield'],['permissions','Site permissions'],['private','Private network']]},
   {id:'passwords',name:'Passwords',icon:'key',tabs:[['passwords','Passwords'],['autofill','AutoFill']]},

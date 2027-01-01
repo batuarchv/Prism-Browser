@@ -126,6 +126,8 @@ final class TabSession: NSObject {
         c.defaultWebpagePreferences.allowsContentJavaScript = true
         c.preferences.isFraudulentWebsiteWarningEnabled = true
         c.preferences.javaScriptCanOpenWindowsAutomatically = false
+        // A page's own full-screen button (a player's, a game's, a slide show's) fills the screen.
+        c.preferences.isElementFullscreenEnabled = true
         c.applicationNameForUserAgent = "Version/26.0 Mobile/15E148 Safari/604.1"
         PageScripts.install(in: c.userContentController, session: self)
         PasswordVault.shared.install(in: c.userContentController, handler: PasswordMessages(session: self))
@@ -386,6 +388,11 @@ extension TabSession: WKNavigationDelegate {
         guard e.code != NSURLErrorCancelled, e.domain != "WebKitErrorDomain" || e.code != 102 else { return }
         let failed = (e.userInfo[NSURLErrorFailingURLErrorKey] as? URL) ?? url
         webView.loadHTMLString(ErrorPage.html(for: e, url: failed), baseURL: failed)
+    }
+
+    /// A server asks for a name and password: the sign-in box, for a page the person can see. See SignIn.
+    func webView(_ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        await SignIn.answer(challenge, visible: webView.window != nil)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
