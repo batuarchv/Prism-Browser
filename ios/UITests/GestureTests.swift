@@ -289,10 +289,17 @@ final class GestureTests: XCTestCase {
         for _ in 0..<30 where app.windows.firstMatch.frame.width < app.windows.firstMatch.frame.height { sleep(1) }
         sleep(3)
         picture("start-on-its-side")
+        // The app's own picture comes out cut off on a phone on its side in the simulator, so the whole screen's is kept too.
+        let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screen.name = "start-on-its-side-screen"
+        screen.lifetime = .keepAlways
+        add(screen)
         let onItsSide = app.windows.firstMatch.frame
         let besideEachOther = there && logo.frame.maxX < favorite.frame.minX
         let clearOfTheBar = there && logo.frame.maxY < bar.frame.minY && favorite.frame.maxY < bar.frame.minY && visited.frame.maxY < bar.frame.minY
-        let ownField = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Search or enter address'")).count
+        // The bar's own field answers to the same words, and to the tests it is a button too: it does not count.
+        let fields = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Search or enter address' AND NOT (identifier IN {'address', 'small-address'})")).allElementsBoundByIndex
+        let ownField = fields.filter { !bar.frame.insetBy(dx: -8, dy: -8).contains($0.frame) }.count
         device.orientation = .portrait
         for _ in 0..<30 where app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height { sleep(1) }
         sleep(3)
