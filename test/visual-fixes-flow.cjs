@@ -69,4 +69,10 @@ exports.run=async({app,win,action,makeTab,selectTab,toolWindows,settings})=>{con
  await check('clicking into the field on an own page empties it, and leaving puts the name back',async()=>{const t=makeTab('prism-notes://discover');selectTab(t.id);await wait(1200);win.focus();win.webContents.focus();await wait(300);
   await js(`document.getElementById('address').focus()`);await wait(400);assert.equal(await js(`document.getElementById('address').value`),'');
   await js(`document.activeElement.blur()`);await wait(400);assert.equal(await js(`document.getElementById('address').value`),'Prism');});
+ // A page opened from a menu while the field was the last thing clicked: the keyboard is in the page, so the field is
+ // not being typed in, and it reads "Prism" too.
+ await check('an own page opened while the field is still the chosen element reads “Prism”',async()=>{selectTab(site.id);await wait(700);win.focus();win.webContents.focus();await wait(300);await js(`document.getElementById('address').focus()`);await wait(300);
+  const t=makeTab('prism-notes://discover');await wait(1200);webContents.getAllWebContents().find(w=>!w.isDestroyed()&&/^prism-notes:\/\/discover/.test(w.getURL())).focus();await wait(400);selectTab(site.id);await wait(500);selectTab(t.id);await wait(1200);
+  const r=JSON.parse(await js(`JSON.stringify({value:document.getElementById('address').value,chosen:document.activeElement?.id||'',keyboard:document.hasFocus()})`));
+  assert.equal(r.keyboard,false,'the window still has the keyboard');assert.equal(r.value,'Prism');});
  console.log(failed?'VISUAL FIXES FLOW FAILED':'VISUAL FIXES FLOW PASSED');app.exit(failed?1:0);};
