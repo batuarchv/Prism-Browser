@@ -35,4 +35,4 @@ body:
     id: extra
     attributes:
       label: Anything else
-      description: Screenshots, extensions you use, or crash reports from ~/Library/Logs/DiagnosticReports.
+      description: Screenshots or the extensions you use. Issues are public, so please leave out crash files (.dmp) and anything private.

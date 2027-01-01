@@ -3,7 +3,8 @@
 // written at launch and removed on a normal quit, so a launch that finds it knows the last session ended unexpectedly.
 // Renderer and helper process deaths go to a small log (reason and exit code only, never URLs or titles). After an
 // unexpected quit Prism offers to open a GitHub issue filled in with versions, macOS and the last log lines; the person
-// sees and edits everything on GitHub before sending, and can attach the newest crash file from Finder.
+// sees and edits everything on GitHub before sending. The crash file itself stays on the Mac and the report never asks
+// for it: a minidump is a piece of the app's memory, so it can hold parts of open pages, and an issue is public.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const MAX_LOG=40,ISSUE_URL_MAX=7000;
 // Removes anything that could identify what someone was browsing: addresses, file paths under the home folder, emails.
@@ -42,7 +43,7 @@ function createBetaReport({app,dir,pkg,repository='batuarchv/Prism-Browser',elec
   process.on('unhandledRejection',error=>note('Unhandled: '+(error?.message||error)));}
  function environment(){return {version:versionLine(pkg),os:platformVersion()+' · '+os.arch()};}
  function logText(){return log.length?'Recent events (no addresses or page titles):\n'+log.slice(-15).map(x=>x.at.slice(0,19).replace('T',' ')+'  '+x.text).join('\n'):'';}
- function reportURL({crash=false}={}){const env=environment();return issueURL(repository,{version:env.version,os:env.os,title:crash?'Prism quit unexpectedly':'',extra:(crash?'Prism quit unexpectedly. If you can, drag the crash file Prism showed in Finder here.\n\n':'')+logText()});}
+ function reportURL({crash=false,dump=false}={}){const env=environment();return issueURL(repository,{version:env.version,os:env.os,title:crash?'Prism quit unexpectedly':'',extra:(crash?'Prism quit unexpectedly.'+(dump?' A crash file was kept on the Mac. It is not attached, because it can hold parts of the pages that were open.':'')+'\n\n':'')+logText()});}
  async function open(url){await electron.shell.openExternal(url);}
  // Help → Report a Problem…
  async function reportProblem(parent){
@@ -53,8 +54,8 @@ function createBetaReport({app,dir,pkg,repository='batuarchv/Prism-Browser',elec
  async function askAfterCrash(parent){
   if(!crashedLastTime)return false;const seen=crashedLastTime;crashedLastTime=null;
   const recent=newestDump(),dump=recent&&recent.t>=Date.parse(seen.started)-1000?recent:null,buttons=dump?['Report…','Show Crash File','Not Now']:['Report…','Not Now'];
-  const r=await electron.dialog.showMessageBox(parent,{type:'warning',buttons,defaultId:0,cancelId:buttons.length-1,message:'Prism quit unexpectedly',detail:'Telling us helps fix it. Nothing is sent unless you choose Report, and you see the report on GitHub before sending it. Your tabs are back as you left them.'});
-  if(r.response===0){if(dump)electron.shell.showItemInFolder(dump.f);await open(reportURL({crash:true}));}
+  const r=await electron.dialog.showMessageBox(parent,{type:'warning',buttons,defaultId:0,cancelId:buttons.length-1,message:'Prism quit unexpectedly',detail:'Telling us helps fix it. Nothing is sent unless you choose Report, and you see the report on GitHub before sending it. '+(dump?'The crash file stays on your Mac: it can hold parts of the pages that were open, so keep it out of the report. ':'')+'Your tabs are back as you left them.'});
+  if(r.response===0)await open(reportURL({crash:true,dump:!!dump}));
   else if(dump&&r.response===1)electron.shell.showItemInFolder(dump.f);
   return seen;}
  // The next launch dialog (What's New) waits until the crash question has been answered, so they never stack.
