@@ -37,7 +37,7 @@ const PDF='%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/
 
 exports.run=async({app,win,makeTab,selectTab,action,snapshot,tabs,toolWindows,peek})=>{
  const {session,dialog,Menu}=require('electron'),basics=app.prismBasics,checks=[],skipped=[];
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'prism-basics-')),web=await sites(dir);
+ const dir=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'prism-basics-'))),web=await sites(dir);
  const shell=code=>win.webContents.executeJavaScript(code),ok=name=>{checks.push(name);if(process.env.PRISM_TEST_VERBOSE)console.log('ok',name);};
  const loaded=t=>until('page load '+t.url,()=>t.view&&!t.view.webContents.isLoading()&&!t.loading).then(()=>delay(250));
  const inPage=(t,code)=>t.view.webContents.executeJavaScript(code,true);

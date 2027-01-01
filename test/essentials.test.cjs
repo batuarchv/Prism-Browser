@@ -58,7 +58,7 @@ test('the certificate page: one sentence per cause, in every language, and no wa
  const hostile=errorPage.renderCertificate({info:{...info,issuedTo:'<img src=x onerror=alert(1)>'},url:'https://old.example/',proceed:true});assert.ok(!hostile.includes('<img src=x'),'names from a certificate are text');
  assert.doesNotThrow(()=>new Function('return '+errorPage.certificateScript({info,url:'https://old.example/',proceed:true})));});
 
-test('pages on this Mac: what opens, and under which address',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'prism-local-'));
+test('pages on this Mac: what opens, and under which address',()=>{const dir=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'prism-local-')));
  try{const folder=path.join(dir,'Site');fs.mkdirSync(folder);fs.mkdirSync(path.join(dir,'Other'));fs.writeFileSync(path.join(folder,'index.html'),'<h1>hi</h1>');fs.writeFileSync(path.join(folder,'a b.css'),'h1{}');fs.writeFileSync(path.join(dir,'Other','secret.txt'),'no');fs.symlinkSync(path.join(dir,'Other','secret.txt'),path.join(folder,'link.txt'));
   const store=path.join(dir,'local-files.json'),files=local.createLocalFiles({file:store});
   const url=files.grant(path.join(folder,'index.html'));assert.match(url,/^prism-file:\/\/[0-9a-f]{24}\/index\.html$/);assert.equal(files.grant(path.join(folder,'index.html')),url,'the same folder keeps its address');
@@ -75,7 +75,7 @@ test('pages on this Mac: typed paths, file addresses and kinds of file',()=>{
  assert.ok(!local.pathFrom('example.com/a'));assert.ok(!local.pathFrom('https://example.com/a.html'));assert.ok(!local.pathFrom('file://server/share/a.html'),'no files from another computer');
  assert.equal(local.openable('/a/b.HTML'),true);assert.equal(local.openable('/a/b.pdf'),true);assert.equal(local.openable('/a/b.app'),false);assert.equal(local.openable('/a/b.command'),false);
  assert.equal(local.typeOf('/a/b.html'),'text/html');assert.equal(local.typeOf('/a/b.pdf'),'application/pdf');assert.equal(local.isLocal('prism-file://abc/x'),true);assert.equal(local.isLocal('file:///x'),false);});
-test('pages on this Mac: the answer for a file, a part of it and a missing one',async()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'prism-local-'));
+test('pages on this Mac: the answer for a file, a part of it and a missing one',async()=>{const dir=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'prism-local-')));
  try{fs.writeFileSync(path.join(dir,'song.txt'),'0123456789');const files=local.createLocalFiles({file:path.join(dir,'store.json')}),url=files.grant(path.join(dir,'song.txt'));
   const whole=local.respond(files,new Request(url));assert.equal(whole.status,200);assert.equal(whole.headers.get('x-content-type-options'),'nosniff');assert.equal(whole.headers.get('cache-control'),'no-store');assert.equal(await whole.text(),'0123456789');
   const part=local.respond(files,new Request(url,{headers:{range:'bytes=2-5'}}));assert.equal(part.status,206);assert.equal(part.headers.get('content-range'),'bytes 2-5/10');assert.equal(await part.text(),'2345');
