@@ -81,6 +81,7 @@
 #welcome#welcome[data-fan] .start-grid{position:absolute;inset:0;display:block;margin:0;pointer-events:none}
 #welcome#welcome[data-fan] .fan-answers:not([hidden]){display:contents}
 #welcome#welcome[data-fan] .start-grid :is(.home-favorite,.start-site,.fan-answer){position:absolute;left:0;top:0;width:auto;max-width:calc(100% - var(--x) - 4px);height:46px;margin:-23px 0 0 -6px;padding:0 14px 0 6px;display:flex;flex-direction:row;align-items:center;gap:12px;border:0;border-radius:15px;background:none;color:var(--ink);text-align:left;pointer-events:auto;transform:translate(var(--x),var(--y));transition:transform 260ms cubic-bezier(.2,.8,.2,1),opacity 170ms ease-out}
+#welcome#welcome[data-fan] .start-grid :is(.home-favorite,.start-site):not([data-stands]){transition:none}
 #welcome#welcome[data-fan] .start-grid :is(.home-favorite,.start-site,.fan-answer):is(:hover,:active,:focus-visible){background:none;transform:translate(var(--x),var(--y))}
 #welcome#welcome[data-fan] .start-grid .off,#welcome#welcome[data-fan] .start-grid[data-asking] :is(.home-favorite,.start-site){display:none}
 #welcome#welcome[data-fan] .start-grid .far{opacity:0;pointer-events:none}
