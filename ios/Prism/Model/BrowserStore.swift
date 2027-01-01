@@ -817,14 +817,15 @@ final class BrowserStore {
 
     // MARK: Links from outside (prism://, shared links)
 
-    func handleOpenURL(_ url: URL) {
+    /// `fromPage`: a page in a tab asked for it, not the person from outside the app. A page can't offer a Mac to sync with.
+    func handleOpenURL(_ url: URL, fromPage: Bool = false) {
         if url.scheme == "http" || url.scheme == "https" { open(url, newTab: true); return }
         guard url.scheme == "prism", let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
         let item = { (name: String) in comps.queryItems?.first { $0.name == name }?.value }
         switch url.host() {
         case "open": if let s = item("url"), let u = URLResolver.url(from: s) { open(u, newTab: true) }
         case "search": if let q = item("q") { open(settings.search.url(for: q), newTab: true) }
-        case "link": Task { await mac.offer(url) }
+        case "link": if !fromPage { Task { await mac.offer(url) } }
         case "tab": BrowserUI.shared.openBeam(newTab: true)
         case "space": if let name = item("name"), let s = spaces.first(where: { $0.name.lowercased() == name.lowercased() }) { selectSpace(s.id) }
         default: break

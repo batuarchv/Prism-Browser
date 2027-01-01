@@ -64,6 +64,8 @@ targets:
         buildPhase: resources
       - path: ../src/password-health.cjs
         buildPhase: resources
+      - path: ../src/site-key.cjs
+        buildPhase: resources
       - path: ../src/locales.js
         buildPhase: resources
     info:

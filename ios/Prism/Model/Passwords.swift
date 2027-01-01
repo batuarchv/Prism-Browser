@@ -28,6 +28,9 @@ final class PasswordVault {
     /// Saved logins for the field the person is in, shown above the bar.
     var fillChoices: [Login] = []
     @ObservationIgnored weak var fillTarget: WKWebView?
+    /// The frame that field is in, and the host WebKit says that frame has. A login goes to that frame and no other.
+    @ObservationIgnored private var fillFrame: WKFrameInfo?
+    @ObservationIgnored private var fillHost = ""
 
     private let service = "local.prism.browser.vault"
     private let account = "logins"
@@ -44,17 +47,24 @@ final class PasswordVault {
         return logins.filter { Self.site($0.host) == h && seen.insert([$0.username, $0.password]).inserted }
     }
 
-    /// apple.com for www.apple.com and appleid.apple.com, so a login works across one site's hosts.
+    /// apple.com for www.apple.com and appleid.apple.com, so a login works across one site's hosts; but
+    /// ada.github.io for ada.github.io, because every name under github.io is someone else's. The Mac's own rule
+    /// (src/site-key.cjs) with the Public Suffix List, so both name a site the same way. If the rule can't be read,
+    /// a host only matches itself.
     static func site(_ host: String) -> String {
-        let parts = host.lowercased().split(separator: ".")
-        guard parts.count > 2 else { return host.lowercased() }
-        let two = parts.suffix(2).joined(separator: ".")
-        // com.tr, co.uk and friends keep three parts
-        if ["com", "co", "org", "net", "gov", "edu", "ac"].contains(String(parts[parts.count - 2])), parts.count >= 3 {
-            return parts.suffix(3).joined(separator: ".")
-        }
-        return two
+        let h = host.lowercased()
+        if let known = sites[h] { return known }
+        let answer = rule.call("PrismSite", "key", h) ?? h
+        sites[h] = answer
+        return answer
     }
+
+    private static var sites: [String: String] = [:]
+    private static let rule: JSRuntime = {
+        let js = JSRuntime(storage: { _ in nil }, save: { _, _ in })
+        js.context.evaluateScript("globalThis.PrismSite={key:host=>String(require('site-key.cjs').siteKey(host))}")
+        return js
+    }()
 
     func save(_ login: Login) { save([login]) }
 
@@ -143,7 +153,8 @@ final class PasswordVault {
     static let world = WKContentWorld.world(name: "prism-passwords")
 
     /// Watches forms in an isolated world: a submitted password is offered for saving; focusing a login field asks
-    /// Prism whether it knows a login for this site.
+    /// Prism whether it knows a login for this site. Which site that is comes from WebKit (the frame the message came
+    /// from), never from the message, and only pages loaded over https take part, as on the Mac.
     static let script = """
     (()=>{if(window.__prismPw)return;window.__prismPw=1;
     const post=m=>{try{webkit.messageHandlers.prismPasswords.postMessage(m)}catch(e){}};
@@ -155,7 +166,7 @@ final class PasswordVault {
     document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button,input[type=submit],[role=button]');if(b&&pw().some(i=>i.value))setTimeout(grab,0);},true);
     document.addEventListener('focusin',e=>{const t=e.target;if(!(t instanceof HTMLInputElement))return;
       if(t.type==='password'||/user|mail|login|account/i.test((t.autocomplete||'')+t.name+t.id)&&pw().length)post({kind:'focus',host:location.hostname});},true);
-    window.__prismFill=(u,p)=>{const set=(i,v)=>{if(!i)return;const d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(i,v);i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));};
+    window.__prismFill=(u,p,h)=>{if(location.protocol!=='https:'||location.hostname.toLowerCase()!==h)return;const set=(i,v)=>{if(!i)return;const d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(i,v);i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));};
       const p0=pw()[0];if(p0){set(p0,p);const f=p0.form||document;const u0=[...f.querySelectorAll('input')].filter(i=>/^(text|email|tel|)$/.test(i.type)&&i.offsetParent!==null&&(i.compareDocumentPosition(p0)&Node.DOCUMENT_POSITION_FOLLOWING)).pop();set(u0,u);}
       else{const u0=document.activeElement instanceof HTMLInputElement?document.activeElement:null;set(u0,u);}};
     })();
@@ -166,8 +177,14 @@ final class PasswordVault {
         controller.add(handler, contentWorld: Self.world, name: "prismPasswords")
     }
 
-    func received(_ body: Any, from webView: WKWebView?, isPrivate: Bool) {
-        guard let m = body as? [String: Any], let kind = m["kind"] as? String, let host = m["host"] as? String else { return }
+    func received(_ body: Any, from webView: WKWebView?, frame: WKFrameInfo, isPrivate: Bool) {
+        guard let m = body as? [String: Any], let kind = m["kind"] as? String else { return }
+        let origin = frame.securityOrigin, host = origin.host.lowercased()
+        guard origin.protocol == "https", !host.isEmpty else {
+            // A field on a page that isn't secure: nothing is offered, and an earlier offer for this page goes away.
+            if kind == "focus", fillTarget === webView { withAnimation { fillChoices = [] } }
+            return
+        }
         if kind == "submit", !isPrivate, let password = m["password"] as? String, !password.isEmpty {
             let username = m["username"] as? String ?? ""
             if logins(for: host).contains(where: { $0.username == username && $0.password == password }) { return }
@@ -175,15 +192,19 @@ final class PasswordVault {
         } else if kind == "focus" {
             let found = logins(for: host)
             fillTarget = webView
+            fillFrame = frame
+            fillHost = host
             withAnimation(.spring(duration: 0.3)) { fillChoices = found }
         }
     }
 
     func fill(_ login: Login) {
-        guard let wv = fillTarget else { return }
-        let u = Self.jsString(login.username), p = Self.jsString(login.password)
-        wv.evaluateJavaScript("window.__prismFill && window.__prismFill(\(u), \(p))", in: nil, in: Self.world)
-        withAnimation { fillChoices = [] }
+        defer { withAnimation { fillChoices = [] } }
+        // Into the frame that asked, and only while the login is still one of that frame's site. The page side
+        // checks once more where it is, in case the frame has moved on since.
+        guard let wv = fillTarget, let frame = fillFrame, !fillHost.isEmpty, Self.site(login.host) == Self.site(fillHost) else { return }
+        let u = Self.jsString(login.username), p = Self.jsString(login.password), h = Self.jsString(fillHost)
+        wv.evaluateJavaScript("window.__prismFill && window.__prismFill(\(u), \(p), \(h))", in: frame, in: Self.world)
     }
 
     static func jsString(_ s: String) -> String {
@@ -200,8 +221,9 @@ final class PasswordMessages: NSObject, WKScriptMessageHandler {
     func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
         let body = message.body
         let wv = message.webView
+        let frame = message.frameInfo
         Task { @MainActor in
-            PasswordVault.shared.received(body, from: wv, isPrivate: session?.isPrivate ?? false)
+            PasswordVault.shared.received(body, from: wv, frame: frame, isPrivate: session?.isPrivate ?? false)
         }
     }
 }

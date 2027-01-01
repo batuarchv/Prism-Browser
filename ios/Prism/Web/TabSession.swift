@@ -294,7 +294,7 @@ extension TabSession: WKNavigationDelegate {
             return (.allow, preferences)
         }
         // mailto:, tel:, maps, App Store and other apps' links open outside.
-        if scheme == "prism" { store?.handleOpenURL(url); return (.cancel, preferences) }
+        if scheme == "prism" { store?.handleOpenURL(url, fromPage: true); return (.cancel, preferences) }
         if navigationAction.navigationType == .linkActivated || navigationAction.targetFrame?.isMainFrame == true {
             await UIApplication.shared.open(url)
         }
