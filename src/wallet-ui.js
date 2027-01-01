@@ -60,8 +60,8 @@
   cardRows.replaceChildren(...(cards.length?cards.map(cardRow):[el('p',{className:'wallet-empty',textContent:t('No saved cards yet.')})]));
   contactRows.replaceChildren(...(contacts.length?contacts.map(contactRow):[el('p',{className:'wallet-empty',textContent:t('No saved contacts yet.')})]));
  }
- const addCard=el('details',{className:'wallet-add',id:'wallet-add'},el('summary',{textContent:t('Add a card')}),cardForm(null));
- const addContact=el('details',{className:'wallet-add'},el('summary',{textContent:t('Add a contact')}),contactForm(null));
+ const addCard=el('details',{className:'wallet-add',id:'wallet-add',name:'wallet-add'},el('summary',{textContent:t('Add a card')}),cardForm(null));
+ const addContact=el('details',{className:'wallet-add',name:'wallet-add'},el('summary',{textContent:t('Add a contact')}),contactForm(null));
  const toggle=(key,label,hint)=>{const box=el('input',{type:'checkbox'});box.setAttribute('role','switch');box.dataset.wallet=key;box.onchange=()=>act('set-setting',{key,value:box.checked});return el('label',{className:'setting-row'},el('span',{},t(label),el('small',{textContent:t(hint)})),box);};
  const neverList=el('small'),neverRow=el('div',{className:'setting-row',hidden:true},el('span',{},t('Never offered on'),neverList),el('button',{type:'button',textContent:t('Reset'),onclick:async()=>{await act('set-setting',{key:'neverSaveCards',value:[]});await act('set-setting',{key:'neverSaveContacts',value:[]});}}));
  pane.append(

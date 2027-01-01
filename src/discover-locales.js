@@ -1,6 +1,20 @@
 // 0.1 Beta strings for Discover Prism (discover.cjs), tips (tips.js) and the tour's last card. Like tools-locales.js it
 // only fills in missing keys, so it never overrides locales.js. Works in the window (after locales.js) and in main.cjs.
 (function(){const add={
+"Move Prism to Applications": {
+"tr": "Prism'i Uygulamalar'a taşı",
+"es": "Mueve Prism a Aplicaciones",
+"pt": "Mova o Prism para Aplicativos",
+"fr": "Placez Prism dans Applications",
+"uk": "Перемістіть Prism у «Програми»"
+},
+"It stays up to date there and can be your browser.": {
+"tr": "Orada güncel kalır ve tarayıcın olabilir.",
+"es": "Ahí se mantiene al día y puede ser tu navegador.",
+"pt": "Lá ele fica atualizado e pode ser seu navegador.",
+"fr": "Il y reste à jour et peut devenir votre navigateur.",
+"uk": "Там він оновлюється і може стати вашим браузером."
+},
 "Discover Prism": {
 "tr": "Prism'i Keşfet",
 "es": "Descubre Prism",

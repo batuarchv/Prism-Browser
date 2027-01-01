@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path');
 // Privacy Report (0.64): what Prism Shield stopped, the way Safari shows it. Each day keeps, per website you visited,
 // which tracker companies it tried to reach and how many requests were stopped. Only site names (like nytimes.com) and
 // tracker domains (like doubleclick.net) are kept, never pages or addresses; on this Mac only, never from Private, and
-// not while "Private protections everywhere" is on. The last 30 days are kept.
+// not while "Leave fewer traces" is on. The last 30 days are kept.
 const KEEP_DAYS=30,MAX_SITES=400,MAX_TRACKERS=60;
 let getDomain;try{getDomain=require('tldts-experimental').getDomain;}catch{getDomain=null;}
 const dayKey=time=>{const d=new Date(time);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};

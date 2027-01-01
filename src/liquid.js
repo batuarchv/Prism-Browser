@@ -21,7 +21,9 @@
   const a=row.getBoundingClientRect(),b=scroll.getBoundingClientRect();if(!a.height)return null;
   // Where the row rests: the list may be gliding (favorites-flow.js), and the lens glides along with it.
   let list=row;while(list.parentElement!==scroll)list=list.parentElement;const glide=parseFloat(getComputedStyle(list).translate.split(' ')[1])||0;
-  return {el:row,x:a.left-b.left+scroll.scrollLeft,y:a.top-b.top+scroll.scrollTop-glide,w:a.width,h:a.height};}
+  // At the end of setup the whole sidebar is still growing (setup-handoff.js): what is measured then is that much smaller.
+  const k=scroll.offsetWidth?b.width/scroll.offsetWidth||1:1;
+  return {el:row,x:(a.left-b.left)/k+scroll.scrollLeft,y:(a.top-b.top)/k+scroll.scrollTop-glide,w:a.width/k,h:a.height/k};}
  // The lens sits in the list its observer watches, and classList writes the attribute even when nothing changes: only
  // real changes are written, or every measurement would ask for the next one, forever.
  const lit=on=>{if(lens.classList.contains('on')!==on)lens.classList.toggle('on',on);};

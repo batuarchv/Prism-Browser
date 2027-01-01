@@ -1,13 +1,13 @@
-// 0.46 tour (smoke profile), reached from the first run's last step (0.64): Show Me Around begins the tour,
+// 0.46 tour (smoke profile), reached from Help after the first run: Show Me Around begins the tour,
 // the tour spotlights real controls with a card beside each, moves with Next/Back/arrow keys and ends with Esc.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 exports.run=async({app,win,snapshot,settings,action,makeTab,selectTab})=>{const js=code=>win.webContents.executeJavaScript(code);
  const reports=path.resolve(__dirname,'../reports');fs.mkdirSync(reports,{recursive:true});const shot=async name=>{await delay(550);fs.writeFileSync(path.join(reports,name+'.png'),(await win.webContents.capturePage()).toPNG());};
  try{settings.tourDone=false;const t=makeTab('data:text/html,<title>Home</title><body style="background:%23f6f4ef">');selectTab(t.id);await delay(800);
-  await js('showSetup()');for(let i=0;i<6&&await js("document.getElementById('onboarding').dataset.step!=='done'");i++){await js("document.getElementById('setup-next').click()");await delay(300);}
+  await js('showSetup()');for(let i=0;i<24&&await js("document.getElementById('onboarding').dataset.step!=='done'");i++){await js("document.getElementById('setup-next').click()");await delay(300);}
   assert.equal(await js("document.getElementById('setup-skip').hidden"),true,'All set is the last step');await shot('welcome-done');
-  await js("document.getElementById('setup-tour').click()");await delay(400);assert.equal(snapshot().settings.onboardingComplete,true);
+  await js("document.getElementById('setup-next').click()");for(let i=0;i<50&&await js('onboardingOpen');i++)await delay(100);assert.equal(snapshot().settings.onboardingComplete,true);await action('tour');await delay(400);
   assert.equal(await js('window.prismTour.isOpen()'),true,'Show Me Around starts the tour');const steps=await js('window.prismTour.steps()');console.log('tour steps',steps.join(' | '));
   assert.ok(steps.length>=6&&steps[0]==='#address-form'&&steps.includes('Lens')&&steps.includes('.space-switcher')&&steps.includes('Boards'),'steps');
   const box=sel=>js(`(()=>{const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height};})()`);

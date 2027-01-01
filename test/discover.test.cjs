@@ -17,7 +17,9 @@ test('Discover Prism speaks the person’s language',()=>{
 test('every Discover Try and tip Try only opens something',()=>{
  for(const [id,,,,cmd] of discover.HIGHLIGHTS)if(cmd)assert.ok(discover.COMMANDS.includes(cmd),id);
  const allowed=['beam','lens-window','board','save-media','reader','tidy','tempo','pick-color','focus','privacy-report'];
- for(const tip of tips.TIPS)if(tip[5])assert.ok(allowed.includes(tip[5]),tip[0]);});
+ // Two tips ask for something instead, and say so on their own button.
+ assert.deepEqual(tips.TIPS.filter(t=>t[6]).map(t=>t[5]),['move-app','make-default']);
+ for(const tip of tips.TIPS)if(tip[5]&&!tip[6])assert.ok(allowed.includes(tip[5]),tip[0]);});
 
 const base={on:true,privateMode:false,busy:false,start:1,lastAt:0,seen:[],now:10*60*1000,url:'https://example.com/',readerable:false,reader:false,saveMedia:true,tabCount:3,pages:1};
 test('a tip shows when it helps, once',()=>{

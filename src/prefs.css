@@ -155,3 +155,10 @@
 #phone-card .phone-code p{margin:0;max-width:340px;font-size:12px;color:var(--muted)}
 :root #preferences[data-mode=settings] :is(#icloud-card,#phone-card)>h3{padding-left:12px}
 :root #preferences[data-mode=settings] #phone-card .setting-row>.integration-actions{display:flex;flex:none;margin-left:auto;align-items:center;gap:10px;color:var(--muted)}
+/* Advanced (prefs-ui.js): what few people need, folded at the end of its page. Open, it is one card: the groups inside
+   lie on it without a card of their own. */
+:root #preferences#preferences[data-mode=settings] #prefs-content details.prefs-advanced{margin-top:18px}
+:root #preferences#preferences[data-mode=settings] #prefs-content details.prefs-advanced .settings-group{margin:0;padding-inline:0;border-radius:0;background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root #preferences#preferences[data-mode=settings] #prefs-content details.prefs-advanced>h3{margin:14px 16px 4px}:root #preferences#preferences[data-mode=settings] #prefs-content details.prefs-advanced>summary+h3{margin-top:4px}
+/* A plain word or two after one of Prism's own names, in Keyboard. */
+.shortcut-row .gloss{margin-left:7px;color:var(--muted);font-style:normal;font-weight:400}
