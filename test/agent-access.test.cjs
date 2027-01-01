@@ -87,3 +87,49 @@ test('the server listens on this Mac only and stops cleanly',async()=>{const s=a
  const {networkInterfaces}=os,outside=Object.values(networkInterfaces()).flat().find(i=>i&&!i.internal&&i.family==='IPv4');
  if(outside){const r=await fetch(`http://${outside.address}:${port}/mcp`,{method:'POST'}).then(()=>'open',()=>'refused');assert.equal(r,'refused');}
  await s.stop();assert.equal(s.a.snapshot().on,false);assert.equal(await fetch(s.base,{method:'POST'}).then(()=>'open',()=>'refused'),'refused');});
+
+// 0.1 Beta: saved logins and revealed passwords stay away from agents.
+test('every tool marks its tab as in use by an agent, for half a minute',async()=>{const s=await server();try{
+ assert.equal(s.a.acting(1),false);const session=(await s.init()).session;
+ await s.tool(session,'select_tab',{tabId:1});assert.equal(s.a.acting(1),true);assert.equal(s.a.acting(4),false);
+ const opened=JSON.parse((await s.tool(session,'open_tab',{url:'https://example.com/'})).content[0].text);assert.equal(s.a.acting(opened.tabId),true,'a tab it opened, too');
+ const real=Date.now;try{Date.now=()=>real()+31000;assert.equal(s.a.acting(1),false,'and no longer after that');}finally{Date.now=real;}
+ const source=fs.readFileSync(path.join(__dirname,'../src/agent-access.cjs'),'utf8');assert.match(source,/const t=findTab\(args\.tabId,s\);touch\(t\.id\);try\{/,'before anything is done in the tab');assert.match(source,/\}finally\{touch\(t\.id\);\}\}/,'and again when it is done');
+ assert.match(fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8'),/createAutofill\(\{paused:tab=>!!agentAccess\?\.acting\(tab\.id\),/);}finally{await s.stop();}});
+test('no saved login is offered, moved through or filled in a tab an agent is using',async()=>{
+ const {createAutofill}=require('../src/autofill.cjs'),handlers={},shown=[],filled=[];let quiet=false;
+ class WebContentsView{constructor(){this.webContents={send:(...a)=>shown.push(a[0]),setWindowOpenHandler(){},on(){},once(){},loadFile:async()=>{},close(){}};}setBackgroundColor(){}setBorderRadius(){}setVisible(v){this.visible=v;}setBounds(){}}
+ const origin='https://login.example.com',wc={id:5,mainFrame:{},isDestroyed:()=>false,getURL:()=>origin+'/',getZoomFactor:()=>1,send(){},focus(){},
+  executeJavaScriptInIsolatedWorld:async(_world,[{code}])=>{if(/hunter2/.test(code)){filled.push(code);return {filled:true};}return {kind:'login',origin,passwordForm:true,rect:{x:10,y:10,width:200,height:30}};}};
+ const tab={id:1,space:'personal',navigationVersion:1,view:{webContents:wc,getBounds:()=>({x:0,y:0,width:800,height:600})}};
+ const autofill=createAutofill({WebContentsView,ipcMain:{on:(channel,handler)=>{handlers[channel]=handler;}},window:()=>({contentView:{addChildView(){},removeChildView(){}},getContentSize:()=>[1000,700]}),activeTab:()=>tab,
+  readVault:()=>[{origin,username:'ada',password:'hunter2'}],wallet:{list:()=>[]},settings:{language:'en',autofillSuggestions:true},nativeTheme:{shouldUseDarkColors:false},isOverlay:()=>false,paused:t=>quiet&&t===tab});
+ const event={sender:wc,senderFrame:wc.mainFrame},settle=()=>new Promise(r=>setTimeout(r,20));
+ try{
+  // The person: the list comes up, and Down then Return fills the account.
+  handlers['prism-autofill-focus'](event);await settle();assert.equal(autofill.status().visible,true);assert.equal(autofill.status().rows[0].label,'ada');
+  handlers['prism-autofill-key'](event,'ArrowDown');handlers['prism-autofill-key'](event,'Enter');await settle();assert.equal(filled.length,1);
+  // An agent is using the tab: focusing the field brings nothing up.
+  quiet=true;handlers['prism-autofill-focus'](event);await settle();assert.equal(autofill.status().visible,false);
+  // A list that was already up goes unanswered, and is put away at the next focus.
+  quiet=false;handlers['prism-autofill-focus'](event);await settle();assert.equal(autofill.status().visible,true);quiet=true;
+  handlers['prism-autofill-key'](event,'ArrowDown');handlers['prism-autofill-key'](event,'Enter');await settle();assert.equal(filled.length,1,'keys pick nothing');
+  handlers['prism-autofill-login'](event);await settle();assert.equal(filled.length,1);handlers['prism-autofill-focus'](event);await settle();assert.equal(autofill.status().visible,false);
+ }finally{autofill.destroy();}});
+test('a password keeps being one after the site shows it as plain text',()=>{const vm=require('node:vm'),{_scripts}=require('../src/agent-page.cjs');
+ // A small stand-in for a page: a sign-in form whose password field is switched to text, and a few other fields.
+ const field=(o)=>({tagName:'INPUT',type:'text',name:'',id:'',value:'',autocomplete:'',disabled:false,isContentEditable:false,labels:[],style:{p:{},getPropertyValue(k){return this.p[k]||'';},getPropertyPriority(){return '';},setProperty(k,v){this.p[k]=v;},removeProperty(k){delete this.p[k];}},
+  getAttribute(k){return k==='autocomplete'?this.autocomplete:null;},getBoundingClientRect:()=>({width:100,height:20}),...o});
+ const pw=field({type:'password',name:'f_3',value:'hunter2'}),twin=field({name:'f_3b',value:'other'}),named=field({id:'user-pass',value:'typed'}),passenger=field({name:'passenger_name',value:'Ada'}),empty=field({name:'password',value:''});
+ const all=[pw,twin,named,passenger,empty],context=vm.createContext({window:{},location:{href:'https://login.example.com/'},scrollY:0,innerHeight:600,WeakRef:class{constructor(x){this.x=x;}deref(){return this.x;}},
+  getComputedStyle:()=>({visibility:'visible',display:'block',opacity:'1'}),
+  document:{title:'Sign in',body:{innerText:'Sign in'},documentElement:{scrollHeight:600},querySelectorAll:q=>q==='input[type=password]'?all.filter(e=>e.type==='password'):q.startsWith('input:not([type=password])')?all.filter(e=>e.type!=='password'&&e.type!=='hidden'):all}});
+ for(const el of all)el.isConnected=true;
+ const read=()=>Object.fromEntries(vm.runInContext(_scripts.READ(20000),context).elements.map((e,i)=>[['pw','twin','named','passenger','empty'][i],e.value]));
+ assert.deepEqual(read(),{pw:'(hidden)',twin:'other',named:'(hidden)',passenger:'Ada',empty:''});
+ pw.type='text';assert.equal(read().pw,'(hidden)','the same field, shown as text');
+ // Some sites swap in a second field with the first one's name.
+ twin.name='f_3';assert.equal(read().twin,'(hidden)');
+ assert.equal(vm.runInContext(_scripts.COVER,context),3);assert.deepEqual([pw,twin,named,passenger,empty].map(e=>e.style.p['-webkit-text-security']||''),['disc','disc','disc','','']);
+ vm.runInContext(_scripts.UNCOVER,context);assert.deepEqual(all.map(e=>Object.keys(e.style.p).length),[0,0,0,0,0],'and each field gets its own look back');
+ assert.match(fs.readFileSync(path.join(__dirname,'../src/agent-access.cjs'),'utf8'),/name==='screenshot'\)\{const image=await page\.picture\(wc\);/);});

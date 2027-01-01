@@ -11,7 +11,9 @@ function siteKey(host){host=String(host||'').toLowerCase().replace(/\.$/,'');if(
  const own=parts.slice(-keep).join('.');let listed=null;try{listed=suffixes?.getDomain(host,{allowPrivateDomains:true});}catch{}return listed&&listed.length>own.length?listed:own;}
 const hostOf=origin=>{try{return new URL(origin).hostname;}catch{return '';}};
 const digest=entry=>createHash('sha256').update(JSON.stringify(entry)).digest('hex');
-function createAutofill({WebContentsView,ipcMain,window,activeTab,readVault,wallet,settings,nativeTheme,isOverlay,fillCard,fillContact,strongPassword,useStrongPassword}){
+// `paused(tab)`: nothing is offered or filled in this tab for now. An agent is using it (agent-access.cjs), and its
+// clicks and key presses look like the person's.
+function createAutofill({WebContentsView,ipcMain,window,activeTab,readVault,wallet,settings,nativeTheme,isOverlay,fillCard,fillContact,strongPassword,useStrongPassword,paused=()=>false}){
  const t=key=>translate(settings.language,key);
  let view=null,loading=null,current=null,generation=0,idleTimer,expireTimer;const autoShown=new Set();
  const page=path.join(__dirname,'autofill.html');
@@ -19,8 +21,8 @@ function createAutofill({WebContentsView,ipcMain,window,activeTab,readVault,wall
  function dismiss(){generation++;clearTimeout(expireTimer);const old=current;current=null;if(old&&!old.wc.isDestroyed())old.wc.send('prism-autofill-visibility',false);if(view)view.setVisible(false);clearTimeout(idleTimer);idleTimer=setTimeout(destroy,15000);idleTimer.unref?.();}
  function destroy(){clearTimeout(idleTimer);clearTimeout(expireTimer);if(view){try{window()?.contentView.removeChildView(view);view.webContents.close();}catch{}view=null;loading=null;}}
  async function ensure(){if(!view){view=new WebContentsView({webPreferences:{preload:path.join(__dirname,'autofill-preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});view.setBackgroundColor('#00000000');view.setBorderRadius(require('./corners.cjs').corners.window);view.setVisible(false);window().contentView.addChildView(view);view.webContents.setWindowOpenHandler(()=>({action:'deny'}));view.webContents.on('will-navigate',e=>e.preventDefault());loading=require('./load-ready.cjs').whenUsable(view.webContents,()=>view.webContents.loadFile(page));}await loading;}
- function valid(c){const t=activeTab();return !!c&&t===c.tab&&(t.space!=='private'||settings.privatePasswords)&&settings.autofillSuggestions&&!isOverlay()&&t.view?.webContents===c.wc&&!c.wc.isDestroyed()&&t.navigationVersion===c.version&&c.wc.getURL()===c.url&&Date.now()<c.expires;}
- async function focus(event,auto=false){const tab=activeTab();if(!tab||tab.space==='private'&&!settings.privatePasswords||!settings.autofillSuggestions||isOverlay()||event.sender!==tab.view?.webContents||event.senderFrame!==event.sender.mainFrame)return;// 0.60: auto (a sign-in form came on screen) shows the picker once per page and never over one already showing.
+ function valid(c){const t=activeTab();return !!c&&t===c.tab&&!paused(t)&&(t.space!=='private'||settings.privatePasswords)&&settings.autofillSuggestions&&!isOverlay()&&t.view?.webContents===c.wc&&!c.wc.isDestroyed()&&t.navigationVersion===c.version&&c.wc.getURL()===c.url&&Date.now()<c.expires;}
+ async function focus(event,auto=false){const tab=activeTab();if(tab&&paused(tab)){if(current?.tab===tab)dismiss();return;}if(!tab||tab.space==='private'&&!settings.privatePasswords||!settings.autofillSuggestions||isOverlay()||event.sender!==tab.view?.webContents||event.senderFrame!==event.sender.mainFrame)return;// 0.60: auto (a sign-in form came on screen) shows the picker once per page and never over one already showing.
  if(auto&&current)return;const wc=event.sender,url=wc.getURL(),version=tab.navigationVersion,once=wc.id+':'+version+':'+url;if(auto&&autoShown.has(once))return;
  dismiss();const gen=generation;if(!url.startsWith('https://'))return;let field=await wc.executeJavaScriptInIsolatedWorld(999,[{code:auto?loginProbe:probe}]);
  if(auto){if(!field||field.filled)return;autoShown.add(once);if(autoShown.size>300)autoShown.delete(autoShown.values().next().value);}

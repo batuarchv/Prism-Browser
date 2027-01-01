@@ -8,7 +8,7 @@
 // Transport: MCP Streamable HTTP (POST /mcp answered with plain JSON, no event stream), protocol 2025-03-26 and later.
 const http=require('node:http'),crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
 const page=require('./agent-page.cjs');
-const PROTOCOLS=['2025-11-25','2025-06-18','2025-03-26'],DEFAULT_PORT=47811,MAX_BODY=1<<20,MAX_SESSIONS=8,APPROVAL_MS=120000;
+const PROTOCOLS=['2025-11-25','2025-06-18','2025-03-26'],DEFAULT_PORT=47811,MAX_BODY=1<<20,MAX_SESSIONS=8,APPROVAL_MS=120000,QUIET_MS=30000;
 const cleanName=v=>String(v||'').replace(/[\x00-\x1f\x7f]/g,' ').replace(/\s+/g,' ').trim().slice(0,60)||'An app';
 
 // The key lives in its own file (0600) next to the settings, so it never travels in settings sync or a bug report.
@@ -48,6 +48,10 @@ function createAgentAccess({host,keyFile,port=DEFAULT_PORT,bind='127.0.0.1'}){
  const snapshot=()=>(prune(),{on:!!server&&!!listening,port:listening||port,error:startError,key,url:'http://127.0.0.1:'+(listening||port)+'/mcp',
   connections:[...sessions.values()].filter(s=>s.state!=='denied').map(s=>({id:s.id,name:s.name,state:s.state,since:s.since,lastAction:s.lastAction,actions:s.actions}))});
 
+ // A tab an agent has just used. Prism offers no saved login, card or contact there for a while (autofill.cjs asks
+ // acting()), so an agent's own clicks and key presses can never pick one: every tool marks the tab before it acts.
+ const used=new Map(),touch=id=>{const now=Date.now();used.set(id,now);if(used.size>200)for(const [k,at] of used)if(now-at>QUIET_MS)used.delete(k);};
+ const acting=id=>{const at=used.get(id);return at!==undefined&&Date.now()-at<QUIET_MS;};
  function findTab(id,session){const t=host.tabs().find(x=>x.id===Number(id));
   if(!t||!host.allowed(t))throw Error(session?'There is no tab with id '+id+' that Prism lets agents use. Call list_tabs.':'No such tab.');return t;}
  const tabInfo=(t,s)=>({tabId:t.id,title:String(t.customTitle||t.title||'').slice(0,300),url:String(t.url||'').slice(0,2000),space:host.spaceList().find(x=>x.id===t.space)?.name||'',active:t.id===host.activeId(),openedByYou:!!s.opened.has(t.id),...(t.view?{}:{sleeping:true})});
@@ -57,8 +61,8 @@ function createAgentAccess({host,keyFile,port=DEFAULT_PORT,bind='127.0.0.1'}){
   if(name==='list_tabs')return {tabs:host.tabs().filter(host.allowed).map(t=>tabInfo(t,s))};
   if(name==='list_spaces')return {spaces:host.spaceList().map(x=>x.name)};
   if(name==='open_tab'){const url=webURL(args.url);const spaceId=args.space?host.spaceFor(String(args.space)):null;if(args.space&&!spaceId)throw Error('There is no space called “'+String(args.space).slice(0,60)+'” that agents can use.');
-   const t=host.open(url,spaceId,!!args.foreground);s.opened.add(t.id);const wc=await host.wake(t);await page.settle(wc);return tabInfo(findTab(t.id,s),s);}
-  const t=findTab(args.tabId,s);
+   const t=host.open(url,spaceId,!!args.foreground);s.opened.add(t.id);touch(t.id);const wc=await host.wake(t);await page.settle(wc);return tabInfo(findTab(t.id,s),s);}
+  const t=findTab(args.tabId,s);touch(t.id);try{
   if(name==='select_tab'){await host.select(t.id);return {ok:true};}
   if(name==='close_tab'){if(!s.opened.has(t.id))throw Error('Agents can close only tabs they opened. This one belongs to the person.');await host.close(t.id);s.opened.delete(t.id);return {ok:true};}
   const wc=await host.wake(t);if(!wc||wc.isDestroyed())throw Error('This tab could not be woken.');
@@ -76,9 +80,9 @@ function createAgentAccess({host,keyFile,port=DEFAULT_PORT,bind='127.0.0.1'}){
   if(name==='press_key')return page.press(wc,String(args.key||''));
   if(name==='scroll')return page.scroll(wc,String(args.to||'down'));
   if(name==='wait_for')return page.waitFor(wc,String(args.text||''),Number(args.seconds)||15);
-  if(name==='screenshot'){const image=await wc.capturePage();if(image.isEmpty())throw Error('The tab has nothing to show yet. Try select_tab first.');const size=image.getSize(),small=size.width>1280?image.resize({width:1280,quality:'good'}):image;
+  if(name==='screenshot'){const image=await page.picture(wc);if(image.isEmpty())throw Error('The tab has nothing to show yet. Try select_tab first.');const size=image.getSize(),small=size.width>1280?image.resize({width:1280,quality:'good'}):image;
    return {image:small.toPNG().toString('base64')};}
-  throw Error('Prism has no tool called '+name+'.');}
+  throw Error('Prism has no tool called '+name+'.');}finally{touch(t.id);}}
 
  async function approved(s){
   if(s.state==='allowed')return;if(s.state==='denied')throw Error('The person didn’t allow '+s.name+' to use Prism.');
@@ -155,5 +159,5 @@ function createAgentAccess({host,keyFile,port=DEFAULT_PORT,bind='127.0.0.1'}){
  function setup(){const u=snapshot().url;return {claude:`claude mcp add --transport http prism ${u} --header "Authorization: Bearer ${key}"`,
   codex:`[mcp_servers.prism]\nurl = "${u}"\nhttp_headers = { Authorization = "Bearer ${key}" }`,
   json:JSON.stringify({mcpServers:{prism:{type:'http',url:u,headers:{Authorization:'Bearer '+key}}}},null,2)};}
- return {start,stop,snapshot,disconnect,newKey,setup,onChange:f=>{changed=f;},openedBy:id=>[...sessions.values()].filter(s=>s.opened.has(id)).map(s=>s.name),_sessions:sessions,_call:call,_host:host};}
+ return {start,stop,snapshot,disconnect,newKey,setup,acting,onChange:f=>{changed=f;},openedBy:id=>[...sessions.values()].filter(s=>s.opened.has(id)).map(s=>s.name),_sessions:sessions,_call:call,_host:host};}
 module.exports={createAgentAccess,TOOLS,PROTOCOLS,DEFAULT_PORT,readKey,cleanName};

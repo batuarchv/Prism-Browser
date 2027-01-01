@@ -21,7 +21,10 @@ The first time an app does something, Prism asks: *Let “Claude Code” use Pri
 
 - Private tabs and locked spaces are never listed or touched.
 - Only http and https pages: no `file://`, no Prism pages, no extension pages.
-- Password, card number, security code and one-time code fields read as `(hidden)`.
+- Password, card number, security code and one-time code fields read as `(hidden)`. A password stays hidden after a
+  site's "show password" button has turned it into plain text, and a screenshot covers it with dots.
+- Prism offers no saved login, card or contact in a tab an agent has used in the last half minute, so an agent can
+  never pick one. To sign in yourself in such a tab, wait a moment or type.
 - There is no tool for saved passwords, cards, passkeys, cookies or running scripts.
 - Agents can close only the tabs they opened.
 

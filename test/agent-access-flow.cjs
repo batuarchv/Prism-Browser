@@ -11,6 +11,7 @@ exports.run=async({app,win,action,makeTab,selectTab,toolWindows,snapshot,setting
  const form=`<!doctype html><title>Order form</title><body style="font:16px sans-serif;margin:24px">
   <h1>Order a print</h1><label>Your name <input id="name" name="name"></label>
   <label>Password <input id="pw" type="password" value="hunter2-secret"></label>
+  <button id="show" type="button" onclick="const f=document.getElementById('pw');f.type=f.type==='password'?'text':'password';">Show password</button>
   <label>Card <input id="cc" autocomplete="cc-number" value="4242424242424242"></label>
   <label>Size <select id="size"><option value="s">Small</option><option value="l">Large</option></select></label>
   <button id="go" onclick="document.getElementById('out').textContent='Hello, '+document.getElementById('name').value+' ('+document.getElementById('size').value+')';">Say hello</button>
@@ -39,6 +40,10 @@ exports.run=async({app,win,action,makeTab,selectTab,toolWindows,snapshot,setting
   assert.equal(pw.value,'(hidden)');assert.equal(cc.value,'(hidden)');assert.ok(!JSON.stringify(pageRead).includes('hunter2')&&!JSON.stringify(pageRead).includes('4242'),'no secrets');checks.push('read_page: '+pageRead.elements.length+' elements, password and card hidden');
   await tool('type',{tabId:id,ref:ref('Your name'),text:'Ada'});await tool('select_option',{tabId:id,ref:ref('Size'),option:'Large'});await tool('click',{tabId:id,ref:ref('Say hello')});
   pageRead=await tool('read_page',{tabId:id});assert.match(pageRead.text,/Hello, Ada \(l\)/);checks.push('type, choose and click in a background tab');
+  // The site's own "show password" button: the field stays hidden from the agent, and no saved login is offered there.
+  await tool('click',{tabId:id,ref:ref('Show password')});pageRead=await tool('read_page',{tabId:id});
+  assert.equal(pageRead.elements.find(e=>e.name.startsWith('Password')).value,'(hidden)');assert.ok(!JSON.stringify(pageRead).includes('hunter2'),'a password shown as text is still not read');
+  assert.equal(agentAccess().acting(id),true);assert.equal(agentAccess().acting(mine.id),false);checks.push('a revealed password stays hidden; the tab counts as in use by an agent');
   // In front: real typing and a real click.
   await tool('select_tab',{tabId:id});await until(()=>snapshot().activeId===id,'tab in front');
   await tool('type',{tabId:id,ref:ref('Your name'),text:'Grace',clear:true});await tool('click',{tabId:id,ref:ref('Say hello')});

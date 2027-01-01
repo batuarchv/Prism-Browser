@@ -2305,7 +2305,7 @@ app.whenReady().then(async()=>{bootMark('ready');
     return action(name,value);
   });
   wallet=require('./wallet.cjs').createWallet({read:readCards,write:rows=>saveEncrypted(walletFile,rows),readAddresses,writeAddresses:rows=>saveEncrypted(addressFile,rows)});
-  autofill=require('./autofill.cjs').createAutofill({WebContentsView,ipcMain,window:()=>win,activeTab:()=>tabs.find(t=>t.id===activeId),readVault,wallet,settings,nativeTheme,isOverlay:()=>overlay||toolWindows?.visible(),fillCard:(tab,frame,id,expect)=>fillCard(tab,frame,id,expect).then(notifyFill).catch(()=>{}),
+  autofill=require('./autofill.cjs').createAutofill({paused:tab=>!!agentAccess?.acting(tab.id),WebContentsView,ipcMain,window:()=>win,activeTab:()=>tabs.find(t=>t.id===activeId),readVault,wallet,settings,nativeTheme,isOverlay:()=>overlay||toolWindows?.visible(),fillCard:(tab,frame,id,expect)=>fillCard(tab,frame,id,expect).then(notifyFill).catch(()=>{}),
    // 0.72: contacts and "Use Strong Password" from the same list under the field.
    fillContact:(tab,frame,id)=>fillContact(tab,frame,id).then(notifyFill).catch(()=>{}),strongPassword:()=>require('./page-menu.cjs').strongPassword(),
    useStrongPassword:(tab,value)=>tab.space==='private'?null:passwords.saveGenerated(value).then(notifyFill).catch(()=>{})});

@@ -1,13 +1,18 @@
 'use strict';
 // What agent-access.cjs does inside a page. Scripts run in their own isolated world, so the page's scripts can't see or
 // change them, and the numbers (refs) they hand out live there too: nothing is written into the page's DOM.
-// Secrets stay in the page: password, card number, security code and one-time code fields report "(hidden)".
+// Secrets stay in the page: password, card number, security code and one-time code fields report "(hidden)". A
+// password field stays one after the site's "show password" button has turned it into plain text: every script here
+// notes the password fields it sees (S.pw, and their names), and a picture covers such a field with dots (picture()).
 const WORLD=1977,TIMEOUT=10000;
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 
-const PRELUDE=`const S=(window.__prismAgent||={n:0,refs:new Map(),ids:new WeakMap()});
-const secret=el=>{const t=(el.type||'').toLowerCase(),a=(el.autocomplete||el.getAttribute?.('autocomplete')||'').toLowerCase(),n=((el.name||'')+' '+(el.id||'')).toLowerCase();
- return t==='password'||/(^|\\s)(current-password|new-password|one-time-code|cc-number|cc-csc|cc-exp|cc-exp-month|cc-exp-year)(\\s|$)/.test(a)||/(cvv|cvc|csc|card.?number|cardnum|ccnum|otp|passcode)/.test(n);};
+const PRELUDE=`const S=(window.__prismAgent||={n:0,refs:new Map(),ids:new WeakMap()});S.pw||=new WeakSet();S.names||=new Set();
+for(const el of document.querySelectorAll('input[type=password]')){S.pw.add(el);for(const k of [el.name,el.id])if(k)S.names.add(k);}
+const hints=el=>[(el.autocomplete||el.getAttribute?.('autocomplete')||'').toLowerCase(),((el.name||'')+' '+(el.id||'')).toLowerCase()];
+const passwordish=el=>{const [a,n]=hints(el);return S.pw.has(el)||!!(el.name&&S.names.has(el.name))||!!(el.id&&S.names.has(el.id))||/(^|\\s)(current-password|new-password)(\\s|$)/.test(a)||/passw|pwd|passphrase|passcode|parola|sifre|şifre|(^|[^a-z])pass([^a-z]|$)/.test(n);};
+const secret=el=>{const t=(el.type||'').toLowerCase(),[a,n]=hints(el);
+ return t==='password'||passwordish(el)||/(^|\\s)(one-time-code|cc-number|cc-csc|cc-exp|cc-exp-month|cc-exp-year)(\\s|$)/.test(a)||/(cvv|cvc|csc|card.?number|cardnum|ccnum|otp)/.test(n);};
 const element=ref=>{const el=S.refs.get(ref)?.deref();if(!el||!el.isConnected)throw new Error('Element '+ref+' is gone. Call read_page again.');return el;};`;
 
 const READ=max=>`(()=>{${PRELUDE}
@@ -46,6 +51,12 @@ const CHOOSE=(ref,option)=>`(()=>{${PRELUDE}const el=element(${ref});if(el.tagNa
  const o=[...el.options].find(o=>o.text.trim().toLowerCase()===want||o.value.toLowerCase()===want)||[...el.options].find(o=>o.text.trim().toLowerCase().includes(want));
  if(!o)throw new Error('No option matches “'+${JSON.stringify(option)}.slice(0,60)+'”.');el.value=o.value;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return {chosen:o.text.trim()};})()`;
 const SCROLL=to=>`(()=>{const h=innerHeight*0.85;${to==='top'?'scrollTo(0,0)':to==='bottom'?'scrollTo(0,document.documentElement.scrollHeight)':`scrollBy(0,${to==='up'?'-h':'h'})`};return {y:Math.round(scrollY),height:document.documentElement.scrollHeight,viewport:innerHeight};})()`;
+// For a picture: a password that is showing as plain text gets dots (the way a password field draws), and gets its
+// own look back afterwards. Answers how many fields were covered.
+const COVER=`(()=>{${PRELUDE}S.covered=[];for(const el of document.querySelectorAll('input:not([type=password]):not([type=hidden]),textarea')){if(!el.value||!passwordish(el))continue;
+  S.covered.push([el,el.style.getPropertyValue('-webkit-text-security'),el.style.getPropertyPriority('-webkit-text-security')]);el.style.setProperty('-webkit-text-security','disc','important');}
+ return S.covered.length;})()`;
+const UNCOVER=`(()=>{const S=window.__prismAgent;for(const [el,value,priority] of S?.covered||[]){if(value)el.style.setProperty('-webkit-text-security',value,priority);else el.style.removeProperty('-webkit-text-security');}if(S)S.covered=[];return true;})()`;
 const HAS=text=>`(document.body?.innerText||'').toLowerCase().includes(${JSON.stringify(text.toLowerCase())})`;
 
 // Electron 45 can stall a script in a hidden view on macOS (main.cjs, load-ready.cjs); never hang the agent on it.
@@ -61,6 +72,8 @@ async function settle(wc,ms=15000){if(!wc||wc.isDestroyed())return;
  await delay(250);}
 
 const read=(wc,{maxText}={})=>run(wc,READ(Math.max(500,Math.min(Number(maxText)||20000,100000))));
+// What the tab shows, as an image. A page that can't be asked about its passwords gives no picture.
+async function picture(wc){let covered=0;try{covered=await run(wc,COVER);if(covered)await delay(120);return await wc.capturePage();}finally{if(covered)await run(wc,UNCOVER).catch(()=>{});}}
 
 async function mouseClick(wc,x,y){const z=wc.getZoomFactor?.()||1,px=Math.round(x*z),py=Math.round(y*z);wc.focus?.();
  wc.sendInputEvent({type:'mouseMove',x:px,y:py});wc.sendInputEvent({type:'mouseDown',x:px,y:py,button:'left',clickCount:1});wc.sendInputEvent({type:'mouseUp',x:px,y:py,button:'left',clickCount:1});}
@@ -92,4 +105,4 @@ async function press(wc,key){const k=KEYS[key.toLowerCase()]||(key.length===1?ke
 const scroll=(wc,to)=>run(wc,SCROLL(['up','down','top','bottom'].includes(to)?to:'down'));
 async function waitFor(wc,text,seconds){if(!text.trim())throw Error('Say what text to wait for.');const end=Date.now()+Math.min(Math.max(seconds,1),15)*1000;
  for(;;){if(await run(wc,HAS(text.trim())))return {found:true};if(Date.now()>end)return {found:false};await delay(300);}}
-module.exports={WORLD,settle,read,click,type,choose,press,scroll,waitFor,_scripts:{READ,AT,FOCUS,SET,CHOOSE}};
+module.exports={WORLD,settle,read,picture,click,type,choose,press,scroll,waitFor,_scripts:{READ,AT,FOCUS,SET,CHOOSE,COVER,UNCOVER}};
