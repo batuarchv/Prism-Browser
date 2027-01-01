@@ -1,7 +1,8 @@
 // A small site for the simulator: signs people in with passkeys, checking them as a real site does, keeps them signed in
-// with a cookie, and has a checkout form. shop.prism.test points at this machine (the workflow writes it to /etc/hosts).
-const https = require('node:https'), fs = require('node:fs'), crypto = require('node:crypto');
-const HOST = 'shop.prism.test', PORT = 8443, ORIGIN = `https://${HOST}:${PORT}`;
+// with a cookie, and has a checkout form. Under /in it has the shapes sign-in forms come in; bank.test is another site and
+// id.prism.test a sign-in frame inside it. All three names point at this machine (the workflow writes them to /etc/hosts).
+const https = require('node:https'), http = require('node:http'), fs = require('node:fs'), crypto = require('node:crypto');
+const HOST = 'shop.prism.test', PORT = 8443, PLAIN = 8480, ORIGIN = `https://${HOST}:${PORT}`;
 const b64 = v => Buffer.from(v, 'base64url'), sha = v => crypto.createHash('sha256').update(v).digest();
 
 // CBOR, as much as an attestation has.
@@ -42,6 +43,32 @@ document.getElementById('use').onclick = async () => { try { say(await post('/us
 document.querySelector('form').oninput = () => say('Form: ' + [...document.querySelectorAll('input')].map(i => i.value || 'empty').join(', '));
 </script></html>`;
 
+// Sign-in pages. Every one says what its fields hold as they change, and the answer says what was really sent.
+const field = (label, type, extra = '') => `<input aria-label="${label}" type="${type}" ${extra}>`;
+const shapes = {
+  '/in': ['Plain', `<form method="post" action="/in/sent">${field('Email', 'email', 'name="email"')}${field('Password', 'password', 'name="password"')}<button>Sign in</button></form>`],
+  // The name first and the password on a page of its own, as Google and Microsoft ask. The first page has a password field out of sight.
+  '/in/name': ['Two steps', `<form action="/in/password">${field('Email', 'email', 'name="who" autocomplete="username"')}<input type="password" name="hidden" aria-hidden="true" tabindex="-1" style="position:absolute;opacity:0;width:1px;height:1px;padding:0"><button>Next</button></form>`],
+  '/in/password': ['', `<form method="post" action="/in/sent">${field('Password', 'password', 'name="password"')}<button>Sign in</button></form>`],
+  // A form to join above the one to sign in.
+  '/in/join': ['Join or sign in', `<form>${field('New email', 'email')}${field('New password', 'password', 'autocomplete="new-password"')}</form><form method="post" action="/in/sent">${field('Kullanıcı adı', 'text', 'name="email"')}${field('Password', 'password', 'name="password"')}<button>Sign in</button></form>`],
+  '/in/change': ['Change password', `<form method="post" action="/in/sent">${field('Email', 'email', 'name="email" autocomplete="username"')}${field('Old password', 'password', 'name="old" autocomplete="current-password"')}${field('New password', 'password', 'name="password" autocomplete="new-password"')}${field('Again', 'password', 'autocomplete="new-password"')}<button>Change password</button></form>`],
+  // Another site: a form of its own, and a frame that signs in with this one.
+  '/in/bank': ['', `<form>${field('Bank user', 'text', 'name="username"')}${field('Bank password', 'password')}</form><iframe title="Sign-in frame" src="https://id.prism.test:${PORT}/in/frame" style="width:100%;height:330px;border:1px solid"></iframe>`],
+  '/in/frame': ['', `<form>${field('Frame email', 'email', 'name="email"')}${field('Frame password', 'password')}</form>`],
+};
+const links = Object.entries(shapes).filter(([, [name]]) => name).map(([path, [name]]) => `<a href="${ORIGIN}${path}">${name}</a>`).join(' ') + ` <a href="https://bank.test:${PORT}/in/bank">Bank</a> <a href="http://${HOST}:${PLAIN}/in">Not secure</a>`;
+const signIn = (path, note = '') => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Sign in</title>
+<style>body{font:17px system-ui;margin:16px}button,input{font:inherit;display:block;margin:8px 0;padding:8px;width:100%;box-sizing:border-box}a{display:inline-block;margin:0 10px 8px 0}</style>
+${path === '/in/frame' ? '' : `<nav>${links}</nav>`}<p id="say">${note || 'Ready: ' + path}</p>${shapes[path]?.[1] || ''}
+<script>document.oninput = () => { document.getElementById('say').textContent = 'Fields: ' + [...document.querySelectorAll('input')].map(i => i.value || 'empty').join(', '); };</script></html>`;
+const escape = t => String(t || 'nothing').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+async function signInPages(request, response) {
+  const path = request.url.split('?')[0]; let note = '';
+  if (path === '/in/sent') { let body = ''; for await (const part of request) body += part; const form = new URLSearchParams(body); note = `Sent: ${escape(form.get('email'))}, ${escape(form.get('password'))}`; }
+  response.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); response.end(signIn(path, note));
+}
+
 /** sessions: cookie value → name. keys: passkeys it knows already, by id. Answers the server. */
 function startShop({cert, key, sessions = new Map(), keys = new Map()}) {
   const challenge = 'a-challenge-of-the-shop', sent = Buffer.from(challenge).toString('base64url');
@@ -63,7 +90,9 @@ function startShop({cert, key, sessions = new Map(), keys = new Map()}) {
       const id = crypto.randomUUID(); sessions.set(id, 'ada'); return ['Passkey accepted', id];
     },
   };
+  http.createServer(signInPages).listen(PLAIN);
   return https.createServer({cert, key}, async (request, response) => {
+    if (/^\/in\b/.test(request.url)) return signInPages(request, response);
     const run = answers[request.url];
     if (!run) { const who = (request.headers.cookie || '').split('; ').map(c => sessions.get(c.split('=')[1])).sort((a, b) => (b?.length || 0) - (a?.length || 0))[0]; response.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); return response.end(page(who, challenge)); }
     let body = ''; for await (const part of request) body += part;

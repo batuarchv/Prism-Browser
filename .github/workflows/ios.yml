@@ -127,7 +127,7 @@ jobs:
           mkdir -p screens; R=0
           # The Mac's own sync code, waiting for the phone in the simulator to read its code.
           # And a site with passkeys and a checkout form, on this machine, that the simulator trusts.
-          Tests/make-cert.sh link/certs; echo "127.0.0.1 shop.prism.test" | sudo tee -a /etc/hosts > /dev/null
+          Tests/make-cert.sh link/certs; echo "127.0.0.1 shop.prism.test id.prism.test bank.test" | sudo tee -a /etc/hosts > /dev/null
           xcrun simctl keychain "$DEVICE" add-root-cert link/certs/root.pem
           node Tests/link-mac.cjs link > link.log 2>&1 & MAC=$!
           # Node can take a while to start next to the booting simulator. Without a code the test would skip itself.

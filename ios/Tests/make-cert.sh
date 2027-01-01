@@ -12,5 +12,5 @@ keyUsage=critical,keyCertSign
 subjectKeyIdentifier=hash
 C
 openssl req -newkey rsa:2048 -nodes -keyout shop.key -out shop.csr -subj "/CN=shop.prism.test" 2>/dev/null
-printf 'subjectAltName=DNS:shop.prism.test\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' > shop.ext
+printf 'subjectAltName=DNS:shop.prism.test,DNS:id.prism.test,DNS:bank.test\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' > shop.ext
 openssl x509 -req -in shop.csr -CA root.pem -CAkey root.key -CAcreateserial -days 1 -extfile shop.ext -out shop.pem 2>/dev/null
