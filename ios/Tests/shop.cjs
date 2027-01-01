@@ -43,7 +43,8 @@ document.getElementById('use').onclick = async () => { try { say(await post('/us
 document.querySelector('form').oninput = () => say('Form: ' + [...document.querySelectorAll('input')].map(i => i.value || 'empty').join(', '));
 </script></html>`;
 
-// Sign-in pages. Every one says what its fields hold as they change, and the answer says what was really sent.
+// Sign-in pages. Every one says what its fields hold as they change, and the answer says what was really sent. An email
+// address is said without its second half, because the system makes a link of a whole one and cuts the line there.
 const field = (label, type, extra = '') => `<input aria-label="${label}" type="${type}" ${extra}>`;
 const shapes = {
   '/in': ['Plain', `<form method="post" action="/in/sent">${field('Email', 'email', 'name="email"')}${field('Password', 'password', 'name="password"')}<button>Sign in</button></form>`],
@@ -61,11 +62,11 @@ const links = Object.entries(shapes).filter(([, [name]]) => name).map(([path, [n
 const signIn = (path, note = '') => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Sign in</title>
 <style>body{font:17px system-ui;margin:16px}button,input{font:inherit;display:block;margin:8px 0;padding:8px;width:100%;box-sizing:border-box}a{display:inline-block;margin:0 10px 8px 0}</style>
 ${path === '/in/frame' ? '' : `<nav>${links}</nav>`}<p id="say">${note || 'Ready: ' + path}</p>${shapes[path]?.[1] || ''}
-<script>document.oninput = () => { document.getElementById('say').textContent = 'Fields: ' + [...document.querySelectorAll('input')].map(i => i.value || 'empty').join(', '); };</script></html>`;
+<script>document.oninput = () => { document.getElementById('say').textContent = 'Fields: ' + [...document.querySelectorAll('input')].map(i => i.value.split('@')[0] || 'empty').join(', '); };</script></html>`;
 const escape = t => String(t || 'nothing').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 async function signInPages(request, response) {
   const path = request.url.split('?')[0]; let note = '';
-  if (path === '/in/sent') { let body = ''; for await (const part of request) body += part; const form = new URLSearchParams(body); note = `Sent: ${escape(form.get('email'))}, ${escape(form.get('password'))}`; }
+  if (path === '/in/sent') { let body = ''; for await (const part of request) body += part; const form = new URLSearchParams(body); note = `Sent: ${escape(form.get('email')?.split('@')[0])}, ${escape(form.get('password'))}`; }
   response.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); response.end(signIn(path, note));
 }
 
