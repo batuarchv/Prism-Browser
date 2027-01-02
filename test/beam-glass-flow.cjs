@@ -45,7 +45,7 @@ exports.run=async({app,win,commandBar,makeTab,selectTab,action,library})=>{
  const carry=file=>{if(!MAC||process.env.PRISM_BEAM_GLASS_PNG)return path.basename(file);const jpg=file.replace(/\.png$/,'.jpg');try{cp.execFileSync('/usr/bin/sips',['-s','format','jpeg','-s','formatOptions','90',file,'--out',jpg],{stdio:'ignore',timeout:30000});fs.unlinkSync(file);return path.basename(jpg);}catch{return path.basename(file);}};
  try{
   try{await Promise.race([win.webContents.executeJavaScript('typeof finishSetup==="function"&&(finishSetup(),1)'),wait(3000)]);}catch{}
-  for(const [k,v] of [['language','en'],['tips',false],['tourDone',true],['searchSuggestions',false],['reduceMotion',false],['liquidGlass',.5]])await set(k,v);
+  for(const [k,v] of [['language','en'],['tips',false],['tourDone',true],['searchSuggestions',false],['reduceMotion',false],['liquidGlass',.5],['sleepMinutes',120],['maxAwakeTabs',16]])await set(k,v);
   // Pages of this Mac's own making (tabs do not open file: addresses), and a little history so Beam has rows to show.
   const STRIPES=['#000000','#ffffff','#404040','#bfbfbf','#ff2d55','#ffcc00','#34c759','#007aff'];
   const bodies={grey:'background:#000">',white:'background:#fff">',black:'background:#000">',stripes:'display:flex">'+[...STRIPES,...STRIPES].map(c=>`<div style="flex:1;background:${c}"></div>`).join('')};
