@@ -81,9 +81,18 @@
 #welcome#welcome[data-fan] .start-grid{position:absolute;inset:0;display:block;margin:0;pointer-events:none}
 #welcome#welcome[data-fan] .fan-answers:not([hidden]){display:contents}
 #welcome#welcome[data-fan] .start-grid :is(.home-favorite,.start-site,.fan-answer){position:absolute;left:0;top:0;width:auto;max-width:calc(100% - var(--x) - 4px);height:46px;margin:-23px 0 0 -6px;padding:0 14px 0 6px;display:flex;flex-direction:row;align-items:center;gap:12px;border:0;border-radius:15px;background:none;color:var(--ink);text-align:left;pointer-events:auto;transform:translate(var(--x),var(--y));transition:transform 260ms cubic-bezier(.2,.8,.2,1),opacity 170ms ease-out}
+#welcome#welcome[data-fan] .start-grid :is(.home-favorite,.start-site):not([data-stands]){transition:none}
 #welcome#welcome[data-fan] .start-grid :is(.home-favorite,.start-site,.fan-answer):is(:hover,:active,:focus-visible){background:none;transform:translate(var(--x),var(--y))}
 #welcome#welcome[data-fan] .start-grid .off,#welcome#welcome[data-fan] .start-grid[data-asking] :is(.home-favorite,.start-site){display:none}
 #welcome#welcome[data-fan] .start-grid .far{opacity:0;pointer-events:none}
+/* The prism is still on its way from setup (setup-handoff.js): the light waits, then comes in as on any new tab. */
+#welcome[data-landing=wait] :is(.fan,.welcome-content){opacity:0}#welcome[data-landing] :is(.fan-glass,.welcome-logo){opacity:0}
+:root[data-start] #welcome#welcome[data-landing=wait] :is(.fan *,.start-grid,.start-grid *,.start-wordmark,.start-wordmark *){animation:none!important}
+/* The prism by hand (prism-turn.js): the grip lies over the glass. While it turns every place follows the hand itself. */
+.fan-grip{position:absolute;z-index:3;left:calc(var(--fan-out) - var(--fan-size)*.457);top:calc(var(--fan-y) - var(--fan-size)*.36);width:calc(var(--fan-size)*.594);height:calc(var(--fan-size)*.62);cursor:grab;touch-action:none}
+.fan-grip[data-held]{cursor:grabbing}
+#welcome#welcome[data-turning] :is(.start-grid>*>*,.start-grid :is(.home-favorite,.start-site),.fan-rays>i){transition:none}
+:root[data-start] #welcome#welcome[data-turned][data-fan] :is(.fan-rays>i,.start-grid:not([data-asking]) :is(.bookmark-icon,.bookmark-title,.start-site-icon,.start-site-title)){animation:none}
 #welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon){flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:10px;background:none;box-shadow:none;transition:transform var(--t-snap) var(--e-snap)}
 #welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon)::after{display:none}
 #welcome#welcome[data-fan] .start-grid :is(.bookmark-icon,.start-site-icon) :is(img,.site-icon){width:32px;height:32px;border-radius:9px}

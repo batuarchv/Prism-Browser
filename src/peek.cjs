@@ -36,7 +36,7 @@ function display(url){try{const u=new URL(url);if(!/^https?:$/.test(u.protocol))
 // Where a tab pulled out of the window lands: under the pointer, at the size Lens windows have, whole on that screen.
 function dropBounds(work,saved,at){const size=saved&&saved.width>=360&&saved.height>=300?saved:windowBounds(work,null),width=Math.round(Math.min(size.width,work.width-16)),height=Math.round(Math.min(size.height,work.height-16));
  return {x:Math.round(Math.max(work.x+8,Math.min(work.x+work.width-width-8,at.x-width/2))),y:Math.round(Math.max(work.y+8,Math.min(work.y+work.height-height-8,at.y-HEADER/2))),width,height};}
-function createPeek({BrowserWindow,WebContentsView,screen,parent,pageArea,webPreferences,configure,openTab,surfaces,reduceMotion,dark,language=()=>'en',normalize=v=>v,cleanLink=v=>v,copy=()=>{},glass=()=>{},savedBounds=()=>null,saveBounds=()=>{},pageColor=()=>''}){
+function createPeek({BrowserWindow,WebContentsView,screen,parent,pageArea,webPreferences,configure,openTab,surfaces,reduceMotion,dark,language=()=>'en',normalize=v=>v,cleanLink=v=>v,copy=()=>{},opened=()=>{},glass=()=>{},savedBounds=()=>null,saveBounds=()=>{},pageColor=()=>''}){
  let current=null,mayOpen=null;const windows=new Set();
  const all=()=>[...(current?[current]:[]),...windows];
  function name(l,title){const text=String(title||'').slice(0,200)||'Lens';if(l.win.getTitle()!==text)l.win.setTitle(text);}
@@ -118,7 +118,7 @@ function createPeek({BrowserWindow,WebContentsView,screen,parent,pageArea,webPre
   l.unbind=()=>{if(owner.isDestroyed())return;for(const [event,handler] of Object.entries(events))owner.removeListener(event,handler);};}
  // Lens over the page.
  function open(url,space,content=null){
-  if(!/^https?:\/\//i.test(url))return false;const owner=parent();if(!owner||owner.isDestroyed())return false;
+  if(!/^https?:\/\//i.test(url))return false;const owner=parent();if(!owner||owner.isDestroyed())return false;if(!content)opened();
   if(!content&&current&&!current.content&&current.space===space){current.view.webContents.loadURL(url).catch(()=>{});current.win.focus();return true;}close();
   const area=pageArea();if(!area)return false;const bounds=peekBounds(owner.getContentBounds(),area),still=reduceMotion();
   const l=current=make('peek',space,bounds,url,content),{win,view}=l;bind(l,owner);
@@ -133,7 +133,7 @@ function createPeek({BrowserWindow,WebContentsView,screen,parent,pageArea,webPre
   l.win.once('ready-to-show',()=>{if(!windows.has(l))return;if(!still){const w=Math.round(bounds.width*.72),h=Math.round(bounds.height*.72);l.win.setBounds({x:Math.round(at.x-w/2),y:Math.round(at.y-HEADER/2),width:w,height:h});l.win.show();l.win.setBounds(bounds,true);setTimeout(()=>{if(windows.has(l)&&!l.win.isDestroyed())place(l);},260);}else l.win.show();l.win.focus();l.view.webContents.focus();});
   return l;}
  // A Lens window (⌥⌘N, or a link from another app). With no address it opens with the address field ready.
- function openWindow(url,space){const owner=parent();const near=owner&&!owner.isDestroyed()?owner.getBounds():{...screen.getCursorScreenPoint(),width:1,height:1};
+ function openWindow(url,space){opened();const owner=parent();const near=owner&&!owner.isDestroyed()?owner.getBounds():{...screen.getCursorScreenPoint(),width:1,height:1};
   const work=screen.getDisplayMatching(near).workArea;
   const l=make('window',space,windowBounds(work,savedBounds(),windows.size),/^https?:\/\//i.test(url||'')?url:'');windows.add(l);
   l.win.once('ready-to-show',()=>{if(!windows.has(l))return;l.win.show();l.win.focus();if(!l.hidden)l.view.webContents.focus();else{l.win.webContents.focus();surfaces.send(l.win.webContents,{focusAddress:true});}});

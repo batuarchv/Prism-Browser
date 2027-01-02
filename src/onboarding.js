@@ -10,11 +10,11 @@
 // The element ids (#onboarding, #setup-next/back/skip, #setup-step, #setup-title, #setup-language) are kept, so
 // Settings → Imports, Help and the tests reach the same controls as before.
 const setup=document.createElement('section');setup.id='onboarding';setup.className='first-run';setup.hidden=true;setup.setAttribute('role','dialog');setup.setAttribute('aria-modal','true');setup.setAttribute('aria-labelledby','setup-title');
-setup.innerHTML=`<div class="setup-shell"><header class="fr-top"><span id="setup-step" hidden></span><select id="setup-language" aria-label="Language" translate="no"><option value="en">English</option><option value="tr">Türkçe</option><option value="es">Español</option><option value="pt">Português</option><option value="fr">Français</option><option value="uk">Українська</option></select></header><div class="fr-stage"><div class="fr-left"><div class="fr-brand" aria-hidden="true"></div><div id="setup-content"></div></div><aside class="fr-plan"></aside></div><footer class="setup-footer"><button id="setup-back" type="button">Back</button><div class="setup-steps fr-dots" aria-hidden="true"></div><span class="fr-footer-end"><button id="setup-skip" type="button" class="fr-quiet">Set Up Later</button><button id="setup-tour" type="button" class="fr-quiet" hidden>Show Me Around</button><button id="setup-next" type="button" class="primary">Get Started</button></span></footer></div>`;
+setup.innerHTML=`<div class="setup-shell"><header class="fr-top"><span id="setup-step" hidden></span><select id="setup-language" aria-label="Language" translate="no"><option value="en">English</option><option value="tr">Türkçe</option><option value="es">Español</option><option value="pt">Português</option><option value="fr">Français</option><option value="uk">Українська</option></select></header><div class="fr-stage"><div class="fr-left"><div class="fr-brand" aria-hidden="true"></div><div id="setup-content"></div></div><aside class="fr-plan"></aside></div><footer class="setup-footer"><button id="setup-back" type="button">Back</button><div class="setup-steps fr-dots" aria-hidden="true"></div><span class="fr-footer-end"><button id="setup-skip" type="button" class="fr-quiet">Set Up Later</button><button id="setup-next" type="button" class="primary">Get Started</button></span></footer></div>`;
 document.body.append(setup);$('setup-language').onchange=e=>act('set-setting',{key:'language',value:e.target.value});
 let setupLanguage=null,setupPage=0,setupShown=false,setupSteps=[],setupGlass=null,arcMoved=false;
 // intro: '' (no intro), wait (the stage is still bringing the logo), play (the wordmark arrives), done.
-let setupIntro='',introTimer=0;
+let setupIntro='',introTimer=0,glassTimer=0,finishing=false;
 const frT=key=>window.prismLocale?.t?.(key)??key;
 const frEl=(tag,props={},...children)=>{const node=Object.assign(document.createElement(tag),props);node.append(...children);return node;};
 const reducedMotion=()=>document.documentElement.dataset.motion==='reduced'||matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -55,9 +55,10 @@ function stepHello(){return {id:'hello',next:'Get Started',morph:true,draw(box){
 
 // ---- The Prism being made
 // One small Prism window stays on the right from the second page to the last. Its colour, spaces and favorites follow the
-// choices, and its page plays the scenes of the page that is open (setup-scenes.js).
-const livePlan=setup.querySelector('.fr-plan');let livePlayer=null,liveEngine='google',liveSites='',liveKeys='';
-livePlan.append(frEl('div',{className:'fr-plan-side'},frEl('div',{className:'fr-plan-lights'},frEl('i'),frEl('i'),frEl('i')),frEl('div',{className:'fr-plan-spaces'}),frEl('div',{className:'fr-plan-sites'})),frEl('div',{className:'fr-plan-page'},frEl('div',{className:'fr-scene',ariaHidden:'true'}),frEl('ul',{className:'fr-plan-tries'}),frEl('p',{className:'fr-plan-hint'})));
+// choices, and its page plays the scenes of the page that is open (setup-scenes.js). Its sidebar is laid out like the real
+// one (spaces in a row, the address, favorites, the open tab): on the last page it grows into it (setup-handoff.js).
+const livePlan=setup.querySelector('.fr-plan');livePlan.dataset.frShared='plan';let livePlayer=null,liveSites='',liveKeys='';
+livePlan.append(frEl('div',{className:'fr-plan-side'},frEl('div',{className:'fr-plan-lights'},frEl('i'),frEl('i'),frEl('i')),frEl('div',{className:'fr-plan-spaces'}),frEl('span',{className:'fr-plan-field'}),frEl('div',{className:'fr-plan-sites'}),frEl('span',{className:'fr-plan-tab'})),frEl('div',{className:'fr-plan-page'},frEl('div',{className:'fr-scene',ariaHidden:'true'}),frEl('ul',{className:'fr-plan-tries'}),frEl('p',{className:'fr-plan-hint'})));
 const liveEl=name=>livePlan.querySelector('.fr-'+name);
 const siteKeys=new Map(window.PrismSetup?Object.entries(PrismSetup.SITES).map(([key,s])=>[s.url,key]):[]);
 // Sites of someone's own field (setup-catalog.cjs in the main process knows some 1,800; a plan made from the person's
@@ -78,7 +79,7 @@ function freshSiteArt(){for(const box of setup.querySelectorAll('[data-waits]'))
 function siteTile(s){const letter=String(s.title||'').slice(0,1).toUpperCase().replace(/[<>&'"]/g,'');return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='${s.color}'/><text x='32' y='43' text-anchor='middle' font-family='-apple-system,system-ui,sans-serif' font-size='30' font-weight='600' fill='#fff'>${letter}</text></svg>`);}
 // The title's words, so they can arrive one after another.
 function kinetic(text){const h=frEl('h1',{id:'setup-title',tabIndex:-1});text.split(' ').forEach((w,i)=>{if(i)h.append(' ');const s=frEl('span',{className:'fr-w',textContent:w});s.dataset.frIn='';h.append(s);});return h;}
-function drawBrand(on){const brand=setup.querySelector('.fr-brand');brand.hidden=!on;livePlan.hidden=!on;if(!on||brand.firstChild)return;
+function drawBrand(on,plain=false){const brand=setup.querySelector('.fr-brand');brand.hidden=!on||plain;livePlan.hidden=!on;if(!on||brand.firstChild)return;
  const logo=frEl('span',{className:'fr-brand-logo'},frEl('img',{src:'../assets/prism-glass-64.png',alt:''}));logo.dataset.frShared='logo';logo.firstChild.dataset.glassLogo='';brand.append(logo,wordmark('div','fr-brand-word'));}
 // The light of the spaces box, on whatever is chosen in a list: a glass lens glides to it and its colour runs in from the right.
 function lightLens(host,target,color){if(!host||!target)return;let lens=host.querySelector(':scope>.fr-lens');const slot=(cls,inner)=>frEl('i',{className:cls},...(inner?[frEl('span',{className:'frame-ring'})]:[]));
@@ -100,14 +101,12 @@ function drawSites(sites,flying){const box=liveEl('plan-sites'),key=sites.map(s=
   else art.animate([{opacity:0,transform:`scale(${old?.8:.5})`},{opacity:1,transform:'none'}],{duration:420,delay:i*34,easing:FR_SPRING,fill:'backwards'});});}
 function drawSpaces(plan,live){const box=liveEl('plan-spaces'),rows=plan.spaces.map(s=>{const row=frEl('span',{className:'fr-plan-space'},frEl('span',{className:'fr-plan-space-icon'},spaceIcon(s.icon)),frEl('span',{textContent:s.name}));row.style.setProperty('--c',(s.color||!live)&&planColor(s.color,plan.accent)||'var(--accent)');return row;});
  const lens=box.querySelector('.fr-lens'),same=[...box.querySelectorAll('.fr-plan-space')].map(r=>r.textContent).join()===rows.map(r=>r.textContent).join();box.replaceChildren(...(lens?[lens]:[]),...rows);
- if(!same&&!reducedMotion())rows.forEach((r,i)=>r.animate([{opacity:0,transform:'translateX(-10px)',filter:'blur(3px)'},{opacity:1,transform:'none',filter:'none'}],{duration:420,delay:i*60,easing:FR_SPRING,fill:'backwards'}));litSpace(0);}
+ if(!same&&!reducedMotion())rows.forEach((r,i)=>r.animate([{opacity:0,transform:'translateY(6px)',filter:'blur(3px)'},{opacity:1,transform:'none',filter:'none'}],{duration:420,delay:i*60,easing:FR_SPRING,fill:'backwards'}));litSpace(0);}
 function litSpace(i){const rows=[...livePlan.querySelectorAll('.fr-plan-space')],row=rows[i%rows.length];if(!row)return;rows.forEach(r=>r.classList.toggle('on',r===row));lightLens(liveEl('plan-spaces'),row,row.style.getPropertyValue('--c'));}
-// A feature's keys, one cap each on the last page.
-function keysOf(line){const f=window.PrismSetup?.featureOf(line),mac=!['win','linux'].includes(document.documentElement.dataset.platform),key=f?(f.command?prismShortcutKeys.label(state.settings.shortcuts,f.command,mac):f.accel?prismShortcutKeys.display(f.accel,mac):''):'';if(!key||key===f.command)return [];return mac?[...key.matchAll(/[⌘⌥⌃⇧]|[^⌘⌥⌃⇧]+/g)].map(m=>m[0]):key.split('+');}
-function liveMark(i){for(const list of [liveEl('plan-tries'),setup.querySelector('.fr-tries')]){const rows=[...list?.querySelectorAll('li,.fr-try')||[]];rows.forEach((r,j)=>r.classList.toggle('on',j===i));if(list&&rows[i])lightLens(list,rows[i],'var(--plan)');}}
+function liveMark(i){const list=liveEl('plan-tries'),rows=[...list?.querySelectorAll('li')||[]];rows.forEach((r,j)=>r.classList.toggle('on',j===i));if(list&&rows[i])lightLens(list,rows[i],'var(--plan)');}
 const SPEECH={en:['Hello','world','Welcome'],tr:['Merhaba','dünya','Hoş geldin'],es:['Hola','mundo','Bienvenida'],pt:['Olá','mundo','Boas-vindas'],fr:['Bonjour','le monde','Bienvenue'],uk:['Привіт','світ','Вітаємо']};
 function playLive(keys,plan,lines=[]){const id=keys.join()+'|'+(plan?.label||plan?.purpose||'')+'|'+state.settings.language+'|'+setup.dataset.step;if(id===liveKeys&&livePlayer)return;liveKeys=id;livePlayer?.stop();const urls=planSites(plan),to=SPEECH[state.settings.language]||SPEECH.en,from=to===SPEECH.fr?SPEECH.en:SPEECH.fr;
- const ctx={icon,site:i=>{const s=urls[i%Math.max(1,urls.length)];return s?drawnIcon(siteKeys.get(s.url))||siteImage(s.url).icon||siteTile(s):'';},word:urls[0]?.title,words:from.map((w,i)=>[w,to[i]]),engine:()=>PrismSetupIcons.src(liveEngine)||PrismSetupIcons.src('google')};
+ const ctx={icon,site:i=>{const s=urls[i%Math.max(1,urls.length)];return s?drawnIcon(siteKeys.get(s.url))||siteImage(s.url).icon||siteTile(s):'';},word:urls[0]?.title,words:from.map((w,i)=>[w,to[i]]),engine:()=>PrismSetupIcons.src(state.settings.searchEngine)||PrismSetupIcons.src('google')};
  livePlayer=PrismScenes.play(liveEl('scene'),keys,ctx,{reduced:reducedMotion(),onScene:i=>{liveMark(i);if(lines.length)litSpace(i);}});}
 function drawPlan(plan,mode){const tries=liveEl('plan-tries'),hint=liveEl('plan-hint');livePlan.dataset.mode=mode||'plan';
  if(!plan){const ai=state?.ai?.local?.available===true;livePlayer?.stop();livePlayer=null;liveKeys='';tries.replaceChildren();drawSites([]);liveEl('plan-spaces').replaceChildren(...[0,1,2].map(()=>frEl('i',{className:'fr-plan-ghost'})));setup.style.removeProperty('--plan');
@@ -117,7 +116,8 @@ function drawPlan(plan,mode){const tries=liveEl('plan-tries'),hint=liveEl('plan-
  const lines=plan.highlights.slice(0,3);tries.replaceChildren(...lines.map((line,i)=>{const li=frEl('li',{},frEl('span',{textContent:frT(line)}));li.onclick=()=>livePlayer?.show(i);return li;}));playLive(lines.map(l=>PrismSetup.featureOf(l)?.key).filter(Boolean),plan,lines);}
 // The same Prism on the later pages, now in the colour that is really set.
 async function showLive(step){if(step.id==='hello'){livePlayer?.stop();livePlayer=null;liveKeys='';return;}const plan=await currentPlan();if(!plan||setupSteps[setupPage]?.id!==step.id||!window.PrismScenes)return;
- livePlan.dataset.mode='page';setup.style.removeProperty('--plan');liveEl('plan-tries').replaceChildren();liveEl('plan-hint').textContent='';drawSpaces(plan,true);drawSites(step.id==='favorites'||favoritePicks.size?pickedSites():planSites(plan));
+ livePlan.dataset.mode=step.calm?'calm':'page';setup.style.removeProperty('--plan');liveEl('plan-tries').replaceChildren();liveEl('plan-hint').textContent='';drawSpaces(plan,true);drawSites(step.id==='favorites'||favoritePicks.size?pickedSites():planSites(plan));
+ if(step.calm){livePlayer?.stop();livePlayer=null;liveKeys='';return;}
  const lines=step.scenes?[]:plan.highlights.slice(0,3);playLive(step.scenes||lines.map(l=>PrismSetup.featureOf(l)?.key).filter(Boolean),plan,lines);}
 
 // ---- What will you use Prism for?
@@ -141,7 +141,8 @@ async function askPlan(text,now=false){const ticket=++planTicket,here=()=>setup.
  if(quick&&!quick.error&&quick.known){take(quick);if(quick.more)full().then(plan=>{if(fresh()&&here()&&customFor===text&&plan&&!plan.error&&plan.source==='ai')take(plan);});return;}
  if(here())drawPlan(null,'busy');const plan=await full();if(fresh())take(plan);}
 function stepPurpose(){return {id:'purpose',morph:true,draw(box){const S=window.PrismSetup,phrases=purposePhrases();
- if(!purposeId)purposeId=S.ORDER.includes(state.settings.setupPurpose)?state.settings.setupPurpose:state.settings.setupPurpose==='custom'&&state.settings.setupLabel?'custom':phrases[cycleIndex]?.id||S.ORDER[0];
+ // Somebody who only presses the button gets the plain setup, whatever word was rolling by on the first page.
+ if(!purposeId)purposeId=S.ORDER.includes(state.settings.setupPurpose)?state.settings.setupPurpose:state.settings.setupPurpose==='custom'&&state.settings.setupLabel?'custom':S.ORDER[0];
  if(purposeId==='custom'&&!customText)customText=state.settings.setupLabel||'';
  const ask=kinetic(frT('What will you use Prism for?'));ask.classList.add('fr-ask');
  const list=frEl('div',{className:'fr-uses'});list.setAttribute('role','radiogroup');list.setAttribute('aria-labelledby','setup-title');
@@ -173,7 +174,8 @@ function stepPurpose(){return {id:'purpose',morph:true,draw(box){const S=window.
   if(!plan)return;const result=await act('setup-apply',{plan}).catch(()=>null);if(!result||result.error)return;
   const key=plan.purpose+':'+plan.label;if(setupSitesFor!==key){setupSitesFor=key;setupSites=(result.favorites||[]).map(f=>[f.title,f.url,f.color||'#7a8190']);favoritePicks.clear();for(const [,url] of setupSites.slice(0,8))favoritePicks.add(url);}}};}
 
-function stepImport(){return {id:'import',scenes:['import'],title:'Bring your things',sub:'Nothing changes in the other browser.',draw(box){
+let imported=false,nothing=false;
+function stepImport(){return {id:'import',scenes:['import'],title:'Bring your things',get quiet(){return !imported&&!nothing;},get next(){return this.quiet?'Not now':'Continue';},sub:'Nothing changes in the other browser.',draw(box){
  const arc=frEl('div',{className:'fr-arc',hidden:true});
  const list=frEl('div',{className:'import-sources fr-imports'});list.dataset.importSources='';
  const status=frEl('p',{id:'setup-password-status',className:'fr-status'});status.setAttribute('role','status');
@@ -182,8 +184,10 @@ function stepImport(){return {id:'import',scenes:['import'],title:'Bring your th
  apple.id='setup-open-passwords';file.id='setup-password-import';apple.onclick=()=>act('import-apple-passwords');file.onclick=()=>act('import-passwords');
  for(const el of [arc,list])el.dataset.frIn='';
  box.append(arc,list,frEl('div',{className:'fr-more'},frEl('span',{textContent:frT('Passwords from somewhere else?')}),apple,file),progress,status);
- drawArc(arc,list);}};}
+ nothing=false;drawArc(arc,list);}};}
 
+// Something came over: the way on is the main button again.
+setup.addEventListener('prism-imported',()=>{imported=true;syncFooter();});setup.addEventListener('prism-import-none',()=>{nothing=!setup.querySelector('.fr-arc:not([hidden])');syncFooter();});
 // Moving from Arc gets its own card at the top while Arc is installed: one button brings every profile over.
 async function drawArc(card,list){let sources=[];try{sources=await act('import-sources');}catch{}const source=(Array.isArray(sources)?sources:[]).find(s=>s.id==='arc');if(!source||!card.isConnected)return;
  list.classList.add('without-arc');const ended=new Date()>=ARC_END;
@@ -193,9 +197,9 @@ async function drawArc(card,list){let sources=[];try{sources=await act('import-s
  go.onclick=async()=>{go.disabled=true;note.textContent=frT('Importing…');const messages=[];
   try{for(const p of source.profiles){const result=await act('import-browser',{browser:'arc',profile:p.id,bookmarks:!!p.bookmarks,passwords:!!p.passwords,history:!!p.history,cards:!!p.cards});if(result?.error)messages.push(result.error);}}catch(error){messages.push(String(error?.message||error));}
   if(!card.isConnected)return;if(messages.length){note.textContent=messages.join(' · ');go.disabled=false;return;}
-  arcMoved=true;go.textContent=frT('Brought Over');go.prepend(icon('check'));go.classList.add('done');note.textContent=frT('Done. After setup, Prism shows where each Arc feature lives.');};}
+  arcMoved=imported=true;syncFooter();go.textContent=frT('Brought Over');go.prepend(icon('check'));go.classList.add('done');note.textContent=frT('Done. After setup, Prism shows where each Arc feature lives.');};}
 
-function stepLook(){return {id:'look',scenes:['start'],title:'Make it yours',sub:'You can change this later in Settings.',draw(box){
+function stepLook(){return {id:'look',scenes:['start'],title:'Make it yours',draw(box){
  const modes=frEl('div',{className:'fr-modes'});modes.setAttribute('role','radiogroup');modes.setAttribute('aria-label',frT('Appearance'));
  for(const [value,label] of [['system','Auto'],['light','Light'],['dark','Dark']]){const b=frEl('button',{type:'button',className:'fr-mode'},frEl('span',{className:'fr-mini '+value},frEl('i'),frEl('b')),frEl('span',{textContent:frT(label)}));b.dataset.mode=value;b.setAttribute('role','radio');b.onclick=()=>act('set-setting',{key:'theme',value});modes.append(b);}
  const colors=frEl('div',{className:'fr-colors',id:'setup-themes'});colors.setAttribute('role','radiogroup');colors.setAttribute('aria-label',frT('Color'));
@@ -210,7 +214,7 @@ function syncLook(){if(!state)return;for(const b of setup.querySelectorAll('.fr-
 
 // The sites offered: the chosen setup's own first, then the everyday ones, twelve in all.
 function favoriteSites(){const seen=new Set(),out=[];for(const site of [...setupSites,...FAVORITE_SITES]){if(seen.has(site[1]))continue;seen.add(site[1]);out.push(site);if(out.length===12)break;}return out;}
-function stepFavorites(){return {id:'favorites',scenes:['start'],title:'Pick your favorites',sub:'They stay one click away at the top of the sidebar.',draw(box){
+function stepFavorites(){return {id:'favorites',scenes:['start'],title:'Pick your favorites',draw(box){
  const grid=frEl('div',{className:'fr-favorites'}),sites=favoriteSites();
  for(const [name,url,color] of sites){const tile=frEl('button',{type:'button',className:'fr-site'},siteArt(url,name,color,'fr-site-icon'),frEl('span',{className:'fr-site-name',textContent:name}),frEl('span',{className:'fr-site-check'},icon('check')));tile.dataset.url=url;tile.dataset.frIn='';tile.setAttribute('aria-pressed',String(favoritePicks.has(url)));
   tile.onclick=()=>{const added=!favoritePicks.has(url);added?favoritePicks.add(url):favoritePicks.delete(url);tile.setAttribute('aria-pressed',String(added));drawSites(pickedSites(),added?{url,from:tile.firstChild}:null);syncFooter();};grid.append(tile);}
@@ -218,37 +222,24 @@ function stepFavorites(){return {id:'favorites',scenes:['start'],title:'Pick you
  box.append(grid);act('warm-icons',sites.map(([,url])=>url)).catch(()=>{});},
  async leave(){const have=new Set((state?.bookmarks||[]).map(b=>b.url));for(const [title,url] of favoriteSites())if(favoritePicks.has(url)&&!have.has(url))await act('save-bookmark',{title,url,favorite:true});}};}
 
-// ---- A few basics: the search engine, the default browser, and what is already on.
-const SEARCH_WITH=[['google','Google'],['duckduckgo','DuckDuckGo'],['brave','Brave'],['ecosia','Ecosia'],['bing','Bing']];
-function stepBasics(){return {id:'basics',scenes:['search','shield'],title:'A few basics',draw(box){
- const list=frEl('div',{className:'fr-engines'});list.setAttribute('role','radiogroup');list.setAttribute('aria-label',frT('Search engine'));
- const pick=(id,save)=>{for(const b of list.querySelectorAll('.fr-engine')){const on=b.dataset.engine===id;b.setAttribute('aria-checked',String(on));if(on)lightLens(list,b,'var(--accent)');}if(save){act('set-setting',{key:'searchEngine',value:id});liveEngine=id;livePlayer?.show(0);}};
- liveEngine=state.settings.searchEngine||'google';
- for(const [id,name] of SEARCH_WITH){const b=frEl('button',{type:'button',className:'fr-engine'},frEl('img',{src:PrismSetupIcons.src(id),alt:''}),frEl('span',{textContent:name}));b.dataset.engine=id;b.setAttribute('role','radio');b.onclick=()=>pick(id,true);list.append(b);}
- const row=(name,title,text,...extra)=>frEl('div',{className:'fr-row'},frEl('span',{className:'fr-row-icon'},icon(name)),frEl('div',{},frEl('strong',{textContent:frT(title)}),...(text?[frEl('span',{textContent:frT(text)})]:[])),...extra);
- const make=frEl('button',{type:'button',id:'setup-make-default',textContent:frT('Make Default')}),status=frEl('p',{id:'setup-default-status',className:'fr-row-status'});status.setAttribute('role','status');
- const on=frEl('span',{className:'fr-on'},icon('check'));
- box.append(frEl('h2',{className:'fr-label',textContent:frT('Search with')}),list,frEl('div',{className:'fr-rows'},
-  row('globe','Open links from other apps in Prism','',make,status),row('shield','Ads and trackers blocked from the start','',on)));
- for(const el of [...box.children].flatMap(e=>e.className==='fr-rows'?[...e.children]:[e]))el.dataset.frIn='';pick(liveEngine,false);
- const refresh=async()=>{const result=await act('default-browser-status');if(!status.isConnected)return;status.textContent=result.isDefault?frT('Prism is your default browser.'):result.available?'':frT('Move Prism to Applications to make it your default.');make.hidden=!result.available&&!result.isDefault;make.disabled=!result.available||result.isDefault;if(result.isDefault)make.replaceChildren(icon('check'),frT('Default'));};
- make.onclick=async()=>{make.disabled=true;const result=await act('make-default-browser');if(status.isConnected){status.textContent=result.message||result.error||frT('Check System Settings to finish.');make.disabled=!!result.isDefault;}};refresh();}};}
+// ---- The last page: the first one again, now with the person's own line and the Prism they made. Its page is empty: that
+// is where the glass comes from when the browser opens (setup-handoff.js).
+function stepDone(){return {id:'done',title:'',next:'Start Browsing',calm:true,draw(box){const S=window.PrismSetup,own=ownWords(),p=purposeId==='custom'&&own?{...S.split(frT(S.CUSTOM_PHRASE)),word:own}:S?.PURPOSES[purposeId]?S.split(frT(S.PURPOSES[purposeId].phrase)):null;
+ const title=wordmark('h1','fr-word');title.id='setup-title';title.tabIndex=-1;title.setAttribute('aria-label',frT('You’re all set'));box.append(title);
+ if(!p)return;const line=frEl('p',{className:'fr-for'},frEl('span',{className:'fr-for-rest',textContent:p.before}),frEl('span',{textContent:p.word}),frEl('span',{className:'fr-for-rest',textContent:p.after}));line.dataset.frIn='';box.append(line);}};}
 
-// ---- You're all set: the three features this setup points out, each with its keys, playing on the right in turn.
-function stepDone(){return {id:'done',title:'You’re all set',sub:'Three things to try first.',next:'Start Browsing',draw(box){const list=frEl('div',{className:'fr-tries'});box.append(list);
- const fill=plan=>{if(!list.isConnected||!plan)return;for(const line of plan.highlights.slice(0,3)){const row=frEl('button',{type:'button',className:'fr-try'},frEl('span',{textContent:frT(line)}),...keysOf(line).map(k=>frEl('kbd',{textContent:k})));row.dataset.frIn='';row.onclick=()=>livePlayer?.show([...list.querySelectorAll('.fr-try')].indexOf(row));list.append(row);}liveMark(0);};
- currentPlan().then(fill);}};}
-
-function buildSteps(){const hasFavorites=(state?.bookmarks||[]).some(b=>b.favorite);return [stepHello(),...(window.PrismSetup?[stepPurpose()]:[]),stepImport(),stepLook(),...(hasFavorites?[]:[stepFavorites()]),stepBasics(),stepDone()];}
+function buildSteps(){const hasFavorites=(state?.bookmarks||[]).some(b=>b.favorite);return [stepHello(),...(window.PrismSetup?[stepPurpose()]:[]),stepImport(),stepLook(),...(hasFavorites?[]:[stepFavorites()]),stepDone()];}
 function updateSetupProgress(next){const p=next.passwords?.progress;const busy=!!next.passwords?.importBusy;for(const id of ['setup-back','setup-next','setup-skip','setup-password-import','setup-open-passwords']){const el=$(id);if(el)el.disabled=busy;}const label=$('setup-password-status'),bar=$('setup-password-progress');if(!label)return;label.textContent=busy||(p?.stage&&p.stage!=='idle')?p?.message||'':'';if(bar){bar.hidden=!p||!['choosing','validating','saving','review'].includes(p.stage);if(['choosing','validating','saving'].includes(p?.stage))bar.removeAttribute('value');else bar.value=p?.stage==='review'?2:0;}}
-function syncFooter(){const step=setupSteps[setupPage],last=setupPage===setupSteps.length-1;if(!step)return;$('setup-back').hidden=setupPage===0;$('setup-skip').hidden=setupPage===0||last;$('setup-tour').hidden=!last;
+function syncFooter(){const step=setupSteps[setupPage],last=setupPage===setupSteps.length-1;if(!step)return;$('setup-back').hidden=setupPage===0||last;$('setup-skip').hidden=step.id!=='purpose';$('setup-language').hidden=setupPage!==0;$('setup-next').className=step.quiet?'fr-quiet':'primary';
  // On the favorites step Continue says what it will do; while a setup is being made it waits.
  $('setup-next').textContent=step.id==='favorites'&&favoritePicks.size?frT(favoritePicks.size===1?'Add 1 Favorite':'Add {n} Favorites').replace('{n}',favoritePicks.size):frT(step.next||'Continue');
  if(!state?.passwords?.importBusy)$('setup-next').disabled=step.id==='purpose'&&purposeId==='custom'&&(planBusy||!ownWords());}
 function drawSetup(){const step=setupSteps[setupPage],content=$('setup-content');clearInterval(cycleTimer);content.replaceChildren();setup.dataset.step=step.id;setupGlass?.destroy();setupGlass=null;
  let mark=null;if(step.title)content.append(kinetic(frT(step.title)),...(step.sub?[frEl('p',{className:'fr-sub',textContent:frT(step.sub)})]:[]));
- const body=frEl('div',{className:'fr-body'});content.append(body);drawBrand(step.id!=='hello');mark=step.draw(body)||null;if(step.id!=='purpose')showLive(step);
+ const body=frEl('div',{className:'fr-body'});content.append(body);drawBrand(step.id!=='hello',step.calm);mark=step.draw(body)||null;if(step.id!=='purpose')showLive(step);
  setup.querySelector('.setup-steps').replaceChildren(...setupSteps.map((_,i)=>{const dot=document.createElement('i');if(i===setupPage)dot.className='current';else if(i<setupPage)dot.className='done';return dot;}));
+ // While a page stands still, the glass that flies at the end is made ready (setup-handoff.js).
+ clearTimeout(glassTimer);if(setupPage>0&&!reducedMotion())glassTimer=setTimeout(()=>{if(onboardingOpen&&!finishing)window.PrismHandoff?.prepare();},900);
  $('setup-step').textContent=`${setupPage+1} / ${setupSteps.length}`;syncFooter();updateSetupProgress(state);window.prismGlassLogo?.apply();
  // The logo is live glass. While the stage is still bringing it, it stays out of sight; with no stage it turns in by itself.
  if(mark&&setupIntro!=='wait')setupGlass=window.PrismLive?.attach(mark,{frame:'large',light:true,drag:true,intro:setupIntro==='play'})||null;if(setupIntro!=='wait')$('setup-title').focus({focusVisible:false});}
@@ -265,23 +256,26 @@ window.prism.onFeedback?.(({kind})=>{if(kind==='welcome-landed')playIntro();});
 // While the stage plays, a key or a click on the window hurries it along.
 for(const type of ['keydown','pointerdown'])setup.addEventListener(type,()=>{if(setupIntro==='wait')act('welcome-skip');},true);
 
-function showSetup(){if(toolMode)return act('show-welcome');if(panel)closePanel();if(suggestionsOpen)dismissSuggestions();setupShown=true;setupPage=0;arcMoved=false;favoritePicks.clear();setupSites=[];setupSitesFor='';purposeId='';purposeTouched=false;customText='';customPlan=null;customFor='';cycleIndex=0;setupSteps=buildSteps();onboardingOpen=true;setup.hidden=false;for(const el of [document.querySelector('main'),$('sidebar'),$('sidebar-resize')])el.inert=true;overlay();
+function showSetup(){if(toolMode)return act('show-welcome');if(panel)closePanel();if(suggestionsOpen)dismissSuggestions();setupShown=true;setupPage=0;arcMoved=imported=false;favoritePicks.clear();setupSites=[];setupSitesFor='';purposeId='';purposeTouched=false;customText='';customPlan=null;customFor='';cycleIndex=0;setupSteps=buildSteps();onboardingOpen=true;setup.hidden=false;for(const el of [document.querySelector('main'),$('sidebar'),$('sidebar-resize')])el.inert=true;overlay();
  // A first launch fills its small window and waits for the stage's logo; opened again from Settings it is a card over Prism.
  const welcome=state?.welcome,first=!state?.settings?.onboardingComplete;document.documentElement.dataset.welcome=welcome?.compact?'window':'card';clearTimeout(introTimer);
  const mode=reducedMotion()?'':first&&welcome?.stage==='pending'?'wait':'play';setupIntro=mode;setup.dataset.intro=mode;
  drawSetup();
  if(mode==='wait'){reportLogo();introTimer=setTimeout(playIntro,9000);}
  else if(mode==='play'){introTimer=setTimeout(()=>{setupIntro='done';setup.dataset.intro='done';},2600);if(!welcome?.compact)setup.querySelector('.setup-shell').animate([{opacity:0,transform:'scale(.97)'},{opacity:1,transform:'none'}],{duration:420,easing:FR_SPRING});}}
-async function finishSetup(tour=false,skipping=false){if(state?.passwords?.importBusy)return;const step=setupSteps[setupPage];if(step?.leave)await step.leave(skipping);const grows=document.documentElement.dataset.welcome==='window';const result=await act('finish-onboarding');if(result?.error)return;onboardingOpen=false;setupGlass?.destroy();setupGlass=null;clearInterval(cycleTimer);clearTimeout(introTimer);for(const el of [document.querySelector('main'),$('sidebar'),$('sidebar-resize')])el.inert=false;
- // The small window grows into the browser (welcome-flow.cjs) while the small Prism opens up over the real one.
- delete document.documentElement.dataset.welcome;setup.dataset.leaving='';
- if(!reducedMotion()){for(const el of [document.querySelector('main'),$('sidebar')])el.animate([{opacity:0},{opacity:1}],{duration:520,easing:'ease-out'});setup.querySelector('.fr-left').animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX(-24px)'}],{duration:260,easing:'ease-out',fill:'forwards'});livePlan.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(1.5)'}],{duration:460,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
-  try{await setup.animate([{opacity:1},{opacity:0}],{duration:460,easing:'cubic-bezier(.5,0,.8,.6)'}).finished;}catch{}for(const el of [setup.querySelector('.fr-left'),livePlan])for(const a of el.getAnimations())a.cancel();}
- delete setup.dataset.leaving;setup.hidden=true;livePlayer?.stop();livePlayer=null;overlay();
+// Setup is over. On the way out the small Prism grows into the browser and the glass flies to its place on the start page
+// (setup-handoff.js); with Reduce Motion, or with a page in front instead of the start page, setup fades.
+async function finishSetup(skipping=false){if(state?.passwords?.importBusy||finishing||setup.dataset.leaving!==undefined)return;finishing=true;clearTimeout(glassTimer);try{await leaveSetup(skipping);}finally{finishing=false;window.PrismLive?.hold(false);}}
+async function leaveSetup(skipping){const step=setupSteps[setupPage];if(step?.leave)await step.leave(skipping);
+ const wide=document.documentElement.dataset.welcome==='window',start=window.prismStartPrism?.()||null,moves=!!start&&!!window.PrismHandoff&&!setup.hidden&&!reducedMotion()&&!livePlan.hidden&&livePlan.getClientRects().length>0,grow=moves&&wide?await act('welcome-growth'):null;
+ if(moves)await PrismHandoff.prepare();
+ const ended=act('finish-onboarding',{grows:!!grow});setupGlass?.destroy();setupGlass=null;clearInterval(cycleTimer);clearTimeout(introTimer);for(const el of [document.querySelector('main'),$('sidebar'),$('sidebar-resize')])el.inert=false;
+ if(moves){$('search')?.focus({preventScroll:true});await Promise.all([PrismHandoff.run({setup,plan:livePlan,grow:grow?{...grow,step:part=>act('welcome-grow',part)}:undefined,start}),ended]);}
+ else{await ended;delete document.documentElement.dataset.welcome;if(!setup.hidden&&!reducedMotion()){setup.dataset.leaving='fade';try{await setup.animate([{opacity:1},{opacity:0}],{duration:260,easing:'ease-out'}).finished;}catch{}delete setup.dataset.leaving;}setup.hidden=true;}
+ onboardingOpen=false;livePlayer?.stop();livePlayer=null;overlay();
  if(arcMoved)act('moving-from-arc');
- if(tour&&window.prismTour){window.prismTour.start();return;}
  // The first look is the start page itself: focusing the address here would cover it with suggestions.
- if(!grows)$('address').focus();}
+ if(!wide&&!start)$('address').focus();}
 // Steps slide sideways: forward brings the next one in from the right, back from the left. Between the first two pages
 // the logo, the wordmark and the line that was showing travel to their new places instead. Reduce Motion crossfades.
 let setupMoving=false;
@@ -298,13 +292,13 @@ function morphSetup(from,ghost){let i=0;
 function arriveSetup(dir){let i=0;for(const el of $('setup-content').querySelectorAll('.fr-w,.fr-sub,[data-fr-in]'))el.animate([{opacity:0,transform:`translateX(${dir*26}px)`,filter:'blur(5px)'},{opacity:1,transform:'none',filter:'none'}],{duration:480,delay:Math.min(420,(i++)*32),easing:FR_SPRING,fill:'backwards'});}
 async function swipeSetup(delta){const next=setupPage+delta;if(setupMoving||next<0||next>=setupSteps.length)return;if(setupIntro==='wait')return;
  const leaving=setupSteps[setupPage];if(delta>0&&leaving.leave){setupMoving=true;$('setup-next').disabled=true;try{await leaving.leave(false);}finally{setupMoving=false;$('setup-next').disabled=false;}}
- const dir=Math.sign(delta),content=$('setup-content'),morph=leaving.morph&&setupSteps[next].morph&&!reducedMotion(),from=morph?sharedBoxes():null;let ghost=null;
+ const dir=Math.sign(delta),content=$('setup-content'),morph=(leaving.morph&&setupSteps[next].morph||leaving.calm||setupSteps[next].calm)&&!reducedMotion(),from=morph?sharedBoxes():null;let ghost=null;
  if(morph&&dir>0){const img=setup.querySelector('.fr-logo img'),r=img?.getBoundingClientRect();if(r?.width){ghost=frEl('img',{src:img.src,alt:'',className:'fr-ghost'});Object.assign(ghost.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});}}
  if(!morph&&!reducedMotion()){setupMoving=true;try{await content.animate([{opacity:1,transform:'none'},{opacity:0,transform:`translateX(${-dir*18}px)`}],{duration:130,easing:'ease-in'}).finished;}catch{}setupMoving=false;}
  for(const a of content.getAnimations({subtree:true}))a.cancel();
  if(setupIntro==='play'){clearTimeout(introTimer);setupIntro='done';setup.dataset.intro='done';}setupPage=next;drawSetup();
  if(morph)morphSetup(from,ghost);else if(reducedMotion())content.animate([{opacity:0},{opacity:1}],{duration:160});else arriveSetup(dir);}
-$('setup-next').onclick=()=>{if(setupPage===setupSteps.length-1)finishSetup(false);else swipeSetup(1);};$('setup-back').onclick=()=>swipeSetup(-1);$('setup-skip').onclick=()=>finishSetup(false,true);$('setup-tour').onclick=()=>finishSetup(true);
+$('setup-next').onclick=()=>{if(setupPage===setupSteps.length-1)finishSetup();else swipeSetup(1);};$('setup-back').onclick=()=>swipeSetup(-1);$('setup-skip').onclick=()=>finishSetup(true);
 // Two-finger trackpad swipes move between steps; Return continues and ← → move when no field has focus.
 {let total=0,locked=false,idle=0;setup.addEventListener('wheel',event=>{if(Math.abs(event.deltaX)<Math.abs(event.deltaY)*1.2)return;event.preventDefault();clearTimeout(idle);idle=setTimeout(()=>{total=0;locked=false;},180);if(locked)return;total+=event.deltaX;if(Math.abs(total)>60){locked=true;if(total<0){if(!$('setup-next').disabled&&setupPage<setupSteps.length-1)swipeSetup(1);}else swipeSetup(-1);}},{passive:false});}
 setup.addEventListener('keydown',event=>{const field=event.target.closest?.('select,input,textarea');
@@ -316,4 +310,3 @@ window.prism.onState(next=>{$('setup-language').value=next.settings.language;$('
  // A new language redraws the step, so the words follow at once.
  if(setupLanguage!==next.settings.language){setupLanguage=next.settings.language;planCache.clear();setTimeout(()=>{if(onboardingOpen&&setupIntro!=='wait')drawSetup();});}}else setupLanguage=next.settings.language;});
 act('state');
-window.addEventListener('focus',async()=>{const label=$('setup-default-status');if(!onboardingOpen||!label)return;const result=await act('default-browser-status');if(!label.isConnected)return;if(result.isDefault){label.textContent=frT('Prism is your default browser.');$('setup-make-default').disabled=true;}});

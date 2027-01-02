@@ -14,9 +14,9 @@ function grownFrame(frame,area){const width=Math.min(Math.round(frame.width),are
 const validRect=r=>!!r&&[r.x,r.y,r.size].every(Number.isFinite)&&r.size>=16&&r.size<=1024&&r.x>=-8&&r.y>=-8&&r.x<8000&&r.y<8000;
 // A first launch speaks the computer's language when Prism does: the first of the person's languages it has.
 function pickLanguage(preferred,supported,fallback='en'){for(const tag of Array.isArray(preferred)?preferred:[]){const code=String(tag).toLowerCase().split(/[-_]/)[0];if(supported.includes(code))return code;}return fallback;}
-const WAIT={report:7000};
+const WAIT={report:7000,grow:3000};
 
-function createWelcome({BrowserWindow,screen,nativeTheme,ipcMain,app,settings,accent,dark,first,landed=()=>{},stageFactory=null,log=null}){
+function createWelcome({BrowserWindow,screen,nativeTheme,ipcMain,app,settings,accent,dark,first,landed=()=>{},usual=()=>null,stageFactory=null,log=null}){
  const stage=(stageFactory||require('./welcome-stage.cjs').createWelcomeStage)({BrowserWindow,screen,nativeTheme,ipcMain,app,settings,accent,dark,log});
  // phase: none (no stage), pending (the stage is playing and waits for the window), landed.
  let compact=false,phase='none',win=null,landing=false,watchdog=null,fade=null;
@@ -39,9 +39,20 @@ function createWelcome({BrowserWindow,screen,nativeTheme,ipcMain,app,settings,ac
   if(!validRect(rect)){settle(false);return {stage:phase};}landing=true;clearTimeout(watchdog);const b=win.getContentBounds();let ok=false;
   try{ok=await stage.land({x:b.x+rect.x,y:b.y+rect.y,size:rect.size,dark:!!dark()},{onReveal:reveal});}catch{}settle(ok);return {stage:phase};}
  function skip(){try{stage.hurry?.();}catch{}}
- // Setup is over: the small window grows into the browser.
- function finish(usual){if(!compact)return false;compact=false;if(phase==='pending')settle(false);if(!alive())return false;
+ // How much of the growth goes to the left and to the top: what the page wants to keep in place on the screen has to move
+ // by that much inside the window (setup-handoff.js).
+ function growth(){if(!compact||!alive())return null;try{const b=win.getBounds(),g=grownFrame(usual()||b,screen.getDisplayMatching(b).workArea),w=g.width-b.width,h=g.height-b.height;return {left:w?(b.x-g.x)/w:.5,top:h?(b.y-g.y)/h:.5};}catch{return null;}}
+ // Setup is over: the small window grows into the browser. macOS can animate that by itself, but then the window runs ahead
+ // of a page that is busy for a moment and stands there half empty. So the page leads (held): it says how far to go
+ // (0 to 1) with every picture it draws, and the window is never further than that. A page that stops asking is helped out.
+ let way=null;
+ function grow(part){if(!way||!alive()){way=null;return false;}const p=Math.min(1,Math.max(0,Number(part)||0)),{from,to}=way;if(p>=1){clearTimeout(way.late);way=null;}
+  const width=Math.round(from.width+(to.width-from.width)*p),height=Math.round(from.height+(to.height-from.height)*p),side=(a,b,k)=>k?(a-b)/k:0;
+  // The corner follows the size that was really set, so what stands still on the screen does not tremble by a point.
+  try{win.setBounds(p>=1?to:{x:Math.round(from.x-(width-from.width)*side(from.x,to.x,to.width-from.width)),y:Math.round(from.y-(height-from.height)*side(from.y,to.y,to.height-from.height)),width,height},false);}catch{}return true;}
+ function finish(usual,{held=false}={}){if(!compact)return false;compact=false;if(phase==='pending')settle(false);if(!alive())return false;
   for(const set of ['setResizable','setMaximizable','setFullScreenable'])try{win[set](true);}catch{}
-  let work=null;try{work=screen.getDisplayMatching(win.getBounds()).workArea;}catch{}try{win.setBounds(grownFrame(usual,work||area()),true);}catch{}return true;}
- return {start,frame,attach,show,ready,skip,finish,state:()=>({compact,stage:phase}),holding:()=>phase==='pending'&&!win,stage};}
+  let work=null;try{work=screen.getDisplayMatching(win.getBounds()).workArea;}catch{}const to=grownFrame(usual,work||area());
+  if(held){way={from:win.getBounds(),to,late:setTimeout(()=>grow(1),WAIT.grow)};way.late.unref?.();}else try{win.setBounds(to,false);}catch{}return true;}
+ return {start,frame,attach,show,ready,skip,growth,grow,finish,state:()=>({compact,stage:phase}),holding:()=>phase==='pending'&&!win,stage};}
 module.exports={createWelcome,pickLanguage,compactFrame,grownFrame,validRect,SIZE};

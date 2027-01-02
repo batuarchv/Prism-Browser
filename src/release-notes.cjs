@@ -29,8 +29,8 @@ ul{margin:0;padding:0;list-style:none}li{margin:10px 0;color:var(--muted);text-w
 footer{padding:26px 0 56px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 @media(max-width:680px){.release{grid-template-columns:minmax(0,1fr)}.release>*,h2{grid-column:1}.version{grid-row:auto;position:static;padding:0 0 6px}}
 </style></head><body><div class="hero">${logo?`<img src="${logo}" alt="">`:''}<h1>What’s new in Prism</h1><p>You have Prism ${esc(shown)}.</p></div><main>${cards}</main><footer>Prism is free software under the GPL-3.0.</footer></body></html>`;}
-// 0.50: prism-notes://arc is the Moving from Arc page; 0.1 Beta: prism-notes://discover is Discover Prism; a
-// prism-notes://do/<command> link is one of their buttons.
+// 0.50: prism-notes://arc is the Moving from Arc page; 0.1 Beta: prism-notes://discover is Discover Prism and
+// prism-notes://handbook is the Prism Handbook; a prism-notes://do/<command> link is one of their buttons.
 // A button runs when one of these pages follows its own link in its own tab (button(), from the tab's will-navigate).
 // Asking for the address does nothing: anything can ask for an address, a picture or a frame on a web page too.
 // The pages are shown only as a tab's own page, never inside another page.
@@ -43,11 +43,18 @@ let runner=null;
 function button(wc,event,url){let cmd='';try{cmd=command(url,wc.getURL());}catch{}if(!cmd)return false;
  if(event?.isMainFrame===false||event?.initiator&&event.initiator!==wc.mainFrame)return false;
  event.preventDefault();const run=runner;if(run)setImmediate(()=>run(cmd));return true;}
+const secret=require('node:crypto').randomBytes(12).toString('hex');
 const HEADERS={'content-type':'text/html; charset=utf-8','content-security-policy':"frame-ancestors 'none'",'x-frame-options':'DENY','x-content-type-options':'nosniff'};
-function register(session,{root,version,shown=version,run=()=>{},t=k=>k,discover=()=>({})}){runner=run;
+function register(session,{root,version,shown=version,run=()=>{},t=k=>k,discover=()=>({}),handbook=()=>({})}){runner=run;
  session.protocol.handle('prism-notes',request=>{let host='';try{host=new URL(request.url).host;}catch{}
   if(host==='do')return new Response(null,{status:204});
   if(host==='discover'){let logo='';try{logo='data:image/png;base64,'+fs.readFileSync(path.join(root,'assets','prism-glass-256.png')).toString('base64');}catch{}return new Response(require('./discover.cjs').render({logo,t,...discover()}),{headers:HEADERS});}
+  // The handbook is a page and a few files of its own (its script and its photos). The files answer only under a word made
+  // up at launch that the page alone knows, so a web page cannot ask for one to learn which browser it is in.
+  if(host==='handbook'){const book=require('./handbook.cjs');let name='';try{name=new URL(request.url).pathname.replace(/^\//,'');}catch{}
+   if(!name)return new Response(book.page({root,t,secret,...handbook()}),{headers:HEADERS});
+   const file=name.startsWith(secret+'/')?book.asset(root,name.slice(secret.length+1)):null;if(!file)return new Response(null,{status:404});
+   try{return new Response(fs.readFileSync(file.file),{headers:{'content-type':file.type,'x-content-type-options':'nosniff'}});}catch{return new Response(null,{status:404});}}
   if(host==='arc'){let logo='';try{logo='data:image/png;base64,'+fs.readFileSync(path.join(root,'assets','prism-glass.png')).toString('base64');}catch{}return new Response(require('./arc-move.cjs').render({logo,t}),{headers:HEADERS});}let markdown='',logo='';try{markdown=fs.readFileSync(path.join(root,'CHANGELOG.md'),'utf8');}catch{}try{logo='data:image/png;base64,'+fs.readFileSync(path.join(root,'assets','prism-glass.png')).toString('base64');}catch{}
   return new Response(render({markdown,logo,version,shown}),{headers:HEADERS});});}
 module.exports={register,render,parse,command,button,URL:'prism-notes://release'};

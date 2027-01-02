@@ -4760,12 +4760,12 @@ const catalog={
   "fr": "Ce que vous ouvrez souvent à cette heure",
   "uk": "Що ви зазвичай відкриваєте в цей час"
  },
- "Name my day in Spectrum": {
-  "tr": "Spectrum günümü adlandırsın",
-  "es": "Que Spectrum ponga nombre a mi día",
-  "pt": "O Spectrum dá nome ao meu dia",
-  "fr": "Spectrum nomme ma journée",
-  "uk": "Spectrum називає мій день"
+ "Title my day": {
+  "tr": "Günüme başlık koy",
+  "es": "Poner título a mi día",
+  "pt": "Dar título ao meu dia",
+  "fr": "Donner un titre à ma journée",
+  "uk": "Давати назву моєму дню"
  },
  "Apple Intelligence titles each part of your day and suggests sites you usually open. It runs on this Mac; nothing is sent anywhere.": {
   "tr": "Apple Intelligence gününün her bölümüne bir başlık verir ve genelde açtığın siteleri önerir. Bu Mac’te çalışır; hiçbir yere bir şey gönderilmez.",
@@ -4774,12 +4774,12 @@ const catalog={
   "fr": "Apple Intelligence donne un titre à chaque moment de votre journée et suggère les sites que vous ouvrez souvent. Tout se fait sur ce Mac ; rien n’est envoyé.",
   "uk": "Apple Intelligence дає назву кожній частині вашого дня й пропонує сайти, які ви зазвичай відкриваєте. Працює на цьому Mac; нічого нікуди не надсилається."
  },
- "Lean memory mode": {
-  "tr": "Hafif bellek modu",
-  "es": "Modo de memoria ligera",
-  "pt": "Modo de memória leve",
-  "fr": "Mode mémoire légère",
-  "uk": "Ощадливий режим пам’яті"
+ "Use less memory": {
+  "tr": "Daha az bellek kullan",
+  "es": "Usar menos memoria",
+  "pt": "Usar menos memória",
+  "fr": "Utiliser moins de mémoire",
+  "uk": "Використовувати менше пам’яті"
  },
  "Sleep idle tabs when macOS runs short of memory. Keeps up to 1 GB of web cache on disk so sleeping tabs come back quickly. Cookies, passwords and site storage stay intact.": {
   "tr": "macOS’ta bellek azaldığında boştaki sekmeleri uyutur. Uyuyan sekmeler hızlı geri gelsin diye diskte 1 GB’a kadar web önbelleği tutar. Çerezler, parolalar ve site verileri korunur.",
@@ -4879,12 +4879,12 @@ const catalog={
   "fr": "Ouvrir le lien dans un onglet en arrière-plan",
   "uk": "Відкрити посилання у фоновій вкладці"
  },
- "Simple addresses": {
-  "tr": "Sade adresler",
-  "es": "Direcciones simples",
-  "pt": "Endereços simples",
-  "fr": "Adresses simplifiées",
-  "uk": "Прості адреси"
+ "Site name only": {
+  "tr": "Yalnızca site adı",
+  "es": "Solo el nombre del sitio",
+  "pt": "Só o nome do site",
+  "fr": "Nom du site seulement",
+  "uk": "Лише назва сайту"
  },
  "Show just the site’s name in the address field; the full address appears when you click it.": {
   "tr": "Adres alanında yalnızca sitenin adını gösterir; tıklayınca tam adres görünür.",
@@ -4907,12 +4907,12 @@ const catalog={
   "fr": "Remplit les mots de passe et cartes enregistrés en Privé après Touch ID. Privé n’en enregistre jamais de nouveaux. S’applique aux nouveaux onglets privés.",
   "uk": "Заповнює збережені паролі й картки в Приватному після Touch ID. Приватний режим ніколи не зберігає нові. Діє для нових приватних вкладок."
  },
- "Private protections everywhere": {
-  "tr": "Özel korumalar her yerde",
-  "es": "Protecciones de Privado en todas partes",
-  "pt": "Proteções do Privado em todo o lado",
-  "fr": "Protections de Privé partout",
-  "uk": "Захист Приватного всюди"
+ "Leave fewer traces": {
+  "tr": "Daha az iz bırak",
+  "es": "Dejar menos rastro",
+  "pt": "Deixar menos rastros",
+  "fr": "Laisser moins de traces",
+  "uk": "Залишати менше слідів"
  },
  "Your other spaces keep no history and no Spectrum, hide your Mac’s local address from video calls and look sites up over encrypted DNS, like Private. Cookies and sign-ins stay.": {
   "tr": "Diğer alanların da Özel gibi geçmiş ve Spectrum tutmaz, Mac’inin yerel adresini görüntülü aramalardan gizler ve siteleri şifreli DNS ile bulur. Çerezler ve oturumlar kalır.",

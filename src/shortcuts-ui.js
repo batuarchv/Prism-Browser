@@ -32,6 +32,7 @@
  function draw(){const now=keys.current(saved);intro.textContent=t('Change the keys for Prism’s commands. Click a shortcut, then press the new keys.');restore.textContent=t('Restore All Defaults');list.replaceChildren(...MENUS.map(menu=>{const rows=keys.COMMANDS.filter(c=>c.menu===menu);if(!rows.length)return null;
   const box=el('div','settings-group shortcut-group');
   for(const c of rows){const row=el('div','setting-row shortcut-row'),name=el('span',null,t(c.label)),chip=el('button','shortcut-key'),changed=Object.prototype.hasOwnProperty.call(saved,c.id);
+   const plain=window.PrismSettingsWords?.GLOSS[c.id];if(plain)name.append(el('em','gloss',t(plain)));
    chip.type='button';chip.dataset.id=c.id;chip.dataset.shown=now[c.id]?keys.display(now[c.id],mac):t('None');chip.textContent=chip.dataset.shown;chip.classList.toggle('empty',!now[c.id]);chip.setAttribute('aria-label',t(c.label)+': '+chip.dataset.shown+'. '+t('Click to change'));chip.onclick=()=>listen(chip);
    const back=el('button','shortcut-reset');back.type='button';back.append(icon('reload'));back.title=t('Use the default')+(c.key?' ('+keys.display(c.key,mac)+')':'');back.setAttribute('aria-label',back.title);back.hidden=!changed;back.onclick=async()=>{stop();const r=await act('shortcut-set',{id:c.id,reset:true});saved=r?.shortcuts||saved;draw();say('');};
    const end=el('span','shortcut-end');end.append(back,chip);row.append(name,end);row.classList.toggle('changed',changed);box.append(row);}

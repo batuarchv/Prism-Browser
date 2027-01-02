@@ -106,16 +106,30 @@
 
  // ---- The shared context
  // Never drawn by the processor: without a graphics chip the still picture stays (soft is for tests).
- const glass={soft:false,canvas:null,gl:null,u:null,timer:0,failed:false};
- function context(){clearTimeout(glass.timer);if(glass.gl||glass.failed)return glass.gl;
-  const c=document.createElement('canvas'),gl=c.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:!glass.soft});
+ // Building the shader takes a graphics chip up to a second the first time, and a page that asks how it went stands still
+ // until it is done. So begin() only hands the work over, and warm() asks when it is ready; whoever can't wait still can.
+ const glass={soft:false,canvas:null,gl:null,u:null,timer:0,failed:false,made:null,warming:null,held:false};
+ function begin(){if(glass.made)return glass.made;const c=document.createElement('canvas'),gl=c.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:!glass.soft});
   const make=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s;};
   if(!gl){glass.failed=true;return null;}const p=gl.createProgram(),v=make(gl.VERTEX_SHADER,VERT),f=make(gl.FRAGMENT_SHADER,FRAG);gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);
+  return glass.made={c,gl,p,f,many:gl.getExtension('KHR_parallel_shader_compile')};}
+ function context(){clearTimeout(glass.timer);if(glass.gl||glass.failed)return glass.gl;const made=begin();if(!made)return null;const {c,gl,p,f}=made;glass.made=null;if(gl.isContextLost())return null;
   if(!gl.getProgramParameter(p,gl.LINK_STATUS)){console.error('Prism logo:',gl.getShaderInfoLog(f)||gl.getProgramInfoLog(p));glass.failed=true;gl.getExtension('WEBGL_lose_context')?.loseContext();return null;}
   gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(p,0,'a');gl.vertexAttribPointer(gl.getAttribLocation(p,'a'),2,gl.FLOAT,false,0,0);
   glass.canvas=c;glass.gl=gl;glass.u=Object.fromEntries(['uSize','uView','uCam','uEye','uYaw','uDark','uLight','uInk','uRay','uFan'].map(n=>[n,gl.getUniformLocation(p,n)]));c.addEventListener('webglcontextlost',()=>{if(glass.gl===gl){glass.gl=null;glass.canvas=null;}});return gl;}
  function release(){glass.gl?.getExtension('WEBGL_lose_context')?.loseContext();if(glass.canvas)glass.canvas.width=glass.canvas.height=1;glass.gl=glass.canvas=null;}
- function restLater(){clearTimeout(glass.timer);if(glass.gl)glass.timer=setTimeout(()=>{if(![...logos].some(l=>l.moving))release();},12000);}
+ const ready=()=>!!glass.gl||glass.failed;
+ // Resolves to whether the live glass can be drawn, without ever making the page wait. The first picture is slow as well
+ // (the chip finishes its own preparation then), so one of a few pixels is drawn here.
+ function warm(){if(ready()){restLater();return Promise.resolve(!glass.failed);}
+  if(glass.warming)return glass.warming;const all=glass.warming=new Promise(done=>{const made=begin(),from=performance.now(),end=ok=>{restLater();done(ok);};if(!made){end(false);return;}
+   const look=()=>{if(ready()){end(!glass.failed);return;}if(glass.made!==made){end(false);return;}const spent=performance.now()-from;
+    if(made.many?!made.gl.getProgramParameter(made.p,made.many.COMPLETION_STATUS_KHR)&&spent<8000:spent<400){setTimeout(look,24);return;}
+    end(!!context()&&paint(api.view(16,'small',1),0,0,0));};setTimeout(look,24);});
+  all.then(()=>{glass.warming=null;});return all;}
+ // Setup ends with the glass flying (setup-handoff.js): until then it is kept, however long the pages before it take.
+ function hold(on){glass.held=!!on;if(on)clearTimeout(glass.timer);else restLater();}
+ function restLater(){clearTimeout(glass.timer);if(glass.gl&&!glass.held)glass.timer=setTimeout(()=>{if(![...logos].some(l=>l.moving))release();},12000);}
 
  const doc=()=>document.documentElement;
  const still=()=>{const d=doc().dataset;return d.motion==='reduced'||d.power==='saving'||d.logo==='still'||matchMedia('(prefers-reduced-motion: reduce)').matches;};
@@ -160,7 +174,8 @@
    canvas.style.cssText=`position:absolute;pointer-events:none;width:${css}px;height:${css}px;left:${img.offsetLeft+w/2-css/2}px;top:${img.offsetTop+h/2-css/2}px;opacity:0;z-index:2`;
    view={canvas,ctx:canvas.getContext('2d'),box,frame,dpr};if(!paint(view,yaw,tilt,glow)){view=null;return false;}img.after(canvas);img.dataset.live='moving';void canvas.offsetWidth;canvas.style.opacity='1';return true;}
   function shut(){if(!view)return;const c=view.canvas;view=null;img.dataset.live='rest';c.style.opacity='0';setTimeout(()=>c.remove(),200);}
-  const go=()=>{if(done||still())return false;if(!open())return false;ctl.moving=true;calm=0;wake();return true;};
+  // The first time the glass has to be made ready; the page goes on meanwhile and the logo joins when it is.
+  let asked=false;const go=()=>{if(done||still())return false;if(!ready()){if(!asked){asked=true;warm().then(ok=>{asked=false;if(ok)go();});}return true;}if(!open())return false;ctl.moving=true;calm=0;wake();return true;};
   const ctl={moving:false,img,
    step(dt){if(!img.isConnected){ctl.destroy();return;}if(document.visibilityState!=='visible'||!img.offsetParent){ctl.moving=false;shut();return;}
     // Springs in small steps, so a slow frame cannot make them jump.
@@ -192,6 +207,6 @@
   logos.add(ctl);if(intro){yaw=-Math.PI*.75;vel=1;requestAnimationFrame(()=>{if(!go()){yaw=vel=0;}});}
   return ctl;}
 
- const api={attach,logos,shared:glass,release,paint,glsl:{VERT,HEAD,room,CORE,HUE,BEAM,MAIN},geo:{HEIGHT,REST,FRAMES,RAY,FAN,PAD,outline,crossing,sway,camera},view:(size,frame,dpr=1)=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=Math.round(size*(1+PAD*2)*dpr);return {canvas,ctx:canvas.getContext('2d'),box:size,frame,dpr};}};
+ const api={attach,logos,shared:glass,release,paint,still,ready,warm,hold,rest:restLater,glsl:{VERT,HEAD,room,CORE,HUE,BEAM,MAIN},geo:{HEIGHT,REST,FRAMES,RAY,FAN,PAD,outline,crossing,sway,camera},view:(size,frame,dpr=1)=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=Math.round(size*(1+PAD*2)*dpr);return {canvas,ctx:canvas.getContext('2d'),box:size,frame,dpr};}};
  if(typeof module!=='undefined'&&module.exports)module.exports={project,spin,outline,crossing,sway,REST,RAY,FAN};else root.PrismLive=api;
 })(typeof window!=='undefined'?window:globalThis);

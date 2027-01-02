@@ -2,6 +2,8 @@
 // the prism splits it, and every colour that leaves it ends at a place: your favorites first, then the sites you visit
 // most. Only the browser window has a start page, never a popover.
 // - Typing turns the same rays into answers. The one Enter opens lies straight ahead; the arrow keys turn the fan.
+// - The prism turns by hand (prism-turn.js): each quarter turn moves the sites one place along, so the ones that did not
+//   fit come round too. Only this page's order changes; the favorites keep theirs.
 // - Anywhere along a ray opens its site. Pointing at one leaves the others in half light.
 // - Opening a site: its icon grows into the page (arrival.cjs keeps the real page back until it has drawn itself), so
 //   there is no blank white in between. A site that is already awake in a tab comes up at once instead.
@@ -47,39 +49,81 @@
 
  // ---- The fan
  const field=document.getElementById('search'),form=document.getElementById('search-form');
- const fan=make('div','fan'),rays=make('div','fan-rays'),beam=make('i','fan-beam'),glass=make('img','fan-glass'),inside=make('i','fan-inside'),answers=make('div','fan-answers');
- fan.setAttribute('aria-hidden','true');glass.alt='';glass.draggable=false;fan.append(beam,rays,inside,glass);welcome.prepend(fan);answers.id='start-answers';answers.setAttribute('role','listbox');field.setAttribute('role','combobox');field.setAttribute('aria-controls','start-answers');field.setAttribute('aria-autocomplete','list');field.setAttribute('aria-expanded','false');wrap.append(answers);
+ const fan=make('div','fan'),rays=make('div','fan-rays'),beam=make('i','fan-beam'),glass=make('img','fan-glass'),inside=make('i','fan-inside'),grip=make('div','fan-grip'),answers=make('div','fan-answers');
+ fan.setAttribute('aria-hidden','true');glass.alt='';glass.draggable=false;fan.append(beam,rays,inside,glass,grip);welcome.prepend(fan);answers.id='start-answers';answers.setAttribute('role','listbox');field.setAttribute('role','combobox');field.setAttribute('aria-controls','start-answers');field.setAttribute('aria-autocomplete','list');field.setAttribute('aria-expanded','false');wrap.append(answers);
  // The colours light really leaves a prism in, all equally bright, from the top ray to the bottom one.
  const HUES=[24,48,86,148,205,252,304],hue=k=>{const x=Math.max(0,Math.min(1,k))*(HUES.length-1),i=Math.min(HUES.length-2,Math.floor(x));return Math.round(HUES[i]+(HUES[i+1]-HUES[i])*(x-i));};
- let geo=null,ends=[],picked=0,hot=-1,found=[],asked=0,askTimer=0;
+ let geo=null,ends=[],pool=[],count=0,gap=0,skew=0,handed='sites',picked=0,hot=-1,found=[],asked=0,askTimer=0;
  const typing=()=>!!field.value.trim();
  function measure(){const w=welcome.clientWidth,h=welcome.clientHeight;if(!w||!h)return geo;const wide=w>=680&&h>=420&&!favorites.classList.contains('cards');
   const size=Math.min(300,w*.3,h*.42),y=Math.round(h*.5),out=Math.round(w*.445),reach=Math.min(400,Math.round(w*.31));geo={w,h,wide,size,y,out,reach,step:Math.max(44,Math.min(62,(h*.76)/8))};return geo;}
  function place(){const g=measure();if(!g)return;welcome.toggleAttribute('data-fan',g.wide);if(!g.wide){for(const el of wrap.querySelectorAll('.off'))el.classList.remove('off');return;}
   const dark=root.dataset.theme==='dark'?'-dark':'',src=`../assets/prism-glass-unlit${dark}-512.png`;if(glass.getAttribute('src')!==src)glass.src=src;
   const all=[...favorites.children,...grid.children],asking=typing(),room=Math.max(3,Math.min(9,Math.floor(g.h*.8/g.step)+1));
-  // Favorites always come first; the visited sites only fill a fan of seven.
-  const shown=asking?[...answers.children]:all.slice(0,Math.max(Math.min(room,7),Math.min(room,favorites.children.length)));
-  for(const el of all)el.classList.toggle('off',!shown.includes(el));wrap.toggleAttribute('data-asking',asking);fan.toggleAttribute('data-asking',asking);answers.hidden=!asking;
-  ends=shown;const n=ends.length,step=asking?Math.min(n>5?46:56,g.step):n>1?Math.min(n<5?78:g.step,g.h*.76/(n-1)):0;
+  // Favorites always come first; the visited sites only fill a fan of seven. Whoever is left over waits for a turn of the prism.
+  pool=all;count=Math.min(all.length,Math.max(Math.min(room,7),Math.min(room,favorites.children.length)));
+  wrap.toggleAttribute('data-asking',asking);fan.toggleAttribute('data-asking',asking);answers.hidden=!asking;
   for(const [k,v]of Object.entries({'--fan-y':g.y+'px','--fan-out':g.out+'px','--fan-size':g.size+'px','--reach':g.reach+'px'}))welcome.style.setProperty(k,v);
-  while(rays.children.length>Math.max(n,1))rays.lastChild.remove();while(rays.children.length<Math.max(n,1))rays.append(make('i'));
-  // With nowhere to go yet, the light still leaves as one soft spectrum.
-  rays.toggleAttribute('data-whole',!n);
-  ends.forEach((el,i)=>{const dy=(asking?i-picked:i-(n-1)/2)*step,out=Math.abs(dy)>g.reach*.92,a=Math.asin(Math.max(-.92,Math.min(.92,dy/g.reach))),x=Math.cos(a)*g.reach,ray=rays.children[i],k=n>1?i/(n-1):.5,h=asking?[232,290,24,70,148,205,304][i%7]:hue(k);
-   el.style.setProperty('--x',Math.round(g.out+x)+'px');el.style.setProperty('--y',Math.round(g.y+dy)+'px');el.style.setProperty('--hue',h);el.style.setProperty('--i',i);el.classList.toggle('far',asking&&out);
-   ray.style.setProperty('--a',(a*180/Math.PI).toFixed(2)+'deg');ray.style.setProperty('--half',(Math.max(3,Math.min(9,step/g.reach*36))).toFixed(2)+'deg');ray.style.setProperty('--hue',h);ray.style.setProperty('--i',i);ray.classList.toggle('far',asking&&out);});
+  if(!asking){lay(turner?.stats().q||0);lit();join();return;}
+  ends=[...answers.children];for(const el of all)el.classList.add('off');const n=ends.length;gap=Math.min(n>5?46:56,g.step);rayCount(Math.max(n,1));rays.toggleAttribute('data-whole',!n);for(const ray of rays.children)ray.style.removeProperty('opacity');
+  ends.forEach((el,i)=>{const dy=(i-picked)*gap;stand(el,i,dy,[232,290,24,70,148,205,304][i%7],i);const out=Math.abs(dy)>g.reach*.92;el.classList.toggle('far',out);rays.children[i].classList.toggle('far',out);});
   lit();}
+ // A site drawn anew while the page is open (its icon came, a favorite was added) belongs to the light that is already
+ // there: it takes the time of this page's own entrance instead of fading in a second time.
+ function join(){const t=beam.getAnimations().find(a=>a.animationName==='beam-in')?.startTime;if(typeof t!=='number')return;
+  for(const list of [favorites,grid])for(const a of list.getAnimations({subtree:true}))if(a.animationName==='light-on'&&a.startTime!==t)a.startTime=t;}
+ function rayCount(n){while(rays.children.length>n)rays.lastChild.remove();while(rays.children.length<n)rays.append(make('i'));}
+ // Puts one place and its ray dy below the light.
+ function stand(el,at,dy,h,i){const g=geo,a=Math.asin(Math.max(-.92,Math.min(.92,dy/g.reach))),ray=rays.children[at];
+  for(const [k,v]of [['--x',Math.round(g.out+Math.cos(a)*g.reach)+'px'],['--y',(turning?dy+g.y:Math.round(dy+g.y)).toFixed(turning?2:0)+'px'],['--hue',h],['--i',i]])el.style.setProperty(k,v);
+  for(const [k,v]of [['--a',(a*180/Math.PI).toFixed(2)+'deg'],['--half',(Math.max(3,Math.min(9,gap/g.reach*36))).toFixed(2)+'deg'],['--hue',h],['--i',i]])ray.style.setProperty(k,v);}
+ // The places for a turn of q rests: whole numbers are rests, anything between is on the way from one to the next.
+ let turning=false,turner=null;
+ function lay(q){const g=geo;if(!g?.wide)return;const n=count,spots=window.PrismTurn?PrismTurn.places(q-skew,n,pool.length):pool.slice(0,n).map((_,i)=>({item:i,slot:i,seen:1,from:i})),on=new Set(),used=new Set();
+  gap=n>1?Math.min(n<5?78:g.step,g.h*.76/(n-1)):0;rayCount(Math.max(n,1)+(spots.some(s=>s.from<0)?1:0));
+  // With nowhere to go yet, the light still leaves as one soft spectrum.
+  rays.toggleAttribute('data-whole',!n);ends=[];if(!n)rays.children[0].style.removeProperty('opacity');
+  for(const s of spots){const el=pool[s.item],at=s.from<0?n:s.from,ray=rays.children[at];on.add(el);used.add(ray);if(s.from<0)ray.style.animation='none';ends.push(el);
+   stand(el,at,(s.slot-(n-1)/2)*gap,hue(n>1?s.slot/(n-1):.5),Math.max(0,s.from));el.classList.remove('far');ray.classList.remove('far');
+   for(const e of [el,ray])if(s.seen<1)e.style.opacity=e===el?s.seen.toFixed(3):`calc(var(--ray-a)*${s.seen.toFixed(3)})`;else e.style.removeProperty('opacity');}
+  if(n)for(const ray of rays.children)if(!used.has(ray))ray.style.opacity='0';
+  for(const el of pool)el.classList.toggle('off',!on.has(el));
+  // A new site stands in its place from the first picture on; only from there does it glide (polish.css).
+  const anew=pool.filter(el=>!el.hasAttribute('data-stands'));for(const el of anew)void getComputedStyle(el).transform;for(const el of anew)el.dataset.stands='';}
+ // ---- The prism under the hand
+ // While something is typed the same turn goes through the answers, as the arrow keys do.
+ turner=window.PrismTurn?.create({surface:grip,glass:()=>glass,size:()=>geo?.size||300,
+  ready(quiet){handed=typing()?'answers':'sites';if(!quiet)window.PrismTick?.ready();},
+  blocked:dir=>handed==='answers'&&typing()&&!(found[picked-dir]),
+  step(dir,{plain}){if(handed==='answers'||plain){skew+=dir;if(plain||!typing())return true;if(!found[picked-dir]){skew-=dir;return false;}picked-=dir;place();speak();}return true;},
+  tick:how=>window.PrismTick?.play(how),
+  move(q,going){if(going&&!turning){turning=true;heat(-1);welcome.dataset.turned=welcome.dataset.turning='';}
+   // Between two rests the light has nowhere to settle; it is back in full as the glass falls into place.
+   if(!typing()){rays.style.opacity=turning?String(1-.34*Math.sin(Math.PI*q)**2):'';lay(q);}},
+  rest(){if(!turning)return;turning=false;rays.style.removeProperty('opacity');if(!typing())lay(turner.stats().q);void welcome.offsetWidth;delete welcome.dataset.turning;lit();}})||null;window.prismTurner=turner;
+ // At the end of setup the prism itself comes flying in (setup-handoff.js): where it lands, what it looks like, and the
+ // light, which waits for it. Without the fan it lands on the page's small mark.
+ const mark=()=>welcome.querySelector('.welcome-logo');
+ window.prismStartPrism=()=>welcome.hidden||!root.hasAttribute('data-start')?null:{
+  box(){const g=measure(),r=welcome.getBoundingClientRect();if(!r.width)return null;if(g?.wide)return {x:r.left+g.out-g.size*.66,y:r.top+g.y-g.size*.55,size:g.size};const m=mark()?.getBoundingClientRect();return m?.width?{x:m.left,y:m.top+(m.height-m.width)/2,size:m.width}:null;},
+  picture:()=>glass.src||`../assets/prism-glass-unlit${root.dataset.theme==='dark'?'-dark':''}-512.png`,
+  wait(){welcome.dataset.landing='wait';},light(){welcome.dataset.landing='light';},land(){delete welcome.dataset.landing;}};
+ // Waking the glass and the sound takes a moment the first time, so both are asked for when the pointer comes near.
+ fan.addEventListener('pointerenter',e=>{if(e.pointerType==='touch'||!turner)return;if(!window.PrismLive?.still())window.PrismLive?.warm();requestIdleCallback(()=>window.PrismTick?.warm(),{timeout:400});});
+ // Two fingers over the glass or the sites; anywhere else on the page they do nothing, as before.
+ welcome.addEventListener('wheel',e=>{if(!turner||!geo?.wide)return;const r=welcome.getBoundingClientRect(),x=e.clientX-r.left;if(x<geo.out-geo.size*.46||e.target.closest?.('.start-resume'))return;if(turner.wheel(e))e.preventDefault();},{passive:false});
  // The ray in full light: the answer Enter opens, or the one under the pointer or the keyboard.
  function lit(){const at=typing()?picked:hot;fan.toggleAttribute('data-hot',at>=0);wrap.toggleAttribute('data-hot',at>=0);ends.forEach((el,i)=>{el.classList.toggle('lit',i===at);rays.children[i]?.classList.toggle('lit',i===at);if(el.classList.contains('fan-answer'))el.setAttribute('aria-selected',String(i===at));});}
  function heat(i){if(i===hot)return;hot=i;lit();welcome.style.cursor=i>=0?'pointer':'';}
  // Which ray the pointer is in: its angle, once it is past the glass.
  function rayAt(e){if(!geo?.wide)return -1;const r=welcome.getBoundingClientRect(),x=e.clientX-r.left-geo.out,y=e.clientY-r.top-geo.y,d=Math.hypot(x,y);if(x<46||d>geo.reach+18)return -1;
   let best=-1,near=1e9;ends.forEach((el,i)=>{if(el.classList.contains('far'))return;const gap=Math.abs(parseFloat(el.style.getPropertyValue('--y'))-geo.y-y/d*geo.reach);if(gap<near){near=gap;best=i;}});return near<30?best:-1;}
- welcome.addEventListener('pointermove',e=>{if(!geo?.wide)return;const over=ends.indexOf(e.target.closest?.('.home-favorite,.start-site,.fan-answer'));const i=over>=0?over:rayAt(e);if(typing()){if(over>=0&&over!==picked){/* the fan turns by key; the pointer only presses */}welcome.style.cursor=i>=0?'pointer':'';return;}heat(i);},{passive:true});
+ welcome.addEventListener('pointermove',e=>{if(!geo?.wide||turning)return;const over=ends.indexOf(e.target.closest?.('.home-favorite,.start-site,.fan-answer'));const i=over>=0?over:rayAt(e);if(typing()){if(over>=0&&over!==picked){/* the fan turns by key; the pointer only presses */}welcome.style.cursor=i>=0?'pointer':'';return;}heat(i);},{passive:true});
  welcome.addEventListener('pointerleave',()=>heat(-1));
  wrap.addEventListener('focusin',e=>heat(ends.indexOf(e.target.closest('.home-favorite,.start-site'))));wrap.addEventListener('focusout',()=>heat(-1));
- fan.addEventListener('click',e=>{const el=ends[rayAt(e)];if(el)el.click();else field.focus();});
+ // A turn of the prism often ends over the light: letting go there is the end of the turn, not a press on a site.
+ let gripped=false;fan.addEventListener('pointerdown',e=>{gripped=e.target===grip;},true);
+ fan.addEventListener('click',e=>{const el=gripped?null:ends[rayAt(e)];if(el)el.click();else field.focus();});
  // Answers, ranked like Beam's: open tabs, favorites, history, sums and conversions, Prism's own actions, and a search.
  // Under them come the chosen search engine's own suggestions, as in Beam: only with Settings → Search suggestions on,
  // never in Private or with Privacy everywhere, and never for an address (main.cjs, startSuggests).
@@ -98,7 +142,9 @@
    askTimer=setTimeout(async()=>{const more=await window.prism.action('start-suggest',q).catch(()=>null);if(turn===asked&&typing())answer(under(own,Array.isArray(more)?more:[]));},60);},found.length?30:0);}
  field.addEventListener('input',ask);
  field.addEventListener('keydown',e=>{if(e.isComposing||!geo?.wide)return;if(e.key==='Escape'&&field.value){e.preventDefault();e.stopPropagation();field.value='';ask();return;}
-  if(!['ArrowDown','ArrowUp'].includes(e.key)||!typing()||!found.length)return;e.preventDefault();picked=Math.max(0,Math.min(found.length-1,picked+(e.key==='ArrowDown'?1:-1)));place();speak();});
+  // In the empty field the arrows turn the prism; over answers they turn the fan, and the glass goes along.
+  if(!field.value&&!e.metaKey&&!e.altKey&&!e.ctrlKey&&!e.shiftKey&&['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key)){if(count&&turner?.nudge(['ArrowRight','ArrowUp'].includes(e.key)?1:-1))e.preventDefault();return;}
+  if(!['ArrowDown','ArrowUp'].includes(e.key)||!typing()||!found.length)return;e.preventDefault();const to=Math.max(0,Math.min(found.length-1,picked+(e.key==='ArrowDown'?1:-1)));if(to===picked)return;picked=to;place();speak();turner?.nudge(e.key==='ArrowDown'?-1:1,true);});
  // Under the light: up to three pages left half way (the tabs closed last, the Reading List, the latest pages). They
  // stand aside while something is typed.
  const left=make('div','start-resume'),leftTitle=make('span','start-resume-title');left.hidden=true;left.setAttribute('role','group');wrap.append(left);const leftRows=new Map();
@@ -155,7 +201,7 @@
  window.prism.onState(next=>{const before=live;live=next;const tab=next.tabs?.find(x=>x.id===next.activeId),empty=!tab||!tab.url;
   if(coming){if(tab?.arriving){if(coming.tab===null){coming.tab=tab.id;if(coming.grown)act('arrive-landed',tab.id);}else if(coming.tab!==tab.id)away();}else if(coming.tab!==null||tab?.url&&!tab.sleeping&&performance.now()-coming.at>250)away();}
   showStopped(!!tab?.crashed&&!!tab.sleeping);
-  const front=empty?String(next.activeId)+'|'+next.space:null;if(front&&front!==lastActive){++asked;clearTimeout(askTimer);picked=0;hot=-1;found=[];queueMicrotask(()=>answer([]));draw();if(!(next.space==='private'||next.settings?.privacyEverywhere))refresh();drawLeft();resume();
+  const front=empty?String(next.activeId)+'|'+next.space:null;if(front&&front!==lastActive){turner?.reset();skew=0;turning=false;rays.style.removeProperty('opacity');delete welcome.dataset.turned;delete welcome.dataset.turning;++asked;clearTimeout(askTimer);picked=0;hot=-1;found=[];queueMicrotask(()=>answer([]));draw();if(!(next.space==='private'||next.settings?.privacyEverywhere))refresh();drawLeft();resume();
    // A new tab's caret stands on the light, not in the field beside it.
    queueMicrotask(()=>{place();const address=document.getElementById('address');if(document.activeElement===address&&!address.value)window.prismStartField?.()?.focus();});}lastActive=front;if(empty)queueMicrotask(place);
   if(empty&&before&&(before.imageRevision!==next.imageRevision||before.bookmarks!==next.bookmarks))queueMicrotask(draw);});
