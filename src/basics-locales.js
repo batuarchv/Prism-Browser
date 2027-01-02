@@ -3,6 +3,7 @@
 // catalog doesn't have; the window loads it after locales.js and main.cjs requires it.
 (function(){const add={
 "Default browser":["Varsayılan tarayıcı","Navegador predeterminado","Navegador predefinido","Navigateur par défaut","Браузер за замовчуванням"],
+"Saved in Prism and unlocked with Touch ID. They aren’t backed up, so keep another way to sign in.":["Prism’de saklanır ve Touch ID ile açılır. Yedeklenmezler, o yüzden giriş yapmanın başka bir yolu da olsun.","Se guardan en Prism y se desbloquean con Touch ID. No tienen copia de seguridad, así que conserva otra forma de iniciar sesión.","Ficam guardadas no Prism e são desbloqueadas com o Touch ID. Não têm cópia de segurança, por isso mantenha outra forma de iniciar sessão.","Enregistrées dans Prism et déverrouillées avec Touch ID. Elles ne sont pas sauvegardées, gardez donc un autre moyen de vous connecter.","Зберігаються в Prism і відкриваються через Touch ID. Резервної копії немає, тож майте ще один спосіб увійти."],
 "Make default":["Varsayılan yap","Hacer predeterminado","Tornar predefinido","Définir par défaut","Зробити основним"],
 "Move Prism to Applications first":["Önce Prism’i Uygulamalar’a taşı","Primero mueve Prism a Aplicaciones","Mova primeiro o Prism para Aplicações","Placez d’abord Prism dans Applications","Спершу перемістіть Prism у Програми"],
 "Clear browsing data":["Tarama verilerini temizle","Borrar datos de navegación","Limpar dados de navegação","Effacer les données de navigation","Очистити дані перегляду"],
