@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Ask a question or share an idea
+    url: https://github.com/batuarchv/Prism-Browser/discussions
+    about: Not sure it is a bug, or want to talk about how Prism could fit your work? Start a discussion.
   - name: Report a security problem
     url: https://github.com/batuarchv/Prism-Browser/security/advisories/new
     about: Please report security issues privately, not in a public issue.

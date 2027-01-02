@@ -35,13 +35,16 @@
     if (!releases.length) throw new Error('none');
     list.innerHTML = ''; rail.innerHTML = '';
     releases.forEach((r, i) => {
-      const version = r.tag_name.replace(/^v/, '');
-      const id = `v${version}`;
+      // The build number comes from the tag (v0.64.0); an old tag that is a word ("beta") takes it from the release's name.
+      const build = /^v?\d/.test(r.tag_name) ? r.tag_name.replace(/^v/, '') : (/(\d+(?:\.\d+)+)/.exec(r.name || '')?.[1] || r.tag_name);
+      // The public name can differ from the build number: a release titled "Prism 0.1 Beta" shows as 0.1 Beta.
+      const version = /^Prism (\d[\d.]* Beta)\b/i.exec(r.name || '')?.[1] || build;
+      const id = `v${build}`;
       const c = colours[i % colours.length];
       // Bodies start with "# Prism 0.24.1 · title"; the title becomes the card's subtitle.
       let body = (r.body || '').replace(/<!--[\s\S]*?-->/g, '').trim();
-      let title = (r.name || '').replace(/^Prism\s+[\d.]+\s*[·—-]?\s*/, '');
-      const first = body.match(/^#\s+Prism\s+[\d.]+\s*[·—-]\s*(.*)\n/);
+      let title = (r.name || '').replace(/^Prism\s+[\d.]+(?:\s+Beta)?\s*[·—-]?\s*/i, '');
+      const first = body.match(/^#\s+Prism\s+[\d.]+(?:\s+Beta)?\s*[·—-]\s*(.*)\n/i);
       if (first) { title = title || first[1]; body = body.slice(first[0].length); }
       body = body.replace(/^\*\*Download:\*\*.*$/m, '');
       const dmg = r.assets?.find((a) => /\.dmg$/i.test(a.name));

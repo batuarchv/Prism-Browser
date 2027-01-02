@@ -25,12 +25,14 @@ npm start
 
 Smoke tests and flows never touch your real Prism profile; don't point them at it.
 
+Prism for iPhone lives in `ios/` and builds with Xcode (`ios/project.yml` is an XcodeGen project). The website is plain HTML, CSS and JavaScript in `site/`; open `site/index.html` through any local web server.
+
 ## Pull requests
 
 - Explain the problem and the user-visible change, with a screenshot for interface changes.
 - Keep changes focused. Add or update a test in `test/` when you change behaviour.
 - New interface text goes through `src/locales.js` in all six languages (English is fine as a placeholder in the others).
-- Update the README when features or limitations change. Release notes in `CHANGELOG.md` are written when a version is released.
+- Update the README when features or limitations change. Pictures of Prism on the README and the website are real screenshots only, never mock-ups. Release notes in `CHANGELOG.md` are written when a version is released.
 - Don't include browser profiles, credentials, local logs, personal browsing data, or screenshots with signed-in content.
 - Never commit API keys, signing keys, certificates or tokens.
 
