@@ -65,6 +65,7 @@ module.exports=function(env){
   if(!G.t[name]||!allTabs().includes(G.t[name]))G.t[name]=await open(PAGES.P[name].url);
   ctx.selectTab(G.t[name].id);await front();await clean(name);await wait(600);return G.t[name];}
  async function world(){if(G.world)return;log('setting the stage');guard();downloads();
+  process.env.PRISM_TEST_RATES='1'; // a test profile keeps to its built-in exchange rates unless told otherwise: Beam should show today's
   await Promise.race([js('typeof finishSetup==="function"&&(finishSetup(),1)').catch(()=>{}),wait(3000)]);
   for(const [k,v] of [['language','en'],['theme','light'],['tourDone',true],['tips',false],['addressBar','sidebar'],['searchSuggestions',false],['autoPip',false],['tabCleanupOffer',false],['translateOffer',false],['gmailPreview',false],['glancePreview',false],['reduceMotion',false],['sleepMinutes',120],['maxAwakeTabs',16]])await set(k,v);
   G.theme='light';
@@ -115,7 +116,9 @@ module.exports=function(env){
  scenes.top=async th=>{await stage(th,pick(th,'sea','overcast'));await show('cosmos');await set('addressBar','top');await wait(3000);try{await shoot('top-'+th);}finally{await set('addressBar','sidebar');await wait(900);}};
  // Beam over a page, turning dollars into euros as it is typed.
  scenes.beam=async th=>{await stage(th,pick(th,'sand','graphite'));await show('leica');await ctx.commandBar().open();const bar=await until(()=>windowOf(/command-bar/));if(!bar)throw Error('Beam did not open');await wait(800);bar.webContents.focus();await typeText(bar.webContents,ASK,40);await wait(3200);
-  log('beam',await bar.webContents.executeJavaScript(`document.querySelector('.command-row')?.textContent.trim().slice(0,80)||''`).catch(()=>''));try{await shoot('beam-'+th);}finally{await key(bar.webContents,'Escape');await wait(400);}};
+  const row=()=>bar.webContents.executeJavaScript(`document.querySelector('.command-row')?.textContent.trim().slice(0,80)||''`).catch(()=>'');
+  if(!await until(async()=>!/offline/i.test(await row()),9000,300))log('beam: today\'s rates did not arrive, the built-in ones are shown');else await wait(600);
+  log('beam',await row());try{await shoot('beam-'+th);}finally{await key(bar.webContents,'Escape');await wait(400);}};
  scenes.spaces=async th=>{await stage(th,pick(th,'sand','overcast'));await show('apple');await click(win.webContents,center(await box('#space-button')),{hold:120});await until(()=>ctx.toolWindows.visible()&&ctx.toolWindows.section()==='quick-spaces',6000);await wait(2000);
   try{await shoot('spaces-'+th);}finally{ctx.toolWindows.closeAll();await wait(400);}};
  // The popover under the lock: what this site may use.
@@ -133,9 +136,15 @@ module.exports=function(env){
    const v=lines.find(o=>/evolution/i.test(o.text))||lines.sort((a,b)=>b.size-a.size)[0];return v&&{x:Math.round(v.r.x+v.r.width*.62),y:Math.round(v.r.y+v.r.height/2),text:v.text,size:v.size}})()`,wc);if(!h)throw Error('no headline on the page');log('headline',h);
   const from={x:h.x-300,y:h.y-90};wc.focus();wc.sendInputEvent({type:'mouseMove',x:from.x,y:from.y});await wait(200);menu('Inspect Fonts');await wait(900);await arrive(wc,from,h);await wait(1100);try{await shoot('fonts-'+th);}finally{await key(wc,'Escape');await wait(400);}};
  // Save Image: the frame on a picture a click would save.
- scenes.images=async th=>{downloads();await stage(th,pick(th,'sea','overcast'));const t=await show('cosmos'),wc=tabWC(t);menu('Save Image…');await wait(900);
-  const q=await js(`(()=>{const a=[...document.querySelectorAll('img')].map(i=>{const r=i.getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2),w:r.width,h:r.height}}).filter(i=>i.w>120&&i.h>90&&i.y-i.h/2>60&&i.y+i.h/2<innerHeight-20).sort((a,b)=>Math.hypot(a.x-innerWidth*.6,a.y-innerHeight*.6)-Math.hypot(b.x-innerWidth*.6,b.y-innerHeight*.6));return a[0]||null})()`,wc);if(!q)throw Error('no picture on the page');
-  wc.focus();await arrive(wc,{x:q.x-90,y:q.y+140},{x:q.x,y:q.y});await wait(1000);try{await shoot('images-'+th);}finally{await key(wc,'Escape');await wait(400);}};
+ scenes.images=async th=>{downloads();await stage(th,pick(th,'sea','overcast'));const t=await show('cosmos'),wc=tabWC(t);
+  // On a small window the page's pictures begin below the fold: the one nearest the middle that fits comes into view.
+  const find=`(()=>{const fit=innerHeight-110,a=[...document.querySelectorAll('img')].map(i=>{const r=i.getBoundingClientRect();return {i,r,w:r.width,h:r.height}}).filter(o=>o.w>200&&o.h>160&&o.h<=fit&&o.r.top+scrollY>200&&o.r.left>=0&&o.r.right<=innerWidth)
+    .sort((a,b)=>(Math.abs(a.r.left+a.w/2-innerWidth*.55)+Math.abs(a.r.top+a.h/2-innerHeight*.6)*.5)-(Math.abs(b.r.left+b.w/2-innerWidth*.55)+Math.abs(b.r.top+b.h/2-innerHeight*.6)*.5));return a[0]||null})()`;
+  try{const moved=await js(`(()=>{const o=${find};if(!o)return null;const by=Math.round(o.r.top+o.h/2-innerHeight/2);if(Math.abs(by)>8)scrollBy(0,by);return by})()`,wc);if(moved===null)throw Error('no picture on the page');await wait(1400);
+   const q=await js(`(()=>{const o=${find};if(!o)return null;const r=o.i.getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2),w:Math.round(r.width),h:Math.round(r.height),top:Math.round(r.top)}})()`,wc);if(!q)throw Error('no picture on the page');log('picture',q);
+   wc.focus();wc.sendInputEvent({type:'mouseMove',x:q.x-90,y:q.y+140});await wait(200);menu('Save Image…');await wait(900);
+   try{await arrive(wc,{x:q.x-90,y:q.y+140},{x:q.x,y:q.y});await wait(1000);await shoot('images-'+th);}finally{await key(wc,'Escape');await wait(400);}
+  }finally{await js('scrollTo(0,0);1',wc).catch(()=>{});await wait(500);}};
  // Three pages side by side.
  scenes.split=async th=>{await stage(th,pick(th,'overcast','graphite'));await show('wiki');await show('leica');await show('apple');const ids=['apple','leica','wiki'].map(n=>G.t[n].id);await action('split-start',{ids});await until(()=>snapshot().split?.ids?.length===ids.length,6000);await wait(3200);
   try{await shoot('split-'+th);}finally{await action('split-end').catch(()=>{});await wait(900);}};
