@@ -59,6 +59,8 @@ struct PasswordBanner: View {
             }
             .padding(.horizontal, 12)
         }
+        // The chips' soft shadows end by themselves, not at the row's edge.
+        .scrollClipDisabled()
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
