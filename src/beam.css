@@ -13,7 +13,7 @@ body.command{
  --b-edge:rgba(255,255,255,.55);--b-line:rgba(0,0,0,.08);--b-sel:rgba(0,0,0,.065);--b-hv:rgba(0,0,0,.035);--b-card:rgba(0,0,0,.035);
  --b-fill:rgba(246,246,248,.97);--b-wash-ink:rgb(248,248,250);--b-wash-most:.56;--muted:#424245;--b-muted-sel:#3a3a3d;--b-typed:.82;
  --b-spectrum:#ff5f6d,#ffb347,#ffe66d,#6ee7a8,#4fc3f7,#7c8cff,#c77dff;
- --b-light:var(--page-light,transparent);--b-level:var(--page-light-level,.6);
+ --b-light:var(--page-light,transparent);--b-level:min(var(--page-light-level,.6),var(--b-light-most,1));
  padding:0;position:relative;isolation:isolate}
 :root[data-theme=dark] body.command{
  --b-edge:rgba(255,255,255,.17);--b-line:rgba(255,255,255,.1);--b-sel:rgba(255,255,255,.09);--b-hv:rgba(255,255,255,.05);--b-card:rgba(255,255,255,.06);

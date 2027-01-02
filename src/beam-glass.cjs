@@ -34,4 +34,13 @@ function wash(mode,style,seen){if(mode!=='dark'&&mode!=='light')return null;if(!
  const a=need(style,mode,mode==='dark'?seen.hi:seen.lo);return a<=0?0:Math.round(Math.min(most(style,mode),a+SLACK*Math.min(1,a/.1))*100)/100;}
 // Clear glass lets so much more through that the wash may have to be stronger than on regular glass.
 function most(style,mode){return style==='clear'?Math.max(WASH[mode].most,.8):WASH[mode].most;}
-module.exports={THROUGH,WASH,LIMIT,SLACK,through,need,wash,most};
+// The page light: beam.css lays the page's theme colour over the wash in Beam's top left corner, at most LIGHT of it,
+// where the typed words are. It may not take the glass past the limit again. light() says how much of it the glass
+// can carry over this page, from 0 (none) to 1 (all): all of it where the colour is on the text's side of the limit
+// (a dark colour under white text), and less the closer the washed glass already is to the limit.
+const LIGHT=.16;
+function light(mode,style,seen,lightGrey){if(mode!=='dark'&&mode!=='light')return 1;const c=Number(lightGrey),a=wash(mode,style,seen);if(!Number.isFinite(c)||a==null)return 1;
+ const limit=LIMIT[mode],g=through(style,mode,mode==='dark'?seen.hi:seen.lo),base=g+(WASH[mode].grey-g)*a;
+ if(mode==='dark'?c<=limit:c>=limit)return 1;const room=mode==='dark'?limit-base:base-limit;if(room<=0)return 0;
+ return Math.floor(Math.min(1,room/Math.abs(c-base)/LIGHT)*100)/100;}
+module.exports={THROUGH,WASH,LIMIT,SLACK,LIGHT,through,need,wash,most,light};

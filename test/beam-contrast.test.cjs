@@ -35,6 +35,15 @@ test('Beam: titles, grey text, icons and typed letters stay readable over any pa
  // A page with light and dark parts: dark glass is held to its lightest part, light glass to its darkest.
  for(const mode of ['light','dark'])for(const [lo,hi] of [[0,255],[20,200],[90,140]]){const a=G.wash(mode,'regular',{lo,hi}),v=modes[mode];
   for(const page of [lo,hi])readable(mode,v,ink[mode],over(G.WASH[mode].grey,a,G.through('regular',mode,page)),`${mode}, page from ${lo} to ${hi}, at ${page}`);}});
+test('Beam: the page light in its corner never takes the text below what it needs',()=>{const {css,ink,modes}=beamColours();
+ assert.match(css,/--b-level:min\(var\(--page-light-level,\.6\),var\(--b-light-most,1\)\)/,'the page light is held to --b-light-most');
+ assert.match(css,/#beam-veil::after\{background:radial-gradient\([^;]*var\(--b-light\) calc\(var\(--b-level\)\*16%\)/,'at most 16% of the page light');assert.equal(G.LIGHT,.16);
+ // Every page grey, every theme colour (as a grey), the page light turned all the way up in Settings.
+ for(const style of ['regular','clear'])for(const mode of ['light','dark']){const v=modes[mode],grey=G.WASH[mode].grey;
+  for(const page of PAGES)for(const colour of PAGES){const seen={lo:page,hi:page},a=G.wash(mode,style,seen),share=G.light(mode,style,seen,colour);assert.ok(share>=0&&share<=1,'a share');
+   readable(mode,v,ink[mode],over(colour,G.LIGHT*share,over(grey,a,G.through(style,mode,page))),`${style} ${mode}, page ${page}, page light ${colour} at ${share}`);}}
+ // A colour on the text's side of the limit keeps all of its light, and so does Beam while it wears the full wash.
+ assert.equal(G.light('dark','regular',{lo:255,hi:255},40),1);assert.equal(G.light('light','regular',{lo:0,hi:0},240),1);assert.equal(G.light('dark','regular',null,255),1);assert.equal(G.light('dark','regular',{lo:0,hi:0},null),1);});
 test('Beam: before it knows what is behind it, the full wash keeps it readable over any page',()=>{const {ink,modes}=beamColours();
  assert.equal(G.wash('dark','regular',null),null);assert.equal(G.wash('light','regular',{lo:NaN,hi:10}),null);
  for(const mode of ['light','dark'])for(const page of EVERY)readable(mode,modes[mode],ink[mode],over(G.WASH[mode].grey,G.WASH[mode].most,G.through('regular',mode,page)),`${mode}, page ${page}, full wash`);});

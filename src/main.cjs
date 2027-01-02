@@ -350,9 +350,12 @@ function beamGlass(host,radius){const amount=beamAmount;
 // Contrast on, Beam keeps the full wash.
 let beamSight=null;
 function beamBehind(rect){if(accessibility().highContrast)return null;
- beamSight||=require('./beam-behind.cjs').createBehind({window:()=>win});const sight=beamSight.see(rect),glassLook=require('./beam-glass.cjs');
- const wash=seen=>glassLook.wash(nativeTheme.shouldUseDarkColors?'dark':'light',beamAmount()<.2?'clear':'regular',seen);
- return {now:wash(sight.now),look:()=>sight.look().then(wash)};}
+ const behind=require('./beam-behind.cjs'),glassLook=require('./beam-glass.cjs');beamSight||=behind.createBehind({window:()=>win});
+ const sight=beamSight.see(rect),mode=nativeTheme.shouldUseDarkColors?'dark':'light',style=beamAmount()<.2?'clear':'regular';
+ // The page light in Beam's corner is the page's theme colour; over glass that is near its limit there is less of it.
+ const hex=/^#([0-9a-f]{6})$/i.exec(beamLook().pageLight||''),n=hex?parseInt(hex[1],16):0,lightGrey=hex?behind.grey(n>>16&255,n>>8&255,n&255):null;
+ const both=seen=>{const wash=glassLook.wash(mode,style,seen);return wash==null?null:{wash,light:glassLook.light(mode,style,seen,lightGrey)};};
+ return {now:both(sight.now),look:()=>sight.look().then(both)};}
 // Settings is frosted (0.63, batu): the panel uses the sidebar material, which blurs the page behind it far more than
 // Liquid Glass, so the text stays readable over any page; popovers keep Liquid Glass.
 const frostedHosts=new WeakSet();

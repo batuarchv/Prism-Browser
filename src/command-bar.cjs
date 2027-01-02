@@ -149,7 +149,9 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
  // on) and after the window moved.
  const WAIT_MS=25,FIRST_MS=140,AGAIN_MS=900,MOVED_MS=160;
  function see(record){if(!behind||!record.glass)return null;try{const owner=parent();if(!owner||owner.isDestroyed())return null;return behind(bounds(FULL))||null;}catch{return null;}}
- function tell(record,wash){if(current!==record||!record.visible||record.win.isDestroyed()||!Number.isFinite(wash)||wash===record.wash)return;record.wash=wash;surfaces.send(record.win.webContents,{type:'wash',wash});}
+ // behind() answers with a wash, or with {wash, light}: light is how much of the page light that wash leaves room for.
+ const known=v=>typeof v==='number'?(Number.isFinite(v)?{wash:v,light:null}:null):v&&Number.isFinite(v.wash)?{wash:v.wash,light:Number.isFinite(v.light)?v.light:null}:null;
+ function tell(record,now){now=known(now);if(current!==record||!record.visible||record.win.isDestroyed()||!now||(now.wash===record.wash&&now.light===record.light))return;record.wash=now.wash;record.light=now.light;surfaces.send(record.win.webContents,{type:'wash',wash:now.wash,light:now.light});}
  function watch(record,gen,after=AGAIN_MS){clearTimeout(record.look);if(!behind||!record.glass)return;
   record.look=setTimeout(async()=>{if(current!==record||!record.visible||gen!==generation)return;const seen=see(record);if(!seen)return;const wash=await seen.look().catch(()=>null);
    if(current!==record||!record.visible||gen!==generation)return;tell(record,wash);watch(record,gen);},after);record.look.unref?.();}
@@ -184,11 +186,11 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
   const owner=parent();if(!owner||owner.isDestroyed())return;const gen=++generation;clearTimeout(idle);
   if(current?.visible){hide();return;}
   const record=current&&!current.win.isDestroyed()?current:create(),seen=see(record);await record.ready;if(gen!==generation||current!==record)return;
-  let wash=seen?seen.now:null;
-  const first=seen&&wash==null?seen.look().catch(()=>null):null;
-  if(first){wash=await Promise.race([first,new Promise(done=>setTimeout(()=>done(null),WAIT_MS))]);if(gen!==generation||current!==record)return;}
-  record.wash=Number.isFinite(wash)?wash:null;
-  record.visible=true;follow(owner);record.clear?.();place(record,FIELD);surfaces.send(record.win.webContents,{type:'open',query:initial,glass:record.glass,...look(),wash:record.wash});record.win.show();record.win.focus();record.win.webContents.focus();
+  let now=seen?known(seen.now):null;
+  const first=seen&&!now?seen.look().catch(()=>null):null;
+  if(first){now=known(await Promise.race([first,new Promise(done=>setTimeout(()=>done(null),WAIT_MS))]));if(gen!==generation||current!==record)return;}
+  record.wash=now?now.wash:null;record.light=now?now.light:null;
+  record.visible=true;follow(owner);record.clear?.();place(record,FIELD);surfaces.send(record.win.webContents,{type:'open',query:initial,glass:record.glass,...look(),wash:record.wash,light:record.light});record.win.show();record.win.focus();record.win.webContents.focus();
   if(first)first.then(now=>{if(gen!==generation)return;tell(record,now);watch(record,gen);});else if(seen)watch(record,gen,FIRST_MS);
  }
  // The assistant's answer comes in pieces as it is written (0.70.1); each piece replaces the text so far. Pieces of an

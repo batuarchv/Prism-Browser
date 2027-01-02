@@ -65,6 +65,9 @@ function beam({behind,glass='Native Liquid Glass'}){const made=[],sent=[];let re
  const parent=new EventEmitter();parent.isDestroyed=()=>false;parent.getContentBounds=()=>({x:100,y:50,width:1200,height:900});
  const bar=createCommandBar({BrowserWindow:FakeWindow,parent:()=>parent,surfaces:{preload:'',page:x=>x,register:(wc,h)=>{registered=h;},send:(wc,m)=>sent.push(m)},entries:()=>[],run:()=>{},look:()=>({dark:true}),glass:()=>glass,behind});
  return {bar,made,sent,parent};}
+test('the page light travels with the wash: what is behind Beam may answer {wash, light}',async()=>{let value={wash:.2,light:.5};
+ const {bar,sent}=beam({behind:()=>({now:value,look:()=>Promise.resolve(value)})});await bar.open();const first=sent.find(m=>m.type==='open');assert.equal(first.wash,.2);assert.equal(first.light,.5);
+ value={wash:.2,light:.1};await wait(220);const told=sent.filter(m=>m.type==='wash').at(-1);assert.deepEqual({wash:told.wash,light:told.light},{wash:.2,light:.1},'less room for the page light is told, with the wash as it was');bar.hide();});
 test('Beam opens with the wash of what is behind it, asked for where Beam lies at its fullest',async()=>{const asked=[];let looks=0;
  const {bar,sent}=beam({behind:rect=>{asked.push(rect);return {now:.12,look:()=>{looks++;return Promise.resolve(.12);}};}});await bar.open();
  assert.deepEqual(asked[0],{x:100+(1200-640)/2,y:50+Math.round((900-(FIELD+390))/2),width:640,height:FIELD+390});
@@ -73,10 +76,10 @@ test('Beam opens with the wash of what is behind it, asked for where Beam lies a
 test('a page not seen before: Beam waits a moment for it, and opens with the full wash if that takes longer',async()=>{
  let {bar,sent}=beam({behind:()=>({now:null,look:()=>wait(5).then(()=>0)})});await bar.open();assert.equal(sent.find(m=>m.type==='open').wash,0,'came in time');bar.hide();
  ({bar,sent}=beam({behind:()=>{const slow=wait(120).then(()=>.3);return {now:null,look:()=>slow};}}));const t=Date.now();await bar.open();assert.ok(Date.now()-t<90,'Beam did not wait for a slow page');
- assert.equal(sent.find(m=>m.type==='open').wash,null);await wait(160);assert.deepEqual(sent.filter(m=>m.type==='wash'),[{type:'wash',wash:.3}]);bar.hide();});
+ assert.equal(sent.find(m=>m.type==='open').wash,null);await wait(160);assert.deepEqual(sent.filter(m=>m.type==='wash'),[{type:'wash',wash:.3,light:null}]);bar.hide();});
 test('Beam looks again while it is open and after the window moved, and stops when it closes',async()=>{let n=0,value=0;
  const {bar,sent,parent}=beam({behind:()=>{n++;return {now:value,look:()=>Promise.resolve(value)};}});await bar.open();assert.equal(n,1);
- value=.4;parent.emit('move');await wait(260);assert.ok(n>=2,'looked again after the move');assert.deepEqual(sent.filter(m=>m.type==='wash').at(-1),{type:'wash',wash:.4});
+ value=.4;parent.emit('move');await wait(260);assert.ok(n>=2,'looked again after the move');assert.deepEqual(sent.filter(m=>m.type==='wash').at(-1),{type:'wash',wash:.4,light:null});
  bar.hide();const after=n;await wait(1100);assert.equal(n,after,'closed Beam does not look');});
 test('without glass, or with nothing to ask, Beam asks nothing and says nothing about a wash',async()=>{let n=0;
  let {bar,sent}=beam({glass:'none',behind:()=>{n++;return {now:0,look:()=>Promise.resolve(0)};}});await bar.open();assert.equal(n,0);assert.equal(sent.find(m=>m.type==='open').wash,null);bar.hide();
