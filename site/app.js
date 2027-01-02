@@ -88,6 +88,12 @@
     placeThumb();
   });
   addEventListener('resize', placeThumb); document.fonts?.ready.then(placeThumb); placeThumb();
+  // The switches are tab lists: the arrow keys move between their choices, as a keyboard user expects.
+  $$('.look-switch').forEach(list => list.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const tabs = $$('button', list), next = tabs[(tabs.indexOf(document.activeElement) + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    if (next) { e.preventDefault(); next.focus(); next.click(); }
+  }));
   // In dark mode the window starts in its dark appearance too.
   if (window.prismTheme?.() === 'dark') $('button[data-look="dark"]', sw).click();
 

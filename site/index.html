@@ -33,6 +33,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Prism","alternateName":"Prism Browser","applicationCategory":"BrowserApplication","operatingSystem":"macOS","description":"A quiet, open-source browser for Mac that stays light on memory.","url":"https://prism.crashoutent.com/","image":"https://prism.crashoutent.com/assets/og-card.png","downloadUrl":"https://github.com/batuarchv/Prism-Browser/releases/latest","license":"https://www.gnu.org/licenses/gpl-3.0.html","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   <script>(() => { const r = document.documentElement, q = matchMedia("(prefers-color-scheme: dark)"); window.prismTheme = () => q.matches ? "dark" : "light"; r.dataset.theme = prismTheme(); q.addEventListener("change", () => { if (!r.classList.contains("intro")) r.dataset.theme = prismTheme(); }); })();</script>
   <script>if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { document.documentElement.classList.add("intro"); document.documentElement.dataset.theme = "dark"; }</script>
 </head>
@@ -65,7 +66,7 @@
     <!-- 01 · The lander: darkness, the word "light", a beam, the prism, then the page fills with light -->
     <section class="slide hero" id="top">
       <div class="slide-object logo-stage" id="logo-stage">
-        <img class="logo-still" id="logo-still" src="assets/prism-glass-light.png" alt="The Prism logo: a glass pyramid splitting a beam of light into colours" width="1024" height="1024">
+        <img class="logo-still" id="logo-still" fetchpriority="high" src="assets/prism-glass-light.png" alt="The Prism logo: a glass pyramid splitting a beam of light into colours" width="1024" height="1024">
         <p class="logo-hint tiny" aria-hidden="true">Drag to turn · Click to switch the light</p>
       </div>
       <div class="slide-title">
@@ -76,7 +77,7 @@
         <p class="tags tiny"><mark data-version="Prism {v}">Prism</mark><br><mark>Mac · Open source</mark></p>
         <div class="hero-go">
           <button class="film-btn glass tiny" data-lens type="button" data-film hidden><span class="film-play" aria-hidden="true"></span>Watch the film</button>
-          <a class="btn btn-solid" data-link="download" href="https://github.com/batuarchv/Prism-Browser/releases/latest">Download for Mac<span class="btn-sub" data-version="v{v} · Apple Silicon · free">Apple Silicon · free</span></a>
+          <a class="btn btn-solid" data-link="download" href="https://github.com/batuarchv/Prism-Browser/releases/latest">Download for Mac<span class="btn-sub" data-version="{v} · Apple Silicon · free">Apple Silicon · free</span></a>
         </div>
         <p class="fine soon" data-prebeta>Some of what you see here arrives with Prism 0.1 Beta, coming soon. Today's download is the current version<span data-version=", {v}"></span>.</p>
       </div>
@@ -182,21 +183,21 @@
       <div class="slide-object chips-room" id="chips-room" data-mode="everyday">
         <ul class="chips" data-set="everyday" aria-label="For every day">
           <li class="chip glass" style="--x:6%;--y:14%;--c:var(--red);--d:0">Passwords fill themselves</li>
-          <li class="chip glass" style="--x:58%;--y:6%;--c:var(--orange);--d:1">Passkeys from your iPhone</li>
-          <li class="chip glass" style="--x:30%;--y:34%;--c:var(--yellow);--d:2">Swipe between spaces</li>
-          <li class="chip glass" style="--x:66%;--y:46%;--c:var(--green);--d:3">Shield stops trackers</li>
-          <li class="chip glass" style="--x:2%;--y:60%;--c:var(--blue);--d:4">Netflix, Spotify, Meet</li>
+          <li class="chip glass" style="--r:17%;--y:6%;--c:var(--orange);--d:1">Passkeys from your iPhone</li>
+          <li class="chip glass" style="--x:30%;--y:34%;--c:var(--yellow);--d:2">Translate a page, on your Mac</li>
+          <li class="chip glass" style="--r:13%;--y:46%;--c:var(--green);--d:3">Shield stops trackers</li>
+          <li class="chip glass" style="--x:2%;--y:60%;--c:var(--blue);--d:4">Four pages, side by side</li>
           <li class="chip glass" style="--x:38%;--y:78%;--c:var(--indigo);--d:5">Tabs that sleep</li>
-          <li class="chip glass" style="--x:70%;--y:84%;--c:var(--violet);--d:6">Private, signed in where you choose</li>
+          <li class="chip glass" style="--r:0%;--y:86%;--c:var(--violet);--d:6">Private, signed in where you choose</li>
         </ul>
         <ul class="chips" data-set="creative" aria-label="For creative work">
           <li class="chip glass" style="--x:4%;--y:8%;--c:var(--red);--d:0">Liquid Glass you can tune</li>
-          <li class="chip glass" style="--x:56%;--y:16%;--c:var(--orange);--d:1">Pick any colour on a page</li>
+          <li class="chip glass" style="--r:19%;--y:16%;--c:var(--orange);--d:1">A board for every space</li>
           <li class="chip glass" style="--x:24%;--y:40%;--c:var(--yellow);--d:2">Any article, as a book</li>
-          <li class="chip glass" style="--x:64%;--y:52%;--c:var(--green);--d:3">Your own colour theme</li>
-          <li class="chip glass" style="--x:6%;--y:70%;--c:var(--blue);--d:4">Web apps in the Dock</li>
-          <li class="chip glass" style="--x:44%;--y:84%;--c:var(--indigo);--d:5">Grab every image on a page</li>
-          <li class="chip glass" style="--x:76%;--y:76%;--c:var(--violet);--d:6">Apple Intelligence, on your Mac</li>
+          <li class="chip glass" style="--r:14%;--y:52%;--c:var(--green);--d:3">Your own colour theme</li>
+          <li class="chip glass" style="--x:6%;--y:68%;--c:var(--blue);--d:4">A song's tempo and key</li>
+          <li class="chip glass" style="--x:40%;--y:88%;--c:var(--indigo);--d:5">Grab every image on a page</li>
+          <li class="chip glass" style="--r:0%;--y:72%;--c:var(--violet);--d:6">Apple Intelligence, on your Mac</li>
         </ul>
       </div>
       <div class="slide-title reveal">
@@ -256,7 +257,7 @@
         <a class="orb glass" data-lens data-link="download" href="https://github.com/batuarchv/Prism-Browser/releases/latest">
           <img class="orb-mark" src="assets/prism-glass-light.png" alt="" width="1024" height="1024" loading="lazy">
           <b>Download</b>
-          <span class="tiny" data-version="v{v} · for Mac">for Mac</span>
+          <span class="tiny" data-version="{v} · for Mac">for Mac</span>
         </a>
       </div>
       <div class="slide-title reveal">
