@@ -3,7 +3,7 @@
 
   <h1>Prism</h1>
 
-  <p><b>A Liquid Glass browser for the Mac that stays light on memory.</b><br>
+  <p><b>A MacOS browser that stays light on memory.</b><br>
   Tabs in a sidebar, a command bar that answers, and a quiet band that shows your day.</p>
 
   <p>
