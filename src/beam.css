@@ -3,25 +3,34 @@
    the chosen row on a soft pill. Apple Intelligence is the only colour: the sparkle, and while it thinks a thin line of
    spectrum under the field. Motion is transform and opacity only, under 160 ms, and nothing runs while Beam is still.
    Readable over any page (batu, 2026-12-26): thin glass in dark mode turned mid-grey over a white page and the grey text
-   on it could not be read. A wash of the window colour under the content keeps the glass dark (or light) enough over the
-   worst page behind it, still see-through, and secondary text is set for at least 4.5:1 there (test/beam-contrast). */
+   on it could not be read, so a wash of the window colour lies between the glass and the content.
+   See-through like Spotlight (batu, 2027-01-02): that wash was as strong over every page as the worst page needs, and
+   Beam looked like a flat box. Now the browser measures what is behind Beam and sets --b-wash-a to just what the text
+   needs there for 4.5:1 (beam-glass.cjs, test/beam-contrast). On Apple's regular glass, measured on the Mac, that is
+   none in light mode and at most 8% in dark mode, over a bright page. Told nothing (Increase Contrast), Beam wears the
+   most (--b-wash-most). */
 body.command{
  --b-radius:28px;--b-row:14px;
  --b-edge:rgba(255,255,255,.55);--b-line:rgba(0,0,0,.08);--b-sel:rgba(0,0,0,.065);--b-hv:rgba(0,0,0,.035);--b-card:rgba(0,0,0,.035);
- --b-fill:rgba(246,246,248,.97);--b-wash:rgba(248,248,250,.56);--muted:#424245;--b-muted-sel:#3a3a3d;--b-typed:.82;
+ --b-fill:rgba(246,246,248,.97);--b-wash-ink:rgb(248,248,250);--b-wash-most:.56;--muted:#424245;--b-muted-sel:#3a3a3d;--b-typed:.82;
  --b-spectrum:#ff5f6d,#ffb347,#ffe66d,#6ee7a8,#4fc3f7,#7c8cff,#c77dff;
- --b-light:var(--page-light,transparent);--b-level:var(--page-light-level,.6);
+ --b-light:var(--page-light,transparent);--b-level:min(var(--page-light-level,.6),var(--b-light-most,1));
  padding:0;position:relative;isolation:isolate}
 :root[data-theme=dark] body.command{
  --b-edge:rgba(255,255,255,.17);--b-line:rgba(255,255,255,.1);--b-sel:rgba(255,255,255,.09);--b-hv:rgba(255,255,255,.05);--b-card:rgba(255,255,255,.06);
- --b-fill:rgba(40,40,44,.97);--b-wash:rgba(22,22,26,.58);--muted:#cfcfd4;--b-muted-sel:#dcdce1;--b-typed:.8}
+ --b-fill:rgba(40,40,44,.97);--b-wash-ink:rgb(22,22,26);--b-wash-most:.58;--muted:#cfcfd4;--b-muted-sel:#e8e8ed;--b-typed:.8}
 
-/* The veil: the window colour's wash over the glass, a faint light of the page's colour and a hairline edge. Without
-   real glass (Solid, Reduce Transparency, older macOS) it is the capsule's own rounded fill. */
-#beam-veil{position:fixed;inset:0;z-index:-1;border-radius:var(--b-radius);pointer-events:none;
- background:radial-gradient(80% 140% at 0% 0%,color-mix(in oklab,var(--b-light) calc(var(--b-level)*16%),transparent),transparent 70%),var(--b-wash);
+/* The veil, between the glass and the content: the wash (::before, as much as the page behind asks for; only its
+   opacity ever changes, so easing it costs nothing), then a faint light of the page's colour and a hairline edge
+   (::after). Without real glass (Solid, Reduce Transparency, older macOS) the wash is the capsule's own rounded fill. */
+#beam-veil{position:fixed;inset:0;z-index:-1;border-radius:var(--b-radius);pointer-events:none}
+#beam-veil::before,#beam-veil::after{content:'';position:absolute;inset:0;border-radius:inherit}
+#beam-veil::before{background:var(--b-wash-ink);opacity:var(--b-wash-a,var(--b-wash-most));transition:opacity .18s ease}
+#beam-veil.still::before{transition:none}
+#beam-veil::after{background:radial-gradient(80% 140% at 0% 0%,color-mix(in oklab,var(--b-light) calc(var(--b-level)*16%),transparent),transparent 70%);
  box-shadow:inset 0 .5px 0 var(--b-edge),inset 0 0 0 .5px var(--b-edge)}
-:root:not([data-glass]) #beam-veil{background:radial-gradient(80% 140% at 0% 0%,color-mix(in oklab,var(--b-light) calc(var(--b-level)*12%),transparent),transparent 70%),var(--b-fill)}
+:root:not([data-glass]) #beam-veil::before{background:var(--b-fill);opacity:1;transition:none}
+:root:not([data-glass]) #beam-veil::after{background:radial-gradient(80% 140% at 0% 0%,color-mix(in oklab,var(--b-light) calc(var(--b-level)*12%),transparent),transparent 70%)}
 
 
 /* The field fills the capsule. */
@@ -88,7 +97,8 @@ body.command.has-results #command-list{animation:beamRows .12s ease-out both}
 
 :root[data-motion=reduced] body.command.enter .command-field,:root[data-motion=reduced] body.command.has-results #command-list{animation:eggFade .08s linear}
 :root[data-motion=reduced] #beam-light .fan{animation:none!important}
+:root[data-motion=reduced] #beam-veil::before{transition:none}
 :root[data-motion=reduced] #command-answer :is(.command-answer-text,.fresh){animation:none!important}
-@media (prefers-reduced-motion:reduce){body.thinking #beam-light .fan,#command-answer .command-answer-text .fresh,body.command.has-results #command-list{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#beam-veil::before{transition:none}body.thinking #beam-light .fan,#command-answer .command-answer-text .fresh,body.command.has-results #command-list{animation:none!important}}
 /* Increase Contrast: a clear edge. */
-:root[data-contrast=high] #beam-veil{box-shadow:inset 0 0 0 1px var(--line)}
+:root[data-contrast=high] #beam-veil::after{box-shadow:inset 0 0 0 1px var(--line)}

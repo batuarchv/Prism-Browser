@@ -69,7 +69,14 @@
  function run(i,alt){const item=items[i];if(!item)return;if(item.kind==='ai'){ask();return;}surface.send('run',{id:item.id,query:input.value,alt});}
  // The glass and the page's light behind Beam (0.70.1, beam.css).
  function beamLook(s){const root=document.documentElement;if(s.glass)root.dataset.glass='';else delete root.dataset.glass;
-  if(s.pageLight)root.style.setProperty('--page-light',s.pageLight);else root.style.removeProperty('--page-light');root.style.setProperty('--page-light-level',String(Number.isFinite(s.pageLightLevel)?s.pageLightLevel:.6));if(s.spaceColor)root.style.setProperty('--accent',s.spaceColor);}
+  if(s.pageLight)root.style.setProperty('--page-light',s.pageLight);else root.style.removeProperty('--page-light');root.style.setProperty('--page-light-level',String(Number.isFinite(s.pageLightLevel)?s.pageLightLevel:.6));if(s.spaceColor)root.style.setProperty('--accent',s.spaceColor);wash(s.wash,false,s.light);}
+ // How much wash the glass wears (2027-01-02, beam-glass.cjs): only what the text needs over the page behind Beam, so
+ // the page shows through wherever it can. Set at once when Beam opens; eased when what is behind it changes while it
+ // is open. Not known yet: the full wash of beam.css.
+ const veil=$('beam-veil');
+ function wash(value,ease,light){const root=document.documentElement,known=Number.isFinite(value);veil.classList.toggle('still',!ease);if(known)root.style.setProperty('--b-wash-a',String(Math.max(0,Math.min(1,value))));else root.style.removeProperty('--b-wash-a');
+  // Less wash leaves less room for the page light in the corner (beam-glass.cjs light()).
+  if(known&&Number.isFinite(light))root.style.setProperty('--b-light-most',String(Math.max(0,Math.min(1,light))));else root.style.removeProperty('--b-light-most');}
  // Paste an image into Beam to search with it (Google Lens).
  input.addEventListener('paste',async e=>{const item=[...(e.clipboardData?.items||[])].find(x=>x.kind==='file'&&x.type.startsWith('image/'));if(!item)return;e.preventDefault();const file=item.getAsFile();if(file)surface.send('image',new Uint8Array(await file.arrayBuffer()));});
  // Like Spotlight (0.70.2): with nothing typed Beam is only the field; ↓ shows recent tabs and pages.
@@ -79,7 +86,7 @@
  input.addEventListener('input',()=>{asking++;answer.hidden=true;quiet();if(input.value)query();else empty();});
  input.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='ArrowDown'){e.preventDefault();if(!items.length&&!input.value)query();else select(index+1);}else if(e.key==='ArrowUp'){e.preventDefault();select(index-1);}else if(e.key==='Enter'){e.preventDefault();const alt=e.altKey;if(pending)pending.then(()=>setTimeout(()=>run(index,alt))).catch(()=>run(index,alt));else run(index,alt);}else if(e.key==='Escape'){e.preventDefault();surface.send('close');}});
  $('command-form').onsubmit=e=>e.preventDefault();
- surface.on(s=>{if(s.type==='answer-partial'){if(document.body.classList.contains('thinking')&&typeof s.text==='string')words(s.text);return;}if(s.type==='refresh'){if(input.value.trim())query();return;}if(s.type==='reset'){input.value='';empty();asking++;answer.hidden=true;quiet();egg.hidden=true;return;}if(s.type!=='open')return;clearTimeout(shrink);tall=0;language=s.language||'en';document.documentElement.lang=language;list.setAttribute('aria-label',t('Results'));applySurfaceTheme(s);beamLook(s);input.placeholder=t('Search, type an address, ask, or paste an image');input.value=s.query||'';document.body.classList.remove('enter');void document.body.offsetWidth;document.body.classList.add('enter');input.focus();input.select();if(input.value)query();else{empty();warm();}});
+ surface.on(s=>{if(s.type==='answer-partial'){if(document.body.classList.contains('thinking')&&typeof s.text==='string')words(s.text);return;}if(s.type==='wash'){wash(s.wash,true,s.light);return;}if(s.type==='refresh'){if(input.value.trim())query();return;}if(s.type==='reset'){input.value='';empty();asking++;answer.hidden=true;quiet();egg.hidden=true;return;}if(s.type!=='open')return;clearTimeout(shrink);tall=0;language=s.language||'en';document.documentElement.lang=language;list.setAttribute('aria-label',t('Results'));applySurfaceTheme(s);beamLook(s);input.placeholder=t('Search, type an address, ask, or paste an image');input.value=s.query||'';document.body.classList.remove('enter');void document.body.offsetWidth;document.body.classList.add('enter');input.focus();input.select();if(input.value)query();else{empty();warm();}});
 })();
 // 0.47: the selected row's highlight glides between rows on a spring (hitbox.js).
 window.PrismHitbox?.attach(document.getElementById('command-list'),'.command-row',{mode:'selected'});

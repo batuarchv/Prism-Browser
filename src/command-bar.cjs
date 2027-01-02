@@ -125,7 +125,7 @@ function rank(query,entries,max=MAX,now=Date.now(),picks=null){
  for(const {e} of scored){add(e);if(out.length>=max)break;}
  return out;
 }
-function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decorate=()=>{},ask=null,image=null,suggest=null,glass=()=>{},picks=()=>null,pick=()=>{},finish=rows=>rows}){
+function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decorate=()=>{},ask=null,image=null,suggest=null,glass=()=>{},behind=null,picks=()=>null,pick=()=>{},finish=rows=>rows}){
  let current=null,idle=null,generation=0,shown=new Map(),asked=0;
  // Rows are ranked here; only the shown rows get their site icons (finish), and the row you run is remembered (pick).
  function results(value){asked++;const q=value.slice(0,300),rows=finish(rank(q,entries(q),MAX,Date.now(),picks()));shown=new Map(rows.map(r=>[r.id,keyOf(r)]));return rows;}
@@ -139,9 +139,24 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
  // around the capsule (batu's screenshot). The glass draws the capsule and its own edge.
  function place(record,height){const win=record.win;record.height=height;const next=bounds(height),now=win.getBounds?.();if(now&&now.x===next.x&&now.y===next.y&&now.width===next.width&&now.height===next.height)return;win.setBounds(next);}
  const followed=new WeakSet();
- function follow(owner){if(followed.has(owner)||!owner.on)return;followed.add(owner);const again=()=>{if(current?.visible&&!current.win.isDestroyed()&&!owner.isDestroyed())place(current,current.height||FIELD);};owner.on('move',again);owner.on('resize',again);}
- function destroy(){clearTimeout(idle);const c=current;current=null;if(c&&!c.win.isDestroyed())c.win.destroy();}
- function hide(){if(!current||current.win.isDestroyed())return;asked++;current.visible=false;current.win.hide();surfaces.send(current.win.webContents,{type:'reset'});clearTimeout(idle);idle=setTimeout(destroy,KEEP_WARM_MS);idle.unref?.();}
+ function follow(owner){if(followed.has(owner)||!owner.on)return;followed.add(owner);const again=()=>{if(current?.visible&&!current.win.isDestroyed()&&!owner.isDestroyed()){place(current,current.height||FIELD);watch(current,generation,MOVED_MS);}};owner.on('move',again);owner.on('resize',again);}
+ // The glass wears only as much wash as its text needs over what is behind Beam (2027-01-02, beam-glass.cjs).
+ // behind(rect) answers {now, look} for where Beam will lie at its fullest: the wash from the last time this page was
+ // behind Beam, and look(), which measures what is there now and promises its wash. A page seen before opens at once
+ // with its wash and is looked at again only after Beam has drawn (measured: looking while Beam opens held its first
+ // frame back). A new page is looked at straight away and waited for at most WAIT_MS, so Beam never opens late; until
+ // it is known Beam keeps the full wash. While Beam is open the page is looked at again now and then (a video moves
+ // on) and after the window moved.
+ const WAIT_MS=25,FIRST_MS=140,AGAIN_MS=900,MOVED_MS=160;
+ function see(record){if(!behind||!record.glass)return null;try{const owner=parent();if(!owner||owner.isDestroyed())return null;return behind(bounds(FULL))||null;}catch{return null;}}
+ // behind() answers with a wash, or with {wash, light}: light is how much of the page light that wash leaves room for.
+ const known=v=>typeof v==='number'?(Number.isFinite(v)?{wash:v,light:null}:null):v&&Number.isFinite(v.wash)?{wash:v.wash,light:Number.isFinite(v.light)?v.light:null}:null;
+ function tell(record,now){now=known(now);if(current!==record||!record.visible||record.win.isDestroyed()||!now||(now.wash===record.wash&&now.light===record.light))return;record.wash=now.wash;record.light=now.light;surfaces.send(record.win.webContents,{type:'wash',wash:now.wash,light:now.light});}
+ function watch(record,gen,after=AGAIN_MS){clearTimeout(record.look);if(!behind||!record.glass)return;
+  record.look=setTimeout(async()=>{if(current!==record||!record.visible||gen!==generation)return;const seen=see(record);if(!seen)return;const wash=await seen.look().catch(()=>null);
+   if(current!==record||!record.visible||gen!==generation)return;tell(record,wash);watch(record,gen);},after);record.look.unref?.();}
+ function destroy(){clearTimeout(idle);const c=current;current=null;clearTimeout(c?.look);if(c&&!c.win.isDestroyed())c.win.destroy();}
+ function hide(){if(!current||current.win.isDestroyed())return;asked++;current.visible=false;clearTimeout(current.look);current.win.hide();surfaces.send(current.win.webContents,{type:'reset'});clearTimeout(idle);idle=setTimeout(destroy,KEEP_WARM_MS);idle.unref?.();}
  function create(){
   const win=new BrowserWindow({parent:parent(),...bounds(FIELD),show:false,frame:false,...require('./window-look.cjs').windowLook(),visualEffectState:'active',roundedCorners:process.platform!=='darwin',hasShadow:process.platform!=='darwin',resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,webPreferences:{preload:surfaces.preload,sandbox:true,contextIsolation:true,nodeIntegration:false}});
   // 0.50: Beam sits on native Liquid Glass. 0.70.1: no vibrancy under it (Electron's popover material covered the glass).
@@ -170,8 +185,13 @@ function createCommandBar({BrowserWindow,parent,surfaces,entries,run,look,decora
  async function open(initial=''){
   const owner=parent();if(!owner||owner.isDestroyed())return;const gen=++generation;clearTimeout(idle);
   if(current?.visible){hide();return;}
-  const record=current&&!current.win.isDestroyed()?current:create();await record.ready;if(gen!==generation||current!==record)return;
-  record.visible=true;follow(owner);record.clear?.();place(record,FIELD);surfaces.send(record.win.webContents,{type:'open',query:initial,glass:record.glass,...look()});record.win.show();record.win.focus();record.win.webContents.focus();
+  const record=current&&!current.win.isDestroyed()?current:create(),seen=see(record);await record.ready;if(gen!==generation||current!==record)return;
+  let now=seen?known(seen.now):null;
+  const first=seen&&!now?seen.look().catch(()=>null):null;
+  if(first){now=known(await Promise.race([first,new Promise(done=>setTimeout(()=>done(null),WAIT_MS))]));if(gen!==generation||current!==record)return;}
+  record.wash=now?now.wash:null;record.light=now?now.light:null;
+  record.visible=true;follow(owner);record.clear?.();place(record,FIELD);surfaces.send(record.win.webContents,{type:'open',query:initial,glass:record.glass,...look(),wash:record.wash,light:record.light});record.win.show();record.win.focus();record.win.webContents.focus();
+  if(first)first.then(now=>{if(gen!==generation)return;tell(record,now);watch(record,gen);});else if(seen)watch(record,gen,FIRST_MS);
  }
  // The assistant's answer comes in pieces as it is written (0.70.1); each piece replaces the text so far. Pieces of an
  // answer you have moved on from (typed again, closed Beam) are dropped.
