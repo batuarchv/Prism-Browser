@@ -339,9 +339,20 @@ function surfaceGlass(host,radius,again=()=>surfaceGlass(host,radius),amount=set
 // little tint: higher amounts mix in the window colour, which in dark mode made Beam a near-black box on batu's Mac.
 // The window's content is rounded to the capsule (glass.mm clip) so the glass's shadow does not show as a square at the
 // corners; a glass.node built before 0.70.2 has no clip and Beam works as before.
-function beamGlass(host,radius){const amount=()=>Math.min(Number.isFinite(settings.liquidGlass)?settings.liquidGlass:.5,.28);
+const beamAmount=()=>Math.min(Number.isFinite(settings.liquidGlass)?settings.liquidGlass:.5,.28);
+function beamGlass(host,radius){const amount=beamAmount;
  const again=()=>surfaceGlass(host,radius,again,amount());const result=surfaceGlass(host,radius,again,amount());if(host&&!host.isDestroyed?.())glassHosts.set(host,again);
- if(isMac&&host&&!host.isDestroyed?.())try{require('./native/glass.node').clip?.(host.getNativeWindowHandle(),radius);}catch{}return result;}
+ if(isMac&&host&&!host.isDestroyed?.())try{require('./native/glass.node').clip?.(host.getNativeWindowHandle(),radius);}catch{}
+ // Test runs on other systems can pretend the glass is there, to check what Beam does on it.
+ if(smoke&&process.env.PRISM_TEST_BEAM_GLASS)return 'Native Liquid Glass';return result;}
+// See-through like Spotlight (2027-01-02): Beam's glass wears only as much wash as its text needs over what is behind
+// it. beam-behind.cjs measures the page where Beam will lie, beam-glass.cjs turns that into the wash. With Increase
+// Contrast on, Beam keeps the full wash.
+let beamSight=null;
+function beamBehind(rect){if(accessibility().highContrast)return null;
+ beamSight||=require('./beam-behind.cjs').createBehind({window:()=>win});const sight=beamSight.see(rect),glassLook=require('./beam-glass.cjs');
+ const wash=seen=>glassLook.wash(nativeTheme.shouldUseDarkColors?'dark':'light',beamAmount()<.2?'clear':'regular',seen);
+ return {now:wash(sight.now),look:()=>sight.look().then(wash)};}
 // Settings is frosted (0.63, batu): the panel uses the sidebar material, which blurs the page behind it far more than
 // Liquid Glass, so the text stays readable over any page; popovers keep Liquid Glass.
 const frostedHosts=new WeakSet();
@@ -2438,7 +2449,7 @@ app.whenReady().then(async()=>{bootMark('ready');
   // After an update the launcher copied into each web app is copied again, so they keep starting.
   if(!smoke)setTimeout(()=>webApps.refresh().catch(()=>{}),8000).unref?.();
   beamContext=require('./beam-context.cjs').createBeamContext({tabs:()=>tabs.filter(t=>inSpace(t,space)),activeTab:()=>tabs.find(t=>t.id===activeId),isPrivate:t=>t.space==='private',allowed:()=>settings.beamReadsTabs!==false&&space!=='private'});if(!smoke||process.env.PRISM_TEST_BEAM_CONTEXT==='1')beamContext.start();
-  commandBar=require('./command-bar.cjs').createCommandBar({BrowserWindow,parent:()=>win,surfaces,glass:host=>beamGlass(host,require('./command-bar.cjs').RADIUS),entries:commandEntries,finish:commandImages,picks:beamPicks,pick:beamPicked,run:commandRun,suggest:searchSuggestions,decorate:editMenu,ask:beamAsk,image:bytes=>action('image-search',{bytes}),look:()=>({...(ai?.prewarm?.(settings.beamReadsTabs===false?['beam']:['beam','ask']),beamContext?.warm?.(),{}),...beamLook(),dark:nativeTheme.shouldUseDarkColors,language:settings.language,reduceMotion:!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion})});
+  commandBar=require('./command-bar.cjs').createCommandBar({BrowserWindow,parent:()=>win,surfaces,glass:host=>beamGlass(host,require('./command-bar.cjs').RADIUS),behind:beamBehind,entries:commandEntries,finish:commandImages,picks:beamPicks,pick:beamPicked,run:commandRun,suggest:searchSuggestions,decorate:editMenu,ask:beamAsk,image:bytes=>action('image-search',{bytes}),look:()=>({...(ai?.prewarm?.(settings.beamReadsTabs===false?['beam']:['beam','ask']),beamContext?.warm?.(),{}),...beamLook(),dark:nativeTheme.shouldUseDarkColors,language:settings.language,reduceMotion:!!settings.reduceMotion||systemPreferences.getAnimationSettings().prefersReducedMotion})});
   tabPictures=require('./tab-pictures.cjs').createTabPictures({BrowserWindow,surfaces,parent:()=>win,pageArea:()=>pageArea,capture:t=>require('./thumbnail-capture.cjs').captureThumbnail(t),glass:host=>surfaceGlass(host,corners.window),
    tabs:()=>tabs.filter(t=>inSpace(t,space)&&!t.parked),rank:t=>tabSelection.rank(t.id),activeTab:()=>tabs.find(t=>t.id===activeId),select:id=>selectTab(id),previewsOn:()=>settings.tabPreviews!==false,
    icon:url=>{if(space==='private')return '';try{const images=services?.images()||{};return images[url]?.icon||images[new URL(url).origin]?.icon||'';}catch{return '';}},
