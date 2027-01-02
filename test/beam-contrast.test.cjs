@@ -56,7 +56,12 @@ test('Beam is see-through like Spotlight: no wash where the page agrees with the
   for(let page=from;page!==to+step;page+=step){const a=G.wash(mode,'regular',{lo:page,hi:page});assert.ok(a>=last,`${mode}: more wash towards the other tone (${page})`);assert.ok(a-last<=.03,`${mode}: no jump at ${page} (${last} to ${a})`);last=a;}
   assert.ok(G.wash(mode,'regular',{lo:128,hi:128})<=G.WASH[mode].most-.15,mode+': a mid-grey page gets clearly less than the full wash');}
  // Dark glass stays glass, not the black box of before (#121212): lighter than that over a black page.
- assert.ok(G.through('regular','dark',0)>30,'not black over a black page');});
+ assert.ok(G.through('regular','dark',0)>30,'not black over a black page');
+ // What the Mac measured (2027-01-02): Apple's regular glass keeps the text readable nearly by itself. Beam adds no
+ // wash at all in light mode and at most a tenth in dark mode, whatever the page, also one it has not looked at yet.
+ for(const page of EVERY){assert.equal(G.wash('light','regular',{lo:page,hi:page}),0,'light mode, page '+page);assert.ok(G.wash('dark','regular',{lo:page,hi:page})<=.1,'dark mode, page '+page);}
+ assert.equal(G.wash('light','regular',G.ANY),0);assert.ok(G.wash('dark','regular',G.ANY)<=.1);
+ for(const mode of ['light','dark'])assert.ok(G.wash(mode,'clear',G.ANY)<=G.most('clear',mode)&&G.wash(mode,'clear',G.ANY)>=G.wash(mode,'clear',{lo:128,hi:128}),'clear glass, a page not seen yet: the most any page asks for');});
 test('save-password panel on glass: text and grey text stay readable over any page',()=>{const css=read('password-save.css');
  const light=vars(css,':root'),dark=vars(css,'@media (prefers-color-scheme:dark){:root'),mix=Number(/html\.glass \.card\{background:color-mix\(in srgb,var\(--fill\) (\d+)%/.exec(css)[1])/100;
  const glassMuted={light:/html\.glass\{--muted:([^}]+)\}/.exec(css)[1],dark:/@media \(prefers-color-scheme:dark\)\{html\.glass\{--muted:([^}]+)\}\}/.exec(css)[1]};

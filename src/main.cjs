@@ -346,15 +346,16 @@ function beamGlass(host,radius){const amount=beamAmount;
  // Test runs on other systems can pretend the glass is there, to check what Beam does on it.
  if(smoke&&process.env.PRISM_TEST_BEAM_GLASS)return 'Native Liquid Glass';return result;}
 // See-through like Spotlight (2027-01-02): Beam's glass wears only as much wash as its text needs over what is behind
-// it. beam-behind.cjs measures the page where Beam will lie, beam-glass.cjs turns that into the wash. With Increase
-// Contrast on, Beam keeps the full wash.
+// it. beam-behind.cjs measures the page where Beam will lie, beam-glass.cjs turns that into the wash. A page not
+// looked at yet gets what the most demanding page would (on regular glass that is next to nothing), so Beam opens at
+// once and is never a dark box first. With Increase Contrast on, Beam keeps the full wash.
 let beamSight=null;
 function beamBehind(rect){if(accessibility().highContrast)return null;
  const behind=require('./beam-behind.cjs'),glassLook=require('./beam-glass.cjs');beamSight||=behind.createBehind({window:()=>win});
  const sight=beamSight.see(rect),mode=nativeTheme.shouldUseDarkColors?'dark':'light',style=beamAmount()<.2?'clear':'regular';
  // The page light in Beam's corner is the page's theme colour; over glass that is near its limit there is less of it.
  const hex=/^#([0-9a-f]{6})$/i.exec(beamLook().pageLight||''),n=hex?parseInt(hex[1],16):0,lightGrey=hex?behind.grey(n>>16&255,n>>8&255,n&255):null;
- const both=seen=>{const wash=glassLook.wash(mode,style,seen);return wash==null?null:{wash,light:glassLook.light(mode,style,seen,lightGrey)};};
+ const both=seen=>{const page=seen||glassLook.ANY,wash=glassLook.wash(mode,style,page);return wash==null?null:{wash,light:glassLook.light(mode,style,page,lightGrey)};};
  return {now:both(sight.now),look:()=>sight.look().then(both)};}
 // Settings is frosted (0.63, batu): the panel uses the sidebar material, which blurs the page behind it far more than
 // Liquid Glass, so the text stays readable over any page; popovers keep Liquid Glass.

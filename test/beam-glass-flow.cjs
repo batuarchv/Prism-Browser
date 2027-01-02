@@ -1,5 +1,6 @@
 // Beam's glass on the Mac, measured and photographed (PRISM_TEST_FLOW=beam-glass-flow.cjs). A test copy of Prism on a
-// temporary profile; about four minutes of test windows that float above other apps, then Prism closes by itself.
+// temporary profile; about ten minutes of test windows that float above other apps for all of it (step 4 alone: under
+// a minute), then Prism closes by itself.
 //  1. THROUGH. What the glass makes of a page: Beam's glass alone (its page emptied) over pages of nine greys, black
 //     to white, in dark and in light mode, for regular and for clear glass. This is the table src/beam-glass.cjs holds.
 //  2. Pictures. Beam with results over a white page, a black page, a page of stripes and real sites, in dark and in
@@ -31,7 +32,8 @@ exports.run=async({app,win,commandBar,makeTab,selectTab,action,library})=>{
  const report={made:new Date().toISOString(),platform:process.platform,system:os.release(),electron:process.versions.electron,screenAccess:REAL?systemPreferences.getMediaAccessStatus?.('screen'):'',
   reduceTransparency:!!nativeTheme.prefersReducedTransparency,systemDark:nativeTheme.shouldUseDarkColors,glass:null,through:{},pictures:{},look:null,spotlight:null,notes:[]};
  let finished=false;const done=code=>{if(finished)return;finished=true;try{fs.writeFileSync(path.join(out,'report.json'),tidy(JSON.stringify(report,null,1)));}catch{}console.log('BEAM_GLASS '+tidy(JSON.stringify(report)));app.exit(code);};
- const limit=setTimeout(()=>{report.error='gave up after 8 minutes';done(2);},8*60*1000);limit.unref?.();
+ // The Mac took 300 s for step 1 alone on 2027-01-02 (each picture of the screen took seconds), so the limit is wide.
+ const limit=setTimeout(()=>{report.error='gave up after 25 minutes';done(2);},25*60*1000);limit.unref?.();
  const set=(key,value)=>action('set-setting',{key,value}).catch(e=>report.notes.push('setting '+key+': '+e.message));
  const beam=()=>commandBar().window?.();
  const front=w=>{if(MAC&&w&&!w.isDestroyed())try{w.setAlwaysOnTop(true,'pop-up-menu');w.moveTop();}catch{}};

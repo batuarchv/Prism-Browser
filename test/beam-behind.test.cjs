@@ -20,8 +20,8 @@ test('a plain page is one grey, at one pixel a point and at two',()=>{
 test('a small light thing on a dark page does not count, a large one does',()=>{const w=640,h=446;
  const logo=seen(picture(w,h,[15,15,15],[[300,200,24,24,[255,255,255]]]),w,h).out;assert.ok(logo.hi<50,'a 24 point logo: '+logo.hi);
  const photo=seen(picture(w,h,[15,15,15],[[200,120,240,200,[250,250,250]]]),w,h).out;assert.ok(photo.hi>240,'a large photo: '+photo.hi);assert.equal(photo.lo,15);
- // So dark glass over the first gets next to no wash and over the second a strong one.
- assert.ok(G.wash('dark','regular',logo)<=.08);assert.ok(G.wash('dark','regular',photo)>.45);});
+ // So dark glass over the first gets no wash and over the second as much as over a white page.
+ assert.equal(G.wash('dark','regular',logo),0);assert.ok(G.wash('dark','regular',photo)>0);assert.equal(G.wash('dark','regular',photo),G.wash('dark','regular',{lo:255,hi:255}));});
 test('colours are read by how bright they are: the channels are blue, green, red',()=>{const w=64,h=44;
  const red=seen(picture(w,h,[255,0,0]),w,h).out.hi,blue=seen(picture(w,h,[0,0,255]),w,h).out.hi;assert.ok(red>blue+40,`${red} ${blue}`);});
 test('a view that covers part of Beam paints only its part, over what lay under it',()=>{

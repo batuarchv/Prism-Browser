@@ -6,8 +6,9 @@
    on it could not be read, so a wash of the window colour lies between the glass and the content.
    See-through like Spotlight (batu, 2027-01-02): that wash was as strong over every page as the worst page needs, and
    Beam looked like a flat box. Now the browser measures what is behind Beam and sets --b-wash-a to just what the text
-   needs there for 4.5:1 (beam-glass.cjs, test/beam-contrast): none where the page agrees with the glass, a dark page in
-   dark mode or a light page in light mode. Until it is known, the most (--b-wash-most). */
+   needs there for 4.5:1 (beam-glass.cjs, test/beam-contrast). On Apple's regular glass, measured on the Mac, that is
+   none in light mode and at most 8% in dark mode, over a bright page. Told nothing (Increase Contrast), Beam wears the
+   most (--b-wash-most). */
 body.command{
  --b-radius:28px;--b-row:14px;
  --b-edge:rgba(255,255,255,.55);--b-line:rgba(0,0,0,.08);--b-sel:rgba(0,0,0,.065);--b-hv:rgba(0,0,0,.035);--b-card:rgba(0,0,0,.035);

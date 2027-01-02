@@ -3,19 +3,28 @@
 // colour lay over all of it, 58% in dark mode and 56% in light, so that white text stayed readable over a white page.
 // That wash was sized for the worst page and hid every other one: in the Mac captures Beam was one even grey, with
 // about a tenth of the page left in it.
-// Now the wash is only as strong as the page behind asks for. Dark glass over a dark page, or light glass over a light
-// page, is readable as it is and gets none, so the page shows through like it does under Spotlight. Over a page of the
-// opposite tone the glass would come out mid-grey (Spotlight's own weak spot), and the wash grows just enough to
-// keep the text at 4.5:1. What is behind Beam is measured by beam-behind.cjs.
+// Now the wash is only as strong as the page behind asks for: none where the glass is readable as it is, and just
+// enough to keep the text at 4.5:1 where it is not. What is behind Beam is measured by beam-behind.cjs.
 //
 // THROUGH: what the glass makes of a page, as grey levels [page, glass], joined by straight lines. "regular" is
 // Apple's regular Liquid Glass (Beam's, and Spotlight's); "clear" is the clear style Beam gets when the Liquid Glass
-// slider in Settings is below a fifth. Measured on the Mac with test/beam-glass-flow.cjs, which prints this table.
+// slider in Settings is below a fifth. Measured on batu's Mac on 2027-01-02 (macOS 27.3.1, twice, the same to the
+// decimal) with test/beam-glass-flow.cjs; test/beam-glass-apply.cjs writes its report in here.
+// What the measure says: Apple's regular glass looks after the text itself. In dark mode it never gets lighter than
+// 93, even over a white page, so Beam needs a wash of at most .08 there; in light mode it never gets darker than 182
+// and needs none. The page comes through at about a fifth to two fifths of its contrast, blurred, which is the
+// frosted look Spotlight has. Clear glass passes nearly all of the page (and is the same in both modes), so it needs
+// a strong wash over a page of the other tone. The rounded clip of Beam's window changes nothing; with another app
+// in front the glass is a little darker (28 to 79 in dark mode), and Beam is not in use then.
+// (batu's screenshot of 2026-12-26, before the wash, showed a lighter glass: 59 over black, 150 over white, white
+// text unreadable on it. The measures of 2027-01-02 could not bring that glass back in any state.)
 const THROUGH={
- regular:{dark:[[0,82],[255,151]],light:[[0,100],[255,253]]},
- clear:{dark:[[0,40],[255,235]],light:[[0,60],[255,255]]}};
-// The wash: its grey (beam.css --b-wash-ink) and the most there ever is of it, which is also what Beam wears until
-// it knows what is behind it.
+ regular:{dark:[[0,42.1],[32,55.8],[64,66.9],[96,77.1],[128,84.1],[160,90.1],[192,92.1],[224,93.1],[255,93.1]],
+  light:[[0,182],[32,191.9],[64,201],[96,210.2],[128,218.2],[160,227.9],[192,235.1],[224,242.1],[255,248.8]]},
+ clear:{dark:[[0,33],[32,62.9],[64,92.9],[96,123.2],[128,152.9],[160,183.1],[192,212.9],[224,242.9],[255,252.1]],
+  light:[[0,33],[32,62.9],[64,92.9],[96,123.2],[128,152.9],[160,183.1],[192,212.9],[224,242.9],[255,252.1]]}};
+// The wash: its grey (beam.css --b-wash-ink) and the most there ever is of it on regular glass, which Beam wears when
+// it is told nothing (Increase Contrast).
 const WASH={dark:{grey:23.3,most:.58},light:{grey:248.7,most:.56}};
 // The lightest glass white text still reads on, and the darkest glass dark text still reads on (test/beam-contrast
 // holds beam.css's colours to 4.5:1 at these).
@@ -32,6 +41,8 @@ function need(style,mode,level){const g=through(style,mode,level),w=WASH[mode],l
 // the lightest part and light glass by the darkest. Nothing seen: null, and Beam keeps the full wash.
 function wash(mode,style,seen){if(mode!=='dark'&&mode!=='light')return null;if(!seen||!Number.isFinite(seen.lo)||!Number.isFinite(seen.hi))return null;
  const a=need(style,mode,mode==='dark'?seen.hi:seen.lo);return a<=0?0:Math.round(Math.min(most(style,mode),a+SLACK*Math.min(1,a/.1))*100)/100;}
+// A page Beam has not looked at yet is taken for one with black and white in it, the most any page can ask for.
+const ANY={lo:0,hi:255};
 // Clear glass lets so much more through that the wash may have to be stronger than on regular glass.
 function most(style,mode){return style==='clear'?Math.max(WASH[mode].most,.8):WASH[mode].most;}
 // The page light: beam.css lays the page's theme colour over the wash in Beam's top left corner, at most LIGHT of it,
@@ -43,4 +54,4 @@ function light(mode,style,seen,lightGrey){if(mode!=='dark'&&mode!=='light')retur
  const limit=LIMIT[mode],g=through(style,mode,mode==='dark'?seen.hi:seen.lo),base=g+(WASH[mode].grey-g)*a;
  if(mode==='dark'?c<=limit:c>=limit)return 1;const room=mode==='dark'?limit-base:base-limit;if(room<=0)return 0;
  return Math.floor(Math.min(1,room/Math.abs(c-base)/LIGHT)*100)/100;}
-module.exports={THROUGH,WASH,LIMIT,SLACK,LIGHT,through,need,wash,most,light};
+module.exports={THROUGH,WASH,LIMIT,SLACK,LIGHT,ANY,through,need,wash,most,light};
