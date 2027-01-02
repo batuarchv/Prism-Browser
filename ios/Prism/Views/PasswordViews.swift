@@ -12,7 +12,8 @@ struct PasswordBanner: View {
             HStack(spacing: 12) {
                 Image(systemName: "key.fill").foregroundStyle(store.theme.accent)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(String(format: T("Save password for %@?"), offer.host)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    // Which site it is matters more than one line.
+                    Text(String(format: T("Save password for %@?"), offer.host)).font(.subheadline.weight(.semibold)).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                     if !offer.username.isEmpty { Text(offer.username).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Spacer(minLength: 4)
@@ -58,6 +59,8 @@ struct PasswordBanner: View {
             }
             .padding(.horizontal, 12)
         }
+        // The chips' soft shadows end by themselves, not at the row's edge.
+        .scrollClipDisabled()
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 

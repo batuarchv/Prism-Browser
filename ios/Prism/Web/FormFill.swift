@@ -48,6 +48,9 @@ final class FormFill {
     private func offer(cards: [PayCard], contacts: [ContactCard], frame: WKFrameInfo, in webView: WKWebView) {
         self.frame = frame
         page = webView
+        // A saved login for the field comes before a contact's email address.
+        let logins = PasswordVault.shared.fillTarget === webView && !PasswordVault.shared.fillChoices.isEmpty
+        let contacts = logins ? [] : contacts
         guard cards != self.cards || contacts != self.contacts else { return }
         if !cards.isEmpty || !contacts.isEmpty { PasswordVault.shared.fillChoices = [] }
         withAnimation(.spring(duration: 0.3)) { (self.cards, self.contacts) = (cards, contacts) }

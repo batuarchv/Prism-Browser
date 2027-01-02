@@ -31,6 +31,8 @@ final class PasswordVault {
     /// The frame that field is in, and the host WebKit says that frame has. A login goes to that frame and no other.
     @ObservationIgnored private var fillFrame: WKFrameInfo?
     @ObservationIgnored private var fillHost = ""
+    /// The name a sign-in asked for on its first step, for the password on the next one.
+    @ObservationIgnored private var asked: (page: ObjectIdentifier, site: String, username: String, at: Date)?
 
     private let service = "local.prism.browser.vault"
     private let account = "logins"
@@ -42,9 +44,9 @@ final class PasswordVault {
 
     func logins(for host: String) -> [Login] {
         let h = Self.site(host)
-        // The Mac keeps www.site.com and login.site.com apart; the same account is offered once.
+        // The Mac keeps www.site.com and login.site.com apart; the same account is offered once. The newest comes first.
         var seen = Set<[String]>()
-        return logins.filter { Self.site($0.host) == h && seen.insert([$0.username, $0.password]).inserted }
+        return logins.filter { Self.site($0.host) == h && seen.insert([$0.username, $0.password]).inserted }.sorted { $0.created > $1.created }
     }
 
     /// apple.com for www.apple.com and appleid.apple.com, so a login works across one site's hosts; but
@@ -158,22 +160,7 @@ final class PasswordVault {
     /// Watches forms in an isolated world: a submitted password is offered for saving; focusing a login field asks
     /// Prism whether it knows a login for this site. Which site that is comes from WebKit (the frame the message came
     /// from), never from the message, and only pages loaded over https take part, as on the Mac.
-    static let script = """
-    (()=>{if(window.__prismPw)return;window.__prismPw=1;
-    const post=m=>{try{webkit.messageHandlers.prismPasswords.postMessage(m)}catch(e){}};
-    const pw=()=>[...document.querySelectorAll('input[type=password]')].filter(i=>i.offsetParent!==null);
-    const userOf=p=>{const f=p.form||document;const c=[...f.querySelectorAll('input')].filter(i=>/^(text|email|tel|)$/.test(i.type)&&i.offsetParent!==null);
-      const before=c.filter(i=>i.compareDocumentPosition(p)&Node.DOCUMENT_POSITION_FOLLOWING);return (before.pop()||c.find(i=>/user|mail|login/i.test(i.name+i.id+i.autocomplete))||{}).value||'';};
-    const grab=()=>{const p=pw().find(i=>i.value);if(p)post({kind:'submit',host:location.hostname,username:userOf(p),password:p.value});};
-    document.addEventListener('submit',grab,true);
-    document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button,input[type=submit],[role=button]');if(b&&pw().some(i=>i.value))setTimeout(grab,0);},true);
-    document.addEventListener('focusin',e=>{const t=e.target;if(!(t instanceof HTMLInputElement))return;
-      if(t.type==='password'||/user|mail|login|account/i.test((t.autocomplete||'')+t.name+t.id)&&pw().length)post({kind:'focus',host:location.hostname});},true);
-    window.__prismFill=(u,p,h)=>{if(location.protocol!=='https:'||location.hostname.toLowerCase()!==h)return;const set=(i,v)=>{if(!i)return;const d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(i,v);i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));};
-      const p0=pw()[0];if(p0){set(p0,p);const f=p0.form||document;const u0=[...f.querySelectorAll('input')].filter(i=>/^(text|email|tel|)$/.test(i.type)&&i.offsetParent!==null&&(i.compareDocumentPosition(p0)&Node.DOCUMENT_POSITION_FOLLOWING)).pop();set(u0,u);}
-      else{const u0=document.activeElement instanceof HTMLInputElement?document.activeElement:null;set(u0,u);}};
-    })();
-    """
+    static let script = JSRuntime.resource("passwords-page.js") ?? ""
 
     func install(in controller: WKUserContentController, handler: WKScriptMessageHandler) {
         controller.addUserScript(WKUserScript(source: Self.script, injectionTime: .atDocumentEnd, forMainFrameOnly: false, in: Self.world))
@@ -185,12 +172,18 @@ final class PasswordVault {
         let origin = frame.securityOrigin, host = origin.host.lowercased()
         guard origin.protocol == "https", !host.isEmpty else {
             // A field on a page that isn't secure: nothing is offered, and an earlier offer for this page goes away.
-            if kind == "focus", fillTarget === webView { withAnimation { fillChoices = [] } }
+            if kind == "focus" || kind == "leave", fillTarget === webView { withAnimation { fillChoices = [] } }
             return
         }
-        if kind == "submit", !isPrivate, let password = m["password"] as? String, !password.isEmpty {
-            let username = m["username"] as? String ?? ""
-            if logins(for: host).contains(where: { $0.username == username && $0.password == password }) { return }
+        if kind == "username", !isPrivate, let username = m["username"] as? String, let webView {
+            asked = (ObjectIdentifier(webView), Self.site(host), username, Date())
+        } else if kind == "leave" {
+            if fillTarget === webView, !fillChoices.isEmpty { withAnimation(.spring(duration: 0.3)) { fillChoices = [] } }
+        } else if kind == "submit", !isPrivate, let password = m["password"] as? String, !password.isEmpty {
+            var username = m["username"] as? String ?? ""
+            if username.isEmpty, let asked, let webView, asked.page == ObjectIdentifier(webView), asked.site == Self.site(host), Date().timeIntervalSince(asked.at) < 300 { username = asked.username }
+            // Known already, also when the page didn't say whose password it was.
+            if logins(for: host).contains(where: { ($0.username == username || username.isEmpty) && $0.password == password }) { return }
             withAnimation(.spring(duration: 0.35)) { offer = Login(host: host, username: username, password: password) }
         } else if kind == "focus" {
             let found = logins(for: host)

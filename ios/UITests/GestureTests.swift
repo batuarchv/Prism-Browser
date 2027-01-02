@@ -501,6 +501,171 @@ final class GestureTests: XCTestCase {
         picture("card-filled")
     }
 
+    // MARK: Saved passwords, with made-up logins on the sign-in pages of ios/Tests/shop.cjs
+
+    /// A second try of a test meets what the first one saved, so each has its own names.
+    private let tag = Int.random(in: 100...999)
+    private func name(_ who: String) -> String { "\(who)\(tag)@prism.test" }
+
+    /// Opens the plain sign-in page; the others are links on it.
+    private func openSignIn() throws {
+        guard ProcessInfo.processInfo.environment["PRISM_LINK"]?.isEmpty == false else { throw XCTSkip("No site to try it on") }
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(element("address").waitForExistence(timeout: slow) || element("sidebar-button").exists)
+        app.open(URL(string: "prism://open?url=https://shop.prism.test:8443/in")!)
+        says("Ready: /in")
+    }
+
+    private func says(_ text: String) {
+        let line = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+        if !line.waitForExistence(timeout: slow) {
+            picture("not-there")
+            XCTFail("The page never said: \(text)")
+        }
+    }
+
+    private func go(_ link: String, _ path: String) {
+        let there = app.webViews.staticTexts["Ready: " + path]
+        app.webViews.links[link].firstMatch.tap()
+        // A page that has just come up can miss a tap on the slow simulator.
+        if !there.waitForExistence(timeout: 30) { app.webViews.links[link].firstMatch.tap() }
+        says("Ready: " + path)
+    }
+
+    private func box(_ name: String, secure: Bool = false) -> XCUIElement { (secure ? app.webViews.secureTextFields : app.webViews.textFields)[name].firstMatch }
+
+    private func write(_ text: String, in name: String, secure: Bool = false) {
+        let field = box(name, secure: secure)
+        XCTAssertTrue(field.waitForExistence(timeout: slow))
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: slow))
+        field.typeText(text)
+    }
+
+    /// Taps the field and the saved login that Prism shows for it.
+    private func pick(_ login: String, in name: String, secure: Bool = false) {
+        box(name, secure: secure).tap()
+        let chip = app.buttons[login].firstMatch
+        let came = chip.waitForExistence(timeout: 30)
+        if !came { picture("no-login-for-\(name)") }
+        XCTAssertTrue(came, "Prism shows \(login) for \(name)")
+        sleep(2)
+        chip.tap()
+    }
+
+    /// "Save password?" comes up for this account, and the person says yes.
+    private func save(_ login: String) {
+        XCTAssertTrue(app.staticTexts["Save password for shop.prism.test?"].waitForExistence(timeout: slow))
+        XCTAssertTrue(app.staticTexts[login].exists, "It names \(login)")
+        picture("save-password")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Save password for shop.prism.test?"].waitForNonExistence(timeout: slow))
+    }
+
+    private func asksNothing() {
+        sleep(4)
+        XCTAssertFalse(app.buttons["Not Now"].exists, "A login Prism knows isn't offered again")
+    }
+
+    func testAPasswordIsSavedFilledAndChanged() throws {
+        try openSignIn()
+        for (login, password) in [(name("ada"), "made-up-1"), (name("bob"), "made-up-2")] {
+            write(login, in: "Email")
+            write(password, in: "Password", secure: true)
+            app.webViews.buttons["Sign in"].tap()
+            says("Sent: \(login.prefix { $0 != "@" }), \(password)")
+            save(login)
+            go("Plain", "/in")
+        }
+        // Both accounts come up, and the one picked goes in, from either field.
+        box("Email").tap()
+        XCTAssertTrue(app.buttons[name("ada")].waitForExistence(timeout: slow))
+        XCTAssertTrue(app.buttons[name("bob")].exists)
+        sleep(2)
+        picture("two-accounts-over-the-keyboard")
+        app.buttons[name("bob")].firstMatch.tap()
+        says("Fields: bob\(tag), made-up-2")
+        pick(name("ada"), in: "Password", secure: true)
+        says("Fields: ada\(tag), made-up-1")
+        picture("password-filled")
+        app.webViews.buttons["Sign in"].tap()
+        says("Sent: ada\(tag), made-up-1")
+        asksNothing()
+        // A new password takes the old one's place.
+        go("Change password", "/in/change")
+        pick(name("ada"), in: "Old password", secure: true)
+        says("Fields: ada\(tag), made-up-1, empty, empty")
+        write("made-up-3", in: "New password", secure: true)
+        XCTAssertFalse(app.buttons[name("ada")].exists, "No saved login for a new password")
+        write("made-up-3", in: "Again", secure: true)
+        app.webViews.buttons["Change password"].tap()
+        says("Sent: ada\(tag), made-up-3")
+        save(name("ada"))
+        go("Plain", "/in")
+        box("Email").tap()
+        XCTAssertTrue(app.buttons[name("ada")].waitForExistence(timeout: slow))
+        XCTAssertEqual(app.buttons.matching(identifier: name("ada")).count, 1)
+        app.buttons[name("ada")].firstMatch.tap()
+        says("Fields: ada\(tag), made-up-3")
+    }
+
+    func testAPasswordIsSavedAndFilledInTwoSteps() throws {
+        try openSignIn()
+        go("Two steps", "/in/name")
+        write(name("carol"), in: "Email")
+        app.webViews.buttons["Next"].tap()
+        says("Ready: /in/password")
+        write("made-up-4", in: "Password", secure: true)
+        app.webViews.buttons["Sign in"].tap()
+        says("Sent: nothing, made-up-4")
+        save(name("carol"))
+        // And back, a step at a time. The field out of sight on the first page gets nothing.
+        go("Two steps", "/in/name")
+        pick(name("carol"), in: "Email")
+        says("Fields: carol\(tag), empty")
+        picture("first-step-filled")
+        app.webViews.buttons["Next"].tap()
+        says("Ready: /in/password")
+        pick(name("carol"), in: "Password", secure: true)
+        says("Fields: made-up-4")
+        app.webViews.buttons["Sign in"].tap()
+        says("Sent: nothing, made-up-4")
+        asksNothing()
+    }
+
+    func testAPasswordStaysWithItsSiteAndForm() throws {
+        try openSignIn()
+        write(name("dora"), in: "Email")
+        write("made-up-5", in: "Password", secure: true)
+        app.webViews.buttons["Sign in"].tap()
+        says("Sent: dora\(tag), made-up-5")
+        save(name("dora"))
+        // The form the person is in, not the one to join above it.
+        go("Join or sign in", "/in/join")
+        pick(name("dora"), in: "Kullanıcı adı")
+        says("Fields: empty, empty, dora\(tag), made-up-5")
+        picture("the-right-form")
+        // Another site gets no login, but the frame of this one inside it does, and only there.
+        go("Bank", "/in/bank")
+        box("Bank user").tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: slow))
+        sleep(5)
+        XCTAssertFalse(app.buttons[name("dora")].exists, "bank.test is another site")
+        picture("nothing-for-another-site")
+        pick(name("dora"), in: "Frame email")
+        says("Fields: dora\(tag), made-up-5")
+        says("Ready: /in/bank")
+        picture("the-frame-filled")
+        // Without a secure connection nothing is offered.
+        app.webViews.links["Not secure"].firstMatch.tap()
+        says("Ready: /in")
+        box("Email").tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: slow))
+        sleep(5)
+        XCTAssertFalse(app.buttons[name("dora")].exists, "Nothing over plain http")
+    }
+
     /// The system asks for the passcode over the app. The simulator has none and takes any.
     private var passcodeField: XCUIElement { XCUIApplication(bundleIdentifier: "com.apple.springboard").secureTextFields.firstMatch }
 

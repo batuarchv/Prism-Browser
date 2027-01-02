@@ -8,6 +8,8 @@ struct BrowserView: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     private let ui = BrowserUI.shared
     private let keyboard = PageKeyboard.shared
+    /// How tall the bar is, or the page tool in its place.
+    @State private var below = BrowserView.barHeight
 
     static let barHeight: CGFloat = 50
     static let tabGap: CGFloat = 18
@@ -81,15 +83,15 @@ struct BrowserView: View {
 
     private func bar(_ width: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
-            VStack(spacing: 10) {
-                if keyboard.cover == nil { notices }
+            Group {
                 if let tool = store.pageTool { PageToolPanel(state: tool) } else { BottomBar(width: width).modifier(BarTone()) }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { below = $0 }
             .opacity(keyboard.cover == nil ? 1 : 0)
             .accessibilityHidden(keyboard.cover != nil)
-            if let cover = keyboard.cover {
-                VStack(spacing: 10) { notices }.padding(.bottom, cover + 8)
-            }
+            // One view that moves up with the keyboard, never a second one for the place above it: a view that comes in
+            // while the page asks for its logins misses them, and nothing was offered.
+            VStack(spacing: 10) { notices }.padding(.bottom, keyboard.cover.map { $0 + 8 } ?? below + 10)
         }
         .accessibilityHidden(ui.overview || ui.sidebarMounted || ui.beam)
     }

@@ -132,14 +132,19 @@ test('Passwords: a site is told apart the way the Mac does it, with the Public S
   assert.match(read('ios/Prism/Model/Passkeys.swift'), /host\.hasSuffix\("\." \+ rpId\) && !PasswordVault\.publicSuffix\(rpId\)/);
 });
 test('Passwords: a login is only put into a secure page of the site it was asked for', () => {
-  const swift = read('ios/Prism/Model/Passwords.swift'), script = /static let script = """\n([^]*?)\n    """/.exec(swift)[1];
-  const page = (protocol, hostname) => { const field = {type: 'password', offsetParent: {}, form: null, events: 0, dispatchEvent() { this.events++; }}; let value = '';
+  const swift = read('ios/Prism/Model/Passwords.swift'), script = read('ios/Prism/Web/passwords-page.js');
+  assert.match(swift, /static let script = JSRuntime\.resource\("passwords-page\.js"\)/);
+  const page = (protocol, hostname, focused = true) => { let value = ''; const listeners = {};
     class HTMLInputElement {} Object.defineProperty(HTMLInputElement.prototype, 'value', {set(v) { value = v; }, get() { return value; }, configurable: true});
-    const context = vm.createContext({location: {protocol, hostname}, HTMLInputElement, Event: class {}, Node: {DOCUMENT_POSITION_FOLLOWING: 4}, document: {addEventListener() {}, querySelectorAll: q => q === 'input[type=password]' ? [field] : [], activeElement: null}});
-    vm.runInContext('var window=globalThis;' + script, context); return {fill: (...a) => vm.runInContext(`__prismFill(${a.map(x => JSON.stringify(x)).join(',')})`, context), value: () => value}; };
+    const scope = {querySelectorAll: q => q === 'input[type=password]' ? [field] : []}, field = Object.assign(new HTMLInputElement(), {type: 'password', name: '', id: '', isConnected: true, dispatchEvent() {}, getAttribute: () => null, closest: () => null,
+      getRootNode: () => scope, getClientRects: () => [1], getBoundingClientRect: () => ({width: 200, height: 30})});
+    const context = vm.createContext({location: {protocol, hostname}, HTMLInputElement, HTMLTextAreaElement: class {}, Event: class {}, Node: {DOCUMENT_POSITION_FOLLOWING: 4}, getComputedStyle: () => ({visibility: 'visible', opacity: '1'}), addEventListener: (name, run) => { listeners[name] = run; }});
+    vm.runInContext('var window=globalThis;' + script, context); if (focused) listeners.focusin({composedPath: () => [field]});
+    return {fill: (...a) => vm.runInContext(`__prismFill(${a.map(x => JSON.stringify(x)).join(',')})`, context), value: () => value}; };
   let p = page('https:', 'login.example.com'); p.fill('ada', 'secret', 'login.example.com'); assert.equal(p.value(), 'secret');
   p = page('https:', 'other.example.net'); p.fill('ada', 'secret', 'login.example.com'); assert.equal(p.value(), '', 'the frame has moved on');
   p = page('http:', 'login.example.com'); p.fill('ada', 'secret', 'login.example.com'); assert.equal(p.value(), '', 'not a secure page');
+  p = page('https:', 'login.example.com', false); p.fill('ada', 'secret', 'login.example.com'); assert.equal(p.value(), '', 'nobody is in a field');
   // The site a message is about comes from WebKit's frame, and a page that is not https gets no offer.
   assert.match(swift, /frame\.securityOrigin/); assert.match(swift, /origin\.protocol == "https"/); assert.doesNotMatch(swift, /m\["host"\]/);
   assert.match(swift, /evaluateJavaScript\([^\n]*in: frame, in: Self\.world\)/);
