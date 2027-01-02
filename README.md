@@ -100,8 +100,18 @@ Real screenshots of Prism 0.1 Beta on macOS.
       <br><sub><b>Spaces</b>, a room for each part of the day</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/readme/shield.jpg" alt="The site menu on YouTube: connection, camera, microphone, cookies and Erase elements">
-      <br><sub><b>Site settings</b> under the lock</sub>
+      <img src="docs/readme/split-view.jpg" alt="Split view: apple.com, leica-camera.com and Wikipedia side by side in one window">
+      <br><sub><b>Split view</b>, pages side by side</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/readme/lens.jpg" alt="Lens: a Wikipedia article about Hokusai, open over the page that linked to it">
+      <br><sub><b>Lens</b> opens a link over the page</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/readme/shield.jpg" alt="The Privacy Report in Settings: the trackers Prism Shield stopped and the sites they were on">
+      <br><sub><b>Privacy Report</b>, what Shield stopped</sub>
     </td>
   </tr>
   <tr>
@@ -120,8 +130,8 @@ Real screenshots of Prism 0.1 Beta on macOS.
       <br><sub><b>Save the biggest image</b> (⇧⌘I)</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/readme/top-bar.jpg" alt="Prism with the address bar above the page, on cosmos.so">
-      <br><sub><b>Address bar</b> above the page, if you prefer</sub>
+      <img src="docs/readme/site-settings.jpg" alt="The site menu on YouTube: connection, camera, microphone, cookies and Erase elements">
+      <br><sub><b>Site settings</b> under the lock</sub>
     </td>
   </tr>
 </table>

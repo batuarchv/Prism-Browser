@@ -27,9 +27,10 @@ SITE = {
 README = {
     'start-light': ('start-light', 1760), 'start-dark': ('start-dark', 1760),
     'beam-light': ('beam', 1600), 'spectrum-dark': ('spectrum', 1600), 'spaces-light': ('spaces', 1600),
-    'site-light': ('site-settings', 1600), 'shield-light': ('privacy-report', 1600),
+    # shield.jpg keeps its name: ios/Tests/link-mac.cjs uses it as its sample picture.
+    'site-light': ('site-settings', 1600), 'shield-light': ('shield', 1600),
     'color-dark': ('pick-color', 1600), 'fonts-light': ('inspect-fonts', 1600), 'images-dark': ('save-image', 1600),
-    'top-light': ('top-bar', 1600), 'split-light': ('split-view', 1600), 'lens-light': ('lens', 1600),
+    'split-light': ('split-view', 1600), 'lens-light': ('lens', 1600),
 }
 
 
