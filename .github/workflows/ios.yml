@@ -148,7 +148,6 @@ jobs:
             export TEST_RUNNER_PRISM_FILM=1
             xcrun simctl io "$DEVICE" recordVideo --codec h264 --force film.mp4 > film.log 2>&1 & FILM=$!
           fi
-          xcrun simctl spawn "$DEVICE" log stream --predicate 'eventMessage CONTAINS "PRISMDEBUG"' > screens/debug.txt 2>&1 & LOGS=$!
           for try in 1 2; do
             rm -rf gestures.xcresult; set +e
             xcodebuild test-without-building "${ONLY[@]}" -project Prism.xcodeproj -scheme Prism -sdk iphonesimulator -destination "id=$DEVICE" ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
@@ -162,7 +161,7 @@ jobs:
           done
           grep -E "Test Case .*(passed|failed)|error:" test.log | sort -u | head -60 || tail -40 test.log
           cp test.log screens/test.txt
-          kill $MAC $STACKS $LOGS 2>/dev/null || true
+          kill $MAC $STACKS 2>/dev/null || true
           if [ -n "$FILM" ]; then
             kill -INT $FILM 2>/dev/null || true; for i in $(seq 40); do kill -0 $FILM 2>/dev/null || break; sleep 1; done
             cp film.mp4 screens/ || cat film.log

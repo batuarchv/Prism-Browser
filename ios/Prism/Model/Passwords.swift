@@ -44,9 +44,9 @@ final class PasswordVault {
 
     func logins(for host: String) -> [Login] {
         let h = Self.site(host)
-        // The Mac keeps www.site.com and login.site.com apart; the same account is offered once.
+        // The Mac keeps www.site.com and login.site.com apart; the same account is offered once. The newest comes first.
         var seen = Set<[String]>()
-        return logins.filter { Self.site($0.host) == h && seen.insert([$0.username, $0.password]).inserted }
+        return logins.filter { Self.site($0.host) == h && seen.insert([$0.username, $0.password]).inserted }.sorted { $0.created > $1.created }
     }
 
     /// apple.com for www.apple.com and appleid.apple.com, so a login works across one site's hosts; but
@@ -170,9 +170,6 @@ final class PasswordVault {
     func received(_ body: Any, from webView: WKWebView?, frame: WKFrameInfo, isPrivate: Bool) {
         guard let m = body as? [String: Any], let kind = m["kind"] as? String else { return }
         let origin = frame.securityOrigin, host = origin.host.lowercased()
-        #if DEBUG
-        NSLog("PRISMDEBUG %@ on %@://%@, logins %d, of this site %d, closed %d", kind, origin.protocol, host, logins.count, logins(for: host).count, closed ? 1 : 0)
-        #endif
         guard origin.protocol == "https", !host.isEmpty else {
             // A field on a page that isn't secure: nothing is offered, and an earlier offer for this page goes away.
             if kind == "focus" || kind == "leave", fillTarget === webView { withAnimation { fillChoices = [] } }
@@ -194,9 +191,6 @@ final class PasswordVault {
             fillFrame = frame
             fillHost = host
             withAnimation(.spring(duration: 0.3)) { fillChoices = found }
-            #if DEBUG
-            for s in [0.1, 0.5, 2, 5] { DispatchQueue.main.asyncAfter(deadline: .now() + s) { NSLog("PRISMDEBUG after %f choices %d cover %@", s, self.fillChoices.count, String(describing: PageKeyboard.shared.cover)) } }
-            #endif
         }
     }
 

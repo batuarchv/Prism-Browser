@@ -8,9 +8,6 @@ struct PasswordBanner: View {
     private let forms = FormFill.shared
 
     var body: some View {
-        #if DEBUG
-        let _ = NSLog("PRISMDEBUG banner: offer %d, choices %d", vault.offer == nil ? 0 : 1, vault.fillChoices.count)
-        #endif
         if let offer = vault.offer {
             HStack(spacing: 12) {
                 Image(systemName: "key.fill").foregroundStyle(store.theme.accent)
