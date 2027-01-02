@@ -7,7 +7,7 @@
   Tabs in a sidebar, a command bar that answers, and a quiet band that shows your day.</p>
 
   <p>
-    <a href="https://github.com/batuarchv/Prism-Browser/releases/latest"><b>Download Prism 0.1 Beta for Mac</b></a>
+    <a href="https://github.com/batuarchv/Prism-Browser/releases/latest"><b>Download for Mac</b></a>
     &nbsp;·&nbsp; <a href="https://prism.crashoutent.com/">Website</a>
     &nbsp;·&nbsp; <a href="CHANGELOG.md">What's new</a>
     &nbsp;·&nbsp; <a href="#build-it-with-us">Build it with us</a>
@@ -24,50 +24,60 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/start-dark.jpg">
-    <img src="docs/readme/start-light.jpg" alt="Prism on a Mac: the start page with its glass sidebar, the Prism logo and frequently visited sites" width="880">
+    <img src="docs/readme/start-light.jpg" alt="Prism on a Mac: the glass sidebar with its spaces and tabs, beside the start page" width="880">
   </picture>
 </p>
 
 Prism is an open-source browser built on Chromium (through Electron) and made to feel at home on macOS. Sites work as they do in Chrome, Chrome extensions install from the Web Store, and the window around them is native glass. Tabs you aren't using go to sleep, and tabs from the same site share one process, so a long day of browsing doesn't eat your memory.
 
-**Prism 0.1 Beta** is the first public beta. It started as one person's browser and is built in the open, one release at a time, so expect it to change often and tell us what breaks.
+It started as one person's browser and is built in the open, one release at a time, so expect it to change often and tell us what breaks.
+
+> **Prism 0.1 Beta, the first public beta, is on its way.** This page describes it. Until it is out, the download is the build before it, which has most of what you see here but not all.
 
 ## What makes it different
 
 <table>
   <tr>
-    <td width="50%" valign="top"><b>Beam</b> (⌘T)<br>One bar for everything: your recent tabs, the pages you really pick, actions, sums, and conversions as you type (currencies, units, time zones). Ask it a question and it answers from your open tabs and history, and shows the pages it used.</td>
-    <td width="50%" valign="top"><b>Spectrum</b><br>A thin band at the foot of the sidebar that shows your day in colour: time so far against your usual day, what you spent it on, and the last seven days. It stays on your Mac.</td>
+    <td width="50%" valign="top"><b>Beam</b> (⌘T)<br>One bar for everything: your tabs, the pages you really pick, actions, sums, and conversions as you type. Short words like <code>yt</code> and <code>wiki</code> go straight to the site. Ask it a question and it answers from your open tabs and history, on your Mac, and shows the pages it used.</td>
+    <td width="50%" valign="top"><b>Spectrum</b><br>A thin band at the foot of the sidebar that shows your day in colour: time so far against your usual day, what you spent it on, and the last seven days. Start Focus (⌥⌘F) and it tells making from browsing. It stays on your Mac.</td>
   </tr>
   <tr>
-    <td valign="top"><b>Lens</b><br>Shift-click a link to read it over the page without leaving it. Reader opens there too, laid out in pages like a book.</td>
-    <td valign="top"><b>Light on memory</b><br>Idle tabs sleep and wake on a click, same-site tabs share a process, and the app is about half the download it used to be. <i>Never sleep this tab</i> (⌥⌘A) keeps the ones you need awake.</td>
+    <td valign="top"><b>Lens and split view</b><br>Shift-click a link to read it over the page without leaving it. Drag a tab onto the edge of a page and they share the window, up to four at once.</td>
+    <td valign="top"><b>Light on memory</b><br>Idle tabs sleep and wake on a click, and same-site tabs share a process. A tab's right-click menu shows what it uses, and <i>Never sleep this tab</i> (⌥⌘A) keeps the ones you need awake.</td>
   </tr>
 </table>
 
 ## For everyday browsing
 
-- **Sidebar tabs** with favorites, pinned folders, tab groups, split view, one-click *Organize tabs by site* and ⌘Z for anything you close.
-- **Spaces** (Personal, Work, Private and your own): swipe between them with two fingers, or pick one from a menu that shows what's open in each.
-- **Gmail at a glance**: point at a Gmail favorite to read your latest mail in place, without marking it read.
-- **Passwords that fill themselves** from an encrypted vault in your macOS Keychain, a glass panel that offers to save new logins, and **AutoFill** for cards and addresses. Security codes are never stored.
-- **Passkeys** approved with Touch ID, plus sign-in with the passkeys on your iPhone or Android phone by scanning a QR code.
-- **Bring everything over in one click** from Chrome, Arc, Safari, Brave or Edge: bookmarks, passwords and history.
-- **Prism Shield** blocks ads and trackers with uBlock Origin and EasyList filters, YouTube included, and keeps a Privacy Report of what it stopped.
+- **Sidebar tabs** with favorites, pinned folders and groups. *Organize tabs* sorts them by topic, *Tidy Tabs* puts away the ones you are done with, and ⌘Z brings back anything you close.
+- **Spaces** for each part of your day, with their own tabs and, if you like, their own sign-ins. Swipe between them with two fingers, or lock one.
+- **Passwords, passkeys and AutoFill** from an encrypted vault in your macOS Keychain. Logins, cards and addresses fill themselves, sign-up forms get a strong password, and Password Checkup finds the weak, reused and leaked ones. Passkeys work with Touch ID or with the phone in your pocket. Card security codes are never stored.
+- **Move in with one click** from Chrome, Arc, Safari, Firefox, Brave or Edge: bookmarks, passwords and history.
+- **Prism Shield** blocks ads and trackers with uBlock Origin and EasyList filters, YouTube included, and keeps a Privacy Report. Pop-ups open only when you click, and a page that starts playing by itself stays silent.
+- **Reader, Translate and Reading List**: any article as a book you flip through, any page translated on your Mac (⌥⌘T), any page kept for later (⇧⌘D).
 - **Netflix, Spotify, Apple Music and Disney+ play**, and Google Meet, Zoom, Teams and Discord get your camera, microphone and screen when you allow it.
-- **Private that remembers only what you choose**: turn on *Stay signed in* for one site, like Discord, and everything else is still erased.
+- **Private that remembers only what you choose**: turn on *Stay signed in* for one site and everything else is still erased. *Bypass censorship* helps reach blocked sites with the open-source [Zapret](https://github.com/bol-van/zapret) helper and encrypted DNS. It is not a VPN.
+- **Gmail at a glance**: point at a Gmail favorite to read your latest mail in place.
 
-## For creative work
+## For people who make things
 
-- **Make it yours**: twelve themes from Glacier to Midnight, any accent colour, and Liquid Glass you can tune from Clear to Tinted, or swap for a frosted or solid sidebar.
-- **Save the biggest version of any image** (⇧⌘I): click a picture and Prism finds its largest copy.
-- **Save a video** (⇧⌘M) when you have the right to keep it, such as your own upload or a freely licensed clip.
-- **Reader as a book**, with Apple Books' themes and fonts, and an Apple Intelligence tidy-up and summary that never leave your Mac.
-- **Web apps in the Dock**, bookmark icons (including the classic logos of sites you love), trackpad swipes, pinch to zoom and Look Up as in Safari, and ⌥ + right-click for Prism's own menu on sites that replace it.
-- **AI that asks first**: summaries, translation and Beam answers with Apple Intelligence on your Mac, or your own Claude or OpenAI key. Nothing is sent without your key, and never from Private.
-- **Bypass censorship** in Private with the open-source [Zapret](https://github.com/bol-van/zapret) helper (if installed) and encrypted DNS. It is not a VPN.
+- **Boards**: a free canvas in every space for images, links, colours, fonts and notes (⌥⌘B). Every picture keeps its source and a credit line ready to copy.
+- **Design tools**: Pick Color (⌃⌘C), Inspect Fonts (⌃⌘T), palettes that export as `.ase`, Device Preview for phone, tablet and desktop, a mockup overlay with rulers, and Send Image To your design app.
+- **Save the biggest version of any image** (⇧⌘I): click a picture and Prism finds its largest copy. ⌥⇧⌘I lays out every image on the page.
+- **Save a video or a song** (⇧⌘M) when you have the right to keep it, such as your own upload or a freely licensed clip.
+- **Find a song's tempo and key** while a tab plays it, worked out on your Mac.
+- **Full-page screenshots** (⇧⌘S) and **page notes** (⇧⌘E) that stay with their page.
+- **Make it yours**: twelve themes, any accent colour, and Liquid Glass you can tune from Clear to Tinted. Give any site its own look (dark mode, another typeface, a tint, your own CSS), keep web apps in the Dock, and dock sites beside your tabs as web panels.
 
-Prism speaks English, Türkçe, Español, Português, Français and Українська, and updates itself from this repository's signed releases.
+## Works with the rest of your Mac
+
+- **Apple Intelligence, on your Mac**, writes summaries and translations, names tab groups and downloads, and answers in Beam. Claude or OpenAI can do it instead with your own key. Nothing is sent without your key, and never from Private.
+- **Chrome extensions** install from the Chrome Web Store, and most work as they do in Chrome.
+- **Agents**: Claude Code, Codex and other apps that speak MCP can open, read and use your tabs. It is off until you turn it on, and each app asks first. See [docs/agents.md](docs/agents.md).
+- **AppleScript, Shortcuts and `prism://` links** control Prism from other apps. See [docs/integrations.md](docs/integrations.md).
+- **Prism for iPhone** is in the works. Its source is in [`ios/`](ios), and it syncs bookmarks, tabs, Reading List and more with your Mac over your own Wi-Fi, with no server in between.
+
+Prism speaks English, Türkçe, Español, Português, Français and Українська. You choose the search engine and can change every keyboard shortcut. It updates itself from this repository's releases.
 
 ## A closer look
 
@@ -168,7 +178,9 @@ npm run package                # build Prism.app into dist/
 | `test/` | `*.test.cjs` unit tests and `*-flow.cjs` end-to-end flows (`PRISM_TEST_FLOW=name-flow.cjs npm run smoke`) |
 | `scripts/` | Packaging, signing, release and asset scripts |
 | `assets/` | The logo, app icons and Prism Shield's filter lists |
-| `docs/readme/` | The pictures on this page |
+| `docs/` | Guides for [agents](docs/agents.md) and [integrations](docs/integrations.md), and the pictures on this page (`docs/readme/`) |
+| `ios/` | Prism for iPhone (SwiftUI and WebKit), built with Xcode |
+| `integrations/` | The Raycast extension |
 | `site/` | The [project website](https://prism.crashoutent.com/), deployed by GitHub Pages |
 | `vendor-source/` | Source archives for modified third-party components |
 
